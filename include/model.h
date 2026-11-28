@@ -19,5 +19,6 @@ bool ModelLoadPreferred(ModelSlot *slots, int *curSlot);
 void ModelCycle(ModelSlot *slots, int *curSlot);
 void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt);
 void ModelUnloadAll(ModelSlot *slots);
+const char *ModelStatus(void);
 
 #endif

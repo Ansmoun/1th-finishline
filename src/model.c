@@ -9,6 +9,10 @@
 #define PATH_MAX 4096
 #endif
 
+static char g_status[160] = "sin modelo";
+
+const char *ModelStatus(void) { return g_status; }
+
 static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/14a0cc3e-b881-460b-8ebb-ea35f6032622.glb",
     "assets/22ac6528-94f6-4abd-b928-46161976a3eb.glb",
@@ -31,35 +35,46 @@ static bool TryLoadModel(const char *rel, Model *out) {
         if (FileExists(full)) {
             *out = LoadModel(full);
             if (out->meshCount > 0) {
-                TraceLog(LOG_INFO, "Modelo cargado: %s", full);
+                TraceLog(LOG_WARNING, "Modelo cargado: %s", full);
                 return true;
             }
-            TraceLog(LOG_WARNING, "Fallo al cargar modelo: %s", full);
+            TraceLog(LOG_WARNING, "Modelo ilegible (meshCount=0): %s", full);
+        } else {
+            TraceLog(LOG_WARNING, "Modelo no esta en: %s", full);
         }
         snprintf(full, sizeof(full), "%s/../%s", exeDir, rel);
         if (FileExists(full)) {
             *out = LoadModel(full);
             if (out->meshCount > 0) {
-                TraceLog(LOG_INFO, "Modelo cargado: %s", full);
+                TraceLog(LOG_WARNING, "Modelo cargado: %s", full);
                 return true;
             }
-            TraceLog(LOG_WARNING, "Fallo al cargar modelo: %s", full);
+            TraceLog(LOG_WARNING, "Modelo ilegible (meshCount=0): %s", full);
+        } else {
+            TraceLog(LOG_WARNING, "Modelo no esta en: %s", full);
         }
     }
     if (FileExists(rel)) {
         *out = LoadModel(rel);
         if (out->meshCount > 0) {
-            TraceLog(LOG_INFO, "Modelo cargado: %s", rel);
+            TraceLog(LOG_WARNING, "Modelo cargado: %s", rel);
             return true;
         }
-        TraceLog(LOG_WARNING, "Fallo al cargar modelo: %s", rel);
+        TraceLog(LOG_WARNING, "Modelo ilegible (meshCount=0): %s", rel);
+    } else {
+        TraceLog(LOG_WARNING, "Modelo no esta en: %s (cwd)", rel);
     }
     return false;
 }
 
 static bool LoadSlotModel(int i, ModelSlot *slot) {
     slot->attempted = true;
-    if (TryLoadModel(g_modelPaths[i], &slot->model)) return true;
+    if (TryLoadModel(g_modelPaths[i], &slot->model)) {
+        snprintf(g_status, sizeof(g_status), "Modelo %d cargado", i);
+        return true;
+    }
+    snprintf(g_status, sizeof(g_status), "no encontrado: %s", g_modelPaths[i]);
+    TraceLog(LOG_WARNING, "NINGUNA ruta funciono para: %s", g_modelPaths[i]);
     const char *alt = "assets/white_mesh.glb_";
     if (strstr(g_modelPaths[i], "white_mesh") && TryLoadModel(alt, &slot->model)) return true;
     return false;
