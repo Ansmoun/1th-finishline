@@ -5,6 +5,21 @@ Fisica "simcade" estilo NFS Carbon / Juiced 2 con base en el modelo de bicicleta
 Marco Monster ("Car Physics for Games") y la adaptacion de
 [spacejack/carphysics2d](https://github.com/spacejack/carphysics2d) (MIT).
 
+## Objetivos de hardware y estetica
+
+- **Piso de desarrollo**: Intel Celeron 847, 2 GB de RAM, Intel HD Graphics 2000
+  (OpenGL 3.3). El objetivo es correr en computadoras muy modestas.
+- C puro + raylib, sin motor: nada de capas de abstraccion pesadas.
+- Geometria generada por codigo (pistas por splines) siempre que sea posible.
+- Assets: modelos low-poly estilizados y detallados, texturas horneadas
+  (una difusa por modelo), cero material PBR, cero postproceso.
+- Fuentes de assets libres: [Kenney](https://kenney.nl) (CC0),
+  [Quaternius](https://quaternius.com) (CC0), [Poly Pizza](https://poly.pizza)
+  (CC0/CC-BY), [Sketchfab](https://sketchfab.com) con filtro CC.
+- Personalizacion extrema: importar PNG propios como pegatinas para el coche
+  (composicion de textura en CPU con ImageDraw + UpdateTexture, coste cero en
+  runtime).
+
 ## Estado actual
 
 - Fisica simcade completa: modelo bicicleta a 120 Hz, transferencia de peso,
@@ -97,4 +112,7 @@ HUD y menus en espanol.
 7. **Rivales IA** que siguen la spline con velocidad segun curvatura.
 8. **Persistencia**: guardar opciones, remapeos y mejores vueltas entre
    sesiones.
-9. **Decorado**: vegetacion, postes, niebla, cielo.
+9. **Decorado**: vegetacion, postes, niebla, cielo (kits CC0 de Kenney/
+   Quaternius, o modelos propios low-poly con texturas horneadas).
+10. **Pegatinas**: importar PNG del usuario y componerlo sobre la textura del
+    coche (slots con posicion/escala/rotacion en UV).
