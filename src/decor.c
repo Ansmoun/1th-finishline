@@ -104,8 +104,10 @@ static void LoadDecorDefs(const DecorDef *defs, int defN)
 {
     s_modelN = 0;
     for (int i = 0; i < defN && s_modelN < DECOR_MAX_MODELS; i++) {
+        char rel[512];
+        snprintf(rel, sizeof(rel), "assets/kenney/%s", defs[i].rel);
         DecorModel *dm = &s_models[s_modelN];
-        dm->loaded = ModelTryLoadRel(defs[i].rel, &dm->model);
+        dm->loaded = ModelTryLoadRel(rel, &dm->model);
         if (!dm->loaded) continue;
 
         BoundingBox bb = GetModelBoundingBox(dm->model);
