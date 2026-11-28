@@ -10,5 +10,9 @@ float   TrackHeightAt(float x, float z);
 void    TrackSlopeAt(float x, float z, float *sX, float *sZ);
 bool    TrackOnRoad(float x, float z);
 Vector3 TrackStartPos(void);
+int     TrackCount(void);
+int     TrackCurrent(void);
+const char *TrackName(int idx);
+void    TrackSelect(int idx);
 
 #endif
