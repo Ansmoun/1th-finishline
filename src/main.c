@@ -117,6 +117,10 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         TrackSelect(1);
         ResetRace(car, cc);
     }
+    if (IsKeyPressed(KEY_THREE) && TrackCurrent() != 2) {
+        TrackSelect(2);
+        ResetRace(car, cc);
+    }
     if (IsKeyPressed(KEY_R)) ResetRace(car, cc);
     if (IsGameplayExitPressed()) *state = GAME_STATE_PAUSE;
 }
