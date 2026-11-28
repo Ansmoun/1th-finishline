@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "model.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -15,13 +16,28 @@ const char *ModelStatus(void) { return g_status; }
 
 static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/14a0cc3e-b881-460b-8ebb-ea35f6032622.glb",
-    "assets/22ac6528-94f6-4abd-b928-46161976a3eb.glb",
+    "assets/oldZ.glb",
     "assets/3D-model-of-a-1976-Datsun-140Z-coupe-strictly-lo.glb",
     "assets/white_mesh.glb",
 };
 
 #define PREF_COUNT 1
 static const int g_prefs[PREF_COUNT] = { 1 };
+
+static int ModelTotalVerts(const Model *m) {
+    int n = 0;
+    const Mesh *ms = (const Mesh *)m->meshes;
+    for (int i = 0; i < m->meshCount; i++) n += ms[i].vertexCount;
+    return n;
+}
+
+static float ModelMaxDim(const Model *m) {
+    BoundingBox bb = GetModelBoundingBox(*m);
+    float dx = bb.max.x - bb.min.x;
+    float dy = bb.max.y - bb.min.y;
+    float dz = bb.max.z - bb.min.z;
+    return fmaxf(dx, fmaxf(dy, dz));
+}
 
 static bool TryLoadModel(const char *rel, Model *out) {
     char exeDir[PATH_MAX];
@@ -70,7 +86,10 @@ static bool TryLoadModel(const char *rel, Model *out) {
 static bool LoadSlotModel(int i, ModelSlot *slot) {
     slot->attempted = true;
     if (TryLoadModel(g_modelPaths[i], &slot->model)) {
-        snprintf(g_status, sizeof(g_status), "Modelo %d cargado", i);
+        float dim = ModelMaxDim(&slot->model);
+        slot->scale = (dim > 0.001f) ? 4.3f / dim : 1.5f;
+        snprintf(g_status, sizeof(g_status), "Modelo %d OK (%d mallas, %d verts, tam %.1fm, esc %.3f)",
+                 i, slot->model.meshCount, ModelTotalVerts(&slot->model), dim, slot->scale);
         return true;
     }
     snprintf(g_status, sizeof(g_status), "no encontrado: %s", g_modelPaths[i]);
@@ -104,7 +123,6 @@ void ModelCycle(ModelSlot *slots, int *curSlot) {
     *curSlot = (*curSlot < 0) ? 1 : -1;
     if (*curSlot >= 0 && !slots[*curSlot].attempted) {
         slots[*curSlot].loaded = LoadSlotModel(*curSlot, &slots[*curSlot]);
-        slots[*curSlot].scale = 1.5f;
     }
 }
 
