@@ -1,6 +1,7 @@
 #include "track.h"
 #include "raylib.h"
 #include "rlgl.h"
+#include "raymath.h"
 #include <math.h>
 #include <stdlib.h>
 
