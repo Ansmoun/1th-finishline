@@ -44,7 +44,7 @@ static void DrawHud(const Car *car, int screenH, int curSlot, const ModelSlot *s
                             slots[curSlot].yawOffset),
                  x, y + 115, 16, GREEN);
     } else {
-        DrawText(TextFormat("Modelo %d: fallo de carga (cubo)", curSlot),
+        DrawText(TextFormat("Modelo %d: %s", curSlot, ModelStatus()),
                  x, y + 115, 16, RED);
     }
 
