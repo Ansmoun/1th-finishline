@@ -6,7 +6,7 @@
 #include <stdlib.h>
 
 #define MAX_SAMPLES 256
-#define TRACK_SUBDIV 10
+#define TRACK_SUBDIV 20
 #define ROAD_HALF_W 6.0f
 
 static const Vector3 kCtrl[] = {
@@ -67,6 +67,33 @@ static int NearestSample(float x, float z)
 
 static Vector3 SmpXZ(Vector3 p) { return (Vector3){p.x, 0.0f, p.z}; }
 
+static int ProjectToTrack(float x, float z, float *outT, float *outDist)
+{
+    int i = NearestSample(x, z);
+    int bestSeg = i;
+    float bestT = 0.0f;
+    float bestD = 1e30f;
+    for (int s = 0; s < 2; s++) {
+        int k = (s == 0) ? (i - 1 + s_count) % s_count : i;
+        int j = (k + 1) % s_count;
+        Vector3 a = SmpXZ(s_pts[k]);
+        Vector3 b = SmpXZ(s_pts[j]);
+        float abx = b.x - a.x, abz = b.z - a.z;
+        float L2 = abx * abx + abz * abz;
+        if (L2 < 1e-8f) continue;
+        float t = ((x - a.x) * abx + (z - a.z) * abz) / L2;
+        if (t < 0.0f) t = 0.0f;
+        if (t > 1.0f) t = 1.0f;
+        float cx = a.x + abx * t, cz = a.z + abz * t;
+        float dx = x - cx, dz = z - cz;
+        float d = dx * dx + dz * dz;
+        if (d < bestD) { bestD = d; bestSeg = k; bestT = t; }
+    }
+    *outT = bestT;
+    *outDist = sqrtf(bestD);
+    return bestSeg;
+}
+
 void TrackBuild(void)
 {
     SampleSpline();
@@ -106,9 +133,9 @@ void TrackBuild(void)
 
         Color col = {70, 72, 78, 255};
         if (i == 0) col = (Color){240, 240, 240, 255};
-        else if (i % 8 == 0) col = (Color){120, 120, 128, 255};
+        else if (i % 16 == 0) col = (Color){120, 120, 128, 255};
 
-        Vector3 tri[6] = {aL, bL, bR, aL, bR, aR};
+        Vector3 tri[6] = {aL, bR, bL, aL, aR, bR};
         for (int v = 0; v < 6; v++) {
             *vp++ = tri[v].x; *vp++ = tri[v].y; *vp++ = tri[v].z;
             *np++ = 0.0f; *np++ = 1.0f; *np++ = 0.0f;
@@ -131,7 +158,7 @@ void TrackDraw(void)
 {
     if (s_count <= 0) return;
     DrawMesh(s_roadMesh, s_mat, MatrixIdentity());
-    for (int i = 0; i < s_count; i += 6) {
+    for (int i = 0; i < s_count; i += 10) {
         int j = (i + 1) % s_count;
         Vector3 a = SmpXZ(s_pts[i]);
         Vector3 b = SmpXZ(s_pts[j]);
@@ -143,7 +170,7 @@ void TrackDraw(void)
             Vector3 pos = {s_pts[i].x + px * (ROAD_HALF_W + 0.5f) * s,
                            s_pts[i].y + 0.55f,
                            s_pts[i].z + pz * (ROAD_HALF_W + 0.5f) * s};
-            Color col = (i % 12 == 0) ? RED : WHITE;
+            Color col = (i % 20 == 0) ? RED : WHITE;
             DrawCube(pos, 0.35f, 1.1f, 0.35f, col);
         }
     }
@@ -161,8 +188,10 @@ void TrackUnload(void)
 float TrackHeightAt(float x, float z)
 {
     if (s_count <= 0) return 0.0f;
-    int i = NearestSample(x, z);
-    return s_pts[i].y;
+    float t, dist;
+    int k = ProjectToTrack(x, z, &t, &dist);
+    int j = (k + 1) % s_count;
+    return s_pts[k].y + (s_pts[j].y - s_pts[k].y) * t;
 }
 
 void TrackSlopeAt(float x, float z, float *sX, float *sZ)
@@ -170,9 +199,9 @@ void TrackSlopeAt(float x, float z, float *sX, float *sZ)
     *sX = 0.0f;
     *sZ = 0.0f;
     if (s_count <= 2) return;
-    int i = NearestSample(x, z);
-    int k = (i - 1 + s_count) % s_count;
-    int j = (i + 1) % s_count;
+    float t, dist;
+    int k = ProjectToTrack(x, z, &t, &dist);
+    int j = (k + 1) % s_count;
     float dx = s_pts[j].x - s_pts[k].x;
     float dz = s_pts[j].z - s_pts[k].z;
     float dy = s_pts[j].y - s_pts[k].y;
@@ -186,10 +215,9 @@ void TrackSlopeAt(float x, float z, float *sX, float *sZ)
 bool TrackOnRoad(float x, float z)
 {
     if (s_count <= 0) return true;
-    int i = NearestSample(x, z);
-    float dx = s_pts[i].x - x;
-    float dz = s_pts[i].z - z;
-    return (dx * dx + dz * dz) <= (ROAD_HALF_W + 0.5f) * (ROAD_HALF_W + 0.5f);
+    float t, dist;
+    ProjectToTrack(x, z, &t, &dist);
+    return dist <= (ROAD_HALF_W + 0.5f);
 }
 
 Vector3 TrackStartPos(void)
