@@ -7,6 +7,7 @@ void    TrackBuild(void);
 void    TrackDraw(void);
 void    TrackUnload(void);
 float   TrackHeightAt(float x, float z);
+float   TrackProgressAt(float x, float z);
 void    TrackSlopeAt(float x, float z, float *sX, float *sZ);
 bool    TrackOnRoad(float x, float z);
 Vector3 TrackStartPos(void);

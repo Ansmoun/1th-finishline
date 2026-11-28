@@ -126,6 +126,9 @@ void CarInit(Car *c) {
         .driftTime = 0.0f,
         .t_vF = 0.0f, .t_vR = 0.0f, .t_slipDeg = 0.0f,
         .currentGrip = 1.0f,
+        .launchLock = false,
+        .launchGripTimer = 0.0f,
+        .launchGripMul = 1.0f,
     };
 }
 
@@ -216,6 +219,7 @@ static void CarPhysicsStep(Car *c, float dt) {
     c->frontGrip += (gripFrontTarget - c->frontGrip) * (1.0f - expf(-CAR_GRIP_BLEND * dt));
 
     float gripRearEff = c->rearGrip * sqrtf(1.0f - CAR_ELLIPSE_SOFT * ellipseRatio * ellipseRatio);
+    if (c->launchGripTimer > 0.0f) gripRearEff *= c->launchGripMul;
 
     float fLatFront = clampf(-CAR_STIFFNESS_FRONT * slipAngleFront,
                              -c->frontGrip, c->frontGrip) * wFront;
@@ -308,6 +312,26 @@ static void CarPhysicsStep(Car *c, float dt) {
 }
 
 void CarUpdate(Car *c, float dt) {
+    if (c->launchGripTimer > 0.0f) c->launchGripTimer -= dt;
+
+    if (c->launchLock) {
+        c->steer = 0.0f;
+        c->steerAngle = 0.0f;
+        c->steerCurrent = 0.0f;
+        c->throttleInput = 0.0f;
+        c->brakeInput = 0.0f;
+        c->ebrakeInput = 0.0f;
+        c->nitroInput = 0.0f;
+        c->velocity.x = 0.0f; c->velocity.y = 0.0f; c->velocity.z = 0.0f;
+        c->velocityLocal.x = 0.0f; c->velocityLocal.y = 0.0f;
+        c->absVel = 0.0f;
+        c->t_vF = 0.0f; c->t_vR = 0.0f; c->t_slipDeg = 0.0f;
+        c->yawRate = 0.0f;
+        c->drifting = false;
+        c->driftTime = 0.0f;
+        return;
+    }
+
     float steerInput = 0.0f;
     if (IsActionDown(INPUT_RIGHT)) steerInput += 1.0f;
     if (IsActionDown(INPUT_LEFT))  steerInput -= 1.0f;

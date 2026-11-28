@@ -41,6 +41,10 @@ typedef struct Car {
     float   nitro;
     bool    nitroActive;
 
+    bool    launchLock;
+    float   launchGripTimer;
+    float   launchGripMul;
+
     float   slopeFwd;
     float   slopeRight;
     float   terrainPitch;

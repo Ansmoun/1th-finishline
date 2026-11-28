@@ -303,6 +303,14 @@ void TrackSlopeAt(float x, float z, float *sX, float *sZ)
     *sZ = (dz / lenXZ) * grade;
 }
 
+float TrackProgressAt(float x, float z)
+{
+    if (s_count <= 0) return 0.0f;
+    float t, dist;
+    int k = ProjectToTrack(x, z, &t, &dist);
+    return (float)k + t;
+}
+
 bool TrackOnRoad(float x, float z)
 {
     if (s_count <= 0) return true;
