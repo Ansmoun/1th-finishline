@@ -77,8 +77,7 @@
 #define CAR_NITRO_MAX         100.0f
 #define CAR_NITRO_FORCE       6000.0f
 #define CAR_NITRO_DRAIN       30.0f
-#define CAR_NITRO_REGEN       4.0f
-#define CAR_NITRO_DRIFT_GAIN  16.0f
+#define CAR_OFFROAD_DRAG      120.0f
 
 static float clampf(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -157,6 +156,7 @@ static void CarPhysicsStep(Car *c, float dt) {
     float slipAbs = fabsf(slipAngleRear);
     rearGripTarget *= 1.0f + 1.5f * clampf((slipAbs - CAR_REAR_SLIP_RECOVER) / 0.4f, 0.0f, 1.0f);
     rearGripTarget = fminf(rearGripTarget, CAR_TIRE_GRIP);
+    if (c->offroad) rearGripTarget *= 0.85f;
     c->rearGrip += (rearGripTarget - c->rearGrip) * (1.0f - expf(-CAR_GRIP_BLEND * dt));
 
     float tractionX = c->throttleInput * CAR_ENGINE_FORCE;
@@ -194,6 +194,7 @@ static void CarPhysicsStep(Car *c, float dt) {
     float gripFrontTarget = c->drifting
                           ? CAR_TIRE_GRIP * (c->ebrakeInput > 0.0f ? CAR_DRIFT_FRONT_EBRAKE : CAR_DRIFT_FRONT_DRIFT)
                           : CAR_TIRE_GRIP;
+    if (c->offroad) gripFrontTarget *= 0.85f;
     c->frontGrip += (gripFrontTarget - c->frontGrip) * (1.0f - expf(-CAR_GRIP_BLEND * dt));
 
     float gripRearEff = c->rearGrip * sqrtf(1.0f - CAR_ELLIPSE_SOFT * ellipseRatio * ellipseRatio);
@@ -203,9 +204,13 @@ static void CarPhysicsStep(Car *c, float dt) {
     float fLatRear  = clampf(-CAR_STIFFNESS_REAR * slipAngleRear,
                              -gripRearEff, gripRearEff) * wRear;
 
-    float forceX = -CAR_ROLL_RESIST * vx - CAR_AIR_RESIST * vx * fabsf(vx) + tractionX;
-    float forceY = -CAR_ROLL_RESIST * vy - CAR_AIR_RESIST * vy * fabsf(vy)
-                 + cosf(c->steerAngle) * fLatFront + fLatRear;
+    float offDrag = c->offroad ? CAR_OFFROAD_DRAG : 0.0f;
+    float slopeForceF = -CAR_GRAVITY * CAR_MASS * c->slopeFwd;
+    float slopeForceR = -CAR_GRAVITY * CAR_MASS * c->slopeRight;
+    float forceX = -CAR_ROLL_RESIST * vx - CAR_AIR_RESIST * vx * fabsf(vx) - offDrag * vx
+                 + tractionX + slopeForceF;
+    float forceY = -CAR_ROLL_RESIST * vy - CAR_AIR_RESIST * vy * fabsf(vy) - offDrag * vy
+                 + cosf(c->steerAngle) * fLatFront + fLatRear + slopeForceR;
 
     c->accelLocal.x = forceX / CAR_MASS;
     c->accelLocal.y = forceY / CAR_MASS;
@@ -242,7 +247,8 @@ static void CarPhysicsStep(Car *c, float dt) {
     if (fabsf(c->yawRate) > CAR_SPIN_YAWRATE)
         yawTorque -= signf(c->yawRate) * c->inertia * 6.0f * (fabsf(c->yawRate) - CAR_SPIN_YAWRATE);
 
-    if (fabsf(tractionX) < 1.0f && absVel < CAR_STOP_SPEED) {
+    if (fabsf(tractionX) < 1.0f && absVel < CAR_STOP_SPEED
+        && fabsf(c->slopeFwd) < 0.02f && fabsf(c->slopeRight) < 0.02f) {
         c->velocity.x = 0.0f;
         c->velocity.z = 0.0f;
         c->velocityLocal.x = 0.0f;
@@ -306,19 +312,26 @@ void CarUpdate(Car *c, float dt) {
 
     if (c->drifting) c->driftTime += dt; else c->driftTime = 0.0f;
 
-    if (!c->nitroActive)
-        c->nitro = fminf(c->nitro + (c->drifting ? CAR_NITRO_DRIFT_GAIN : CAR_NITRO_REGEN) * dt,
-                         CAR_NITRO_MAX);
-
     float rollTarget = clampf(c->accelLocal.y * CAR_ROLL_GAIN, -CAR_MAX_ROLL, CAR_MAX_ROLL);
     if (c->drifting) {
         rollTarget -= c->slipRear * CAR_DRIFT_ROLL_GAIN;
         rollTarget  = clampf(rollTarget, -CAR_MAX_ROLL, CAR_MAX_ROLL);
     }
     float pitchTarget = clampf(c->accelLocal.x * CAR_PITCH_GAIN, -CAR_MAX_PITCH, CAR_MAX_PITCH);
+    pitchTarget += atanf(c->slopeFwd);
+    rollTarget += atanf(c->slopeRight);
+    rollTarget  = clampf(rollTarget, -CAR_MAX_ROLL, CAR_MAX_ROLL);
+    pitchTarget = clampf(pitchTarget, -CAR_MAX_PITCH, CAR_MAX_PITCH);
     float bodyBlend = 1.0f - expf(-CAR_BODY_BLEND * dt);
     c->roll  += (rollTarget  - c->roll)  * bodyBlend;
     c->pitch += (pitchTarget - c->pitch) * bodyBlend;
+}
+
+void CarSetTerrain(Car *c, float groundY, float slopeFwd, float slopeRight, bool onRoad) {
+    c->slopeFwd = slopeFwd;
+    c->slopeRight = slopeRight;
+    c->offroad = !onRoad;
+    c->position.y = groundY + 0.5f;
 }
 
 void CarDraw(const Car *car) {
