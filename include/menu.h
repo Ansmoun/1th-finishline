@@ -5,8 +5,8 @@
 #include <stdbool.h>
 
 typedef enum {
-    MAIN_MENU_SPEED,
-    MAIN_MENU_TOUGE,
+    MAIN_MENU_QUICK_RACE,
+    MAIN_MENU_EXTRAS,
     MAIN_MENU_OPTIONS,
     MAIN_MENU_EXIT,
     MAIN_MENU_COUNT
@@ -25,5 +25,7 @@ void UpdateMenuState(GameState *state);
 void DrawMenuState(void);
 void UpdatePauseState(GameState *state, bool *restart);
 void DrawPauseState(void);
+void UpdateExtrasState(GameState *state);
+void DrawExtrasState(void);
 
 #endif

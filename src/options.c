@@ -1,5 +1,6 @@
 #include "options.h"
 #include "input.h"
+#include "ui_core.h"
 #include "raylib.h"
 
 typedef struct {
@@ -106,7 +107,8 @@ void UpdateOptionsMenu(GameState *state) {
 }
 
 void DrawOptionsMenu(void) {
-    DrawText("CONFIGURACION DE CONTROLES Y VIDEO", 120, 40, 24, RED);
+    UIDrawOptionsBackground();
+    UIDrawTitle("OPCIONES", "Configuracion general del juego", 28, 14);
 
     const char *labels[] = {
         "Resolucion:",
@@ -120,6 +122,9 @@ void DrawOptionsMenu(void) {
         "Nitro:",
         "VOLVER AL MENU PRINCIPAL"
     };
+
+    UIPanel panel = { (Rectangle){ 60.0f, 85.0f, 500.0f, 365.0f }, Fade(BLACK, 0.45f), RED, 1.0f };
+    UIDrawPanel(panel);
 
     int startY = 100;
     int spacing = 36;
@@ -168,5 +173,5 @@ void DrawOptionsMenu(void) {
         DrawText(buffer, 100, startY + (i * spacing), 20, textColor);
     }
 
-    DrawText("[Flechas/WASD] Navegar  |  [ENTER] Modificar Tecla / Opcion  |  [ESC] Volver", 100, 480, 14, GRAY);
+    UIDrawFooter("[Flechas/WASD] Navegar  |  [ENTER] Modificar Tecla / Opcion  |  [ESC] Volver");
 }

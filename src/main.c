@@ -159,6 +159,7 @@ int main(void) {
             case GAME_STATE_OPTIONS:  UpdateOptionsMenu(&state); break;
             case GAME_STATE_GAMEPLAY: UpdateGameplayState(&car, &cc, slots, &curSlot, &showHud, &state, dt); break;
             case GAME_STATE_PAUSE:    UpdatePauseState(&state, &restart); break;
+            case GAME_STATE_EXTRAS:   UpdateExtrasState(&state); break;
             default:                  break;
         }
 
@@ -172,12 +173,14 @@ int main(void) {
 
         BeginDrawing();
 
-        if (state == GAME_STATE_LOGO || state == GAME_STATE_MENU || state == GAME_STATE_OPTIONS) {
+        if (state == GAME_STATE_LOGO || state == GAME_STATE_MENU || state == GAME_STATE_OPTIONS
+            || state == GAME_STATE_EXTRAS) {
             ClearBackground(BLACK);
             switch (state) {
                 case GAME_STATE_LOGO:    DrawLogoState(); break;
                 case GAME_STATE_MENU:    DrawMenuState(); break;
                 case GAME_STATE_OPTIONS: DrawOptionsMenu(); break;
+                case GAME_STATE_EXTRAS:  DrawExtrasState(); break;
                 default:                 break;
             }
         } else {
