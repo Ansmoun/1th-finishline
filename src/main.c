@@ -9,6 +9,7 @@
 #include "camera.h"
 #include "model.h"
 #include "track.h"
+#include "decor.h"
 #include <math.h>
 
 static void DrawPanelBg(Rectangle r, Color fill, Color border) {
@@ -18,7 +19,7 @@ static void DrawPanelBg(Rectangle r, Color fill, Color border) {
 
 static void DrawTelemetry(const Car *car, int curSlot, const ModelSlot *slots) {
     int screenH = GetScreenHeight();
-    Rectangle tel = { 10.0f, (float)screenH - 219.0f, 340.0f, 175.0f };
+    Rectangle tel = { 10.0f, (float)screenH - 241.0f, 340.0f, 197.0f };
     DrawPanelBg(tel, (Color){ 0, 0, 0, 190 }, RAYWHITE);
 
     int x = 18;
@@ -51,6 +52,7 @@ static void DrawTelemetry(const Car *car, int curSlot, const ModelSlot *slots) {
     }
 
     DrawText(TextFormat("FPS %d", GetFPS()), x, y + 145, 18, GREEN);
+    DrawText(TextFormat("Decor %d inst", DecorInstanceCount()), x, y + 169, 16, ORANGE);
 }
 
 static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {
@@ -72,6 +74,7 @@ static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const M
     DrawPlane((Vector3){ 0.0f, -0.05f, 0.0f }, (Vector2){ 1200.0f, 1200.0f },
               (Color){ 46, 92, 46, 255 });
     TrackDraw();
+    DecorDraw(cc->cam.position);
     DrawCarSlot(car, curSlot, slots);
     EndMode3D();
 }
@@ -202,6 +205,7 @@ int main(void) {
 
     ModelUnloadAll(slots);
     TrackUnload();
+    DecorUnload();
     CloseWindow();
     return 0;
 }

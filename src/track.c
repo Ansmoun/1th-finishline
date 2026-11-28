@@ -74,6 +74,7 @@ static float s_halfW = 6.0f;
 
 static Vector3 s_pts[MAX_SAMPLES];
 static int s_count = 0;
+static int s_buildSerial = 0;
 static Mesh s_roadMesh = {0};
 static Material s_mat;
 static bool s_matLoaded = false;
@@ -211,6 +212,7 @@ void TrackBuild(void)
 
     UploadMesh(&mesh, false);
     s_roadMesh = mesh;
+    s_buildSerial++;
 
     if (!s_matLoaded) {
         s_mat = LoadMaterialDefault();
@@ -314,4 +316,25 @@ void TrackSelect(int idx)
     if (idx == s_cur && s_count > 0) return;
     s_cur = idx;
     TrackBuild();
+}
+
+int TrackBuildSerial(void)
+{
+    return s_buildSerial;
+}
+
+int TrackSampleCount(void)
+{
+    return s_count;
+}
+
+Vector3 TrackSamplePoint(int i)
+{
+    if (i < 0 || i >= s_count) return (Vector3){ 0.0f, 0.0f, 0.0f };
+    return s_pts[i];
+}
+
+float TrackHalfWidth(void)
+{
+    return s_halfW;
 }
