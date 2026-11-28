@@ -16,7 +16,7 @@ static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/white_mesh.glb",
 };
 
-static const int g_prefs[MODEL_COUNT] = { 2, 1, 0, 3 };
+static const int g_prefs[MODEL_COUNT] = { 1 };
 
 static bool TryLoadModel(const char *rel, Model *out) {
     char exeDir[PATH_MAX];
@@ -66,7 +66,7 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
 
 void ModelInitSlots(ModelSlot *slots) {
     for (int i = 0; i < MODEL_COUNT; i++) {
-        slots[i].scale     = 6.2f;
+        slots[i].scale     = 1.5f;
         slots[i].yOffset   = 0.0f;
         slots[i].yawOffset = PI;
     }
@@ -84,11 +84,11 @@ bool ModelLoadPreferred(ModelSlot *slots, int *curSlot) {
 }
 
 void ModelCycle(ModelSlot *slots, int *curSlot) {
-    *curSlot += 1;
-    if (*curSlot >= MODEL_COUNT) *curSlot = -1;
+    (void)slots;
+    *curSlot = (*curSlot < 0) ? 1 : -1;
     if (*curSlot >= 0 && !slots[*curSlot].attempted) {
         slots[*curSlot].loaded = LoadSlotModel(*curSlot, &slots[*curSlot]);
-        slots[*curSlot].scale = 6.2f;
+        slots[*curSlot].scale = 1.5f;
     }
 }
 
