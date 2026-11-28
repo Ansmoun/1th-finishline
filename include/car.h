@@ -6,28 +6,30 @@
 typedef struct {
     Vector3 position;
     Vector3 velocity;
+
     float   yaw;
     float   yawRate;
 
-    float   width, height, length;
+    Vector2 velocityLocal;
+    Vector2 accelLocal;
+    float   absVel;
 
-    float   maxSpeed;
-    float   maxReverseSpeed;
-    float   acceleration;
-    float   brakeDecel;
-    float   coastFriction;
-
-    float   steerSpeedRef;
+    float   steer;
+    float   steerAngle;
     float   steerCurrent;
-    float   steerRate;
-    float   maxYawRate;
 
-    float   yawResponse;
-    float   lateralGrip;
-    float   currentGrip;
+    float   inertia;
+    float   wheelBase;
+    float   axleWeightRatioFront;
+    float   axleWeightRatioRear;
+
+    float   throttleInput;
+    float   brakeInput;
+    float   ebrakeInput;
 
     bool    drifting;
     float   driftTime;
+    float   currentGrip;
 
     float   t_vF, t_vR;
     float   t_slipDeg;
