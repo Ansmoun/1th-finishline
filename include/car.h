@@ -42,6 +42,8 @@ typedef struct {
 
     float   slopeFwd;
     float   slopeRight;
+    float   terrainPitch;
+    float   terrainRoll;
     bool    offroad;
 
     float   t_vF, t_vR;
@@ -53,7 +55,8 @@ void    CarInit(Car *c);
 Vector3 CarForward(const Car *c);
 Vector3 CarRight(const Car *c);
 void    CarUpdate(Car *c, float dt);
-void    CarSetTerrain(Car *c, float groundY, float slopeFwd, float slopeRight, bool onRoad);
+void    CarSetTerrain(Car *c, float groundY, float slopeFwd, float slopeRight,
+                      float terrainPitch, float terrainRoll, bool onRoad);
 void    CarDraw(const Car *c);
 
 #endif
