@@ -16,7 +16,8 @@ static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/white_mesh.glb",
 };
 
-static const int g_prefs[MODEL_COUNT] = { 1 };
+#define PREF_COUNT 1
+static const int g_prefs[PREF_COUNT] = { 1 };
 
 static bool TryLoadModel(const char *rel, Model *out) {
     char exeDir[PATH_MAX];
@@ -73,7 +74,7 @@ void ModelInitSlots(ModelSlot *slots) {
 }
 
 bool ModelLoadPreferred(ModelSlot *slots, int *curSlot) {
-    for (int k = 0; k < MODEL_COUNT; k++) {
+    for (int k = 0; k < PREF_COUNT; k++) {
         int i = g_prefs[k];
         if (LoadSlotModel(i, &slots[i])) {
             *curSlot = i;
