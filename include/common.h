@@ -7,6 +7,7 @@ typedef enum GameState {
     GAME_STATE_OPTIONS,
     GAME_STATE_GAMEPLAY,
     GAME_STATE_PAUSE,
+    GAME_STATE_EXTRAS,
     GAME_STATE_QUIT
 } GameState;
 
