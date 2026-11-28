@@ -1,11 +1,26 @@
 #include "camera.h"
 #include <math.h>
 
+#define CAM_VEL_MIN      3.0f
+#define CAM_NOSE_BIAS    0.25f
+#define CAM_HEADING_K    5.0f
+
+static float WrapAngle(float a) {
+    while (a >  PI) a -= 2.0f * PI;
+    while (a < -PI) a += 2.0f * PI;
+    return a;
+}
+
+static float MixAngle(float a, float b, float t) {
+    return a + WrapAngle(b - a) * t;
+}
+
 void ChaseCamInit(ChaseCam *cc) {
     cc->dist = 8.0f;
     cc->height = 4.0f;
     cc->lookAhead = 2.0f;
     cc->smoothK = 8.0f;
+    cc->heading = 0.0f;
     cc->cam = (Camera3D){
         .position = {0.0f, 4.0f, 8.0f},
         .target = {0.0f, 0.5f, 0.0f},
@@ -15,38 +30,35 @@ void ChaseCamInit(ChaseCam *cc) {
     };
 }
 
-static void desired(const ChaseCam *cc, const Car *car, Vector3 *pos, Vector3 *tgt) {
-    Vector3 fwd = CarForward(car);
-    Vector3 camDir = { -fwd.x, 0.0f, -fwd.z };
-
-    // Efecto de camara: mezclar hacia el vector velocidad segun slip
+static float DesiredHeading(const Car *car) {
     float vAbs = sqrtf(car->velocity.x * car->velocity.x +
                        car->velocity.z * car->velocity.z);
-    if (vAbs > 1.0f) {
-        Vector3 velDir = { car->velocity.x / vAbs, 0.0f, car->velocity.z / vAbs };
-        float slipDeg = fabsf(car->t_slipDeg);
-        float blend = fminf(1.0f, slipDeg / 30.0f) * 0.55f;
-        camDir.x = camDir.x * (1.0f - blend) + velDir.x * blend;
-        camDir.z = camDir.z * (1.0f - blend) + velDir.z * blend;
-        float len = sqrtf(camDir.x * camDir.x + camDir.z * camDir.z);
-        if (len > 0.01f) { camDir.x /= len; camDir.z /= len; }
-    }
+    if (vAbs < CAM_VEL_MIN) return car->yaw;
+    float velAng = atan2f(-car->velocity.x, -car->velocity.z);
+    return MixAngle(velAng, car->yaw, CAM_NOSE_BIAS);
+}
 
+static void Place(const ChaseCam *cc, const Car *car, Vector3 *pos, Vector3 *tgt) {
+    Vector3 dir = { -sinf(cc->heading), 0.0f, -cosf(cc->heading) };
     *pos = (Vector3){
-        car->position.x + camDir.x * cc->dist,
+        car->position.x - dir.x * cc->dist,
         car->position.y + cc->height,
-        car->position.z + camDir.z * cc->dist
+        car->position.z - dir.z * cc->dist
     };
     *tgt = (Vector3){
-        car->position.x + fwd.x * cc->lookAhead,
+        car->position.x + dir.x * cc->lookAhead,
         car->position.y + 0.5f,
-        car->position.z + fwd.z * cc->lookAhead
+        car->position.z + dir.z * cc->lookAhead
     };
 }
 
 void ChaseCamUpdate(ChaseCam *cc, const Car *car, float dt) {
+    float des = DesiredHeading(car);
+    float ah = 1.0f - expf(-CAM_HEADING_K * dt);
+    cc->heading += WrapAngle(des - cc->heading) * ah;
+
     Vector3 dp, dtgt;
-    desired(cc, car, &dp, &dtgt);
+    Place(cc, car, &dp, &dtgt);
     float a = 1.0f - expf(-cc->smoothK * dt);
 
     cc->cam.position.x += (dp.x - cc->cam.position.x) * a;
@@ -58,5 +70,6 @@ void ChaseCamUpdate(ChaseCam *cc, const Car *car, float dt) {
 }
 
 void ChaseCamSnap(ChaseCam *cc, const Car *car) {
-    desired(cc, car, &cc->cam.position, &cc->cam.target);
+    cc->heading = DesiredHeading(car);
+    Place(cc, car, &cc->cam.position, &cc->cam.target);
 }
