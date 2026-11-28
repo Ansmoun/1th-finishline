@@ -5,17 +5,72 @@
 #include <math.h>
 #include <stdlib.h>
 
-#define MAX_SAMPLES 256
-#define TRACK_SUBDIV 20
-#define ROAD_HALF_W 6.0f
+#define MAX_SAMPLES 1024
 
-static const Vector3 kCtrl[] = {
+static const Vector3 kCtrlSpeed[] = {
     {185.0f, 0.0f, -40.0f},  {164.0f, 6.0f, -135.0f}, {58.0f, 18.0f, -200.0f},
     {-51.0f, 30.0f, -181.0f},{-152.0f, 22.0f, -128.0f},{-195.0f, 8.0f, -40.0f},
     {-139.0f, 0.0f, 40.0f},  {-50.0f, 12.0f, 96.0f},  {58.0f, 20.0f, 120.0f},
     {152.0f, 8.0f, 66.0f},
 };
-#define CTRL_N ((int)(sizeof(kCtrl) / sizeof(kCtrl[0])))
+
+static const Vector3 kCtrlTouge[] = {
+    {270.0f, 130.0f, -40.0f},
+    {254.0f, 106.0f, -196.0f},
+    {173.0f, 84.0f, -300.0f},
+    {80.0f, 70.0f, -340.0f},
+    {-10.0f, 60.0f, -345.0f},
+    {-100.0f, 52.0f, -310.0f},
+    {-170.0f, 45.0f, -270.0f},
+    {-235.0f, 36.0f, -200.0f},
+    {-280.0f, 31.0f, -120.0f},
+    {-296.0f, 27.0f, -40.0f},
+    {-290.0f, 23.0f, 10.0f},
+    {-286.0f, 20.0f, 46.0f},
+    {-282.0f, 18.0f, 60.0f},
+    {-268.0f, 16.0f, 74.0f},
+    {-254.0f, 15.0f, 60.0f},
+    {-254.0f, 13.0f, 28.0f},
+    {-250.0f, 12.0f, 16.0f},
+    {-236.0f, 11.0f, 2.0f},
+    {-218.0f, 10.0f, 26.0f},
+    {-218.0f, 8.0f, 60.0f},
+    {-200.0f, 6.5f, 80.0f},
+    {-182.0f, 5.5f, 58.0f},
+    {-182.0f, 5.0f, 28.0f},
+    {-178.0f, 4.5f, 16.0f},
+    {-166.0f, 4.0f, 4.0f},
+    {-150.0f, 4.0f, 26.0f},
+    {-146.0f, 3.5f, 100.0f},
+    {-140.0f, 3.0f, 150.0f},
+    {-60.0f, 8.0f, 240.0f},
+    {60.0f, 34.0f, 285.0f},
+    {160.0f, 62.0f, 295.0f},
+    {235.0f, 84.0f, 248.0f},
+    {272.0f, 110.0f, 115.0f},
+    {272.0f, 130.0f, 25.0f},
+};
+
+typedef struct {
+    const Vector3 *ctrl;
+    int ctrlN;
+    int subdiv;
+    float halfW;
+    const char *name;
+} TrackDef;
+
+#define DEF_N(def) ((int)(sizeof(def) / sizeof((def)[0])))
+
+static const TrackDef kTracks[] = {
+    { kCtrlSpeed, DEF_N(kCtrlSpeed), 20, 6.0f, "Velocidad" },
+    { kCtrlTouge, DEF_N(kCtrlTouge), 22, 4.5f, "Touge Akina" },
+};
+#define TRACK_N ((int)(sizeof(kTracks) / sizeof(kTracks[0])))
+
+static int s_cur = 1;
+static int s_ctrlN = 0;
+static int s_subdiv = 20;
+static float s_halfW = 6.0f;
 
 static Vector3 s_pts[MAX_SAMPLES];
 static int s_count = 0;
@@ -25,15 +80,15 @@ static bool s_matLoaded = false;
 
 static void SampleSpline(void)
 {
-    int n = CTRL_N;
+    int n = s_ctrlN;
     s_count = 0;
     for (int j = 0; j < n; j++) {
-        Vector3 p0 = kCtrl[(j + n - 1) % n];
-        Vector3 p1 = kCtrl[j];
-        Vector3 p2 = kCtrl[(j + 1) % n];
-        Vector3 p3 = kCtrl[(j + 2) % n];
-        for (int t = 0; t < TRACK_SUBDIV; t++) {
-            float u = (float)t / (float)TRACK_SUBDIV;
+        Vector3 p0 = kTracks[s_cur].ctrl[(j + n - 1) % n];
+        Vector3 p1 = kTracks[s_cur].ctrl[j];
+        Vector3 p2 = kTracks[s_cur].ctrl[(j + 1) % n];
+        Vector3 p3 = kTracks[s_cur].ctrl[(j + 2) % n];
+        for (int t = 0; t < s_subdiv; t++) {
+            float u = (float)t / (float)s_subdiv;
             float u2 = u * u;
             float u3 = u2 * u;
             Vector3 p = {
@@ -96,6 +151,16 @@ static int ProjectToTrack(float x, float z, float *outT, float *outDist)
 
 void TrackBuild(void)
 {
+    if (s_count > 0) {
+        UnloadMesh(s_roadMesh);
+        s_count = 0;
+        s_roadMesh.vertexCount = 0;
+    }
+
+    s_ctrlN = kTracks[s_cur].ctrlN;
+    s_subdiv = kTracks[s_cur].subdiv;
+    s_halfW = kTracks[s_cur].halfW;
+
     SampleSpline();
 
     int quads = s_count;
@@ -126,10 +191,10 @@ void TrackBuild(void)
         float ya = s_pts[i].y;
         float yb = s_pts[j].y;
 
-        Vector3 aL = {a.x - px * ROAD_HALF_W, ya, a.z - pz * ROAD_HALF_W};
-        Vector3 aR = {a.x + px * ROAD_HALF_W, ya, a.z + pz * ROAD_HALF_W};
-        Vector3 bL = {b.x - px * ROAD_HALF_W, yb, b.z - pz * ROAD_HALF_W};
-        Vector3 bR = {b.x + px * ROAD_HALF_W, yb, b.z + pz * ROAD_HALF_W};
+        Vector3 aL = {a.x - px * s_halfW, ya, a.z - pz * s_halfW};
+        Vector3 aR = {a.x + px * s_halfW, ya, a.z + pz * s_halfW};
+        Vector3 bL = {b.x - px * s_halfW, yb, b.z - pz * s_halfW};
+        Vector3 bR = {b.x + px * s_halfW, yb, b.z + pz * s_halfW};
 
         Color col = {70, 72, 78, 255};
         if (i == 0) col = (Color){240, 240, 240, 255};
@@ -167,9 +232,9 @@ void TrackDraw(void)
         if (len < 1e-5f) len = 1.0f;
         float px = -(dz / len), pz = (dx / len);
         for (int s = -1; s <= 1; s += 2) {
-            Vector3 pos = {s_pts[i].x + px * (ROAD_HALF_W + 0.5f) * s,
+            Vector3 pos = {s_pts[i].x + px * (s_halfW + 0.5f) * s,
                            s_pts[i].y + 0.55f,
-                           s_pts[i].z + pz * (ROAD_HALF_W + 0.5f) * s};
+                           s_pts[i].z + pz * (s_halfW + 0.5f) * s};
             Color col = (i % 20 == 0) ? RED : WHITE;
             DrawCube(pos, 0.35f, 1.1f, 0.35f, col);
         }
@@ -217,11 +282,36 @@ bool TrackOnRoad(float x, float z)
     if (s_count <= 0) return true;
     float t, dist;
     ProjectToTrack(x, z, &t, &dist);
-    return dist <= (ROAD_HALF_W + 0.5f);
+    return dist <= (s_halfW + 0.5f);
 }
 
 Vector3 TrackStartPos(void)
 {
     if (s_count <= 0) return (Vector3){0.0f, 0.5f, 0.0f};
     return (Vector3){s_pts[0].x, s_pts[0].y + 0.5f, s_pts[0].z};
+}
+
+int TrackCount(void)
+{
+    return TRACK_N;
+}
+
+int TrackCurrent(void)
+{
+    return s_cur;
+}
+
+const char *TrackName(int idx)
+{
+    if (idx < 0 || idx >= TRACK_N) return "?";
+    return kTracks[idx].name;
+}
+
+void TrackSelect(int idx)
+{
+    if (idx < 0) idx = 0;
+    if (idx >= TRACK_N) idx = TRACK_N - 1;
+    if (idx == s_cur && s_count > 0) return;
+    s_cur = idx;
+    TrackBuild();
 }

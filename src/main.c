@@ -12,10 +12,12 @@ static void DrawPanelBg(Rectangle r, Color fill, Color border) {
 }
 
 static void DrawHud(const Car *car, int screenH, int curSlot, const ModelSlot *slots) {
-    Rectangle ctrl = { 10, 10, 680, 32 };
+    Rectangle ctrl = { 10, 10, 940, 32 };
     DrawPanelBg(ctrl, (Color){ 0, 0, 0, 160 }, RAYWHITE);
-    DrawText("W/S A/D SPACE-f.mano SHIFT-nitro  R-reset  F1-HUD  TAB-modelo  PG-UP/DN escala  HOME/END altura  INS/DEL giro",
+    DrawText("W/S A/D SPACE-f.mano SHIFT-nitro  R-reset  F1-HUD  TAB-modelo  1/2-pista  PG-UP/DN escala  HOME/END altura  INS/DEL giro",
              18, 17, 15, YELLOW);
+    DrawText(TextFormat("PISTA %d/%d: %s", TrackCurrent() + 1, TrackCount(), TrackName(TrackCurrent())),
+             18, 46, 16, GREEN);
 
     Rectangle tel = { 10, (float)screenH - 185.0f, 340, 175 };
     DrawPanelBg(tel, (Color){ 0, 0, 0, 190 }, RAYWHITE);
@@ -125,6 +127,18 @@ int main(void) {
         if (IsKeyPressed(KEY_F1)) showHud = !showHud;
         if (IsKeyPressed(KEY_TAB)) ModelCycle(slots, &curSlot);
         ModelHandleAdjust(slots, curSlot, dt);
+        if (IsKeyPressed(KEY_ONE) && TrackCurrent() != 0) {
+            TrackSelect(0);
+            CarInit(&car);
+            car.position = TrackStartPos();
+            ChaseCamSnap(&cc, &car);
+        }
+        if (IsKeyPressed(KEY_TWO) && TrackCurrent() != 1) {
+            TrackSelect(1);
+            CarInit(&car);
+            car.position = TrackStartPos();
+            ChaseCamSnap(&cc, &car);
+        }
 
         BeginDrawing();
         ClearBackground(SKYBLUE);
