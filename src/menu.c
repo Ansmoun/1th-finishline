@@ -84,7 +84,7 @@ void UpdateMenuState(GameState *state) {
         return;
     }
     if (quickRaceOpen) {
-        if (IsMenuUpPressed() || IsMenuDownPressed()) quickRaceSelection = (quickRaceSelection+1)%2;
+        if (IsMenuUpPressed() || IsMenuDownPressed()) quickRaceSelection = (quickRaceSelection+1)%3;
         if (IsMenuConfirmPressed()) {
             TrackSelect(quickRaceSelection);
             quickRaceOpen = false;
@@ -156,13 +156,13 @@ void DrawMenuState(void) {
     }
 
     if (submenuSlide > 0.01f) {
-        int subW = (int)(230*s), subH = (int)(90*s);
+        int subW = (int)(230*s), subH = (int)(125*s);
         int subX = panelX + panelW + 5 + (int)((1.0f-submenuSlide)*50);
         int subY = startY + (int)(50*s);
         DrawRectangle(subX, subY, subW, subH, Fade(BLACK, 0.85f));
         DrawRectangleLines(subX, subY, subW, subH, RED);
-        const char *qr[] = {"PISTA DE VELOCIDAD","TOUGE - AKINA"};
-        for (int i = 0; i < 2; i++) {
+        const char *qr[] = {"PISTA DE VELOCIDAD","TOUGE - AKINA","MINI CIUDAD"};
+        for (int i = 0; i < 3; i++) {
             int yy = subY + (int)(8*s) + i*(int)(35*s);
             if (i == quickRaceSelection) DrawRectangle(subX+4, yy-2, subW-8, (int)(28*s), Fade(RED, 0.3f));
             DrawText(qr[i], subX+(int)(14*s), yy, (int)(15*s), (i==quickRaceSelection)?GOLD:LIGHTGRAY);

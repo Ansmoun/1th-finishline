@@ -51,6 +51,29 @@ static const Vector3 kCtrlTouge[] = {
     {272.0f, 130.0f, 25.0f},
 };
 
+static const Vector3 kCtrlCity[] = {
+    {-160.0f, 0.0f, -160.0f},
+    {  40.0f, 0.0f, -160.0f},
+    { 124.0f, 0.0f, -160.0f},
+    { 142.0f, 0.0f, -142.0f},
+    { 142.0f, 0.0f,   20.0f},
+    { 142.0f, 0.0f,   62.0f},
+    { 124.0f, 0.0f,   80.0f},
+    {  96.0f, 0.0f,   80.0f},
+    {  62.0f, 0.0f,   98.0f},
+    {  62.0f, 0.0f,  162.0f},
+    {  44.0f, 0.0f,  180.0f},
+    { -40.0f, 0.0f,  180.0f},
+    { -82.0f, 0.0f,  180.0f},
+    {-100.0f, 0.0f,  162.0f},
+    {-100.0f, 0.0f,   38.0f},
+    {-118.0f, 0.0f,   20.0f},
+    {-162.0f, 0.0f,   20.0f},
+    {-180.0f, 0.0f,    2.0f},
+    {-180.0f, 0.0f, -120.0f},
+    {-180.0f, 0.0f, -142.0f},
+};
+
 typedef struct {
     const Vector3 *ctrl;
     int ctrlN;
@@ -64,6 +87,7 @@ typedef struct {
 static const TrackDef kTracks[] = {
     { kCtrlSpeed, DEF_N(kCtrlSpeed), 20, 6.0f, "Velocidad" },
     { kCtrlTouge, DEF_N(kCtrlTouge), 22, 4.5f, "Touge Akina" },
+    { kCtrlCity,  DEF_N(kCtrlCity),  14, 6.5f, "Mini Ciudad" },
 };
 #define TRACK_N ((int)(sizeof(kTracks) / sizeof(kTracks[0])))
 

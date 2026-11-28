@@ -150,16 +150,17 @@ void DecorBuild(void)
     const DecorDef *defs;
     int defN, lowN, step;
     float baseLat, latVar, skipP;
+    bool city = (TrackCurrent() == 0 || TrackCurrent() == 2);
 
-    if (TrackCurrent() == 0) {
+    if (city) {
         defs = kCityDefs;
         defN = (int)(sizeof(kCityDefs) / sizeof(kCityDefs[0]));
         lowN = defN;
         for (int i = 0; i < defN; i++) if (kCityDefs[i].skyscraper) lowN--;
-        step = 3;
+        step = (TrackCurrent() == 2) ? 2 : 3;
         baseLat = 4.0f;
         latVar = 6.0f;
-        skipP = 0.10f;
+        skipP = (TrackCurrent() == 2) ? 0.05f : 0.10f;
     } else {
         defs = kTreeDefs;
         defN = (int)(sizeof(kTreeDefs) / sizeof(kTreeDefs[0]));
@@ -226,7 +227,7 @@ void DecorDraw(Vector3 camPos)
     DecorBuild();
     if (s_instN <= 0) return;
 
-    float cull2 = (TrackCurrent() == 0) ? 320.0f * 320.0f : 240.0f * 240.0f;
+    float cull2 = (TrackCurrent() == 1) ? 240.0f * 240.0f : 320.0f * 320.0f;
 
     for (int i = 0; i < s_instN; i++) {
         DecorInst *di = &s_inst[i];
