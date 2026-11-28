@@ -4,6 +4,7 @@
 #include "camera.h"
 #include "model.h"
 #include "track.h"
+#include <math.h>
 
 static void DrawPanelBg(Rectangle r, Color fill, Color border) {
     DrawRectangleRec(r, fill);
@@ -69,9 +70,10 @@ static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {
     const ModelSlot *s = &slots[curSlot];
     rlPushMatrix();
     rlTranslatef(car->position.x, car->position.y + s->yOffset, car->position.z);
-    rlRotatef((car->yaw + s->yawOffset) * RAD2DEG, 0.0f, 1.0f, 0.0f);
+    rlRotatef(car->yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
     rlRotatef(car->pitch * RAD2DEG, 1.0f, 0.0f, 0.0f);
     rlRotatef(car->roll * RAD2DEG, 0.0f, 0.0f, 1.0f);
+    rlRotatef(s->yawOffset * RAD2DEG, 0.0f, 1.0f, 0.0f);
     rlScalef(s->scale, s->scale, s->scale);
     DrawModel(s->model, (Vector3){ s->ox, s->oy, s->oz }, 1.0f, WHITE);
     rlPopMatrix();
@@ -105,8 +107,15 @@ int main(void) {
         TrackSlopeAt(car.position.x, car.position.z, &sX, &sZ);
         Vector3 cf = CarForward(&car);
         Vector3 cr = CarRight(&car);
+        float hAxle = car.wheelBase * 0.5f;
+        float hTrack = 0.9f;
+        float hF = TrackHeightAt(car.position.x + cf.x * hAxle, car.position.z + cf.z * hAxle);
+        float hR = TrackHeightAt(car.position.x - cf.x * hAxle, car.position.z - cf.z * hAxle);
+        float hRt = TrackHeightAt(car.position.x + cr.x * hTrack, car.position.z + cr.z * hTrack);
+        float hLt = TrackHeightAt(car.position.x - cr.x * hTrack, car.position.z - cr.z * hTrack);
         float gY = TrackHeightAt(car.position.x, car.position.z);
         CarSetTerrain(&car, gY, sX * cf.x + sZ * cf.z, sX * cr.x + sZ * cr.z,
+                      atan2f(hF - hR, car.wheelBase), atan2f(hRt - hLt, 2.0f * hTrack),
                       TrackOnRoad(car.position.x, car.position.z));
 
         CarUpdate(&car, dt);

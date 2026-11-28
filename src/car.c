@@ -317,8 +317,8 @@ void CarUpdate(Car *c, float dt) {
         rollTarget  = clampf(rollTarget, -CAR_MAX_ROLL, CAR_MAX_ROLL);
     }
     float pitchTarget = clampf(c->accelLocal.x * CAR_PITCH_GAIN, -CAR_MAX_PITCH, CAR_MAX_PITCH);
-    pitchTarget += atanf(c->slopeFwd);
-    rollTarget += atanf(c->slopeRight);
+    pitchTarget += c->terrainPitch;
+    rollTarget += c->terrainRoll;
     rollTarget  = clampf(rollTarget, -CAR_MAX_ROLL_TOTAL, CAR_MAX_ROLL_TOTAL);
     pitchTarget = clampf(pitchTarget, -CAR_MAX_PITCH_TOTAL, CAR_MAX_PITCH_TOTAL);
     float bodyBlend = 1.0f - expf(-CAR_BODY_BLEND * dt);
@@ -326,9 +326,12 @@ void CarUpdate(Car *c, float dt) {
     c->pitch += (pitchTarget - c->pitch) * bodyBlend;
 }
 
-void CarSetTerrain(Car *c, float groundY, float slopeFwd, float slopeRight, bool onRoad) {
+void CarSetTerrain(Car *c, float groundY, float slopeFwd, float slopeRight,
+                   float terrainPitch, float terrainRoll, bool onRoad) {
     c->slopeFwd = slopeFwd;
     c->slopeRight = slopeRight;
+    c->terrainPitch = terrainPitch;
+    c->terrainRoll = terrainRoll;
     c->offroad = !onRoad;
     c->position.y = groundY + 0.5f;
 }
