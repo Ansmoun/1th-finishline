@@ -72,6 +72,8 @@
 #define CAR_PITCH_GAIN        0.009f
 #define CAR_MAX_ROLL          0.24f
 #define CAR_MAX_PITCH         0.12f
+#define CAR_MAX_ROLL_TOTAL    0.60f
+#define CAR_MAX_PITCH_TOTAL   0.50f
 #define CAR_BODY_BLEND        8.0f
 #define CAR_STOP_SPEED        0.5f
 #define CAR_NITRO_MAX         100.0f
@@ -317,8 +319,8 @@ void CarUpdate(Car *c, float dt) {
     float pitchTarget = clampf(c->accelLocal.x * CAR_PITCH_GAIN, -CAR_MAX_PITCH, CAR_MAX_PITCH);
     pitchTarget += atanf(c->slopeFwd);
     rollTarget += atanf(c->slopeRight);
-    rollTarget  = clampf(rollTarget, -CAR_MAX_ROLL, CAR_MAX_ROLL);
-    pitchTarget = clampf(pitchTarget, -CAR_MAX_PITCH, CAR_MAX_PITCH);
+    rollTarget  = clampf(rollTarget, -CAR_MAX_ROLL_TOTAL, CAR_MAX_ROLL_TOTAL);
+    pitchTarget = clampf(pitchTarget, -CAR_MAX_PITCH_TOTAL, CAR_MAX_PITCH_TOTAL);
     float bodyBlend = 1.0f - expf(-CAR_BODY_BLEND * dt);
     c->roll  += (rollTarget  - c->roll)  * bodyBlend;
     c->pitch += (pitchTarget - c->pitch) * bodyBlend;
