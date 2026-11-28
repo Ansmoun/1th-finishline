@@ -73,7 +73,7 @@ static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {
     rlRotatef(car->pitch * RAD2DEG, 1.0f, 0.0f, 0.0f);
     rlRotatef(car->roll * RAD2DEG, 0.0f, 0.0f, 1.0f);
     rlScalef(s->scale, s->scale, s->scale);
-    DrawModel(s->model, (Vector3){ 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+    DrawModel(s->model, (Vector3){ s->ox, s->oy, s->oz }, 1.0f, WHITE);
     rlPopMatrix();
 }
 

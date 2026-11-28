@@ -12,6 +12,7 @@ typedef struct {
     float scale;
     float yOffset;
     float yawOffset;
+    float ox, oy, oz;
 } ModelSlot;
 
 void ModelInitSlots(ModelSlot *slots);

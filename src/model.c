@@ -85,11 +85,17 @@ static bool TryLoadModel(const char *rel, Model *out) {
 
 static bool LoadSlotModel(int i, ModelSlot *slot) {
     slot->attempted = true;
+    slot->loaded = false;
     if (TryLoadModel(g_modelPaths[i], &slot->model)) {
         float dim = ModelMaxDim(&slot->model);
         slot->scale = (dim > 0.001f) ? 4.3f / dim : 1.5f;
+        BoundingBox bb = GetModelBoundingBox(slot->model);
+        slot->ox = -0.5f * (bb.min.x + bb.max.x);
+        slot->oz = -0.5f * (bb.min.z + bb.max.z);
+        slot->oy = -bb.min.y - 0.5f / slot->scale;
         snprintf(g_status, sizeof(g_status), "Modelo %d OK (%d mallas, %d verts, tam %.1fm, esc %.3f)",
                  i, slot->model.meshCount, ModelTotalVerts(&slot->model), dim, slot->scale);
+        slot->loaded = true;
         return true;
     }
     snprintf(g_status, sizeof(g_status), "no encontrado: %s", g_modelPaths[i]);
