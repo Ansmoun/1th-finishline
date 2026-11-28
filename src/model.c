@@ -1,0 +1,111 @@
+#define _POSIX_C_SOURCE 200809L
+
+#include "model.h"
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
+
+static const char *g_modelPaths[MODEL_COUNT] = {
+    "assets/14a0cc3e-b881-460b-8ebb-ea35f6032622.glb",
+    "assets/22ac6528-94f6-4abd-b928-46161976a3eb.glb",
+    "assets/3D-model-of-a-1976-Datsun-140Z-coupe-strictly-lo.glb",
+    "assets/white_mesh.glb",
+};
+
+static const int g_prefs[MODEL_COUNT] = { 2, 1, 0, 3 };
+
+static bool TryLoadModel(const char *rel, Model *out) {
+    char exeDir[PATH_MAX];
+    ssize_t n = readlink("/proc/self/exe", exeDir, sizeof(exeDir) - 1);
+    if (n > 0) {
+        exeDir[n] = '\0';
+        char *slash = strrchr(exeDir, '/');
+        if (slash) *slash = '\0';
+        char full[PATH_MAX + 64];
+        snprintf(full, sizeof(full), "%s/%s", exeDir, rel);
+        if (FileExists(full)) {
+            *out = LoadModel(full);
+            if (out->meshCount > 0) {
+                TraceLog(LOG_INFO, "Modelo cargado: %s", full);
+                return true;
+            }
+            TraceLog(LOG_WARNING, "Fallo al cargar modelo: %s", full);
+        }
+        snprintf(full, sizeof(full), "%s/../%s", exeDir, rel);
+        if (FileExists(full)) {
+            *out = LoadModel(full);
+            if (out->meshCount > 0) {
+                TraceLog(LOG_INFO, "Modelo cargado: %s", full);
+                return true;
+            }
+            TraceLog(LOG_WARNING, "Fallo al cargar modelo: %s", full);
+        }
+    }
+    if (FileExists(rel)) {
+        *out = LoadModel(rel);
+        if (out->meshCount > 0) {
+            TraceLog(LOG_INFO, "Modelo cargado: %s", rel);
+            return true;
+        }
+        TraceLog(LOG_WARNING, "Fallo al cargar modelo: %s", rel);
+    }
+    return false;
+}
+
+static bool LoadSlotModel(int i, ModelSlot *slot) {
+    slot->attempted = true;
+    if (TryLoadModel(g_modelPaths[i], &slot->model)) return true;
+    const char *alt = "assets/white_mesh.glb_";
+    if (strstr(g_modelPaths[i], "white_mesh") && TryLoadModel(alt, &slot->model)) return true;
+    return false;
+}
+
+void ModelInitSlots(ModelSlot *slots) {
+    for (int i = 0; i < MODEL_COUNT; i++) {
+        slots[i].scale     = 6.2f;
+        slots[i].yOffset   = 0.0f;
+        slots[i].yawOffset = PI;
+    }
+}
+
+bool ModelLoadPreferred(ModelSlot *slots, int *curSlot) {
+    for (int k = 0; k < MODEL_COUNT; k++) {
+        int i = g_prefs[k];
+        if (LoadSlotModel(i, &slots[i])) {
+            *curSlot = i;
+            return true;
+        }
+    }
+    return false;
+}
+
+void ModelCycle(ModelSlot *slots, int *curSlot) {
+    *curSlot += 1;
+    if (*curSlot >= MODEL_COUNT) *curSlot = -1;
+    if (*curSlot >= 0 && !slots[*curSlot].attempted) {
+        slots[*curSlot].loaded = LoadSlotModel(*curSlot, &slots[*curSlot]);
+        slots[*curSlot].scale = 6.2f;
+    }
+}
+
+void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt) {
+    if (curSlot < 0 || !slots[curSlot].loaded) return;
+    ModelSlot *s = &slots[curSlot];
+    float mul = 1.0f + 1.5f * dt;
+    if (IsKeyDown(KEY_PAGE_UP))   s->scale *= mul;
+    if (IsKeyDown(KEY_PAGE_DOWN)) s->scale /= mul;
+    if (IsKeyDown(KEY_HOME))      s->yOffset   -= 1.0f * dt;
+    if (IsKeyDown(KEY_END))       s->yOffset   += 1.0f * dt;
+    if (IsKeyDown(KEY_INSERT))    s->yawOffset -= 1.0f * dt;
+    if (IsKeyDown(KEY_DELETE))    s->yawOffset += 1.0f * dt;
+}
+
+void ModelUnloadAll(ModelSlot *slots) {
+    for (int i = 0; i < MODEL_COUNT; i++) {
+        if (slots[i].loaded) UnloadModel(slots[i].model);
+    }
+}

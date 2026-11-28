@@ -1,72 +1,8 @@
-#define _POSIX_C_SOURCE 200809L
-
 #include "raylib.h"
 #include "rlgl.h"
 #include "car.h"
 #include "camera.h"
-#include <math.h>
-#include <stdio.h>
-#include <string.h>
-#include <unistd.h>
-
-#ifndef PATH_MAX
-#define PATH_MAX 4096
-#endif
-
-#define MODEL_COUNT 4
-
-static const char *g_modelPaths[MODEL_COUNT] = {
-    "assets/14a0cc3e-b881-460b-8ebb-ea35f6032622.glb",
-    "assets/22ac6528-94f6-4abd-b928-46161976a3eb.glb",
-    "assets/3D-model-of-a-1976-Datsun-140Z-coupe-strictly-lo.glb",
-    "assets/white_mesh.glb",
-};
-
-typedef struct {
-    Model model;
-    bool  loaded;
-    bool  attempted;
-    float scale;
-    float yOffset;
-    float yawOffset;
-} ModelSlot;
-
-static bool TryLoadModel(const char *rel, Model *out) {
-    char exeDir[PATH_MAX];
-    ssize_t n = readlink("/proc/self/exe", exeDir, sizeof(exeDir) - 1);
-    if (n > 0) {
-        exeDir[n] = '\0';
-        char *slash = strrchr(exeDir, '/');
-        if (slash) *slash = '\0';
-        char full[PATH_MAX + 64];
-        snprintf(full, sizeof(full), "%s/%s", exeDir, rel);
-        if (FileExists(full)) {
-            *out = LoadModel(full);
-            if (out->meshCount > 0) {
-                TraceLog(LOG_INFO, "Modelo cargado: %s", full);
-                return true;
-            }
-            TraceLog(LOG_WARNING, "Fallo al cargar modelo: %s", full);
-        }
-    }
-    if (FileExists(rel)) {
-        *out = LoadModel(rel);
-        if (out->meshCount > 0) {
-            TraceLog(LOG_INFO, "Modelo cargado: %s", rel);
-            return true;
-        }
-        TraceLog(LOG_WARNING, "Fallo al cargar modelo: %s", rel);
-    }
-    return false;
-}
-
-static bool LoadSlotModel(int i, ModelSlot *slot) {
-    slot->attempted = true;
-    if (TryLoadModel(g_modelPaths[i], &slot->model)) return true;
-    const char *alt = "assets/white_mesh.glb_";
-    if (strstr(g_modelPaths[i], "white_mesh") && TryLoadModel(alt, &slot->model)) return true;
-    return false;
-}
+#include "model.h"
 
 static void DrawPanelBg(Rectangle r, Color fill, Color border) {
     DrawRectangleRec(r, fill);
@@ -74,9 +10,9 @@ static void DrawPanelBg(Rectangle r, Color fill, Color border) {
 }
 
 static void DrawHud(const Car *car, int screenH, int curSlot, const ModelSlot *slots) {
-    Rectangle ctrl = { 10, 10, 660, 32 };
+    Rectangle ctrl = { 10, 10, 680, 32 };
     DrawPanelBg(ctrl, (Color){ 0, 0, 0, 160 }, RAYWHITE);
-    DrawText("W/S A/D SPACE-RM  R-reset  F1-HUD  TAB-modelo  PG-UP/DN escala  HOME/END altura  INS/DEL giro",
+    DrawText("W/S A/D SPACE-f.mano SHIFT-nitro  R-reset  F1-HUD  TAB-modelo  PG-UP/DN escala  HOME/END altura  INS/DEL giro",
              18, 17, 15, YELLOW);
 
     Rectangle tel = { 10, (float)screenH - 185.0f, 340, 175 };
@@ -112,6 +48,17 @@ static void DrawHud(const Car *car, int screenH, int curSlot, const ModelSlot *s
     }
 
     DrawText(TextFormat("FPS %d", GetFPS()), x, y + 145, 18, GREEN);
+
+    Rectangle nb = { 10, tel.y - 34.0f, 340, 26 };
+    DrawPanelBg(nb, (Color){ 0, 0, 0, 190 }, RAYWHITE);
+    float frac = car->nitro / 100.0f;
+    if (frac < 0.0f) frac = 0.0f;
+    Color ncol = car->nitroActive ? SKYBLUE : (frac > 0.25f ? ORANGE : RED);
+    Rectangle fill = { nb.x + 3, nb.y + 3, (nb.width - 6) * frac, nb.height - 6 };
+    if (fill.width < 0.0f) fill.width = 0.0f;
+    DrawRectangleRec(fill, ncol);
+    DrawText(TextFormat("NITRO %3.0f%%%s", car->nitro, car->nitroActive ? "  [ACTIVO]" : ""),
+             (int)nb.x + 12, (int)nb.y + 5, 16, RAYWHITE);
 }
 
 static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {
@@ -139,19 +86,10 @@ int main(void) {
     ChaseCam cc; ChaseCamInit(&cc); ChaseCamSnap(&cc, &car);
 
     ModelSlot slots[MODEL_COUNT] = {0};
+    ModelInitSlots(slots);
     int curSlot = -1;
+    ModelLoadPreferred(slots, &curSlot);
 
-    for (int i = 0; i < MODEL_COUNT; i++) {
-        slots[i].scale     = 6.2f;
-        slots[i].yOffset   = 0.0f;
-        slots[i].yawOffset = PI;
-    }
-
-    static const int prefs[MODEL_COUNT] = { 2, 1, 0, 3 };
-    for (int k = 0; k < MODEL_COUNT; k++) {
-        int i = prefs[k];
-        if (LoadSlotModel(i, &slots[i])) { curSlot = i; break; }
-    }
     while (!WindowShouldClose()) {
         float dt = GetFrameTime();
         if (dt > 0.1f) dt = 0.1f;
@@ -160,26 +98,8 @@ int main(void) {
         ChaseCamUpdate(&cc, &car, dt);
 
         if (IsKeyPressed(KEY_F1)) showHud = !showHud;
-
-        if (IsKeyPressed(KEY_TAB)) {
-            curSlot++;
-            if (curSlot >= MODEL_COUNT) curSlot = -1;
-            if (curSlot >= 0 && !slots[curSlot].attempted) {
-                slots[curSlot].loaded = LoadSlotModel(curSlot, &slots[curSlot]);
-                slots[curSlot].scale = 6.2f;
-            }
-        }
-
-        if (curSlot >= 0 && slots[curSlot].loaded) {
-            ModelSlot *s = &slots[curSlot];
-            float mul = 1.0f + 1.5f * dt;
-            if (IsKeyDown(KEY_PAGE_UP))   s->scale *= mul;
-            if (IsKeyDown(KEY_PAGE_DOWN)) s->scale /= mul;
-            if (IsKeyDown(KEY_HOME))      s->yOffset   -= 1.0f * dt;
-            if (IsKeyDown(KEY_END))       s->yOffset   += 1.0f * dt;
-            if (IsKeyDown(KEY_INSERT))    s->yawOffset -= 1.0f * dt;
-            if (IsKeyDown(KEY_DELETE))    s->yawOffset += 1.0f * dt;
-        }
+        if (IsKeyPressed(KEY_TAB)) ModelCycle(slots, &curSlot);
+        ModelHandleAdjust(slots, curSlot, dt);
 
         BeginDrawing();
         ClearBackground(DARKGRAY);
@@ -196,9 +116,7 @@ int main(void) {
         if (IsKeyPressed(KEY_R)) { CarInit(&car); ChaseCamSnap(&cc, &car); }
     }
 
-    for (int i = 0; i < MODEL_COUNT; i++) {
-        if (slots[i].loaded) UnloadModel(slots[i].model);
-    }
+    ModelUnloadAll(slots);
     CloseWindow();
     return 0;
 }

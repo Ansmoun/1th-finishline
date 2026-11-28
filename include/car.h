@@ -26,6 +26,7 @@ typedef struct {
     float   throttleInput;
     float   brakeInput;
     float   ebrakeInput;
+    float   nitroInput;
 
     float   rearGrip;
     float   frontGrip;
@@ -35,6 +36,9 @@ typedef struct {
 
     bool    drifting;
     float   driftTime;
+
+    float   nitro;
+    bool    nitroActive;
 
     float   t_vF, t_vR;
     float   t_slipDeg;

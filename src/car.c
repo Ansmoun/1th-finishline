@@ -74,6 +74,11 @@
 #define CAR_MAX_PITCH         0.12f
 #define CAR_BODY_BLEND        8.0f
 #define CAR_STOP_SPEED        0.5f
+#define CAR_NITRO_MAX         100.0f
+#define CAR_NITRO_FORCE       6000.0f
+#define CAR_NITRO_DRAIN       30.0f
+#define CAR_NITRO_REGEN       4.0f
+#define CAR_NITRO_DRIFT_GAIN  16.0f
 
 static float clampf(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -99,6 +104,8 @@ void CarInit(Car *c) {
         .axleWeightRatioFront = CAR_CG_TO_REAR_AXLE / wb,
         .axleWeightRatioRear  = CAR_CG_TO_FRONT_AXLE / wb,
         .throttleInput = 0.0f, .brakeInput = 0.0f, .ebrakeInput = 0.0f,
+        .nitroInput = 0.0f,
+        .nitro = CAR_NITRO_MAX, .nitroActive = false,
         .rearGrip = CAR_TIRE_GRIP,
         .frontGrip = CAR_TIRE_GRIP,
         .slipRear = 0.0f,
@@ -166,7 +173,20 @@ static void CarPhysicsStep(Car *c, float dt) {
     tractionX -= brakeForce * signf(vx);
     if (c->throttleInput <= 0.0f && vx > 0.5f) tractionX -= CAR_ENGINE_BRAKE;
 
-    float driveForce = fmaxf(tractionX, 0.0f);
+    bool nitroWant = c->nitroInput > 0.0f && c->throttleInput > 0.0f && vx > 1.0f;
+    if (c->nitroActive) {
+        if (!nitroWant || c->nitro <= 0.0f) c->nitroActive = false;
+    } else if (nitroWant && c->nitro > 1.0f) {
+        c->nitroActive = true;
+    }
+    float nitroExtra = 0.0f;
+    if (c->nitroActive) {
+        nitroExtra = CAR_NITRO_FORCE;
+        c->nitro = fmaxf(c->nitro - CAR_NITRO_DRAIN * dt, 0.0f);
+    }
+    tractionX += nitroExtra;
+
+    float driveForce = fmaxf(tractionX - 0.5f * nitroExtra, 0.0f);
     float ellipseRatio = 0.0f;
     if (c->rearGrip * wRear > 1.0f)
         ellipseRatio = driveForce / (c->rearGrip * wRear);
@@ -275,6 +295,7 @@ void CarUpdate(Car *c, float dt) {
     c->throttleInput = (IsKeyDown(KEY_W) || IsKeyDown(KEY_UP))   ? 1.0f : 0.0f;
     c->brakeInput    = (IsKeyDown(KEY_S) || IsKeyDown(KEY_DOWN)) ? 1.0f : 0.0f;
     c->ebrakeInput   = IsKeyDown(KEY_SPACE) ? 1.0f : 0.0f;
+    c->nitroInput    = (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_LEFT_CONTROL)) ? 1.0f : 0.0f;
 
     const float h = 1.0f / 120.0f;
     int steps = (int)ceilf(dt / h);
@@ -284,6 +305,10 @@ void CarUpdate(Car *c, float dt) {
     for (int i = 0; i < steps; i++) CarPhysicsStep(c, sub);
 
     if (c->drifting) c->driftTime += dt; else c->driftTime = 0.0f;
+
+    if (!c->nitroActive)
+        c->nitro = fminf(c->nitro + (c->drifting ? CAR_NITRO_DRIFT_GAIN : CAR_NITRO_REGEN) * dt,
+                         CAR_NITRO_MAX);
 
     float rollTarget = clampf(c->accelLocal.y * CAR_ROLL_GAIN, -CAR_MAX_ROLL, CAR_MAX_ROLL);
     if (c->drifting) {
