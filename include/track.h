@@ -14,5 +14,9 @@ int     TrackCount(void);
 int     TrackCurrent(void);
 const char *TrackName(int idx);
 void    TrackSelect(int idx);
+int     TrackBuildSerial(void);
+int     TrackSampleCount(void);
+Vector3 TrackSamplePoint(int i);
+float   TrackHalfWidth(void);
 
 #endif

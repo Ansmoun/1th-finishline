@@ -19,10 +19,12 @@ static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/oldZ.glb",
     "assets/3D-model-of-a-1976-Datsun-140Z-coupe-strictly-lo.glb",
     "assets/white_mesh.glb",
+    "assets/kenney/3d/car/sedan-sports.glb",
+    "assets/kenney/3d/car/race-future.glb",
 };
 
-#define PREF_COUNT 1
-static const int g_prefs[PREF_COUNT] = { 1 };
+#define PREF_COUNT 2
+static const int g_prefs[PREF_COUNT] = { 1, 4 };
 
 static int ModelTotalVerts(const Model *m) {
     int n = 0;
@@ -39,7 +41,8 @@ static float ModelMaxDim(const Model *m) {
     return fmaxf(dx, fmaxf(dy, dz));
 }
 
-static bool TryLoadModel(const char *rel, Model *out) {
+static bool TryOneRel(const char *rel, Model *out)
+{
     char exeDir[PATH_MAX];
     ssize_t n = readlink("/proc/self/exe", exeDir, sizeof(exeDir) - 1);
     if (n > 0) {
@@ -79,6 +82,24 @@ static bool TryLoadModel(const char *rel, Model *out) {
         TraceLog(LOG_WARNING, "Modelo ilegible (meshCount=0): %s", rel);
     } else {
         TraceLog(LOG_WARNING, "Modelo no esta en: %s (cwd)", rel);
+    }
+    return false;
+}
+
+static bool TryLoadModel(const char *rel, Model *out);
+
+bool ModelTryLoadRel(const char *rel, Model *out)
+{
+    return TryLoadModel(rel, out);
+}
+
+static bool TryLoadModel(const char *rel, Model *out)
+{
+    if (TryOneRel(rel, out)) return true;
+    if (strncmp(rel, "assets/kenney/", 14) == 0) {
+        char alt[512];
+        snprintf(alt, sizeof(alt), "assets/kenney/kenney-main/%s", rel + 14);
+        return TryOneRel(alt, out);
     }
     return false;
 }
@@ -125,11 +146,16 @@ bool ModelLoadPreferred(ModelSlot *slots, int *curSlot) {
 }
 
 void ModelCycle(ModelSlot *slots, int *curSlot) {
-    (void)slots;
-    *curSlot = (*curSlot < 0) ? 1 : -1;
-    if (*curSlot >= 0 && !slots[*curSlot].attempted) {
-        slots[*curSlot].loaded = LoadSlotModel(*curSlot, &slots[*curSlot]);
+    int next = *curSlot;
+    for (int k = 0; k <= MODEL_COUNT; k++) {
+        next = next + 1;
+        if (next >= MODEL_COUNT) next = -1;
+        if (next < 0) { *curSlot = -1; return; }
+        if (!slots[next].attempted)
+            slots[next].loaded = LoadSlotModel(next, &slots[next]);
+        if (slots[next].loaded) { *curSlot = next; return; }
     }
+    *curSlot = -1;
 }
 
 void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt) {
