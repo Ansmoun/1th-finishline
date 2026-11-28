@@ -11,6 +11,7 @@
  * Convencion local: +x adelante, +y lateral derecha.
  */
 #include "car.h"
+#include "input.h"
 #include "rlgl.h"
 #include <math.h>
 
@@ -308,8 +309,8 @@ static void CarPhysicsStep(Car *c, float dt) {
 
 void CarUpdate(Car *c, float dt) {
     float steerInput = 0.0f;
-    if (IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT)) steerInput += 1.0f;
-    if (IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT))  steerInput -= 1.0f;
+    if (IsActionDown(INPUT_RIGHT)) steerInput += 1.0f;
+    if (IsActionDown(INPUT_LEFT))  steerInput -= 1.0f;
 
     if (fabsf(steerInput) > 0.001f) {
         c->steer = clampf(c->steer + steerInput * CAR_STEER_IN_RATE * dt, -1.0f, 1.0f);
@@ -324,10 +325,10 @@ void CarUpdate(Car *c, float dt) {
     c->steerAngle = c->steer * steerMax;
     c->steerCurrent = c->steer;
 
-    c->throttleInput = (IsKeyDown(KEY_W) || IsKeyDown(KEY_UP))   ? 1.0f : 0.0f;
-    c->brakeInput    = (IsKeyDown(KEY_S) || IsKeyDown(KEY_DOWN)) ? 1.0f : 0.0f;
-    c->ebrakeInput   = IsKeyDown(KEY_SPACE) ? 1.0f : 0.0f;
-    c->nitroInput    = (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_LEFT_CONTROL)) ? 1.0f : 0.0f;
+    c->throttleInput = IsActionDown(INPUT_ACCELERATE) ? 1.0f : 0.0f;
+    c->brakeInput    = IsActionDown(INPUT_BRAKE)      ? 1.0f : 0.0f;
+    c->ebrakeInput   = IsActionDown(INPUT_HANDBRAKE)  ? 1.0f : 0.0f;
+    c->nitroInput    = IsActionDown(INPUT_NITRO)      ? 1.0f : 0.0f;
 
     const float h = 1.0f / 120.0f;
     int steps = (int)ceilf(dt / h);
