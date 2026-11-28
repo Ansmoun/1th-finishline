@@ -283,6 +283,8 @@ void CarUpdate(Car *c, float dt) {
     float sub = dt / (float)steps;
     for (int i = 0; i < steps; i++) CarPhysicsStep(c, sub);
 
+    if (c->drifting) c->driftTime += dt; else c->driftTime = 0.0f;
+
     float rollTarget = clampf(c->accelLocal.y * CAR_ROLL_GAIN, -CAR_MAX_ROLL, CAR_MAX_ROLL);
     if (c->drifting) {
         rollTarget -= c->slipRear * CAR_DRIFT_ROLL_GAIN;
