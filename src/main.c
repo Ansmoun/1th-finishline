@@ -10,6 +10,7 @@
 #include "model.h"
 #include "track.h"
 #include "decor.h"
+#include "race.h"
 #include <math.h>
 
 static void DrawPanelBg(Rectangle r, Color fill, Color border) {
@@ -79,14 +80,17 @@ static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const M
     EndMode3D();
 }
 
-static void ResetRace(Car *car, ChaseCam *cc) {
+static void ResetRace(Car *car, ChaseCam *cc, Race *race) {
     CarInit(car);
     car->position = TrackStartPos();
     ChaseCamSnap(cc, car);
+    RaceReset(race, car);
 }
 
 static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *curSlot,
-                                bool *showHud, GameState *state, float dt) {
+                                bool *showHud, GameState *state, Race *race, float dt) {
+    RaceUpdate(race, car, dt);
+
     float sX = 0.0f, sZ = 0.0f;
     TrackSlopeAt(car->position.x, car->position.z, &sX, &sZ);
     Vector3 cf = CarForward(car);
@@ -111,17 +115,17 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     ModelHandleAdjust(slots, *curSlot, dt);
     if (IsKeyPressed(KEY_ONE) && TrackCurrent() != 0) {
         TrackSelect(0);
-        ResetRace(car, cc);
+        ResetRace(car, cc, race);
     }
     if (IsKeyPressed(KEY_TWO) && TrackCurrent() != 1) {
         TrackSelect(1);
-        ResetRace(car, cc);
+        ResetRace(car, cc, race);
     }
     if (IsKeyPressed(KEY_THREE) && TrackCurrent() != 2) {
         TrackSelect(2);
-        ResetRace(car, cc);
+        ResetRace(car, cc, race);
     }
-    if (IsKeyPressed(KEY_R)) ResetRace(car, cc);
+    if (IsKeyPressed(KEY_R)) ResetRace(car, cc, race);
     if (IsGameplayExitPressed()) *state = GAME_STATE_PAUSE;
 }
 
@@ -136,6 +140,7 @@ int main(void) {
 
     Car car; CarInit(&car);
     ChaseCam cc; ChaseCamInit(&cc); ChaseCamSnap(&cc, &car);
+    Race race; RaceReset(&race, &car);
 
     ModelSlot slots[MODEL_COUNT] = {0};
     ModelInitSlots(slots);
@@ -143,8 +148,7 @@ int main(void) {
     ModelLoadPreferred(slots, &curSlot);
 
     TrackBuild();
-    car.position = TrackStartPos();
-    ChaseCamSnap(&cc, &car);
+    ResetRace(&car, &cc, &race);
 
     GameState state = GAME_STATE_LOGO;
     bool showHud = true;
@@ -164,18 +168,18 @@ int main(void) {
             case GAME_STATE_LOGO:     UpdateLogoState(&state, dt); break;
             case GAME_STATE_MENU:     UpdateMenuState(&state); break;
             case GAME_STATE_OPTIONS:  UpdateOptionsMenu(&state); break;
-            case GAME_STATE_GAMEPLAY: UpdateGameplayState(&car, &cc, slots, &curSlot, &showHud, &state, dt); break;
+            case GAME_STATE_GAMEPLAY: UpdateGameplayState(&car, &cc, slots, &curSlot, &showHud, &state, &race, dt); break;
             case GAME_STATE_PAUSE:    UpdatePauseState(&state, &restart); break;
             case GAME_STATE_EXTRAS:   UpdateExtrasState(&state); break;
             default:                  break;
         }
 
         if (restart) {
-            ResetRace(&car, &cc);
+            ResetRace(&car, &cc, &race);
             restart = false;
         } else if (state == GAME_STATE_GAMEPLAY && prevState != GAME_STATE_GAMEPLAY
                    && prevState != GAME_STATE_PAUSE) {
-            ResetRace(&car, &cc);
+            ResetRace(&car, &cc, &race);
         }
 
         BeginDrawing();
@@ -195,6 +199,7 @@ int main(void) {
             DrawScene3D(&car, &cc, curSlot, slots);
             DrawTrackStrip();
             DrawCarHUD(&car);
+            RaceDraw(&race);
             if (showHud) DrawTelemetry(&car, curSlot, slots);
             if (state == GAME_STATE_PAUSE) {
                 DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, 0.65f));

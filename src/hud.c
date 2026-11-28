@@ -85,7 +85,7 @@ void DrawTrackStrip(void) {
     Rectangle ctrl = { 10.0f, 10.0f, 940.0f, 32.0f };
     DrawRectangleRec(ctrl, (Color){ 0, 0, 0, 160 });
     DrawRectangleLinesEx(ctrl, 1.0f, RAYWHITE);
-    DrawText("W/S A/D ESPACIO-f.mano SHIFT-nitro  R-reset  F1-telemetria  ESC-pausa  TAB-modelo  1/2-pista  PG-UP/DN escala  HOME/END altura  INS/DEL giro",
+    DrawText("W/S A/D ESPACIO-f.mano SHIFT-nitro  R-reset  F1-telemetria  ESC-pausa  TAB-modelo  1/2/3-pista  PG-UP/DN escala  HOME/END altura  INS/DEL giro",
              18, 17, 15, YELLOW);
     DrawText(TextFormat("PISTA %d/%d: %s", TrackCurrent() + 1, TrackCount(), TrackName(TrackCurrent())),
              18, 46, 16, GREEN);
