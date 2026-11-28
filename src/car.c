@@ -173,16 +173,13 @@ static void CarPhysicsStep(Car *c, float dt) {
     tractionX -= brakeForce * signf(vx);
     if (c->throttleInput <= 0.0f && vx > 0.5f) tractionX -= CAR_ENGINE_BRAKE;
 
-    bool nitroWant = c->nitroInput > 0.0f && c->throttleInput > 0.0f && vx > 1.0f;
-    if (c->nitroActive) {
-        if (!nitroWant || c->nitro <= 0.0f) c->nitroActive = false;
-    } else if (nitroWant && c->nitro > 1.0f) {
+    if (!c->nitroActive && c->nitroInput > 0.0f && c->nitro > 1.0f && vx > 1.0f)
         c->nitroActive = true;
-    }
     float nitroExtra = 0.0f;
     if (c->nitroActive) {
         nitroExtra = CAR_NITRO_FORCE;
         c->nitro = fmaxf(c->nitro - CAR_NITRO_DRAIN * dt, 0.0f);
+        if (c->nitro <= 0.0f) c->nitroActive = false;
     }
     tractionX += nitroExtra;
 
