@@ -3,6 +3,7 @@
 #include "car.h"
 #include "camera.h"
 #include "model.h"
+#include "track.h"
 
 static void DrawPanelBg(Rectangle r, Color fill, Color border) {
     DrawRectangleRec(r, fill);
@@ -57,7 +58,9 @@ static void DrawHud(const Car *car, int screenH, int curSlot, const ModelSlot *s
     Rectangle fill = { nb.x + 3, nb.y + 3, (nb.width - 6) * frac, nb.height - 6 };
     if (fill.width < 0.0f) fill.width = 0.0f;
     DrawRectangleRec(fill, ncol);
-    DrawText(TextFormat("NITRO %3.0f%%%s", car->nitro, car->nitroActive ? "  [ACTIVO]" : ""),
+    const char *nlabel = car->nitroActive ? "  [ACTIVO]"
+                       : (car->nitro <= 0.5f ? "  [VACIA]" : "");
+    DrawText(TextFormat("NITRO %3.0f%%%s", car->nitro, nlabel),
              (int)nb.x + 12, (int)nb.y + 5, 16, RAYWHITE);
 }
 
@@ -90,11 +93,24 @@ int main(void) {
     int curSlot = -1;
     ModelLoadPreferred(slots, &curSlot);
 
+    TrackBuild();
+    car.position = TrackStartPos();
+    ChaseCamSnap(&cc, &car);
+
     while (!WindowShouldClose()) {
         float dt = GetFrameTime();
         if (dt > 0.1f) dt = 0.1f;
 
+        float sX = 0.0f, sZ = 0.0f;
+        TrackSlopeAt(car.position.x, car.position.z, &sX, &sZ);
+        Vector3 cf = CarForward(&car);
+        Vector3 cr = CarRight(&car);
+        float gY = TrackHeightAt(car.position.x, car.position.z);
+        CarSetTerrain(&car, gY, sX * cf.x + sZ * cf.z, sX * cr.x + sZ * cr.z,
+                      TrackOnRoad(car.position.x, car.position.z));
+
         CarUpdate(&car, dt);
+        car.position.y = TrackHeightAt(car.position.x, car.position.z) + 0.5f;
         ChaseCamUpdate(&cc, &car, dt);
 
         if (IsKeyPressed(KEY_F1)) showHud = !showHud;
@@ -102,10 +118,12 @@ int main(void) {
         ModelHandleAdjust(slots, curSlot, dt);
 
         BeginDrawing();
-        ClearBackground(DARKGRAY);
+        ClearBackground(SKYBLUE);
 
         BeginMode3D(cc.cam);
-        DrawGrid(500, 1.0f);
+        DrawPlane((Vector3){ 0.0f, -0.05f, 0.0f }, (Vector2){ 1200.0f, 1200.0f },
+                  (Color){ 46, 92, 46, 255 });
+        TrackDraw();
         DrawCarSlot(&car, curSlot, slots);
         EndMode3D();
 
@@ -113,10 +131,15 @@ int main(void) {
 
         EndDrawing();
 
-        if (IsKeyPressed(KEY_R)) { CarInit(&car); ChaseCamSnap(&cc, &car); }
+        if (IsKeyPressed(KEY_R)) {
+            CarInit(&car);
+            car.position = TrackStartPos();
+            ChaseCamSnap(&cc, &car);
+        }
     }
 
     ModelUnloadAll(slots);
+    TrackUnload();
     CloseWindow();
     return 0;
 }

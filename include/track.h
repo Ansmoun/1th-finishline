@@ -1,0 +1,14 @@
+#ifndef TRACK_H
+#define TRACK_H
+
+#include "raylib.h"
+
+void    TrackBuild(void);
+void    TrackDraw(void);
+void    TrackUnload(void);
+float   TrackHeightAt(float x, float z);
+void    TrackSlopeAt(float x, float z, float *sX, float *sZ);
+bool    TrackOnRoad(float x, float z);
+Vector3 TrackStartPos(void);
+
+#endif

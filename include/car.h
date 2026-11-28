@@ -40,6 +40,10 @@ typedef struct {
     float   nitro;
     bool    nitroActive;
 
+    float   slopeFwd;
+    float   slopeRight;
+    bool    offroad;
+
     float   t_vF, t_vR;
     float   t_slipDeg;
     float   currentGrip;
@@ -49,6 +53,7 @@ void    CarInit(Car *c);
 Vector3 CarForward(const Car *c);
 Vector3 CarRight(const Car *c);
 void    CarUpdate(Car *c, float dt);
+void    CarSetTerrain(Car *c, float groundY, float slopeFwd, float slopeRight, bool onRoad);
 void    CarDraw(const Car *c);
 
 #endif
