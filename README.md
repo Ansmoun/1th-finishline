@@ -1,0 +1,100 @@
+# 1th-finishline
+
+Juego de carreras arcade en C con raylib, para Void Linux (y cualquier Linux con raylib).
+Fisica "simcade" estilo NFS Carbon / Juiced 2 con base en el modelo de bicicleta de
+Marco Monster ("Car Physics for Games") y la adaptacion de
+[spacejack/carphysics2d](https://github.com/spacejack/carphysics2d) (MIT).
+
+## Estado actual
+
+- Fisica simcade completa: modelo bicicleta a 120 Hz, transferencia de peso,
+  elipse de friccion, asistencia de guinada en modo agarre (el coche ataca las
+  curvas como un monoplaza) y modo drift estilo Juiced 2 (entra con freno de
+  mano, el gas sostiene el derrape, frenar cierra la trazada, soltar endereza).
+- Nitro de botella unica estilo ProStreet: un toque abre la valvula, se vacia
+  sola, sin regeneracion.
+- Dos pistas con splines Catmull-Rom cerradas, pendientes y desnivel:
+  1. Pista de Velocidad (circuito de pruebas).
+  2. Touge Akina (recreacion del trazado de Initial D: 4 horquillas, eses,
+     130 m de desnivel). Teclas 1/2 o desde el menu.
+- Modelo 3D del coche (GLB) con auto-escala, centrado por bounding box y
+  pitch/roll medidos muestreando la altura de la pista en las 4 ruedas.
+- Camara de persecucion con heading suavizado (sin latigazos al driftear).
+- UI portada del proyecto V.E.I.N: sistema de widgets (ui_core) con fondos
+  animados, bandas marquesina, paneles, titulo pulsante; menu principal con
+  frases aleatorias, submenu deslizante de pistas, confirmacion de salida,
+  extras y pausa.
+- HUD de conduccion (marcha, km/h, tacometro, alerta de drift, nitro) y
+  telemetria de debug en F1.
+- Sistema de input con acciones mapeables y remapeo en caliente desde opciones.
+
+## Compilar
+
+Requiere raylib 5.x (o 6.x-dev). Por defecto busca raylib en
+`/home/ansmoun/Descargas/raylib`; se puede sobreescribir con la variable
+`RAYLIB_BASE`.
+
+```sh
+./build.sh && ./build/1th-finishline
+```
+
+`build.sh` compila todos los `src/*.c` con `gcc -Wall -Wextra -std=c99 -O2`
+y enlaza contra `libraylib.a` (la compila si no existe).
+
+## Controles
+
+| Tecla | Accion |
+|---|---|
+| W / Flecha arriba | Acelerar |
+| S / Flecha abajo | Frenar / Reversa |
+| A / D (o flechas) | Direccion |
+| ESPACIO | Freno de mano (inicia drift) |
+| SHIFT | Nitro (un toque abre la valvula) |
+| R | Reiniciar en la meta |
+| ESC | Pausa (en menu: confirmacion de salida) |
+| F1 | Telemetria de debug |
+| F3 | Contador de FPS |
+| TAB | Cambiar modelo 3D |
+| 1 / 2 | Cambiar de pista |
+| PG-UP / PG-DN, HOME / END, INS / DEL | Ajuste manual de escala/altura/giro del modelo |
+| Ctrl+Shift+0 / 1 | Liberar / restaurar limite de FPS |
+| Ctrl+Shift+R | Parada de emergencia del coche |
+
+Todos los controles de conduccion son remapeables en OPCIONES.
+
+## Arquitectura
+
+| Modulo | Responsabilidad |
+|---|---|
+| `src/car.c` | Fisica del coche (fuerzas, ejes, drift, nitro, inclinacion de carroceria) |
+| `src/track.c` | Pistas: splines Catmull-Rom, malla de asfalto, altura/pendiente/proyeccion |
+| `src/camera.c` | Camara de persecucion con heading suavizado |
+| `src/model.c` | Carga y render del modelo GLB del coche (slots, escala, offsets) |
+| `src/hud.c` | HUD de conduccion (velocimetro, tacometro, nitro) |
+| `src/menu.c` | Logo, menu principal, pausa, extras |
+| `src/options.c` | Opciones de video y remapeo de teclas |
+| `src/input.c` | Sistema de acciones mapeadas y navegacion de menus |
+| `src/ui_core.c` | Widgets de UI reutilizables (paneles, fondos, titulos, listas) |
+| `src/main.c` | Maquina de estados y bucle principal |
+| `assets/data/frases.txt` | Frases aleatorias del menu |
+
+Convenciones: C99 sin comentarios, 0 warnings con `-Wall -Wextra`, mensajes de
+HUD y menus en espanol.
+
+## Roadmap
+
+1. **Vuelta cronometrada**: checkpoints + meta sobre `ProjectToTrack`, tiempo
+   de vuelta actual/ultima/mejor, HUD de carrera (en lugar de aparecernos ya
+   corriendo), reset al ultimo checkpoint.
+2. **Audio**: motor (pitch por RPM), chirrido de drift, whoosh de nitro.
+3. **Particulas y feedback**: humo de rueda al derrapar, polvo fuera de pista,
+   marcas de frenada, FOV dinamico con la velocidad y el nitro.
+4. **Colisiones**: barreras laterales sobre la spline (distancia lateral +
+   clamp), guardarrailes visuales en la touge.
+5. **Ghost de la mejor vuelta**: grabar posiciones y reproducirlas.
+6. **Garaje y tuning**: rediseniar el garage/tuning/parts de V.E.I.N contra la
+   fisica nueva (los originales estaban acoplados a la fisica vieja).
+7. **Rivales IA** que siguen la spline con velocidad segun curvatura.
+8. **Persistencia**: guardar opciones, remapeos y mejores vueltas entre
+   sesiones.
+9. **Decorado**: vegetacion, postes, niebla, cielo.
