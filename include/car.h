@@ -31,6 +31,7 @@ typedef struct {
     float   rearGrip;
     float   frontGrip;
     float   slipRear;
+    float   wCapSmooth;
     float   roll;
     float   pitch;
 
