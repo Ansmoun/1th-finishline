@@ -27,12 +27,18 @@ typedef struct {
     float   brakeInput;
     float   ebrakeInput;
 
+    float   rearGrip;
+    float   frontGrip;
+    float   slipRear;
+    float   roll;
+    float   pitch;
+
     bool    drifting;
     float   driftTime;
-    float   currentGrip;
 
     float   t_vF, t_vR;
     float   t_slipDeg;
+    float   currentGrip;
 } Car;
 
 void    CarInit(Car *c);
