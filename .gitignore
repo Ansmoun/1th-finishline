@@ -2,3 +2,7 @@ build/
 *.o
 *.a
 *.out
+assets/kenny/
+assets/kenney
+assets/*.zip
+assets/oldZ.glb
