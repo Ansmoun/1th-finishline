@@ -1,0 +1,23 @@
+#ifndef MODEL_H
+#define MODEL_H
+
+#include "raylib.h"
+
+#define MODEL_COUNT 4
+
+typedef struct {
+    Model model;
+    bool  loaded;
+    bool  attempted;
+    float scale;
+    float yOffset;
+    float yawOffset;
+} ModelSlot;
+
+void ModelInitSlots(ModelSlot *slots);
+bool ModelLoadPreferred(ModelSlot *slots, int *curSlot);
+void ModelCycle(ModelSlot *slots, int *curSlot);
+void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt);
+void ModelUnloadAll(ModelSlot *slots);
+
+#endif
