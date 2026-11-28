@@ -1,12 +1,14 @@
 /*
- * Fisicas de coche "simcade" basadas en el modelo de Marco Monster:
- *   "Car Physics for Games" - Marco Monster (Monstrous Software)
- *   C original:  marco/Cardemo.c
- *   Adaptacion refinada (MIT): https://github.com/spacejack/carphysics2d
- * Modelo: slip angles por eje, transferencia de peso, stiffness de
- * esquina delantero/trasero, freno de mano con perdida de agarre
- * trasero, resistencia aerodinamica y de rodadura. Convencion local:
- * +x adelante, +y lateral derecha, yawRate positivo gira hacia +y.
+ * Fisicas "simcade arcade" estilo NFS Carbon / Juiced 2.
+ * Base: modelo de bicicleta de Marco Monster ("Car Physics for Games")
+ * con la adaptacion de https://github.com/spacejack/carphysics2d (MIT).
+ *   - Modo agarre: asistencia de guinada (el coche ataca curvas como un
+ *     monoplaza, rotacion exacta segun volante, limitada por agarre).
+ *   - Modo drift: la asistencia se libera; freno de mano inicia el derrape,
+ *     el acelerar abre la trazada y el frenar la cierra (circulo de
+ *     friccion + transferencia de peso + amortiguacion variable).
+ *   - Inclinacion de carroceria (roll/pitch) derivada de la aceleracion real.
+ * Convencion local: +x adelante, +y lateral derecha.
  */
 #include "car.h"
 #include "rlgl.h"
@@ -14,30 +16,64 @@
 
 #define CAR_GRAVITY           9.81f
 #define CAR_MASS              1200.0f
-#define CAR_INERTIA_SCALE     2.0f
+#define CAR_INERTIA_SCALE     1.35f
 #define CAR_CG_TO_FRONT_AXLE  1.25f
 #define CAR_CG_TO_REAR_AXLE   1.25f
 #define CAR_CG_HEIGHT         0.55f
-#define CAR_TIRE_GRIP         2.0f
-#define CAR_LOCK_GRIP         0.7f
-#define CAR_ENGINE_FORCE      8000.0f
-#define CAR_BRAKE_FORCE       12000.0f
-#define CAR_EBRAKE_FORCE      4800.0f
-#define CAR_WEIGHT_TRANSFER   0.2f
-#define CAR_MAX_STEER         0.6f
-#define CAR_STIFFNESS_FRONT   5.0f
-#define CAR_STIFFNESS_REAR    5.2f
-#define CAR_AIR_RESIST        2.5f
-#define CAR_ROLL_RESIST       8.0f
+#define CAR_TIRE_GRIP         2.8f
+#define CAR_LOCK_GRIP         0.45f
+#define CAR_ENGINE_FORCE      9500.0f
+#define CAR_ENGINE_BRAKE      3500.0f
+#define CAR_BRAKE_FORCE       14000.0f
+#define CAR_EBRAKE_FORCE      6000.0f
+#define CAR_WEIGHT_TRANSFER   0.9f
+#define CAR_MAX_STEER         0.62f
+#define CAR_STIFFNESS_FRONT   18.0f
+#define CAR_STIFFNESS_REAR    20.0f
+#define CAR_YAW_ASSIST_DRIFT  8.0f
+#define CAR_SLIP_GUARD_LO     0.6f
+#define CAR_SLIP_GUARD_RANGE  0.3f
+#define CAR_SLIP_GUARD_GAIN   10.0f
+#define CAR_DRIFT_K_BASE      1.5f
+#define CAR_DRIFT_K_THROTTLE  1.15f
+#define CAR_DRIFT_K_BRAKE     1.45f
+#define CAR_DRIFT_WDES_MAX    1.5f
+#define CAR_DRIFT_SLIP_LO     0.35f
+#define CAR_DRIFT_SLIP_RANGE  0.55f
+#define CAR_DRIFT_SLIP_CUT    0.7f
+#define CAR_YAW_DAMP_DRIFT    300.0f
+#define CAR_SPIN_YAWRATE      2.2f
+#define CAR_REAR_SLIP_RECOVER 0.4f
+#define CAR_AIR_RESIST        2.6f
+#define CAR_ROLL_RESIST       7.0f
 #define CAR_MAX_REVERSE       12.0f
-#define CAR_STEER_IN_RATE     3.0f
-#define CAR_STEER_OUT_RATE    4.0f
-#define CAR_STEER_SPEED_DIV   40.0f
-#define CAR_STEER_SPEED_MAX   0.72f
-#define CAR_STEER_GRIP_BUDGET 14.0f
-#define CAR_YAW_DAMP          720.0f
+#define CAR_STEER_IN_RATE     6.0f
+#define CAR_STEER_OUT_RATE    9.0f
+#define CAR_STEER_SPEED_DIV   60.0f
+#define CAR_STEER_SPEED_MAX   0.5f
+#define CAR_GRIP_LAT_G        2.2f
+#define CAR_YAW_ASSIST        9.0f
+#define CAR_YAW_DAMP          400.0f
+#define CAR_YAW_DAMP_SPIN     700.0f
+#define CAR_DRIFT_REAR_EBRAKE 0.45f
+#define CAR_DRIFT_FRONT_DRIFT 0.72f
+#define CAR_DRIFT_FRONT_EBRAKE 0.5f
+#define CAR_DRIFT_REAR_THROTT 0.62f
+#define CAR_DRIFT_REAR_COAST  0.78f
+#define CAR_DRIFT_REAR_BRAKE  0.95f
+#define CAR_DRIFT_ENTER_SLIP  0.30f
+#define CAR_DRIFT_EXIT_SLIP   0.10f
+#define CAR_DRIFT_EXIT_SPD    4.0f
+#define CAR_DRIFT_ENTER_SPD   6.0f
+#define CAR_GRIP_BLEND        8.0f
+#define CAR_ELLIPSE_SOFT      1.0f
+#define CAR_ROLL_GAIN         0.008f
+#define CAR_DRIFT_ROLL_GAIN   0.25f
+#define CAR_PITCH_GAIN        0.009f
+#define CAR_MAX_ROLL          0.24f
+#define CAR_MAX_PITCH         0.12f
+#define CAR_BODY_BLEND        8.0f
 #define CAR_STOP_SPEED        0.5f
-#define CAR_DRIFT_SLIP_RAD    0.20f
 
 static float clampf(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -63,10 +99,14 @@ void CarInit(Car *c) {
         .axleWeightRatioFront = CAR_CG_TO_REAR_AXLE / wb,
         .axleWeightRatioRear  = CAR_CG_TO_FRONT_AXLE / wb,
         .throttleInput = 0.0f, .brakeInput = 0.0f, .ebrakeInput = 0.0f,
+        .rearGrip = CAR_TIRE_GRIP,
+        .frontGrip = CAR_TIRE_GRIP,
+        .slipRear = 0.0f,
+        .roll = 0.0f, .pitch = 0.0f,
         .drifting = false,
         .driftTime = 0.0f,
-        .currentGrip = 1.0f,
         .t_vF = 0.0f, .t_vR = 0.0f, .t_slipDeg = 0.0f,
+        .currentGrip = 1.0f,
     };
 }
 
@@ -84,8 +124,8 @@ static void CarPhysicsStep(Car *c, float dt) {
                    - CAR_WEIGHT_TRANSFER * c->accelLocal.x * CAR_CG_HEIGHT / c->wheelBase);
     float wRear  = CAR_MASS * (c->axleWeightRatioRear * CAR_GRAVITY
                    + CAR_WEIGHT_TRANSFER * c->accelLocal.x * CAR_CG_HEIGHT / c->wheelBase);
-    wFront = clampf(wFront, 0.0f, CAR_MASS * CAR_GRAVITY);
-    wRear  = clampf(wRear,  0.0f, CAR_MASS * CAR_GRAVITY);
+    wFront = clampf(wFront, 0.15f * CAR_MASS * CAR_GRAVITY, CAR_MASS * CAR_GRAVITY);
+    wRear  = clampf(wRear,  0.15f * CAR_MASS * CAR_GRAVITY, CAR_MASS * CAR_GRAVITY);
 
     float yawSpeedFront =  CAR_CG_TO_FRONT_AXLE * c->yawRate;
     float yawSpeedRear  = -CAR_CG_TO_REAR_AXLE  * c->yawRate;
@@ -94,12 +134,23 @@ static void CarPhysicsStep(Car *c, float dt) {
     float slipAngleFront = atan2f(vy + yawSpeedFront, absVx) - signf(vx) * c->steerAngle;
     float slipAngleRear  = atan2f(vy + yawSpeedRear,  absVx);
 
-    float gripRear = CAR_TIRE_GRIP * (1.0f - c->ebrakeInput * (1.0f - CAR_LOCK_GRIP));
+    bool driftEntry = (c->ebrakeInput > 0.0f && fabsf(c->steer) > 0.15f && vx > CAR_DRIFT_ENTER_SPD)
+                   || (fabsf(slipAngleRear) > CAR_DRIFT_ENTER_SLIP && absVx > 2.0f * CAR_DRIFT_ENTER_SPD);
+    if (!c->drifting && driftEntry) c->drifting = true;
+    if (c->drifting && ((!c->ebrakeInput && fabsf(slipAngleRear) < CAR_DRIFT_EXIT_SLIP)
+                    || sqrtf(vx * vx + vy * vy) < CAR_DRIFT_EXIT_SPD)) c->drifting = false;
 
-    float fLatFront = clampf(-CAR_STIFFNESS_FRONT * slipAngleFront,
-                             -CAR_TIRE_GRIP, CAR_TIRE_GRIP) * wFront;
-    float fLatRear  = clampf(-CAR_STIFFNESS_REAR * slipAngleRear,
-                             -gripRear, gripRear) * wRear;
+    float rearGripTarget = CAR_TIRE_GRIP;
+    if (c->ebrakeInput > 0.0f)          rearGripTarget = CAR_TIRE_GRIP * CAR_LOCK_GRIP;
+    else if (c->drifting) {
+        if (c->brakeInput > 0.0f)       rearGripTarget = CAR_TIRE_GRIP * CAR_DRIFT_REAR_BRAKE;
+        else if (c->throttleInput > 0.0f) rearGripTarget = CAR_TIRE_GRIP * CAR_DRIFT_REAR_THROTT;
+        else                            rearGripTarget = CAR_TIRE_GRIP * CAR_DRIFT_REAR_COAST;
+    }
+    float slipAbs = fabsf(slipAngleRear);
+    rearGripTarget *= 1.0f + 1.5f * clampf((slipAbs - CAR_REAR_SLIP_RECOVER) / 0.4f, 0.0f, 1.0f);
+    rearGripTarget = fminf(rearGripTarget, CAR_TIRE_GRIP);
+    c->rearGrip += (rearGripTarget - c->rearGrip) * (1.0f - expf(-CAR_GRIP_BLEND * dt));
 
     float tractionX = c->throttleInput * CAR_ENGINE_FORCE;
     float brakeForce = fminf(c->brakeInput * CAR_BRAKE_FORCE
@@ -113,6 +164,24 @@ static void CarPhysicsStep(Car *c, float dt) {
     }
 
     tractionX -= brakeForce * signf(vx);
+    if (c->throttleInput <= 0.0f && vx > 0.5f) tractionX -= CAR_ENGINE_BRAKE;
+
+    float driveForce = fmaxf(tractionX, 0.0f);
+    float ellipseRatio = 0.0f;
+    if (c->rearGrip * wRear > 1.0f)
+        ellipseRatio = driveForce / (c->rearGrip * wRear);
+    ellipseRatio = fminf(ellipseRatio, 0.92f);
+    float gripFrontTarget = c->drifting
+                          ? CAR_TIRE_GRIP * (c->ebrakeInput > 0.0f ? CAR_DRIFT_FRONT_EBRAKE : CAR_DRIFT_FRONT_DRIFT)
+                          : CAR_TIRE_GRIP;
+    c->frontGrip += (gripFrontTarget - c->frontGrip) * (1.0f - expf(-CAR_GRIP_BLEND * dt));
+
+    float gripRearEff = c->rearGrip * sqrtf(1.0f - CAR_ELLIPSE_SOFT * ellipseRatio * ellipseRatio);
+
+    float fLatFront = clampf(-CAR_STIFFNESS_FRONT * slipAngleFront,
+                             -c->frontGrip, c->frontGrip) * wFront;
+    float fLatRear  = clampf(-CAR_STIFFNESS_REAR * slipAngleRear,
+                             -gripRearEff, gripRearEff) * wRear;
 
     float forceX = -CAR_ROLL_RESIST * vx - CAR_AIR_RESIST * vx * fabsf(vx) + tractionX;
     float forceY = -CAR_ROLL_RESIST * vy - CAR_AIR_RESIST * vy * fabsf(vy)
@@ -122,8 +191,36 @@ static void CarPhysicsStep(Car *c, float dt) {
     c->accelLocal.y = forceY / CAR_MASS;
 
     float absVel = sqrtf(vx * vx + vy * vy);
-    float angularTorque = fLatFront * CAR_CG_TO_FRONT_AXLE - fLatRear * CAR_CG_TO_REAR_AXLE
-                        - CAR_YAW_DAMP * c->yawRate;
+
+    float yawTorque = fLatFront * CAR_CG_TO_FRONT_AXLE - fLatRear * CAR_CG_TO_REAR_AXLE;
+
+    float wCap = CAR_GRIP_LAT_G * CAR_GRAVITY / fmaxf(fabsf(vx), 5.0f);
+    float yawGain = CAR_YAW_ASSIST;
+    float yawDamp = CAR_YAW_DAMP;
+    float kDrift = 1.0f;
+
+    if (c->drifting) {
+        yawGain = CAR_YAW_ASSIST_DRIFT;
+        yawDamp = CAR_YAW_DAMP_DRIFT;
+        kDrift = CAR_DRIFT_K_BASE;
+        if (c->throttleInput > 0.0f) kDrift = CAR_DRIFT_K_THROTTLE;
+        if (c->brakeInput > 0.0f)    kDrift = CAR_DRIFT_K_BRAKE;
+        kDrift *= 1.0f - CAR_DRIFT_SLIP_CUT * clampf((slipAbs - CAR_DRIFT_SLIP_LO) / CAR_DRIFT_SLIP_RANGE, 0.0f, 1.0f);
+    }
+
+    if (absVx > 1.0f) {
+        float wKin = vx * tanf(c->steerAngle) / c->wheelBase;
+        float wDes = clampf(wKin, -wCap * kDrift, wCap * kDrift);
+        if (c->drifting) wDes = clampf(wDes, -CAR_DRIFT_WDES_MAX, CAR_DRIFT_WDES_MAX);
+        yawTorque += yawGain * c->inertia * (wDes - c->yawRate);
+    }
+
+    yawTorque -= yawDamp * c->yawRate;
+    if (c->drifting && slipAbs > CAR_SLIP_GUARD_LO)
+        yawTorque -= signf(c->yawRate) * c->inertia * CAR_SLIP_GUARD_GAIN
+                   * clampf((slipAbs - CAR_SLIP_GUARD_LO) / CAR_SLIP_GUARD_RANGE, 0.0f, 1.0f);
+    if (fabsf(c->yawRate) > CAR_SPIN_YAWRATE)
+        yawTorque -= signf(c->yawRate) * c->inertia * 6.0f * (fabsf(c->yawRate) - CAR_SPIN_YAWRATE);
 
     if (fabsf(tractionX) < 1.0f && absVel < CAR_STOP_SPEED) {
         c->velocity.x = 0.0f;
@@ -134,14 +231,15 @@ static void CarPhysicsStep(Car *c, float dt) {
         c->accelLocal.y = 0.0f;
         c->absVel = 0.0f;
         c->yawRate = 0.0f;
-        angularTorque = 0.0f;
+        c->drifting = false;
+        yawTorque = 0.0f;
     }
 
     c->velocity.x += (c->accelLocal.x * fwd.x + c->accelLocal.y * rgt.x) * dt;
     c->velocity.z += (c->accelLocal.x * fwd.z + c->accelLocal.y * rgt.z) * dt;
     c->absVel = sqrtf(c->velocity.x * c->velocity.x + c->velocity.z * c->velocity.z);
 
-    c->yawRate += (angularTorque / c->inertia) * dt;
+    c->yawRate += (yawTorque / c->inertia) * dt;
     c->yaw -= c->yawRate * dt;
 
     c->position.x += c->velocity.x * dt;
@@ -152,18 +250,8 @@ static void CarPhysicsStep(Car *c, float dt) {
     c->t_vF = vx;
     c->t_vR = vy;
     c->t_slipDeg = atan2f(vy, fabsf(vx)) * RAD2DEG;
-
-    bool driftingNow = fabsf(slipAngleRear) > CAR_DRIFT_SLIP_RAD && absVel > 5.0f;
-    if (driftingNow) {
-        c->drifting = true;
-        c->driftTime += dt;
-    } else {
-        c->drifting = false;
-        c->driftTime = 0.0f;
-    }
-    c->currentGrip = (gripRear * wRear > 0.0f)
-                   ? fabsf(fLatRear) / (gripRear * wRear)
-                   : 0.0f;
+    c->slipRear = slipAngleRear;
+    c->currentGrip = (c->rearGrip > 0.0f) ? gripRearEff / c->rearGrip : 0.0f;
 }
 
 void CarUpdate(Car *c, float dt) {
@@ -180,10 +268,7 @@ void CarUpdate(Car *c, float dt) {
     }
 
     float speedFactor = 1.0f - fminf(CAR_STEER_SPEED_MAX, c->absVel / CAR_STEER_SPEED_DIV);
-    float steerMax = CAR_MAX_STEER * speedFactor;
-    float v2 = fmaxf(c->absVel * c->absVel, 10.0f);
-    float gripCap = atanf(c->wheelBase * CAR_STEER_GRIP_BUDGET / v2);
-    if (gripCap < steerMax) steerMax = gripCap;
+    float steerMax = c->drifting ? CAR_MAX_STEER : CAR_MAX_STEER * speedFactor;
     c->steerAngle = c->steer * steerMax;
     c->steerCurrent = c->steer;
 
@@ -197,6 +282,16 @@ void CarUpdate(Car *c, float dt) {
     if (steps > 8) steps = 8;
     float sub = dt / (float)steps;
     for (int i = 0; i < steps; i++) CarPhysicsStep(c, sub);
+
+    float rollTarget = clampf(c->accelLocal.y * CAR_ROLL_GAIN, -CAR_MAX_ROLL, CAR_MAX_ROLL);
+    if (c->drifting) {
+        rollTarget -= c->slipRear * CAR_DRIFT_ROLL_GAIN;
+        rollTarget  = clampf(rollTarget, -CAR_MAX_ROLL, CAR_MAX_ROLL);
+    }
+    float pitchTarget = clampf(c->accelLocal.x * CAR_PITCH_GAIN, -CAR_MAX_PITCH, CAR_MAX_PITCH);
+    float bodyBlend = 1.0f - expf(-CAR_BODY_BLEND * dt);
+    c->roll  += (rollTarget  - c->roll)  * bodyBlend;
+    c->pitch += (pitchTarget - c->pitch) * bodyBlend;
 }
 
 void CarDraw(const Car *car) {
@@ -205,6 +300,8 @@ void CarDraw(const Car *car) {
     rlPushMatrix();
     rlTranslatef(car->position.x, car->position.y, car->position.z);
     rlRotatef(car->yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+    rlRotatef(car->pitch * RAD2DEG, 1.0f, 0.0f, 0.0f);
+    rlRotatef(car->roll * RAD2DEG, 0.0f, 0.0f, 1.0f);
 
     DrawCube((Vector3){0, 0, 0}, w, hgt, len, RED);
     DrawCubeWires((Vector3){0, 0, 0}, w, hgt, len, MAROON);

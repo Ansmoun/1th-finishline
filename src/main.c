@@ -1,7 +1,17 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include "raylib.h"
+#include "rlgl.h"
 #include "car.h"
 #include "camera.h"
 #include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
 
 #define MODEL_COUNT 4
 
@@ -20,6 +30,43 @@ typedef struct {
     float yOffset;
     float yawOffset;
 } ModelSlot;
+
+static bool TryLoadModel(const char *rel, Model *out) {
+    char exeDir[PATH_MAX];
+    ssize_t n = readlink("/proc/self/exe", exeDir, sizeof(exeDir) - 1);
+    if (n > 0) {
+        exeDir[n] = '\0';
+        char *slash = strrchr(exeDir, '/');
+        if (slash) *slash = '\0';
+        char full[PATH_MAX + 64];
+        snprintf(full, sizeof(full), "%s/%s", exeDir, rel);
+        if (FileExists(full)) {
+            *out = LoadModel(full);
+            if (out->meshCount > 0) {
+                TraceLog(LOG_INFO, "Modelo cargado: %s", full);
+                return true;
+            }
+            TraceLog(LOG_WARNING, "Fallo al cargar modelo: %s", full);
+        }
+    }
+    if (FileExists(rel)) {
+        *out = LoadModel(rel);
+        if (out->meshCount > 0) {
+            TraceLog(LOG_INFO, "Modelo cargado: %s", rel);
+            return true;
+        }
+        TraceLog(LOG_WARNING, "Fallo al cargar modelo: %s", rel);
+    }
+    return false;
+}
+
+static bool LoadSlotModel(int i, ModelSlot *slot) {
+    slot->attempted = true;
+    if (TryLoadModel(g_modelPaths[i], &slot->model)) return true;
+    const char *alt = "assets/white_mesh.glb_";
+    if (strstr(g_modelPaths[i], "white_mesh") && TryLoadModel(alt, &slot->model)) return true;
+    return false;
+}
 
 static void DrawPanelBg(Rectangle r, Color fill, Color border) {
     DrawRectangleRec(r, fill);
@@ -70,12 +117,14 @@ static void DrawHud(const Car *car, int screenH, int curSlot, const ModelSlot *s
 static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {
     if (curSlot < 0 || !slots[curSlot].loaded) { CarDraw(car); return; }
     const ModelSlot *s = &slots[curSlot];
-    DrawModelEx(s->model,
-                (Vector3){ car->position.x, car->position.y + s->yOffset, car->position.z },
-                (Vector3){ 0.0f, 1.0f, 0.0f },
-                (car->yaw + s->yawOffset) * RAD2DEG,
-                (Vector3){ s->scale, s->scale, s->scale },
-                WHITE);
+    rlPushMatrix();
+    rlTranslatef(car->position.x, car->position.y + s->yOffset, car->position.z);
+    rlRotatef((car->yaw + s->yawOffset) * RAD2DEG, 0.0f, 1.0f, 0.0f);
+    rlRotatef(car->pitch * RAD2DEG, 1.0f, 0.0f, 0.0f);
+    rlRotatef(car->roll * RAD2DEG, 0.0f, 0.0f, 1.0f);
+    rlScalef(s->scale, s->scale, s->scale);
+    DrawModel(s->model, (Vector3){ 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+    rlPopMatrix();
 }
 
 int main(void) {
@@ -101,12 +150,7 @@ int main(void) {
     static const int prefs[MODEL_COUNT] = { 2, 1, 0, 3 };
     for (int k = 0; k < MODEL_COUNT; k++) {
         int i = prefs[k];
-        if (FileExists(g_modelPaths[i])) {
-            slots[i].attempted = true;
-            slots[i].model = LoadModel(g_modelPaths[i]);
-            slots[i].loaded = slots[i].model.meshCount > 0;
-            if (slots[i].loaded) { curSlot = i; break; }
-        }
+        if (LoadSlotModel(i, &slots[i])) { curSlot = i; break; }
     }
     while (!WindowShouldClose()) {
         float dt = GetFrameTime();
@@ -121,12 +165,8 @@ int main(void) {
             curSlot++;
             if (curSlot >= MODEL_COUNT) curSlot = -1;
             if (curSlot >= 0 && !slots[curSlot].attempted) {
-                slots[curSlot].attempted = true;
-                if (FileExists(g_modelPaths[curSlot])) {
-                    slots[curSlot].model = LoadModel(g_modelPaths[curSlot]);
-                    slots[curSlot].loaded = slots[curSlot].model.meshCount > 0;
-                    slots[curSlot].scale = 6.2f;
-                }
+                slots[curSlot].loaded = LoadSlotModel(curSlot, &slots[curSlot]);
+                slots[curSlot].scale = 6.2f;
             }
         }
 
