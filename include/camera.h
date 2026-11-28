@@ -10,6 +10,7 @@ typedef struct {
     float    height;
     float    lookAhead;
     float    smoothK;
+    float    heading;
 } ChaseCam;
 
 void ChaseCamInit(ChaseCam *cc);
