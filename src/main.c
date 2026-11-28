@@ -1,5 +1,10 @@
 #include "raylib.h"
 #include "rlgl.h"
+#include "common.h"
+#include "input.h"
+#include "menu.h"
+#include "options.h"
+#include "hud.h"
 #include "car.h"
 #include "camera.h"
 #include "model.h"
@@ -11,15 +16,9 @@ static void DrawPanelBg(Rectangle r, Color fill, Color border) {
     DrawRectangleLinesEx(r, 1.0f, border);
 }
 
-static void DrawHud(const Car *car, int screenH, int curSlot, const ModelSlot *slots) {
-    Rectangle ctrl = { 10, 10, 940, 32 };
-    DrawPanelBg(ctrl, (Color){ 0, 0, 0, 160 }, RAYWHITE);
-    DrawText("W/S A/D SPACE-f.mano SHIFT-nitro  R-reset  F1-HUD  TAB-modelo  1/2-pista  PG-UP/DN escala  HOME/END altura  INS/DEL giro",
-             18, 17, 15, YELLOW);
-    DrawText(TextFormat("PISTA %d/%d: %s", TrackCurrent() + 1, TrackCount(), TrackName(TrackCurrent())),
-             18, 46, 16, GREEN);
-
-    Rectangle tel = { 10, (float)screenH - 185.0f, 340, 175 };
+static void DrawTelemetry(const Car *car, int curSlot, const ModelSlot *slots) {
+    int screenH = GetScreenHeight();
+    Rectangle tel = { 10.0f, (float)screenH - 219.0f, 340.0f, 175.0f };
     DrawPanelBg(tel, (Color){ 0, 0, 0, 190 }, RAYWHITE);
 
     int x = 18;
@@ -52,19 +51,6 @@ static void DrawHud(const Car *car, int screenH, int curSlot, const ModelSlot *s
     }
 
     DrawText(TextFormat("FPS %d", GetFPS()), x, y + 145, 18, GREEN);
-
-    Rectangle nb = { 10, tel.y - 34.0f, 340, 26 };
-    DrawPanelBg(nb, (Color){ 0, 0, 0, 190 }, RAYWHITE);
-    float frac = car->nitro / 100.0f;
-    if (frac < 0.0f) frac = 0.0f;
-    Color ncol = car->nitroActive ? SKYBLUE : (frac > 0.25f ? ORANGE : RED);
-    Rectangle fill = { nb.x + 3, nb.y + 3, (nb.width - 6) * frac, nb.height - 6 };
-    if (fill.width < 0.0f) fill.width = 0.0f;
-    DrawRectangleRec(fill, ncol);
-    const char *nlabel = car->nitroActive ? "  [ACTIVO]"
-                       : (car->nitro <= 0.5f ? "  [VACIA]" : "");
-    DrawText(TextFormat("NITRO %3.0f%%%s", car->nitro, nlabel),
-             (int)nb.x + 12, (int)nb.y + 5, 16, RAYWHITE);
 }
 
 static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {
@@ -81,13 +67,65 @@ static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {
     rlPopMatrix();
 }
 
+static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const ModelSlot *slots) {
+    BeginMode3D(cc->cam);
+    DrawPlane((Vector3){ 0.0f, -0.05f, 0.0f }, (Vector2){ 1200.0f, 1200.0f },
+              (Color){ 46, 92, 46, 255 });
+    TrackDraw();
+    DrawCarSlot(car, curSlot, slots);
+    EndMode3D();
+}
+
+static void ResetRace(Car *car, ChaseCam *cc) {
+    CarInit(car);
+    car->position = TrackStartPos();
+    ChaseCamSnap(cc, car);
+}
+
+static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *curSlot,
+                                bool *showHud, GameState *state, float dt) {
+    float sX = 0.0f, sZ = 0.0f;
+    TrackSlopeAt(car->position.x, car->position.z, &sX, &sZ);
+    Vector3 cf = CarForward(car);
+    Vector3 cr = CarRight(car);
+    float hAxle = car->wheelBase * 0.5f;
+    float hTrack = 0.9f;
+    float hF = TrackHeightAt(car->position.x + cf.x * hAxle, car->position.z + cf.z * hAxle);
+    float hR = TrackHeightAt(car->position.x - cf.x * hAxle, car->position.z - cf.z * hAxle);
+    float hRt = TrackHeightAt(car->position.x + cr.x * hTrack, car->position.z + cr.z * hTrack);
+    float hLt = TrackHeightAt(car->position.x - cr.x * hTrack, car->position.z - cr.z * hTrack);
+    float gY = TrackHeightAt(car->position.x, car->position.z);
+    CarSetTerrain(car, gY, sX * cf.x + sZ * cf.z, sX * cr.x + sZ * cr.z,
+                  atan2f(hF - hR, car->wheelBase), atan2f(hRt - hLt, 2.0f * hTrack),
+                  TrackOnRoad(car->position.x, car->position.z));
+
+    CarUpdate(car, dt);
+    car->position.y = TrackHeightAt(car->position.x, car->position.z) + 0.5f;
+    ChaseCamUpdate(cc, car, dt);
+
+    if (IsKeyPressed(KEY_F1)) *showHud = !*showHud;
+    if (IsKeyPressed(KEY_TAB)) ModelCycle(slots, curSlot);
+    ModelHandleAdjust(slots, *curSlot, dt);
+    if (IsKeyPressed(KEY_ONE) && TrackCurrent() != 0) {
+        TrackSelect(0);
+        ResetRace(car, cc);
+    }
+    if (IsKeyPressed(KEY_TWO) && TrackCurrent() != 1) {
+        TrackSelect(1);
+        ResetRace(car, cc);
+    }
+    if (IsKeyPressed(KEY_R)) ResetRace(car, cc);
+    if (IsGameplayExitPressed()) *state = GAME_STATE_PAUSE;
+}
+
 int main(void) {
     const int W = 960, H = 540;
 
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT);
-    InitWindow(W, H, "1th-finishline - arcade + modelos");
+    InitWindow(W, H, "1th-finishline");
+    SetExitKey(KEY_NULL);
     SetTargetFPS(60);
-    bool showHud = true;
+    InitInputSystem();
 
     Car car; CarInit(&car);
     ChaseCam cc; ChaseCamInit(&cc); ChaseCamSnap(&cc, &car);
@@ -101,64 +139,62 @@ int main(void) {
     car.position = TrackStartPos();
     ChaseCamSnap(&cc, &car);
 
-    while (!WindowShouldClose()) {
+    GameState state = GAME_STATE_LOGO;
+    bool showHud = true;
+    bool devMode = false;
+    bool restart = false;
+
+    while (!WindowShouldClose() && state != GAME_STATE_QUIT) {
         float dt = GetFrameTime();
         if (dt > 0.1f) dt = 0.1f;
 
-        float sX = 0.0f, sZ = 0.0f;
-        TrackSlopeAt(car.position.x, car.position.z, &sX, &sZ);
-        Vector3 cf = CarForward(&car);
-        Vector3 cr = CarRight(&car);
-        float hAxle = car.wheelBase * 0.5f;
-        float hTrack = 0.9f;
-        float hF = TrackHeightAt(car.position.x + cf.x * hAxle, car.position.z + cf.z * hAxle);
-        float hR = TrackHeightAt(car.position.x - cf.x * hAxle, car.position.z - cf.z * hAxle);
-        float hRt = TrackHeightAt(car.position.x + cr.x * hTrack, car.position.z + cr.z * hTrack);
-        float hLt = TrackHeightAt(car.position.x - cr.x * hTrack, car.position.z - cr.z * hTrack);
-        float gY = TrackHeightAt(car.position.x, car.position.z);
-        CarSetTerrain(&car, gY, sX * cf.x + sZ * cf.z, sX * cr.x + sZ * cr.z,
-                      atan2f(hF - hR, car.wheelBase), atan2f(hRt - hLt, 2.0f * hTrack),
-                      TrackOnRoad(car.position.x, car.position.z));
+        UpdateSystemInputs(&devMode);
+        UpdateDeveloperShortcuts(&devMode, &car);
 
-        CarUpdate(&car, dt);
-        car.position.y = TrackHeightAt(car.position.x, car.position.z) + 0.5f;
-        ChaseCamUpdate(&cc, &car, dt);
+        GameState prevState = state;
 
-        if (IsKeyPressed(KEY_F1)) showHud = !showHud;
-        if (IsKeyPressed(KEY_TAB)) ModelCycle(slots, &curSlot);
-        ModelHandleAdjust(slots, curSlot, dt);
-        if (IsKeyPressed(KEY_ONE) && TrackCurrent() != 0) {
-            TrackSelect(0);
-            CarInit(&car);
-            car.position = TrackStartPos();
-            ChaseCamSnap(&cc, &car);
+        switch (state) {
+            case GAME_STATE_LOGO:     UpdateLogoState(&state, dt); break;
+            case GAME_STATE_MENU:     UpdateMenuState(&state); break;
+            case GAME_STATE_OPTIONS:  UpdateOptionsMenu(&state); break;
+            case GAME_STATE_GAMEPLAY: UpdateGameplayState(&car, &cc, slots, &curSlot, &showHud, &state, dt); break;
+            case GAME_STATE_PAUSE:    UpdatePauseState(&state, &restart); break;
+            default:                  break;
         }
-        if (IsKeyPressed(KEY_TWO) && TrackCurrent() != 1) {
-            TrackSelect(1);
-            CarInit(&car);
-            car.position = TrackStartPos();
-            ChaseCamSnap(&cc, &car);
+
+        if (restart) {
+            ResetRace(&car, &cc);
+            restart = false;
+        } else if (state == GAME_STATE_GAMEPLAY && prevState != GAME_STATE_GAMEPLAY
+                   && prevState != GAME_STATE_PAUSE) {
+            ResetRace(&car, &cc);
         }
 
         BeginDrawing();
-        ClearBackground(SKYBLUE);
 
-        BeginMode3D(cc.cam);
-        DrawPlane((Vector3){ 0.0f, -0.05f, 0.0f }, (Vector2){ 1200.0f, 1200.0f },
-                  (Color){ 46, 92, 46, 255 });
-        TrackDraw();
-        DrawCarSlot(&car, curSlot, slots);
-        EndMode3D();
+        if (state == GAME_STATE_LOGO || state == GAME_STATE_MENU || state == GAME_STATE_OPTIONS) {
+            ClearBackground(BLACK);
+            switch (state) {
+                case GAME_STATE_LOGO:    DrawLogoState(); break;
+                case GAME_STATE_MENU:    DrawMenuState(); break;
+                case GAME_STATE_OPTIONS: DrawOptionsMenu(); break;
+                default:                 break;
+            }
+        } else {
+            ClearBackground(SKYBLUE);
+            DrawScene3D(&car, &cc, curSlot, slots);
+            DrawTrackStrip();
+            DrawCarHUD(&car);
+            if (showHud) DrawTelemetry(&car, curSlot, slots);
+            if (state == GAME_STATE_PAUSE) {
+                DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, 0.65f));
+                DrawPauseState();
+            }
+        }
 
-        if (showHud) DrawHud(&car, H, curSlot, slots);
+        if (devMode) DrawFPS(GetScreenWidth() - 70, 10);
 
         EndDrawing();
-
-        if (IsKeyPressed(KEY_R)) {
-            CarInit(&car);
-            car.position = TrackStartPos();
-            ChaseCamSnap(&cc, &car);
-        }
     }
 
     ModelUnloadAll(slots);

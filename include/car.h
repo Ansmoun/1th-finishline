@@ -3,7 +3,7 @@
 
 #include "raylib.h"
 
-typedef struct {
+typedef struct Car {
     Vector3 position;
     Vector3 velocity;
 
