@@ -120,7 +120,7 @@ static void EscribirVeredictos(void) {
     mkdir("build", 0755);
     FILE *f = fopen("build/cars_verdicts.txt", "w");
     if (!f) {
-        TraceLog(LOG_WARNING, "No se pudo escribir build/cars_verdicts.txt");
+        TraceLog(LOG_ERROR, "No se pudo escribir build/cars_verdicts.txt");
         return;
     }
     for (int i = 0; i < g_cantidad; i++) {
@@ -155,7 +155,7 @@ static void GenerarInforme(const char *base) {
     mkdir("build", 0755);
     FILE *f = fopen("build/cars_report.txt", "w");
     if (!f) {
-        TraceLog(LOG_WARNING, "No se pudo abrir build/cars_report.txt");
+        TraceLog(LOG_ERROR, "No se pudo abrir build/cars_report.txt");
         return;
     }
     fprintf(f, "INFORME DE PACKS DE COCHES - base: %s\n", base);
@@ -191,7 +191,7 @@ static void CargarActual(void) {
     if (g_actual < 0 || g_actual >= g_cantidad) return;
     g_modelo = LoadModel(g_items[g_actual].ruta);
     if (g_modelo.meshCount == 0) {
-        TraceLog(LOG_WARNING, "No se pudo cargar: %s", g_items[g_actual].ruta);
+        TraceLog(LOG_ERROR, "No se pudo cargar: %s", g_items[g_actual].ruta);
         return;
     }
     g_cargado = true;
@@ -312,7 +312,7 @@ static void ManejarTeclado(void) {
                  g_items[g_actual].nombre);
         UnloadDirectoryFiles(shot);
         TakeScreenshot(ruta);
-        TraceLog(LOG_WARNING, "Captura: %s", ruta);
+        printf("Captura: %s\n", ruta);
     }
 }
 
@@ -422,7 +422,7 @@ static void DibujarBarraInferior(void) {
 
 int main(int argc, char **argv) {
     const char *base = argc > 1 ? argv[1] : "assets/cars_packs";
-    SetTraceLogLevel(LOG_WARNING);
+    SetTraceLogLevel(LOG_ERROR);
     SetConfigFlags(FLAG_MSAA_4X_HINT);
     InitWindow(1280, 720, "1th-finishline - visor de packs de coches");
     SetTargetFPS(60);
