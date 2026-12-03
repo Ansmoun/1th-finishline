@@ -24,6 +24,12 @@
 #define CAR_STEER_ALAT     17.0f
 #define CAR_STEER_ASSIST_R 0.13f
 #define CAR_STEER_ASSIST_V 2.0f
+#define CAR_REAR_SLIP_MAX  0.15f
+#define CAR_ALIGN_BETA_MIN 0.12f
+#define CAR_ALIGN_VX_MIN   4.0f
+#define CAR_ALIGN_GAIN     2.2f
+#define CAR_HB_YAW_MAX     2.4f
+#define CAR_BRAKE_LOWSPEED 3.0f
 #define CAR_LOW_VX_BLEED   6.0f
 #define CAR_LOW_YAW_BLEED  4.0f
 #define CAR_LOW_VX_THRESH  0.6f
@@ -36,26 +42,28 @@
 #define CAR_NITRO_MIN_THR  0.1f
 #define CAR_NITRO_MIN_VX   1.0f
 #define CAR_NITRO_RESERVE  1.0f
-#define CAR_BRAKE_REV_VX   0.8f
+#define CAR_BRAKE_REV_VX   0.05f
+#define CAR_REV_HOLD_TIME  0.35f
+#define CAR_REV_STOP_VX    0.30f
 #define CAR_REV_FALL_V     9.0f
-#define CAR_OFFROAD_GRIP   0.85f
+#define CAR_OFFROAD_GRIP   0.70f
 
 static const CarSpec kDefaultSpec = {
     .mass = 1350.0f,
-    .inertia = 2150.0f,
+    .inertia = 2550.0f,
     .wheelBase = 2.62f,
     .cgFrontRatio = 0.48f,
-    .cgHeight = 0.52f,
+    .cgHeight = 0.45f,
     .wheelRadius = 0.33f,
     .maxSteer = 0.62f,
     .steerRate = 3.6f,
     .steerSpeedFall = 0.015f,
     .tireB = 12.0f,
-    .tireC = 1.40f,
+    .tireC = 1.25f,
     .tireD = 1.75f,
     .tireE = -0.33f,
-    .loadSens = -0.14f,
-    .maxTorque = 480.0f,
+    .loadSens = -0.06f,
+    .maxTorque = 440.0f,
     .redline = 7200.0f,
     .idle = 900.0f,
     .shiftUp = 0.95f,
@@ -66,7 +74,7 @@ static const CarSpec kDefaultSpec = {
     .driveEff = 0.86f,
     .driveBias = 0.0f,
     .brakeForce = 16000.0f,
-    .brakeBias = 0.62f,
+    .brakeBias = 0.66f,
     .reverseForce = 6000.0f,
     .dragCoef = 0.62f,
     .downforce = 1.2f,
@@ -187,16 +195,25 @@ static void CarPhysicsStep(Car *c, float dt) {
         c->nitroActive = true;
     }
 
+    if (br > 0.5f && fabsf(vx) < CAR_REV_STOP_VX && !c->reversing)
+        c->revHoldTime += dt;
+    else if (th > 0.0f || fabsf(vx) > CAR_REV_STOP_VX)
+        c->revHoldTime = 0.0f;
+
     float driveForce = 0.0f;
-    bool reversing = false;
     if (th > 0.0f) {
         driveForce = EngineTorque(sp, c->rpm) * boost * th * ratio * sp->driveEff
                    / sp->wheelRadius;
-    } else if (br > 0.5f && vx < CAR_BRAKE_REV_VX) {
-        reversing = true;
+        c->reversing = false;
+    } else if (br > 0.5f && (c->reversing
+             || (vx < CAR_BRAKE_REV_VX && c->revHoldTime > CAR_REV_HOLD_TIME))) {
+        c->reversing = true;
         float revScale = clampf(1.0f + fminf(vx, 0.0f) / CAR_REV_FALL_V, 0.0f, 1.0f);
         driveForce = -br * sp->reverseForce * revScale;
+    } else {
+        c->reversing = false;
     }
+    bool reversing = c->reversing;
 
     float brakeForce = (br > 0.0f && !reversing) ? br * sp->brakeForce : 0.0f;
     brakeForce *= fminf(1.0f, fabsf(vx) * sp->mass / (fmaxf(brakeForce, 1.0f) * dt));
@@ -228,9 +245,21 @@ static void CarPhysicsStep(Car *c, float dt) {
     float halfWeight = sp->mass * g * 0.5f;
     float Df = sp->tireD * surface * powf(loadFront / halfWeight, sp->loadSens);
     float Dr = sp->tireD * surface * powf(loadRear / halfWeight, sp->loadSens);
+    float maxFF = Df * loadFront;
+    float maxFR = Dr * loadRear;
+    float slipRearRaw = slipRear;
+    if (hb <= 0.0f && fabsf(slipRear) > CAR_REAR_SLIP_MAX && fabsf(vx) > CAR_STEER_ASSIST_V)
+        slipRear = copysignf(CAR_REAR_SLIP_MAX, slipRear);
     float FyF = PacejkaLateral(slipFront, Df * loadFront, sp->tireB, sp->tireC, sp->tireE);
     float FyR = PacejkaLateral(slipRear,  Dr * loadRear,  sp->tireB, sp->tireC, sp->tireE);
-    if (hb > 0.0f) FyR *= sp->handbrakeGrip;
+    if (fabsf(vx) > CAR_STEER_ASSIST_V) {
+        float fyfCap = maxFR * (b / a);
+        FyF = clampf(FyF, -fyfCap, fyfCap);
+    }
+    if (hb > 0.0f) {
+        FyR = -signf(slipRearRaw) * sp->handbrakeGrip * loadRear;
+        c->yawRate = clampf(c->yawRate, -CAR_HB_YAW_MAX, CAR_HB_YAW_MAX);
+    }
 
     float Fx_driveF = driveForce * sp->driveBias;
     float Fx_driveR = driveForce * (1.0f - sp->driveBias);
@@ -240,14 +269,17 @@ static void CarPhysicsStep(Car *c, float dt) {
     float predRear  = fmaxf(staticRear  - tfPredict, sp->mass * g * 0.05f);
     float predRatio = predFront / (predFront + predRear);
     float brakeSplit = clampf(predRatio, sp->brakeBias - 0.10f, 0.93f);
-    float Fx_brakeF = -signf(vx) * brakeForce * brakeSplit;
-    float Fx_brakeR = -signf(vx) * brakeForce * (1.0f - brakeSplit);
+    float wantF = brakeForce * brakeSplit;
+    float wantR = brakeForce * (1.0f - brakeSplit);
     if (hb > 0.0f)
-        Fx_brakeR = -signf(vx) * fminf(brakeForce * CAR_HAND_BRAKE_MIX + sp->handbrakeForce,
-                                       fabsf(vx) * sp->mass * CAR_HAND_CAP_V);
+        wantR = fminf(brakeForce * CAR_HAND_BRAKE_MIX + sp->handbrakeForce,
+                      fabsf(vx) * sp->mass * CAR_HAND_CAP_V);
+    float capF = sqrtf(fmaxf(0.0f, maxFF * maxFF - FyF * FyF));
+    float capR = sqrtf(fmaxf(0.0f, maxFR * maxFR - FyR * FyR));
+    bool lowSpeed = fabsf(vx) < CAR_BRAKE_LOWSPEED;
+    float Fx_brakeF = -signf(vx) * (lowSpeed ? wantF : fminf(wantF, capF));
+    float Fx_brakeR = -signf(vx) * (lowSpeed ? wantR : fminf(wantR, capR));
 
-    float maxFF = Df * loadFront;
-    float maxFR = Dr * loadRear;
     float Fx_F = Fx_driveF + Fx_brakeF;
     float Fx_R = Fx_driveR + Fx_brakeR;
     float combF = sqrtf(Fx_F * Fx_F + FyF * FyF);
@@ -265,6 +297,8 @@ static void CarPhysicsStep(Car *c, float dt) {
     c->currentGrip = (maxFR > 1.0f) ? clampf(combR / maxFR, 0.0f, 1.0f) : 1.0f;
 
     float rollRes = -signf(vx) * sp->rollResist * sp->mass * g;
+    if (c->offroad && fabsf(vx) > 1.0f)
+        rollRes += -signf(vx) * sp->mass * 4.0f;
     float aeroDrag = -sp->dragCoef * vx * fabsf(vx);
     float slopeSide = -g * sp->mass * c->slopeRight;
 
@@ -273,11 +307,14 @@ static void CarPhysicsStep(Car *c, float dt) {
 
     float yawTorque = a * FyF - b * FyR;
     yawTorque -= sp->yawDamping * (1.0f + 2.4f * br) * c->yawRate;
+    float beta = atan2f(vy, absVx);
+    if (hb <= 0.0f && fabsf(beta) > CAR_ALIGN_BETA_MIN && fabsf(vx) > CAR_ALIGN_VX_MIN)
+        yawTorque += CAR_ALIGN_GAIN * beta * sp->inertia;
 
     c->accelLocal.x = forceX / sp->mass;
     c->accelLocal.y = forceY / sp->mass;
 
-    if (fabsf(vx) < CAR_STOP_SPEED && th <= 0.0f && br <= 0.0f && hb <= 0.0f
+    if (c->absVel < CAR_STOP_SPEED && th <= 0.0f && br <= 0.0f && hb <= 0.0f
         && fabsf(c->slopeFwd) < 0.02f && fabsf(c->slopeRight) < 0.02f) {
         c->velocity.x = 0.0f;
         c->velocity.z = 0.0f;
@@ -318,10 +355,10 @@ static void CarPhysicsStep(Car *c, float dt) {
     c->absVel = sqrtf(c->velocity.x * c->velocity.x + c->velocity.z * c->velocity.z);
     c->t_slipDeg = atan2f(nvy, fmaxf(fabsf(nvx), 0.01f)) * 57.2957795f;
 
-    float beta = atan2f(nvy, fmaxf(fabsf(nvx), 0.01f));
-    float slipMag = fabsf(slipRear) + fabsf(beta) * 0.5f;
+    beta = atan2f(nvy, fmaxf(fabsf(nvx), 0.01f));
+    float slipMag = fabsf(slipRearRaw) + fabsf(beta) * 0.5f;
     c->driftAmount = clampf((slipMag - CAR_DRIFT_LO_SLIP) * CAR_DRIFT_GAIN, 0.0f, 1.0f);
-    c->drifting = c->driftAmount > CAR_DRIFT_THRESH && fabsf(nvx) > CAR_DRIFT_MIN_VX;
+    c->drifting = c->driftAmount > CAR_DRIFT_THRESH && c->absVel > CAR_DRIFT_MIN_VX;
 }
 
 void CarUpdate(Car *c, float dt) {
