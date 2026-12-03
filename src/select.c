@@ -2,6 +2,7 @@
 #include "select.h"
 #include "ui_core.h"
 #include "input.h"
+#include "parts.h"
 #include "track.h"
 #include "raylib.h"
 #include "rlgl.h"
@@ -203,6 +204,43 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
                  sw/2 - MeasureText(TextFormat("tinte: %s   (C para cambiar)", slots[curSlot].tintName),
                                     (int)(16*s))/2,
                  sh - (int)(112*s), (int)(16*s), SKYBLUE);
+
+    if (curSlot >= 0 && PartsBuildFor(curSlot)) {
+        int px = sw - (int)(430*s), py = (int)(90*s);
+        int pw = (int)(390*s), ph = (int)(240*s);
+        DrawRectangle(px, py, pw, ph, Fade(BLACK, 0.55f));
+        DrawRectangleLinesEx((Rectangle){ (float)px, (float)py, (float)pw, (float)ph },
+                             1.5f, Fade(RED, 0.8f));
+
+        const CarBuild *b = PartsBuildFor(curSlot);
+        char line[128];
+        int dy = py + (int)(18*s);
+        DrawText("FICHA TECNICA", px + (int)(14*s), dy, (int)(17*s), RED);
+        dy += (int)(30*s);
+
+        snprintf(line, sizeof(line), "Motor: %s", PartsEngineName(curSlot));
+        DrawText(line, px + (int)(14*s), dy, (int)(14*s), ORANGE);
+        dy += (int)(22*s);
+        snprintf(line, sizeof(line), "  %s", PartsEngineDesc(curSlot));
+        DrawText(line, px + (int)(14*s), dy, (int)(13*s), LIGHTGRAY);
+        dy += (int)(24*s);
+
+        snprintf(line, sizeof(line), "Transmision: %s", PartsGearboxName(curSlot));
+        DrawText(line, px + (int)(14*s), dy, (int)(14*s),
+                 strcmp(PartsLayout(b), "AWD") == 0 ? SKYBLUE : GOLD);
+        dy += (int)(24*s);
+
+        snprintf(line, sizeof(line), "Chasis: %s", PartsChassisName(curSlot));
+        DrawText(line, px + (int)(14*s), dy, (int)(14*s), LIGHTGRAY);
+        dy += (int)(24*s);
+
+        snprintf(line, sizeof(line), "Neumaticos: %s", PartsTireName(curSlot));
+        DrawText(line, px + (int)(14*s), dy, (int)(14*s), LIGHTGRAY);
+        dy += (int)(24*s);
+
+        snprintf(line, sizeof(line), "Frenos: %s", PartsBrakeName(curSlot));
+        DrawText(line, px + (int)(14*s), dy, (int)(14*s), LIGHTGRAY);
+    }
 
     DrawText("IZQ/DER: cambiar coche   -   ENTER: correr   -   ESC: volver",
              sw/2 - MeasureText("IZQ/DER: cambiar coche   -   ENTER: correr   -   ESC: volver",
