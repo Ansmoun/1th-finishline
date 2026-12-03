@@ -1,4 +1,5 @@
 #include "track.h"
+#include "track_model.h"
 #include "raylib.h"
 #include "rlgl.h"
 #include "raymath.h"
@@ -80,14 +81,17 @@ typedef struct {
     int subdiv;
     float halfW;
     const char *name;
+    int glbIdx;
 } TrackDef;
 
 #define DEF_N(def) ((int)(sizeof(def) / sizeof((def)[0])))
 
 static const TrackDef kTracks[] = {
-    { kCtrlSpeed, DEF_N(kCtrlSpeed), 20, 6.0f, "Velocidad" },
-    { kCtrlTouge, DEF_N(kCtrlTouge), 22, 4.5f, "Touge Akina" },
-    { kCtrlCity,  DEF_N(kCtrlCity),  14, 6.5f, "Mini Ciudad" },
+    { kCtrlSpeed, DEF_N(kCtrlSpeed), 20, 6.0f, "Velocidad", 0 },
+    { kCtrlTouge, DEF_N(kCtrlTouge), 22, 4.5f, "Touge Akina", 0 },
+    { kCtrlCity,  DEF_N(kCtrlCity),  14, 6.5f, "Mini Ciudad", 0 },
+    { NULL, 0, 0, 0.0f, "Alpina 1 (TORCS)", 1 },
+    { NULL, 0, 0, 0.0f, "Alpina 2 (TORCS)", 2 },
 };
 #define TRACK_N ((int)(sizeof(kTracks) / sizeof(kTracks[0])))
 
@@ -174,8 +178,29 @@ static int ProjectToTrack(float x, float z, float *outT, float *outDist)
     return bestSeg;
 }
 
+bool TrackIsModelTrack(void)
+{
+    return kTracks[s_cur].glbIdx > 0;
+}
+
+float TrackStartYaw(void)
+{
+    if (kTracks[s_cur].glbIdx > 0) return TrackModelStartYaw();
+    if (s_count < 2) return 0.0f;
+    Vector3 a = s_pts[0];
+    Vector3 b = s_pts[1];
+    return atan2f(b.z - a.z, b.x - a.x);
+}
+
 void TrackBuild(void)
 {
+    if (kTracks[s_cur].glbIdx > 0) {
+        TrackUnload();
+        if (TrackModelBuild(kTracks[s_cur].glbIdx - 1)) {
+            s_buildSerial++;
+            return;
+        }
+    }
     if (s_count > 0) {
         UnloadMesh(s_roadMesh);
         s_count = 0;
@@ -187,6 +212,7 @@ void TrackBuild(void)
     s_halfW = kTracks[s_cur].halfW;
 
     SampleSpline();
+    if (s_count < 2) return;
 
     int quads = s_count;
     int vCount = quads * 6;
@@ -247,6 +273,10 @@ void TrackBuild(void)
 
 void TrackDraw(void)
 {
+    if (kTracks[s_cur].glbIdx > 0) {
+        TrackModelDraw();
+        return;
+    }
     if (s_count <= 0) return;
     DrawMesh(s_roadMesh, s_mat, MatrixIdentity());
     for (int i = 0; i < s_count; i += 10) {
@@ -269,6 +299,7 @@ void TrackDraw(void)
 
 void TrackUnload(void)
 {
+    if (kTracks[s_cur].glbIdx > 0) TrackModelUnload();
     if (s_count > 0) {
         UnloadMesh(s_roadMesh);
         s_count = 0;
@@ -278,6 +309,7 @@ void TrackUnload(void)
 
 float TrackHeightAt(float x, float z)
 {
+    if (kTracks[s_cur].glbIdx > 0) return TrackModelHeightAt(x, z);
     if (s_count <= 0) return 0.0f;
     float t, dist;
     int k = ProjectToTrack(x, z, &t, &dist);
@@ -289,6 +321,10 @@ void TrackSlopeAt(float x, float z, float *sX, float *sZ)
 {
     *sX = 0.0f;
     *sZ = 0.0f;
+    if (kTracks[s_cur].glbIdx > 0) {
+        TrackModelSlopeAt(x, z, sX, sZ);
+        return;
+    }
     if (s_count <= 2) return;
     float t, dist;
     int k = ProjectToTrack(x, z, &t, &dist);
@@ -305,6 +341,7 @@ void TrackSlopeAt(float x, float z, float *sX, float *sZ)
 
 bool TrackOnRoad(float x, float z)
 {
+    if (kTracks[s_cur].glbIdx > 0) return TrackModelOnRoad(x, z);
     if (s_count <= 0) return true;
     float t, dist;
     ProjectToTrack(x, z, &t, &dist);
@@ -313,6 +350,7 @@ bool TrackOnRoad(float x, float z)
 
 Vector3 TrackStartPos(void)
 {
+    if (kTracks[s_cur].glbIdx > 0) return TrackModelStartPos();
     if (s_count <= 0) return (Vector3){0.0f, 0.5f, 0.0f};
     return (Vector3){s_pts[0].x, s_pts[0].y + 0.5f, s_pts[0].z};
 }

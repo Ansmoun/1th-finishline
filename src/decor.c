@@ -148,6 +148,7 @@ void DecorBuild(void)
     s_builtSerial = serial;
     s_instN = 0;
     UnloadDecorModels();
+    if (TrackIsModelTrack()) return;
 
     const DecorDef *defs;
     int defN, lowN, step;
