@@ -4,8 +4,6 @@
 #include <math.h>
 #include <stddef.h>
 
-static const float gearMaxSpeeds[5] = { 11.0f, 20.0f, 30.0f, 41.0f, 56.0f };
-
 void DrawCarHUD(const Car *car) {
     if (car == NULL) return;
 
@@ -17,22 +15,15 @@ void DrawCarHUD(const Car *car) {
     DrawRectangleLines(hudX, hudY, 210, 130, DARKGRAY);
 
     char gearStr[2] = "N";
-    int gear = 0;
-    float rpm = 900.0f;
+    float rpm = car->rpm;
     if (car->t_vF < -0.1f) {
         gearStr[0] = 'R';
-        rpm = 900.0f + 6600.0f * (fabsf(car->t_vF) / 12.0f);
-    } else if (fabsf(car->t_vF) < 0.1f) {
-        gearStr[0] = 'N';
     } else {
-        while (gear < 4 && car->t_vF > gearMaxSpeeds[gear]) gear++;
-        float lo = (gear == 0) ? 0.0f : gearMaxSpeeds[gear - 1];
-        float span = gearMaxSpeeds[gear] - lo;
-        rpm = 900.0f + 6600.0f * ((car->t_vF - lo) / span);
-        gearStr[0] = (char)('1' + gear);
+        int gear = car->gear;
+        if (gear < 1) gear = 1;
+        if (gear > car->spec.gearCount) gear = car->spec.gearCount;
+        gearStr[0] = (char)('1' + gear - 1);
     }
-    if (rpm > 7500.0f) rpm = 7500.0f;
-    if (rpm < 900.0f) rpm = 900.0f;
 
     DrawText(gearStr, hudX + 22, hudY + 22, 52, BLACK);
     DrawText(gearStr, hudX + 20, hudY + 20, 52, ORANGE);
@@ -45,7 +36,7 @@ void DrawCarHUD(const Car *car) {
     int barY = hudY + 85;
     DrawRectangle(barX, barY, barWidth, barHeight, GRAY);
 
-    float rpmRatio = rpm / 7500.0f;
+    float rpmRatio = rpm / car->spec.redline;
     if (rpmRatio > 1.0f) rpmRatio = 1.0f;
     if (rpmRatio < 0.0f) rpmRatio = 0.0f;
     int filledWidth = (int)(barWidth * rpmRatio);

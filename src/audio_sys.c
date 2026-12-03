@@ -6,7 +6,7 @@
 #include <stdlib.h>
 
 #define SR 44100
-#define BUF_FRAMES 4410
+#define BUF_FRAMES 4096
 
 static const float kGearMax[5] = { 11.0f, 20.0f, 30.0f, 41.0f, 56.0f };
 
@@ -138,11 +138,11 @@ void AudioSysUpdate(const Car *car, float dt)
 
     if (IsAudioStreamProcessed(s_engine)) {
         FillEngine(rpm, s_volEngine);
-        UpdateAudioStream(s_engine, s_bufEngine, sizeof(short) * BUF_FRAMES);
+        UpdateAudioStream(s_engine, s_bufEngine, BUF_FRAMES);
     }
     if (IsAudioStreamProcessed(s_noise)) {
         FillNoise(s_volSkid, s_volRumble, s_volWhoosh);
-        UpdateAudioStream(s_noise, s_bufNoise, sizeof(short) * BUF_FRAMES);
+        UpdateAudioStream(s_noise, s_bufNoise, BUF_FRAMES);
     }
 }
 

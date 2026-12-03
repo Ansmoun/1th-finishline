@@ -1,9 +1,10 @@
 # 1th-finishline
 
 Juego de carreras arcade en C con raylib, para Void Linux (y cualquier Linux con raylib).
-Fisica "simcade" estilo NFS Carbon / Juiced 2 con base en el modelo de bicicleta de
-Marco Monster ("Car Physics for Games") y la adaptacion de
-[spacejack/carphysics2d](https://github.com/spacejack/carphysics2d) (MIT).
+Fisica "simcade" estilo NFS Carbon (canon): neumaticos Pacejka por eje y tren
+motriz real, sin modos ni asistencias; el derrape emerge del modelo. Formulas de
+la literatura publica (Pacejka, Marco Monster "Car Physics for Games",
+[spacejack/carphysics2d](https://github.com/spacejack/carphysics2d) (MIT)).
 
 ## Objetivos de hardware y estetica
 
@@ -22,12 +23,18 @@ Marco Monster ("Car Physics for Games") y la adaptacion de
 
 ## Estado actual
 
-- Fisica simcade completa: modelo bicicleta a 120 Hz, transferencia de peso,
-  elipse de friccion, asistencia de guinada en modo agarre (el coche ataca las
-  curvas como un monoplaza) y modo drift estilo Juiced 2 (entra con freno de
-  mano, el gas sostiene el derrape, frenar cierra la trazada, soltar endereza).
-- Nitro de botella unica estilo ProStreet: un toque abre la valvula, se vacia
-  sola, sin regeneracion.
+- Fisica v2 (simcade "entre medio", un solo regimen): neumaticos Pacejka por
+  eje con sensibilidad de carga, circulo de friccion por eje, transferencia de
+  peso + downforce, tren motriz real (curva de torque, caja automatica de 6
+  marchas, sesgo de traccion `driveBias`: 0 = RWD, 1 = FWD, ~0.45 = AWD),
+  frenado con reparto predictivo, freno de mano como lockup trasero con corte
+  de agarre, un solo damping de guinada. El drift es una medicion para FX, no
+  un modo: con freno de mano a velocidad emerge solo.
+- Coche definido por un `CarSpec` (~35 parametros: masa, inercia, neumaticos,
+  motor, caja, frenos, nitro...), listo para specs JSON por coche (Integra FWD
+  vs Corvette RWD).
+- Nitro de botella unica: solo con gas y en movimiento, se vacia sola, sin
+  regeneracion.
 - Cuatro pistas: dos splines Catmull-Rom (prototipos) y dos montanas
   reales convertidas de TORCS:
   1. Pista de Velocidad (circuito de pruebas, spline).
@@ -121,7 +128,7 @@ Todos los controles de conduccion son remapeables en OPCIONES.
 
 | Modulo | Responsabilidad |
 |---|---|
-| `src/car.c` | Fisica del coche (fuerzas, ejes, drift, nitro, inclinacion de carroceria) |
+| `src/car.c` | Fisica del coche (Pacejka por eje, circulo de friccion, drivetrain, nitro, inclinacion de carroceria) |
 | `src/track.c` | Pistas: splines Catmull-Rom, malla de asfalto, altura/pendiente/proyeccion |
 | `src/track_model.c` | Pistas-GLB (alpinas de TORCS): carga, altura por raycast, pendiente, salida |
 | `src/decor.c` | Decorado procedural (conos/caja en splines; las alpinas traen el suyo horneado) |
