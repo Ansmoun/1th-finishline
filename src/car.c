@@ -154,7 +154,8 @@ static void CarPhysicsStep(Car *c, float dt) {
 
     float speedFactor = 1.0f / (1.0f + sp->steerSpeedFall * fabsf(vx));
     float targetSteer = c->steer * sp->maxSteer * speedFactor;
-    float dSteer = clampf(targetSteer - c->steerRad, -sp->steerRate * dt, sp->steerRate * dt);
+    float steerSlew = sp->steerRate * fmaxf(0.40f, speedFactor);
+    float dSteer = clampf(targetSteer - c->steerRad, -steerSlew * dt, steerSlew * dt);
     c->steerRad += dSteer;
     float steerEff = c->steerRad * (1.0f - CAR_BRAKE_WASHOUT * br);
     c->steerCurrent = c->steerRad;
