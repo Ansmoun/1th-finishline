@@ -120,3 +120,18 @@ float TrackHalfWidth(void)
 {
     return 0.0f;
 }
+
+float TrackProgressAt(float x, float z, float *distOut)
+{
+    return TrackModelProgressAt(x, z, distOut);
+}
+
+void TrackProgressReset(void)
+{
+    TrackModelProgressReset();
+}
+
+float TrackLapLength(void)
+{
+    return TrackModelLapLength();
+}

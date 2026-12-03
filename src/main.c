@@ -7,6 +7,7 @@
 #include "select.h"
 #include "hud.h"
 #include "car.h"
+#include <string.h>
 #include "parts.h"
 #include "camera.h"
 #include "model.h"
@@ -15,6 +16,63 @@
 #include "decor.h"
 #include <math.h>
 #include <stddef.h>
+
+typedef struct {
+    float cur;
+    float last;
+    float best;
+    int   laps;
+    int   prevValid;
+    float prevU;
+    int   cp[3];
+} LapState;
+
+static LapState s_lap;
+
+static void LapReset(void)
+{
+    TrackProgressReset();
+    s_lap.cur = 0.0f;
+    s_lap.last = 0.0f;
+    s_lap.prevValid = 0;
+    s_lap.prevU = 0.0f;
+    memset(s_lap.cp, 0, sizeof(s_lap.cp));
+}
+
+static void LapUpdate(Car *car, float dt)
+{
+    static const float kCp[3] = { 0.25f, 0.50f, 0.75f };
+    s_lap.cur += dt;
+    if (!TrackIsModelTrack()) return;
+
+    float dist = 0.0f;
+    float u = TrackProgressAt(car->position.x, car->position.z, &dist);
+    if (dist > 30.0f) {
+        s_lap.prevValid = 0;
+        return;
+    }
+    if (s_lap.prevValid) {
+        float d = fmodf(u - s_lap.prevU + 1.0f, 1.0f);
+        if (d < 0.5f) {
+            for (int k = 0; k < 3; k++) {
+                float rel = fmodf(kCp[k] - s_lap.prevU + 1.0f, 1.0f);
+                if (rel > 0.0f && rel <= d) s_lap.cp[k] = 1;
+            }
+            if (u < s_lap.prevU) {
+                if (s_lap.cp[0] && s_lap.cp[1] && s_lap.cp[2]) {
+                    s_lap.last = s_lap.cur;
+                    if (s_lap.best <= 0.0f || s_lap.last < s_lap.best)
+                        s_lap.best = s_lap.last;
+                    s_lap.laps++;
+                }
+                s_lap.cur = 0.0f;
+                memset(s_lap.cp, 0, sizeof(s_lap.cp));
+            }
+        }
+    }
+    s_lap.prevU = u;
+    s_lap.prevValid = 1;
+}
 
 static void DrawPanelBg(Rectangle r, Color fill, Color border) {
     DrawRectangleRec(r, fill);
@@ -95,6 +153,7 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
     }
     car->position = TrackStartPos();
     car->yaw = TrackStartYaw();
+    LapReset();
     ChaseCamSnap(cc, car);
 }
 
@@ -111,6 +170,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     float hRt = TrackHeightAt(car->position.x + cr.x * hTrack, car->position.z + cr.z * hTrack);
     float hLt = TrackHeightAt(car->position.x - cr.x * hTrack, car->position.z - cr.z * hTrack);
     float gY = TrackHeightAt(car->position.x, car->position.z);
+    if (gY < -999.0f) gY = car->position.y - 0.5f;
     CarSetTerrain(car, gY, sX * cf.x + sZ * cf.z, sX * cr.x + sZ * cr.z,
                   atan2f(hF - hR, car->wheelBase), atan2f(hRt - hLt, 2.0f * hTrack),
                   TrackOnRoad(car->position.x, car->position.z));
@@ -150,6 +210,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         }
     }
     if (IsKeyPressed(KEY_R)) ResetRace(car, cc, *curSlot);
+    LapUpdate(car, dt);
     if (IsGameplayExitPressed()) *state = GAME_STATE_PAUSE;
 }
 
@@ -242,6 +303,11 @@ int main(void) {
             DrawScene3D(&car, &cc, curSlot, slots);
             DrawTrackStrip();
             DrawCarHUD(&car);
+            DrawLapHud(&(LapHudInfo){
+                .cur = s_lap.cur, .last = s_lap.last, .best = s_lap.best,
+                .laps = s_lap.laps,
+                .cp = { s_lap.cp[0] != 0, s_lap.cp[1] != 0, s_lap.cp[2] != 0 },
+            });
             if (showHud) DrawTelemetry(&car, curSlot, slots);
             if (state == GAME_STATE_PAUSE) {
                 DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, 0.65f));
