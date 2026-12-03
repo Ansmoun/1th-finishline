@@ -339,6 +339,12 @@ void TrackSlopeAt(float x, float z, float *sX, float *sZ)
     *sZ = (dz / lenXZ) * grade;
 }
 
+bool TrackWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
+{
+    if (kTracks[s_cur].glbIdx > 0) return TrackModelWallHit(pos, radius, normal, pen);
+    return false;
+}
+
 bool TrackOnRoad(float x, float z)
 {
     if (kTracks[s_cur].glbIdx > 0) return TrackModelOnRoad(x, z);

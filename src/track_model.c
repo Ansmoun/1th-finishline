@@ -19,13 +19,14 @@
 typedef struct {
     const char *rel;
     const char *roadRel;
+    const char *railRel;
     Vector3 spawnXZ;
     float spawnYaw;
 } TrackModelDef;
 
 static const TrackModelDef kDefs[TM_COUNT] = {
-    { "assets/tracks/alpine-1.glb", "assets/tracks/alpine-1.road", {  493.4f, 0.0f, -654.3f },  90.0f },
-    { "assets/tracks/alpine-2.glb", "assets/tracks/alpine-2.road", {  451.6f, 0.0f,  -15.0f },  90.0f },
+    { "assets/tracks/alpine-1.glb", "assets/tracks/alpine-1.road", "assets/tracks/alpine-1.rail", {  493.4f, 0.0f, -654.3f },  90.0f },
+    { "assets/tracks/alpine-2.glb", "assets/tracks/alpine-2.road", "assets/tracks/alpine-2.rail", {  451.6f, 0.0f,  -15.0f },  90.0f },
 };
 
 static Model s_model;
@@ -34,13 +35,49 @@ static int s_idx = -1;
 static float s_topY = 0.0f;
 static Vector3 s_start = { 0.0f, 0.5f, 0.0f };
 static bool *s_isRoad = NULL;
+static bool *s_isRail = NULL;
+
+#define TM_CELL 12.0f
 
 typedef struct {
-    BoundingBox bb3;
-    float minX, maxX, minZ, maxZ;
-} MeshScope;
+    float minX, minZ;
+    int   cols, rows;
+    int  *cellStart;
+    unsigned int *entries;
+    int   entryCount;
+} SpaceGrid;
 
-static MeshScope *s_scope = NULL;
+static SpaceGrid s_grid = { 0 };
+
+static bool LoadMaskRel(const char *rel, int meshCount, bool **out)
+{
+    *out = (bool *)RL_CALLOC(sizeof(bool), (size_t)meshCount);
+    char path[PATH_MAX + 64];
+    FILE *f = NULL;
+    char exeDir[PATH_MAX];
+    ssize_t n = readlink("/proc/self/exe", exeDir, sizeof(exeDir) - 1);
+    if (n > 0) {
+        exeDir[n] = '\0';
+        char *slash = strrchr(exeDir, '/');
+        if (slash) *slash = '\0';
+        snprintf(path, sizeof(path), "%s/../%s", exeDir, rel);
+        f = fopen(path, "r");
+        if (!f) {
+            snprintf(path, sizeof(path), "%s/%s", exeDir, rel);
+            f = fopen(path, "r");
+        }
+    }
+    if (!f) f = fopen(rel, "r");
+    if (!f) return false;
+    int a, b;
+    while (fscanf(f, "%d %d", &a, &b) == 2) {
+        if (a < 0) a = 0;
+        if (b >= meshCount) b = meshCount - 1;
+        for (int i = a; i <= b; i++) (*out)[i] = true;
+    }
+    fclose(f);
+    return true;
+}
 
 static bool TryOneRel(const char *rel, Model *out)
 {
@@ -69,17 +106,126 @@ static bool TryOneRel(const char *rel, Model *out)
     return false;
 }
 
-static float RaycastAll(float x, float z, bool roadOnly)
+static void GridBuild(void)
 {
-    Ray ray = { { x, s_topY, z }, { 0.0f, -1.0f, 0.0f } };
-    float best = -1000.0f;
-    Matrix ident = MatrixIdentity();
+    BoundingBox bb = GetModelBoundingBox(s_model);
+    s_grid.minX = bb.min.x - 1.0f;
+    s_grid.minZ = bb.min.z - 1.0f;
+    s_grid.cols = (int)((bb.max.x - s_grid.minX + 2.0f) / TM_CELL) + 1;
+    s_grid.rows = (int)((bb.max.z - s_grid.minZ + 2.0f) / TM_CELL) + 1;
+    if (s_grid.cols < 1) s_grid.cols = 1;
+    if (s_grid.rows < 1) s_grid.rows = 1;
+    int cells = s_grid.cols * s_grid.rows;
+
+    int *counts = (int *)RL_CALLOC((size_t)cells, sizeof(int));
+
+    int totalTris = 0;
+    for (int i = 0; i < s_model.meshCount; i++)
+        totalTris += s_model.meshes[i].triangleCount;
+    if (totalTris <= 0) {
+        RL_FREE(counts);
+        return;
+    }
+
+    unsigned int *tmp = (unsigned int *)RL_MALLOC(sizeof(unsigned int) * (size_t)totalTris * 8);
+    int *tmpCell = (int *)RL_MALLOC(sizeof(int) * (size_t)totalTris * 8);
+    int n = 0;
     for (int i = 0; i < s_model.meshCount; i++) {
+        Mesh *m = &s_model.meshes[i];
+        for (int t = 0; t < m->triangleCount; t++) {
+            int i0 = m->indices ? m->indices[t * 3 + 0] : t * 3 + 0;
+            int i1 = m->indices ? m->indices[t * 3 + 1] : t * 3 + 1;
+            int i2 = m->indices ? m->indices[t * 3 + 2] : t * 3 + 2;
+            float x0 = m->vertices[i0 * 3 + 0], z0 = m->vertices[i0 * 3 + 2];
+            float x1 = m->vertices[i1 * 3 + 0], z1 = m->vertices[i1 * 3 + 2];
+            float x2 = m->vertices[i2 * 3 + 0], z2 = m->vertices[i2 * 3 + 2];
+            float tminX = fminf(x0, fminf(x1, x2)) - 0.5f;
+            float tmaxX = fmaxf(x0, fmaxf(x1, x2)) + 0.5f;
+            float tminZ = fminf(z0, fminf(z1, z2)) - 0.5f;
+            float tmaxZ = fmaxf(z0, fmaxf(z1, z2)) + 0.5f;
+            int cx0 = (int)((tminX - s_grid.minX) / TM_CELL);
+            int cx1 = (int)((tmaxX - s_grid.minX) / TM_CELL);
+            int cz0 = (int)((tminZ - s_grid.minZ) / TM_CELL);
+            int cz1 = (int)((tmaxZ - s_grid.minZ) / TM_CELL);
+            if (cx0 < 0) cx0 = 0;
+            if (cz0 < 0) cz0 = 0;
+            if (cx1 >= s_grid.cols) cx1 = s_grid.cols - 1;
+            if (cz1 >= s_grid.rows) cz1 = s_grid.rows - 1;
+            unsigned int packed = ((unsigned int)i << 20) | ((unsigned int)t & 0xFFFFFu);
+            for (int cz = cz0; cz <= cz1 && n < totalTris * 8; cz++)
+                for (int cx = cx0; cx <= cx1 && n < totalTris * 8; cx++) {
+                    tmp[n] = packed;
+                    tmpCell[n] = cz * s_grid.cols + cx;
+                    n++;
+                    counts[cz * s_grid.cols + cx]++;
+                }
+        }
+    }
+
+    s_grid.cellStart = (int *)RL_MALLOC(sizeof(int) * (size_t)(cells + 1));
+    int acc = 0;
+    for (int c = 0; c < cells; c++) {
+        s_grid.cellStart[c] = acc;
+        acc += counts[c];
+    }
+    s_grid.cellStart[cells] = acc;
+    s_grid.entryCount = acc;
+    s_grid.entries = (unsigned int *)RL_MALLOC(sizeof(unsigned int) * (size_t)(acc > 0 ? acc : 1));
+
+    int *cursor = (int *)RL_MALLOC(sizeof(int) * (size_t)cells);
+    for (int c = 0; c < cells; c++) cursor[c] = s_grid.cellStart[c];
+    for (int e = 0; e < n; e++)
+        s_grid.entries[cursor[tmpCell[e]]++] = tmp[e];
+    RL_FREE(cursor);
+    RL_FREE(tmpCell);
+    RL_FREE(tmp);
+    RL_FREE(counts);
+}
+
+static inline void GridGetTri(unsigned int packed, Vector3 *a, Vector3 *b, Vector3 *c)
+{
+    int i = (int)(packed >> 20);
+    int t = (int)(packed & 0xFFFFFu);
+    Mesh *m = &s_model.meshes[i];
+    int i0 = m->indices ? m->indices[t * 3 + 0] : t * 3 + 0;
+    int i1 = m->indices ? m->indices[t * 3 + 1] : t * 3 + 1;
+    int i2 = m->indices ? m->indices[t * 3 + 2] : t * 3 + 2;
+    a->x = m->vertices[i0 * 3 + 0]; a->y = m->vertices[i0 * 3 + 1]; a->z = m->vertices[i0 * 3 + 2];
+    b->x = m->vertices[i1 * 3 + 0]; b->y = m->vertices[i1 * 3 + 1]; b->z = m->vertices[i1 * 3 + 2];
+    c->x = m->vertices[i2 * 3 + 0]; c->y = m->vertices[i2 * 3 + 1]; c->z = m->vertices[i2 * 3 + 2];
+}
+
+static inline bool GridCellOf(float x, float z, int *cx, int *cz)
+{
+    int ix = (int)((x - s_grid.minX) / TM_CELL);
+    int iz = (int)((z - s_grid.minZ) / TM_CELL);
+    if (ix < 0 || iz < 0 || ix >= s_grid.cols || iz >= s_grid.rows) return false;
+    *cx = ix;
+    *cz = iz;
+    return true;
+}
+
+static float HeightFromGrid(float x, float z, bool roadOnly)
+{
+    int cx, cz;
+    if (!GridCellOf(x, z, &cx, &cz)) return -1000.0f;
+    int c = cz * s_grid.cols + cx;
+    float best = -1000.0f;
+    for (int e = s_grid.cellStart[c]; e < s_grid.cellStart[c + 1]; e++) {
+        unsigned int packed = s_grid.entries[e];
+        int i = (int)(packed >> 20);
         if (roadOnly && !s_isRoad[i]) continue;
-        if (x < s_scope[i].minX || x > s_scope[i].maxX ||
-            z < s_scope[i].minZ || z > s_scope[i].maxZ) continue;
-        RayCollision col = GetRayCollisionMesh(ray, s_model.meshes[i], ident);
-        if (col.hit && col.point.y > best) best = col.point.y;
+        Vector3 a, b, cc;
+        GridGetTri(packed, &a, &b, &cc);
+        float d = (b.z - a.z) * (cc.x - a.x) - (cc.z - a.z) * (b.x - a.x);
+        if (fabsf(d) < 1e-9f) continue;
+        float w0 = ((b.z - cc.z) * (x - cc.x) + (cc.x - b.x) * (z - cc.z)) / d;
+        float w1 = ((cc.z - a.z) * (x - cc.x) + (a.x - cc.x) * (z - cc.z)) / d;
+        float w2 = 1.0f - w0 - w1;
+        const float EPS = -1e-4f;
+        if (w0 < EPS || w1 < EPS || w2 < EPS) continue;
+        float y = w0 * a.y + w1 * b.y + w2 * cc.y;
+        if (y > best) best = y;
     }
     return best;
 }
@@ -87,9 +233,9 @@ static float RaycastAll(float x, float z, bool roadOnly)
 float TrackModelHeightAt(float x, float z)
 {
     if (!s_loaded) return 0.0f;
-    float road = RaycastAll(x, z, true);
+    float road = HeightFromGrid(x, z, true);
     if (road > -999.0f) return road;
-    return RaycastAll(x, z, false);
+    return HeightFromGrid(x, z, false);
 }
 
 bool TrackModelBuild(int idx)
@@ -98,55 +244,16 @@ bool TrackModelBuild(int idx)
     if (s_loaded && s_idx == idx) return true;
     TrackModelUnload();
     if (!TryOneRel(kDefs[idx].rel, &s_model)) return false;
-    s_isRoad = (bool *)RL_CALLOC(sizeof(bool), (size_t)s_model.meshCount);
-    char roadPath[PATH_MAX + 64];
-    bool haveRoad = false;
-    FILE *rf = NULL;
-    char exeDir[PATH_MAX];
-    ssize_t n = readlink("/proc/self/exe", exeDir, sizeof(exeDir) - 1);
-    if (n > 0) {
-        exeDir[n] = '\0';
-        char *slash = strrchr(exeDir, '/');
-        if (slash) *slash = '\0';
-        snprintf(roadPath, sizeof(roadPath), "%s/../%s", exeDir, kDefs[idx].roadRel);
-        rf = fopen(roadPath, "r");
-        if (!rf) {
-            snprintf(roadPath, sizeof(roadPath), "%s/%s", exeDir, kDefs[idx].roadRel);
-            rf = fopen(roadPath, "r");
-        }
-    }
-    if (!rf) rf = fopen(kDefs[idx].roadRel, "r");
-    if (rf) {
-        int a, b;
-        while (fscanf(rf, "%d %d", &a, &b) == 2) {
-            if (a < 0) a = 0;
-            if (b >= s_model.meshCount) b = s_model.meshCount - 1;
-            for (int i = a; i <= b; i++) s_isRoad[i] = true;
-        }
-        fclose(rf);
-        haveRoad = true;
-    }
+    bool haveRoad = LoadMaskRel(kDefs[idx].roadRel, s_model.meshCount, &s_isRoad);
     if (!haveRoad) {
         for (int i = 0; i < s_model.meshCount; i++) s_isRoad[i] = true;
         TRACELOG(LOG_WARNING, "TRACK: mascara de via no encontrada para %s (todo cuenta como via)", kDefs[idx].rel);
     }
+    s_isRail = NULL;
+    LoadMaskRel(kDefs[idx].railRel, s_model.meshCount, &s_isRail);
     BoundingBox bb = GetModelBoundingBox(s_model);
     s_topY = bb.max.y + 5.0f;
-    s_scope = (MeshScope *)RL_MALLOC(sizeof(MeshScope) * (size_t)s_model.meshCount);
-    for (int i = 0; i < s_model.meshCount; i++) {
-        Mesh *m = &s_model.meshes[i];
-        float minX = 1e30f, maxX = -1e30f, minZ = 1e30f, maxZ = -1e30f;
-        for (int v = 0; v < m->vertexCount; v++) {
-            float vx = m->vertices[v * 3 + 0];
-            float vz = m->vertices[v * 3 + 2];
-            if (vx < minX) minX = vx;
-            if (vx > maxX) maxX = vx;
-            if (vz < minZ) minZ = vz;
-            if (vz > maxZ) maxZ = vz;
-        }
-        s_scope[i].minX = minX; s_scope[i].maxX = maxX;
-        s_scope[i].minZ = minZ; s_scope[i].maxZ = maxZ;
-    }
+    GridBuild();
     float y0 = TrackModelHeightAt(kDefs[idx].spawnXZ.x, kDefs[idx].spawnXZ.z);
     if (y0 < -999.0f) y0 = 0.5f;
     s_start = (Vector3){ kDefs[idx].spawnXZ.x, y0 + 0.5f, kDefs[idx].spawnXZ.z };
@@ -164,10 +271,15 @@ void TrackModelDraw(void)
 void TrackModelUnload(void)
 {
     if (s_loaded) UnloadModel(s_model);
-    if (s_scope) RL_FREE(s_scope);
+    if (s_grid.cellStart) RL_FREE(s_grid.cellStart);
+    if (s_grid.entries) RL_FREE(s_grid.entries);
+    s_grid.cellStart = NULL;
+    s_grid.entries = NULL;
+    s_grid.entryCount = 0;
     if (s_isRoad) RL_FREE(s_isRoad);
-    s_scope = NULL;
+    if (s_isRail) RL_FREE(s_isRail);
     s_isRoad = NULL;
+    s_isRail = NULL;
     s_loaded = false;
     s_idx = -1;
 }
@@ -195,7 +307,89 @@ void TrackModelSlopeAt(float x, float z, float *sX, float *sZ)
 bool TrackModelOnRoad(float x, float z)
 {
     if (!s_loaded) return true;
-    return RaycastAll(x, z, true) > -999.0f;
+    return HeightFromGrid(x, z, true) > -999.0f;
+}
+
+static inline void ClosestPointSeg2D(float px, float pz,
+                                     float ax, float az, float bx, float bz,
+                                     float *ox, float *oz)
+{
+    float abx = bx - ax, abz = bz - az;
+    float len2 = abx * abx + abz * abz;
+    float t = 0.0f;
+    if (len2 > 1e-9f)
+        t = ((px - ax) * abx + (pz - az) * abz) / len2;
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    *ox = ax + abx * t;
+    *oz = az + abz * t;
+}
+
+bool TrackModelWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
+{
+    if (!s_loaded || !s_isRail || radius <= 0.05f) return false;
+    int cx, cz;
+    if (!GridCellOf(pos.x, pos.z, &cx, &cz)) return false;
+    bool hit = false;
+    float bestPen = -1.0f;
+    Vector2 bestN = { 0.0f, 0.0f };
+    for (int dz = -1; dz <= 1; dz++) {
+        for (int dx = -1; dx <= 1; dx++) {
+            int ix = cx + dx, iz = cz + dz;
+            if (ix < 0 || iz < 0 || ix >= s_grid.cols || iz >= s_grid.rows) continue;
+            int c = iz * s_grid.cols + ix;
+            for (int e = s_grid.cellStart[c]; e < s_grid.cellStart[c + 1]; e++) {
+                unsigned int packed = s_grid.entries[e];
+                int i = (int)(packed >> 20);
+                if (!s_isRail[i]) continue;
+                Vector3 a, b, cc;
+                GridGetTri(packed, &a, &b, &cc);
+                if (fmaxf(a.y, fmaxf(b.y, cc.y)) < pos.y - 2.5f) continue;
+                if (fminf(a.y, fminf(b.y, cc.y)) > pos.y + 1.5f) continue;
+                float qx = pos.x, qz = pos.z;
+                float tx, tz, d2;
+                float bestD2 = 1e30f, ox = 0.0f, oz = 0.0f;
+                ClosestPointSeg2D(qx, qz, a.x, a.z, b.x, b.z, &tx, &tz);
+                d2 = (qx - tx) * (qx - tx) + (qz - tz) * (qz - tz);
+                if (d2 < bestD2) { bestD2 = d2; ox = tx; oz = tz; }
+                ClosestPointSeg2D(qx, qz, b.x, b.z, cc.x, cc.z, &tx, &tz);
+                d2 = (qx - tx) * (qx - tx) + (qz - tz) * (qz - tz);
+                if (d2 < bestD2) { bestD2 = d2; ox = tx; oz = tz; }
+                ClosestPointSeg2D(qx, qz, cc.x, cc.z, a.x, a.z, &tx, &tz);
+                d2 = (qx - tx) * (qx - tx) + (qz - tz) * (qz - tz);
+                if (d2 < bestD2) { bestD2 = d2; ox = tx; oz = tz; }
+                float dist = sqrtf(bestD2);
+                if (dist < radius) {
+                    float nx = qx - ox, nz = qz - oz;
+                    float len = sqrtf(nx * nx + nz * nz);
+                    if (len < 1e-5f) {
+                        Vector3 e1 = { b.x - a.x, b.y - a.y, b.z - a.z };
+                        Vector3 e2 = { cc.x - a.x, cc.y - a.y, cc.z - a.z };
+                        Vector3 n = { e1.y * e2.z - e1.z * e2.y,
+                                      e1.z * e2.x - e1.x * e2.z,
+                                      e1.x * e2.y - e1.y * e2.x };
+                        nx = n.x;
+                        nz = n.z;
+                        len = sqrtf(nx * nx + nz * nz);
+                        if (len < 1e-5f) continue;
+                    }
+                    nx /= len;
+                    nz /= len;
+                    float pen = radius - dist;
+                    if (pen > bestPen) {
+                        bestPen = pen;
+                        bestN = (Vector2){ nx, nz };
+                        hit = true;
+                    }
+                }
+            }
+        }
+    }
+    if (hit) {
+        *normal = bestN;
+        *pen = bestPen;
+    }
+    return hit;
 }
 
 Vector3 TrackModelStartPos(void)
