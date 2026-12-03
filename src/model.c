@@ -173,7 +173,7 @@ void ModelInitSlots(ModelSlot *slots) {
     for (int i = 0; i < MODEL_COUNT; i++) {
         slots[i].scale     = 1.5f;
         slots[i].yOffset   = 0.0f;
-        slots[i].yawOffset = PI;
+        slots[i].yawOffset = 0.0f;
         slots[i].tint      = WHITE;
         snprintf(slots[i].tintName, sizeof(slots[i].tintName), "original");
     }

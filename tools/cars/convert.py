@@ -24,6 +24,26 @@ def has_alpha(path):
     im = Image.open(path)
     return im.mode in ('RGBA', 'LA', 'PA') or (im.mode == 'P' and 'transparency' in im.info)
 
+def smoked_texbuf():
+    # cristal ahumado opaco: la textura de vidrio de SR/VDrift es transparente
+    # al 100% con RGB negro y a traves del coche se ve la carretera
+    im = Image.new('RGBA', (4, 4), (28, 32, 40, 255))
+    buf = io.BytesIO()
+    im.save(buf, 'PNG', optimize=True)
+    buf.seek(0)
+    return buf
+
+def mirror_part(part):
+    # copia espejada en X (rin/freno del lado izquierdo) con winding invertido
+    mp = dict(part)
+    mp['verts'] = [((-x, y, z), uv) for ((x, y, z), uv) in part['verts']]
+    mp['idx'] = []
+    for t in range(0, len(part['idx']), 3):
+        a, b, c = part['idx'][t:t + 3]
+        mp['idx'].extend((a, c, b))
+    mp['name'] = part['name'] + '_mir'
+    return mp
+
 # ---------------- OGRE .mesh parser ----------------
 def parse_ogre(path):
     data = open(path, 'rb').read()
@@ -532,8 +552,9 @@ def conv_sr_cardir(cardir, code, name):
                 if tex is None:
                     print(f'  ! no tex for {code}/{s["name"]} role={role}')
                     continue
-                alpha = role == 'glass' and has_alpha(tex)
+                alpha = False
                 is_wheelish = role in ('wheel', 'brake')
+                glass = role == 'glass'
             fmap = wheel_map if is_wheelish else body_map
             verts = [(fmap(p), uv) for p, uv in zip(s['pos'], s['uv'])]
             ymin = min(ymin, min(p[0][1] for p in verts))
@@ -546,6 +567,9 @@ def conv_sr_cardir(cardir, code, name):
                 brake_parts.append(pi)
             part = {'name': s['name'], 'verts': verts, 'idx': s['idx'],
                     'texpath': tex, 'alpha': alpha}
+            if glass:
+                part['ds'] = True
+                part['texbuf'] = smoked_texbuf()
             if role == 'body' and tex:
                 buf = body_albedo_texbuf(tex)
                 if buf is not None:
@@ -578,6 +602,14 @@ def conv_sr_cardir(cardir, code, name):
         if any(pi == wpi for wpi, _ in wheel_parts) or pi in brake_parts:
             continue
         node_defs.append({'mesh': pi, 'name': p['name']})
+    mir_cache = {}
+    def mir_of(pi, key):
+        if key not in ('FL', 'RL'):
+            return pi
+        if pi not in mir_cache:
+            parts.append(mirror_part(parts[pi]))
+            mir_cache[pi] = len(parts) - 1
+        return mir_cache[pi]
     for key in ['FR', 'FL', 'RR', 'RL']:
         if key not in wp:
             continue
@@ -589,12 +621,12 @@ def conv_sr_cardir(cardir, code, name):
             nk = (pi, 'wheel_' + key)
             if nk not in added:
                 added.add(nk)
-                node_defs.append({'mesh': pi, 'name': f'wheel_{key}', 't': (gx, wy, gz)})
+                node_defs.append({'mesh': mir_of(pi, key), 'name': f'wheel_{key}', 't': (gx, wy, gz)})
         for pi in brake_parts:
             nk = (pi, 'brake_' + key)
             if nk not in added:
                 added.add(nk)
-                node_defs.append({'mesh': pi, 'name': f'brake_{key}', 't': (gx, wy, gz)})
+                node_defs.append({'mesh': mir_of(pi, key), 'name': f'brake_{key}', 't': (gx, wy, gz)})
     print(f'  rot_fix={rot_fix} wheels: {[n["name"] for n in node_defs if n["name"].startswith("wheel_")]} wr={wr} wy={wy if "wy" in dir() else "?"}')
     return build_glb(parts, node_defs, name)
 
@@ -708,7 +740,8 @@ def conv_vdrift_cardir(cardir, code, name):
         if tex is None:
             print(f'  ! no tex for {code}/{base}')
             continue
-        alpha = role == 'glass' and has_alpha(tex)
+        alpha = False
+        glass = role == 'glass'
         texbuf = None
         if role == 'body' and has_alpha(tex):
             texbuf = bake_paint_albedo(tex, paint)
@@ -731,6 +764,9 @@ def conv_vdrift_cardir(cardir, code, name):
                         print(f'  wheel scaled by d={d:.3f} (x{sc_d:.2f}, w x{sc_w:.2f})')
             entry = {'name': s['name'], 'verts': verts, 'idx': s['idx'],
                      'texpath': tex, 'alpha': alpha}
+            if glass:
+                entry['ds'] = True
+                entry['texbuf'] = smoked_texbuf()
             if texbuf is not None:
                 entry['texbuf'] = texbuf
             parts.append(entry)
@@ -760,10 +796,17 @@ def conv_vdrift_cardir(cardir, code, name):
         node_defs.append({'mesh': pi, 'name': part['name']})
     wy = -0.4
     if wheel_i is not None:
+        mir_cache = {}
         for key, (sx, sy, sz) in wheelpos:
             gx, gy, gz = vd_to_game((sx, sy, sz))
             wy = sz
-            node_defs.append({'mesh': wheel_i, 'name': f'wheel_{key}', 't': (gx, wy, gz)})
+            use = wheel_i
+            if key.lower() in ('fl', 'rl'):
+                if wheel_i not in mir_cache:
+                    parts.append(mirror_part(parts[wheel_i]))
+                    mir_cache[wheel_i] = len(parts) - 1
+                use = mir_cache[wheel_i]
+            node_defs.append({'mesh': use, 'name': f'wheel_{key}', 't': (gx, wy, gz)})
     print(f'  wheels: {[n["name"] for n in node_defs if n["name"].startswith("wheel_")]} wy={wy}')
     return build_glb(parts, node_defs, name)
 
