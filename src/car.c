@@ -19,6 +19,11 @@
 #define CAR_MIN_VX         0.5f
 #define CAR_STOP_SPEED     0.5f
 #define CAR_BRAKE_WASHOUT  0.22f
+#define CAR_STEER_FLOOR    0.09f
+#define CAR_STEER_INPUT_K  2.0f
+#define CAR_STEER_ALAT     17.0f
+#define CAR_STEER_ASSIST_R 0.13f
+#define CAR_STEER_ASSIST_V 2.0f
 #define CAR_LOW_VX_BLEED   6.0f
 #define CAR_LOW_YAW_BLEED  4.0f
 #define CAR_LOW_VX_THRESH  0.6f
@@ -153,7 +158,10 @@ static void CarPhysicsStep(Car *c, float dt) {
         slopeAccel = -g * c->slopeFwd;
 
     float speedFactor = 1.0f / (1.0f + sp->steerSpeedFall * fabsf(vx));
-    float targetSteer = c->steer * sp->maxSteer * speedFactor;
+    float inputCap = CAR_STEER_FLOOR
+                   + CAR_STEER_INPUT_K * atanf(sp->wheelBase * CAR_STEER_ALAT
+                                               / (vx * vx + 1.0f));
+    float targetSteer = c->steer * fminf(sp->maxSteer * speedFactor, inputCap);
     float steerSlew = sp->steerRate * fmaxf(0.40f, speedFactor);
     float dSteer = clampf(targetSteer - c->steerRad, -steerSlew * dt, steerSlew * dt);
     c->steerRad += dSteer;
@@ -206,6 +214,12 @@ static void CarPhysicsStep(Car *c, float dt) {
 
     float absVx = fmaxf(fabsf(vx), CAR_MIN_VX);
     float dir = signf(vx) != 0.0f ? signf(vx) : 1.0f;
+    if (vx > CAR_STEER_ASSIST_V) {
+        float velAligned = atan2f(vy + a * c->yawRate, absVx);
+        steerEff = clampf(steerEff, velAligned - CAR_STEER_ASSIST_R,
+                          velAligned + CAR_STEER_ASSIST_R);
+        c->steerAngle = steerEff;
+    }
     float slipFront = atan2f(vy + a * c->yawRate, absVx) - dir * steerEff;
     float slipRear  = atan2f(vy - b * c->yawRate, absVx);
     c->slipRear = slipRear;
@@ -304,7 +318,8 @@ static void CarPhysicsStep(Car *c, float dt) {
     c->absVel = sqrtf(c->velocity.x * c->velocity.x + c->velocity.z * c->velocity.z);
     c->t_slipDeg = atan2f(nvy, fmaxf(fabsf(nvx), 0.01f)) * 57.2957795f;
 
-    float slipMag = fabsf(slipRear) + fabsf(slipFront) * 0.5f;
+    float beta = atan2f(nvy, fmaxf(fabsf(nvx), 0.01f));
+    float slipMag = fabsf(slipRear) + fabsf(beta) * 0.5f;
     c->driftAmount = clampf((slipMag - CAR_DRIFT_LO_SLIP) * CAR_DRIFT_GAIN, 0.0f, 1.0f);
     c->drifting = c->driftAmount > CAR_DRIFT_THRESH && fabsf(nvx) > CAR_DRIFT_MIN_VX;
 }

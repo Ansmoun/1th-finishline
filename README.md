@@ -30,19 +30,24 @@ la literatura publica (Pacejka, Marco Monster "Car Physics for Games",
   frenado con reparto predictivo, freno de mano como lockup trasero con corte
   de agarre, un solo damping de guinada. El drift es una medicion para FX, no
   un modo: con freno de mano a velocidad emerge solo.
+- Direccion amigable para teclado (estilo ToCA/GRID): tope de angulo de
+  entrada por velocidad (Ackermann), asistencia que acota el slip frontal
+  alrededor del vector velocidad (actua como contra-volante automatico en
+  derrape) y medicion de drift basada en el eje trasero; los toques de
+  teclado no generan derrapes fantasma.
 - Coche definido por un `CarSpec` (~35 parametros: masa, inercia, neumaticos,
   motor, caja, frenos, nitro...), listo para specs JSON por coche (Integra FWD
   vs Corvette RWD).
 - Nitro de botella unica: solo con gas y en movimiento, se vacia sola, sin
   regeneracion.
-- Cuatro pistas: dos splines Catmull-Rom (prototipos) y dos montanas
+- Cinco pistas: tres splines Catmull-Rom (prototipos) y dos montanas
   reales convertidas de TORCS:
   1. Pista de Velocidad (circuito de pruebas, spline).
   2. Touge Akina (recreacion del trazado de Initial D: 4 horquillas, eses,
      130 m de desnivel, spline).
   3. Alpina 1 (TORCS, montana real de 1250 m con 183 m de desnivel, trees
      y guardarrailes horneados en el GLB).
-  4. Alpina 2 (TORCS, variante mas corta). Teclas 1-4 o desde el menu.
+  4. Alpina 2 (TORCS, variante mas corta). Teclas 1-5 o desde el menu.
 - Las pistas alpinas cargan un GLB completo (`src/track_model.c`): altura
   por raycast contra la malla, pendiente por diferencias finitas y salida
   en el pie de la montana orientada segun el sentido de la via.
