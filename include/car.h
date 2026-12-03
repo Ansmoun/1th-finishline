@@ -95,6 +95,9 @@ typedef struct Car {
     float   t_vF, t_vR;
     float   t_slipDeg;
     float   currentGrip;
+
+    bool    reversing;
+    float   revHoldTime;
 } Car;
 
 void    CarInit(Car *c);
