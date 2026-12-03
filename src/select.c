@@ -184,12 +184,17 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
 
     char name[160] = "cubo por defecto";
     if (curSlot >= 0 && slots[curSlot].loaded) {
-        const char *path = ModelPathOf(curSlot);
-        const char *base = path ? strrchr(path, '/') : NULL;
-        base = base ? base + 1 : path;
-        snprintf(name, sizeof(name), "%s", base ? base : "?");
-        char *dot = strrchr(name, '.');
-        if (dot) *dot = '\0';
+        const char *disp = ModelDisplayName(curSlot);
+        if (disp) {
+            snprintf(name, sizeof(name), "%s", disp);
+        } else {
+            const char *path = ModelPathOf(curSlot);
+            const char *base = path ? strrchr(path, '/') : NULL;
+            base = base ? base + 1 : path;
+            snprintf(name, sizeof(name), "%s", base ? base : "?");
+            char *dot = strrchr(name, '.');
+            if (dot) *dot = '\0';
+        }
     }
     DrawText(name, sw/2 - MeasureText(name, (int)(26*s))/2, sh - (int)(150*s), (int)(26*s), RAYWHITE);
 

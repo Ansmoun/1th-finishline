@@ -3,7 +3,7 @@
 
 #include "raylib.h"
 
-#define MODEL_COUNT 16
+#define MODEL_COUNT 14
 
 #define MODEL_TINT_MAX_NAME 24
 
@@ -24,6 +24,7 @@ bool ModelLoadPreferred(ModelSlot *slots, int *curSlot);
 void ModelCycle(ModelSlot *slots, int *curSlot);
 void ModelCycleBack(ModelSlot *slots, int *curSlot);
 const char *ModelPathOf(int i);
+const char *ModelDisplayName(int i);
 void ModelCycleTint(ModelSlot *slots, int curSlot);
 bool ModelTryLoadRel(const char *rel, Model *out);
 void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt);
