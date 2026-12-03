@@ -22,6 +22,8 @@ typedef struct {
 void ModelInitSlots(ModelSlot *slots);
 bool ModelLoadPreferred(ModelSlot *slots, int *curSlot);
 void ModelCycle(ModelSlot *slots, int *curSlot);
+void ModelCycleBack(ModelSlot *slots, int *curSlot);
+const char *ModelPathOf(int i);
 void ModelCycleTint(ModelSlot *slots, int curSlot);
 bool ModelTryLoadRel(const char *rel, Model *out);
 void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt);
