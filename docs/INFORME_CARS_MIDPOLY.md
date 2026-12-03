@@ -186,3 +186,28 @@ Estado: evo9.glb regenerado y verificado (check_glb 14/14 PASS + pruebas
 geometricas + renders legibles en docs/verificacion/evo9_v2_*.png). Pendiente
 de aprobacion visual del usuario en su maquina ANTES de replicar el mapa a
 brz/sr_s8/sr_fn (mismo marco no-rot_fix).
+
+## Fix evo9 (2a pasada): albedo compuesto como el shader de SR
+
+El usuario aprobo la geometria del evo9 pero reporto texturas mal puestas.
+Causa: el GLB incrustaba {code}_body00_red.png tal cual, y esa textura NO es
+el albedo: en el material car_body (data/materials/scene/car.mat) es el
+carPaintMap (mascara de pintura, canal R); el diffuseMap real es
+{code}_body00_add.png (faros, pilotos, molduras, sombreado AO). El shader
+(materials/main.shader:396-398, shLerp=mix de shiny/Extra/core.h) compone:
+
+    albedo = add.rgb * add.a + carColour * carPaint.r * (1 - add.a)
+
+(la capa de pintura se ve solo donde la textura add es transparente; SR
+ademas intercambia add <-> body00_brake al frenar, CarModel_Update:599).
+Verificado empiricamente: con el flip V actual, techo/capo/puertas/cola
+muestrean pintura (alfa bajo, R alto); sin flip muestrearian detalles
+opacos oscuros (techo alfa 185) - el flip V (1-v) es correcto y se conserva.
+
+carColour (color de jugador en SR) se toma de la carroceria del preview
+oficial de cada coche (tabla CAR_PAINT en convert.py; ES = 0.914,0.541,0.043
+muestreado de sr_ES.jpg), blanco como fallback.
+
+Resultado: cuerpo naranja con huecos de ventana oscuros, faros y detalles
+(del analizador: pintura uniforme + detalles visibles, silueta identica a la
+version geometrica, IoU 0.97-1.0). Evidencia: docs/verificacion/ab_evo9_v3.png

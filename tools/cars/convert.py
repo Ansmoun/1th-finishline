@@ -447,6 +447,40 @@ def conv_sr_cardir(cardir, code, name):
     def wheel_map(v):
         x, y, z = v
         return (-x, y, -z)
+    # Color de pintura por coche (carColour del shader de SR), muestreado de la
+    # carroceria en el preview oficial (build/refs/sr_*.jpg). Blanco si no esta.
+    CAR_PAINT = {'ES': (0.914, 0.541, 0.043)}
+
+    def body_albedo_texbuf(red_path):
+        # Compone el albedo del cuerpo igual que el shader de SR
+        # (materials/main.shader:396-398):
+        #   albedo = lerp(diffuseMap.rgb, carPaintMap.r * carColour, 1 - diffuseMap.a)
+        # diffuseMap = {code}_body00_add.png (detalles: faros, pilotos, molduras,
+        # sombras; su ALFA decide donde se ve la pintura) y carPaintMap =
+        # {code}_body00_red.png (mascara de pintura, canal R). Incrustar solo la
+        # mascara (lo que se hacia antes) da un rojo oscuro plano sin faros.
+        add_p = None
+        for c in (f'{code}_body00_add.png', 'body00_add.png'):
+            p = os.path.join(texdir, c)
+            if os.path.exists(p):
+                add_p = p
+                break
+        if add_p is None:
+            return None
+        import numpy as np
+        add = np.asarray(Image.open(add_p).convert('RGBA')).astype(np.float32) / 255.0
+        red = np.asarray(Image.open(red_path).convert('RGB')).astype(np.float32) / 255.0
+        paint = np.array(CAR_PAINT.get(code, (1.0, 1.0, 1.0)), dtype=np.float32)
+        a = add[..., 3:4]
+        albedo = add[..., :3] * a + paint * red[..., :1] * (1.0 - a)
+        im = Image.fromarray((np.clip(albedo, 0.0, 1.0) * 255.0).astype(np.uint8), 'RGB')
+        w, h = im.size
+        s = min(1024 / max(w, h), 1.0)
+        if s < 1.0:
+            im = im.resize((int(w * s), int(h * s)), Image.LANCZOS)
+        buf = io.BytesIO()
+        im.save(buf, 'PNG', optimize=True)
+        return buf
     tire_r = 0.31
     if carfile:
         for line in open(carfile, errors='ignore'):
@@ -494,8 +528,13 @@ def conv_sr_cardir(cardir, code, name):
                 wheel_parts.append((pi, ax))
             elif 'brake' in nm and frole == 'brake':
                 brake_parts.append(pi)
-            parts.append({'name': s['name'], 'verts': verts, 'idx': s['idx'],
-                          'texpath': tex, 'alpha': alpha})
+            part = {'name': s['name'], 'verts': verts, 'idx': s['idx'],
+                    'texpath': tex, 'alpha': alpha}
+            if role == 'body' and tex:
+                buf = body_albedo_texbuf(tex)
+                if buf is not None:
+                    part['texbuf'] = buf
+            parts.append(part)
 
     # no wheel mesh in this car? borrow ES's
     if not wheel_parts:
