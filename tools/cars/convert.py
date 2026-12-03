@@ -417,9 +417,20 @@ def conv_sr_cardir(cardir, code, name):
     #  Axes::toOgre: (x,z,-y)  => frame coche-local C: fwd=+x_C, up=+y_C, right=+z_C
     #  el cuerpo pasa ademas por qFixCar=RotY180 (Axes.cpp) porque el nodo raiz
     #  lleva la orientacion fisica compuesta con qFixCar (CarModel_Update:223).
-    #  game = (right_C, up_C, -fwd_C).
-    # non-rot_fix (ES/SX/S8/FN): C = RotY180(mesh) => game = (-z, y, x).
-    #   Verificado: A/B contra preview oficial ES.jpg del juego (morro correcto).
+    #  game = (right_C, up_C, -fwd_C) para el NODO; ver marco de malla mas abajo.
+    # non-rot_fix (ES/SX/S8/FN): el marco de la MALLA es x+=atras y+=ABAJO z+=derecha
+    #   (comentario del propio SR en CarModel_Create.cpp:496 "x+ back y+ down z+ right").
+    #   Evidencia ES: anclaje exhaust=(2.13,0.31,0.40) en ES.car -> escape en x_m=+2.13
+    #   (la carroceria termina en x_m=+2.138, el morro en -2.353) => atras=+x_m, frente=-x_m;
+    #   escape a 0.31 por DEBAJO del origen => y+=down. Con y-down, bbox del cuerpo
+    #   y_m [-0.902,+0.474] da en juego y [-0.47,+0.90]: umbral a -0.47 (28cm de altura
+    #   libre, suelo del juego en -0.75) y techo a +0.90 (Evo alto 1.65m). Con y-up el
+    #   umbral quedaria 15cm BAJO el suelo y el techo a 0.53m del suelo (absurdo).
+    #   => game = (z_m, -y_m, x_m)  (rotacion propia, det=+1).
+    #   El mapa anterior (-z, y, x) trataba y_m como up => cuerpo BOCA ABAJO
+    #   (techo hacia las llantas), que es exactamente lo que reporto el usuario.
+    #   Nota: el frente/atrás es identico en ambos mapas (x_m -> game Z); lo roto
+    #   era el eje vertical (y el lateral hermana por la rotacion propia).
     # rot_fix (XZ/V3/SZ/V1/LK4): ndCar rota RotY90*RotX180 (CarModel_Create.cpp:488)
     #   pero la evidencia empirica de los 5 meshes (el cristal de LK4/SZ/XZ/V3
     #   queda en la BANDA SUPERIOR del cuerpo solo si y mesh es UP; bajo y-down
@@ -432,7 +443,7 @@ def conv_sr_cardir(cardir, code, name):
     #   posiciones de nodo = posiciones carsim al centimetro).
     def body_map(v):
         x, y, z = v
-        return (-x, y, -z) if rot_fix else (-z, y, x)
+        return (-x, y, -z) if rot_fix else (z, -y, x)
     def wheel_map(v):
         x, y, z = v
         return (-x, y, -z)

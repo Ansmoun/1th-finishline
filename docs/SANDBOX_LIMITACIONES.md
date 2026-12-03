@@ -37,7 +37,22 @@ en pruebas, revisar aquí primero.
   interpretarse con R/B intercambiado (rojo se ve azul y viceversa). La forma
   de segmento de color (gris, negro, blanco) si es fiable.
 
-## 4. Red
+## 4. RLSW guarda los screenshots invertidos verticalmente (framebuffer Y-flip)
+
+- `TakeScreenshot` bajo RLSW escribe el PNG con el framebuffer volteado en Y:
+  la prueba es la flecha verde de carsnap (dibujada a nivel del suelo) que
+  aparecia en el CUARTO SUPERIOR de la imagen (filas 42-180 de 495) cuando
+  geometricamente debe quedar en el cuarto inferior (filas ~350-490).
+- Esto invalida silenciosamente toda comparacion visual hecha en sandbox:
+  un modelo correcto se ve boca abajo y un modelo invertido "se ve bien".
+  Es la causa raiz de por que las hojas de verificacion anteriores
+  contrastaban mal contra los previews oficiales.
+- No ocurre en GPU real (solo en el renderer software). Mitigado en
+  `tools/cars/carsnap.c`: tras TakeScreenshot se re-carga el PNG, se aplica
+  ImageFlipVertical y se re-exporta, para que las verificaciones visuales del
+  sandbox sean legibles.
+
+## 5. Red
 
 - `curl` y `wget` están bloqueados por el entorno (error explícito
   "Network requests via curl are not allowed").

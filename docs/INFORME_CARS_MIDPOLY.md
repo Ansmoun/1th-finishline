@@ -144,3 +144,45 @@ Metodo determinista (tools/cars/check_glb.py), sin juicio visual:
 
 Mejoras incluidas: interiores recuperados en sr_fn/sr_lk4/sr_v3, nodos de
 rueda duplicados eliminados en sr_sz. Imagenes: docs/verificacion/.
+
+## Fix evo9 (ES): marco de malla y-down (root cause de la carroceria invertida)
+
+El marco de las mallas SR no-rot_fix es x+=atras, y+=ABAJO, z+=derecha
+(comentario del propio SR en CarModel_Create.cpp:496). Evidencia ES:
+
+- Anclaje exhaust (2.13, 0.31, 0.40) en ES.car: el escape esta en x_m=+2.13,
+  justo donde termina la carroceria (+2.138). Un escape no puede estar en el
+  morro => atras=+x_m, frente=-x_m. La componente y=0.31 (bajo el origen)
+  deja el escape a ~0.44 m del suelo => y+=down.
+- Con y-down, el bbox del cuerpo y_m [-0.902,+0.474] se mapea a juego
+  y [-0.47,+0.90]: umbral con 28 cm de altura libre (suelo del juego en
+  -0.75) y techo a 1.65 m. Con y-up (mapa antiguo) el umbral quedaba 15 cm
+  BAJO el suelo y el techo a 0.53 m del suelo: la carroceria iba boca abajo
+  ("el techo de el coche de el lado de las llantas", reporte del usuario).
+- Aleron del Evo: 50 verts formando estructura lateral de 1.18 m de ancho en
+  la cola (+z juego, y 1.15-1.38 m) y CERO estructura equivalente en el
+  morro => frente en -Z confirmado por geometria.
+- Techo: masa de verts altos (y>0.7) en z juego [0,+1.5], cabina corrida
+  hacia atras, proporciones de sedan con morro largo.
+
+Mapa corregido en convert.py para no-rot_fix: game = (z_m, -y_m, x_m)
+(rotacion propia, det=+1). rot_fix no cambia (-x, y, -z). Ruedas no cambian.
+
+Otros hallazgos de esta sesion:
+
+- interiorOffset NO se aplica en SR: vPofs se calcula en CarModel::Create
+  (linea 496) pero CreatePart nunca lo usa (parametro muerto). Los GLB
+  siguen omitiendolo, igual que el juego original.
+- Textura del cuerpo de ES: la embebida en el GLB es exactamente
+  ES_body00_red.png (correlacion de pixeles 1.000 con el fuente), el albedo
+  rojo; NO la mascara aditiva del intento anterior.
+- Root cause de la saga de verificacion: el screenshot de RLSW (renderer
+  software del sandbox) guarda el framebuffer invertido en Y, por lo que las
+  hojas visuales anteriores mostraban los modelos correctos boca abajo y los
+  invertidos "bien". Documentado y mitigado en carsnap (ver
+  docs/SANDBOX_LIMITACIONES.md). En la GPU real del usuario esto no existe.
+
+Estado: evo9.glb regenerado y verificado (check_glb 14/14 PASS + pruebas
+geometricas + renders legibles en docs/verificacion/evo9_v2_*.png). Pendiente
+de aprobacion visual del usuario en su maquina ANTES de replicar el mapa a
+brz/sr_s8/sr_fn (mismo marco no-rot_fix).

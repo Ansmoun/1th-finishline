@@ -17,12 +17,14 @@ static void Snap(Model m, BoundingBox bb, Vector3 ctr, float len,
     BeginDrawing();
     ClearBackground((Color){ 68, 100, 68, 255 });
     BeginMode3D(cam);
+    /* rejilla a la altura del suelo del modelo: se dibuja el modelo desplazado
+       -bb.min.y para que las ruedas se apoyen en la rejilla (y=0) y no flote */
     DrawGrid(24, 1.0f);
-    Vector3 az = { ctr.x, bb.min.y + 0.02f, ctr.z - len * 0.85f };
+    Vector3 az = { ctr.x, 0.02f, ctr.z - len * 0.85f };
     DrawCylinder((Vector3){ az.x, az.y + 0.03f, az.z + 0.6f }, 0.05f, 0.05f, 1.2f, 10, GREEN);
     DrawCylinderEx((Vector3){ az.x, az.y + 0.03f, az.z + 0.75f },
                    (Vector3){ az.x, az.y + 0.03f, az.z + 0.15f }, 0.22f, 0.0f, 12, GREEN);
-    DrawModel(m, (Vector3){ 0, 0, 0 }, 1.0f, WHITE);
+    DrawModel(m, (Vector3){ 0, -bb.min.y, 0 }, 1.0f, WHITE);
     EndMode3D();
     const char *names[3] = {
         "VISTA FRONTAL (camara en -Z, flecha = frente)",
@@ -32,6 +34,15 @@ static void Snap(Model m, BoundingBox bb, Vector3 ctr, float len,
     DrawText(names[label], 12, 10, 20, RAYWHITE);
     EndDrawing();
     TakeScreenshot(out);
+    /* RLSW (renderer software del sandbox) guarda el framebuffer invertido
+       verticalmente; en GPU real esto no ocurre. Corregimos al vuelo para que
+       las verificaciones visuales del sandbox no salgan boca abajo. */
+    Image shot = LoadImage(out);
+    if (shot.data != 0) {
+        ImageFlipVertical(&shot);
+        ExportImage(shot, out);
+        UnloadImage(shot);
+    }
 }
 
 int main(int argc, char **argv)
