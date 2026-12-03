@@ -3,7 +3,7 @@
 
 #include "raylib.h"
 
-#define MODEL_COUNT 6
+#define MODEL_COUNT 18
 
 typedef struct {
     Model model;

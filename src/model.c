@@ -15,6 +15,18 @@ static char g_status[160] = "sin modelo";
 const char *ModelStatus(void) { return g_status; }
 
 static const char *g_modelPaths[MODEL_COUNT] = {
+    "assets/cars_packs/cosmo/armor.glb",
+    "assets/cars_packs/cosmo/coupe.glb",
+    "assets/cars_packs/cosmo/fenyr.glb",
+    "assets/cars_packs/cosmo/ghini.glb",
+    "assets/cars_packs/cosmo/italia.glb",
+    "assets/cars_packs/cosmo/jeep.glb",
+    "assets/cars_packs/cosmo/kamaro.glb",
+    "assets/cars_packs/cosmo/lamb.glb",
+    "assets/cars_packs/cosmo/mobil.glb",
+    "assets/cars_packs/cosmo/police.glb",
+    "assets/cars_packs/cosmo/rally.glb",
+    "assets/cars_packs/cosmo/van.glb",
     "assets/14a0cc3e-b881-460b-8ebb-ea35f6032622.glb",
     "assets/oldZ.glb",
     "assets/3D-model-of-a-1976-Datsun-140Z-coupe-strictly-lo.glb",

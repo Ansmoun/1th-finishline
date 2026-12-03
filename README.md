@@ -55,13 +55,14 @@ Requiere raylib 5.x (o 6.x-dev). Por defecto busca raylib en
 
 ### Visor de packs de coches
 
-`assets/cars_packs/` contiene packs de coches low-poly CC0 candidatos
-(kenney, quaternius, cosmo, rgsdev; licencias en
-`assets/cars_packs/LICENSES.md`). El pack designersoup fue descartado
-tras la revision. Los GLB de kenney traen su `colormap.png` embebido y
-los de quaternius/rgsdev usan colores planos por material (sin
-texturas). El visor `tools/car_viewer.c` permite recorrerlos y dar
-feedback:
+`assets/cars_packs/cosmo/` contiene los 12 coches CC0 del pack Cosmo,
+unico seleccionado en la revision del visor (los packs kenney,
+quaternius, rgsdev y designersoup fueron descartados por estilo
+chibi/cartoon; sus dictamenes quedaron en `build/cars_verdicts.txt`).
+Los conos y la caja de Kenney dictaminados como decoracion viven en
+`assets/decor/`. El juego usa `cosmo/coupe.glb` (mustang) y
+`cosmo/italia.glb` como coches preferidos; el visor
+`tools/car_viewer.c` sigue disponible para evaluar futuros packs:
 
 ```sh
 tools/build_viewer.sh && ./build/car_viewer assets/cars_packs
