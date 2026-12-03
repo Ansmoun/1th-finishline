@@ -124,3 +124,23 @@ traen materiales/texturas de faros separados (SR: glass+brake; VDrift: brake.png
 - Descargo la data de VDrift (SVN) en tu máquina local y armo el visor de candidatos
   mid-poly (SR convertidos + VDrift convertidos) con el mismo sistema de veredictos
   que ya usaste para cosmo/kenney.
+
+## Verificacion de orientacion (sesion actual, 14/14 PASS)
+
+Metodo determinista (tools/cars/check_glb.py), sin juicio visual:
+- Las posiciones de los nodos de rueda de cada GLB se contrastan con el
+  ground truth de la fisica: data/carsim/*.car de Stunt Rally (etiquetas
+  FR/FL/RR/RL: x=dcha, y=morro, z=arriba) y camaras hood/chase de VDrift
+  (morro=+y). Coinciden al centimetro en los 14 coches.
+- Eje delantero hacia -Z, rueda derecha en +X, eje de giro de rueda en X
+  lateral, ruedas bajo el centro: PASS 14/14.
+- Cadena del codigo fuente de SR (ConvertV2to1 + Axes::toOgre + qFixCar +
+  rot_fix de CarModel_Create.cpp:488) reproduce exactamente los mapas del
+  conversor; documentado en tools/cars/convert.py.
+- A/B contra previews oficiales del juego (docs/verificacion/sr_*.jpg):
+  ES confirmado morro correcto; XZ/SZ sin inversion.
+- Aprendizaje: el analizador visual LLM dio veredictos contradictorios
+  (mismo modelo, veredictos opuestos en minutos); se descarto como evidencia.
+
+Mejoras incluidas: interiores recuperados en sr_fn/sr_lk4/sr_v3, nodos de
+rueda duplicados eliminados en sr_sz. Imagenes: docs/verificacion/.
