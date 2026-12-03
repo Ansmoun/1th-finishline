@@ -1,7 +1,9 @@
-# Licencias de los packs de coches
+# Licencias de los assets
 
-Todos los modelos son CC0 (dominio publico). No se requiere atribucion,
-pero se documenta el origen de cada pack.
+## Coches
+
+Todos los modelos son CC0 o royalty-free salvo nota. No se requiere
+atribucion, pero se documenta el origen de cada pack.
 
 | Pack | Origen | Licencia | Notas |
 |---|---|---|---|
@@ -19,3 +21,20 @@ en `assets/decor/`.
 
 Conversiones hechas con assimp 5.4 (`assimp export entrada.fbx salida.glb`),
 texturas embebidas cuando el original las tenia.
+
+## Pistas
+
+| Asset | Origen | Licencia | Notas |
+|---|---|---|---|
+| `assets/tracks/alpine-1.glb` | [TORCS](https://sourceforge.net/projects/torcs/) pista `alpine-1` | **GPL-2.0** | Montana con desnivel real; convertida de `.acc`/`.rgb` a GLB con texturas embebidas |
+| `assets/tracks/alpine-2.glb` | [TORCS](https://sourceforge.net/projects/torcs/) pista `alpine-2` | **GPL-2.0** | Variante mas corta de la misma familia |
+
+**ADVERTENCIA**: las pistas alpinas son arte derivado de TORCS, que es
+GPL-2.0. Mientras se distribuyan dentro del juego, el juego debe
+distribuirse como GPL-2.0 (o compatible). Si el proyecto quiere otra
+licencia en el futuro, estas pistas tendrian que reemplazarse por
+assets CC0/CC-BY propios.
+
+Coches de nepenthe y boggle no tienen licencia explicita en su pagina:
+solo usarlos para prototipar o pedir permiso al autor antes de una
+version distribuible.
