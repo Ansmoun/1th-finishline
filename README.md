@@ -28,10 +28,17 @@ Marco Monster ("Car Physics for Games") y la adaptacion de
   mano, el gas sostiene el derrape, frenar cierra la trazada, soltar endereza).
 - Nitro de botella unica estilo ProStreet: un toque abre la valvula, se vacia
   sola, sin regeneracion.
-- Dos pistas con splines Catmull-Rom cerradas, pendientes y desnivel:
-  1. Pista de Velocidad (circuito de pruebas).
+- Cuatro pistas: dos splines Catmull-Rom (prototipos) y dos montanas
+  reales convertidas de TORCS:
+  1. Pista de Velocidad (circuito de pruebas, spline).
   2. Touge Akina (recreacion del trazado de Initial D: 4 horquillas, eses,
-     130 m de desnivel). Teclas 1/2 o desde el menu.
+     130 m de desnivel, spline).
+  3. Alpina 1 (TORCS, montana real de 1250 m con 183 m de desnivel, trees
+     y guardarrailes horneados en el GLB).
+  4. Alpina 2 (TORCS, variante mas corta). Teclas 1-4 o desde el menu.
+- Las pistas alpinas cargan un GLB completo (`src/track_model.c`): altura
+  por raycast contra la malla, pendiente por diferencias finitas y salida
+  en el pie de la montana orientada segun el sentido de la via.
 - Modelo 3D del coche (GLB) con auto-escala, centrado por bounding box y
   pitch/roll medidos muestreando la altura de la pista en las 4 ruedas.
 - Camara de persecucion con heading suavizado (sin latigazos al driftear).
@@ -99,7 +106,7 @@ y enlaza contra `libraylib.a` (la compila si no existe).
 | F1 | Telemetria de debug |
 | F3 | Contador de FPS |
 | TAB | Cambiar modelo 3D |
-| 1 / 2 | Cambiar de pista |
+| 1 / 2 / 3 / 4 | Cambiar de pista (splines y montanas alpinas) |
 | PG-UP / PG-DN, HOME / END, INS / DEL | Ajuste manual de escala/altura/giro del modelo |
 | Ctrl+Shift+0 / 1 | Liberar / restaurar limite de FPS |
 | Ctrl+Shift+R | Parada de emergencia del coche |
@@ -112,6 +119,8 @@ Todos los controles de conduccion son remapeables en OPCIONES.
 |---|---|
 | `src/car.c` | Fisica del coche (fuerzas, ejes, drift, nitro, inclinacion de carroceria) |
 | `src/track.c` | Pistas: splines Catmull-Rom, malla de asfalto, altura/pendiente/proyeccion |
+| `src/track_model.c` | Pistas-GLB (alpinas de TORCS): carga, altura por raycast, pendiente, salida |
+| `src/decor.c` | Decorado procedural (conos/caja en splines; las alpinas traen el suyo horneado) |
 | `src/camera.c` | Camara de persecucion con heading suavizado |
 | `src/model.c` | Carga y render del modelo GLB del coche (slots, escala, offsets) |
 | `src/hud.c` | HUD de conduccion (velocimetro, tacometro, nitro) |
@@ -124,6 +133,15 @@ Todos los controles de conduccion son remapeables en OPCIONES.
 
 Convenciones: C99 sin comentarios, 0 warnings con `-Wall -Wextra`, mensajes de
 HUD y menus en espanol.
+
+### Pistas y packs de la segunda revision (rama touge)
+
+`assets/cars_packs/` suma 47 GLB nuevos para dictaminar en el visor:
+`ggbot/` (31 coches PSX CC0 con variantes: AE86-like, policia, taxi...),
+`nepenthe/` (5 JDM), `designersoup2/` (Toro86 = AE86, Stuttgart996...),
+`boggle/` (coupe PSX + 4 colores) y `kokori/` (coche de tofu estilo
+Initial D, CC0). Las montanas alpinas viven en `assets/tracks/`. Ver
+licencias y advertencia GPL de TORCS en `assets/cars_packs/LICENSES.md`.
 
 ## Roadmap
 
