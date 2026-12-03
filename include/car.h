@@ -101,6 +101,7 @@ typedef struct Car {
 } Car;
 
 void    CarInit(Car *c);
+void    CarApplySpec(Car *c, const CarSpec *sp);
 Vector3 CarForward(const Car *c);
 Vector3 CarRight(const Car *c);
 void    CarUpdate(Car *c, float dt);

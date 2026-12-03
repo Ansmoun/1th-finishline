@@ -7,6 +7,7 @@
 #include "select.h"
 #include "hud.h"
 #include "car.h"
+#include "parts.h"
 #include "camera.h"
 #include "model.h"
 #include "track.h"
@@ -84,8 +85,14 @@ static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const M
     EndMode3D();
 }
 
-static void ResetRace(Car *car, ChaseCam *cc) {
+static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
     CarInit(car);
+    const CarBuild *build = PartsBuildFor(curSlot);
+    if (build) {
+        CarSpec sp;
+        PartsCompose(&sp, build);
+        CarApplySpec(car, &sp);
+    }
     car->position = TrackStartPos();
     car->yaw = TrackStartYaw();
     ChaseCamSnap(cc, car);
@@ -133,13 +140,13 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     ModelHandleAdjust(slots, *curSlot, dt);
     if (IsKeyPressed(KEY_ONE) && TrackCurrent() != 0) {
         TrackSelect(0);
-        ResetRace(car, cc);
+        ResetRace(car, cc, *curSlot);
     }
     if (IsKeyPressed(KEY_TWO) && TrackCurrent() != 1) {
         TrackSelect(1);
-        ResetRace(car, cc);
+        ResetRace(car, cc, *curSlot);
     }
-    if (IsKeyPressed(KEY_R)) ResetRace(car, cc);
+    if (IsKeyPressed(KEY_R)) ResetRace(car, cc, *curSlot);
     if (IsGameplayExitPressed()) *state = GAME_STATE_PAUSE;
 }
 
@@ -154,6 +161,14 @@ int main(void) {
     AudioSysInit();
 
     Car car; CarInit(&car);
+    {
+        CarSpec sp;
+        const CarBuild *build = PartsBuildFor(0);
+        if (build) {
+            PartsCompose(&sp, build);
+            CarApplySpec(&car, &sp);
+        }
+    }
     ChaseCam cc; ChaseCamInit(&cc); ChaseCamSnap(&cc, &car);
 
     ModelSlot slots[MODEL_COUNT] = {0};
@@ -195,11 +210,11 @@ int main(void) {
         AudioSysUpdate((state == GAME_STATE_GAMEPLAY) ? &car : NULL, dt);
 
         if (restart) {
-            ResetRace(&car, &cc);
+            ResetRace(&car, &cc, curSlot);
             restart = false;
         } else if (state == GAME_STATE_GAMEPLAY && prevState != GAME_STATE_GAMEPLAY
                    && prevState != GAME_STATE_PAUSE) {
-            ResetRace(&car, &cc);
+            ResetRace(&car, &cc, curSlot);
         }
 
         BeginDrawing();

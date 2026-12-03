@@ -114,6 +114,16 @@ static float PacejkaLateral(float slip, float peakForce, float B, float C, float
     return -peakForce * sinf(C * atanf(Bs - E * (Bs - atanf(Bs))));
 }
 
+void CarApplySpec(Car *c, const CarSpec *sp) {
+    c->spec = *sp;
+    c->inertia = sp->inertia;
+    c->wheelBase = sp->wheelBase;
+    c->axleWeightRatioFront = 1.0f - sp->cgFrontRatio;
+    c->axleWeightRatioRear = sp->cgFrontRatio;
+    if (c->rpm < sp->idle) c->rpm = sp->idle;
+    if (c->gear > sp->gearCount) c->gear = 1;
+}
+
 void CarInit(Car *c) {
     float wb = kDefaultSpec.wheelBase;
 
