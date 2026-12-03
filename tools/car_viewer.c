@@ -125,7 +125,8 @@ static void EscribirVeredictos(void) {
     }
     for (int i = 0; i < g_cantidad; i++) {
         if (g_veredicto[i] == 0) continue;
-        fprintf(f, "%d %s\t%s\n", i, TextoVeredicto(i), g_notas[i]);
+        fprintf(f, "%s/%s\t%s\t%s\n", g_items[i].pack, g_items[i].nombre,
+                TextoVeredicto(i), g_notas[i]);
     }
     fclose(f);
 }
@@ -135,11 +136,20 @@ static void CargarVeredictos(void) {
     if (!f) return;
     char linea[512];
     while (fgets(linea, sizeof(linea), f)) {
-        int idx = -1;
+        char clave[196] = "";
         char v[8] = "";
         char nota[NOTA_MAX] = "";
-        int leidos = sscanf(linea, "%d %7s %189[^\n]", &idx, v, nota);
-        if (leidos < 2 || idx < 0 || idx >= g_cantidad) continue;
+        int leidos = sscanf(linea, "%195[^\t]\t%7s\t%189[^\n]", clave, v, nota);
+        if (leidos < 2) continue;
+        int idx = -1;
+        for (int i = 0; i < g_cantidad; i++) {
+            size_t lp = strlen(g_items[i].pack);
+            if (strncmp(clave, g_items[i].pack, lp) != 0 || clave[lp] != '/') continue;
+            if (strcmp(clave + lp + 1, g_items[i].nombre) != 0) continue;
+            idx = i;
+            break;
+        }
+        if (idx < 0) continue;
         if (strcmp(v, "PASA") == 0) g_veredicto[idx] = 1;
         else if (strcmp(v, "NO") == 0) g_veredicto[idx] = 2;
         if (leidos >= 3) {

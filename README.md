@@ -56,9 +56,12 @@ Requiere raylib 5.x (o 6.x-dev). Por defecto busca raylib en
 ### Visor de packs de coches
 
 `assets/cars_packs/` contiene packs de coches low-poly CC0 candidatos
-(kenney, quaternius, cosmo, rgsdev, designersoup; licencias en
-`assets/cars_packs/LICENSES.md`). El visor `tools/car_viewer.c` permite
-recorrerlos y dar feedback:
+(kenney, quaternius, cosmo, rgsdev; licencias en
+`assets/cars_packs/LICENSES.md`). El pack designersoup fue descartado
+tras la revision. Los GLB de kenney traen su `colormap.png` embebido y
+los de quaternius/rgsdev usan colores planos por material (sin
+texturas). El visor `tools/car_viewer.c` permite recorrerlos y dar
+feedback:
 
 ```sh
 tools/build_viewer.sh && ./build/car_viewer assets/cars_packs
@@ -69,9 +72,10 @@ Barra inferior a todo el ancho con la telemetria del modelo actual
 peso, bbox) mas botones de dictamen: **PASA [P]**, **NO PASA [N]**,
 **BORRA [B]** (clicables o por teclado) y **EDITAR NOTA [ENTER]** para
 dejar notas adjuntas al modelo. Los dictamenes y notas se guardan en
-`build/cars_verdicts.txt` al instante y sobreviven entre sesiones; el
-informe `build/cars_report.txt` (lista numerada de los 95 modelos con
-telemetria completa, dictamen y nota) se genera al arrancar. Controles:
+`build/cars_verdicts.txt` al instante y sobreviven entre sesiones, con
+clave `pack/archivo.glb` (sobreviven a reordenamientos y podas); el
+informe `build/cars_report.txt` con telemetria completa, dictamen y
+nota se genera al arrancar. Controles:
 IZQ/DER o TAB cambia de coche, PG-UP/PG-DN salta de pack, arrastre
 orbita, rueda hace zoom, ESPACIO alterna rotacion automatica, C cicla
 el color de carroceria, W activa wireframe, F12 guarda captura en
