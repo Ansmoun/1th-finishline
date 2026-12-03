@@ -7,12 +7,16 @@ atribucion, pero se documenta el origen de cada pack.
 
 | Pack | Origen | Licencia | Notas |
 |---|---|---|---|
-| `cosmo/` | [Cosmo - Low Poly Cars](https://cosmo-art.itch.io/low-poly-cars) | CC0 | 12 modelos GLB originales del pack; unico pack seleccionado en la primera revision |
-| `ggbot/` | [GGBotNet - PSX Style Cars](https://ggbot.itch.io/psx-style-cars) | CC0 | 8 coches PSX (OBJ) con variantes de color convertidos a GLB con texturas embebidas; incluye policia y taxi |
-| `kokori/` | [Kokori - Anime-Style Tofu Car](https://kokori-studio.itch.io/anime-style-tofu-car) | CC0 (LICENSE-kokori.txt) | Coche repartidor de tofu estilo anime/Initial D, colores por material |
-| `designersoup2/` | [designersoup - Low Poly Car Pack Vol 2](https://designersoup.itch.io/designersoups-low-poly-car-pack-vol-2) | Royalty-free (LICENSE-designersoup2.txt) | 5 coches JDM/clasicos (Toro86, Stuttgart996, Tois08 GT, Smarty, Multiplx); materiales solidos por pieza |
-| `nepenthe/` | [Nepenthe - JDM Style LowPoly Car Pack](https://nep3nthe.itch.io/jdm-style-lowpoly-car-pack-nepenthe) | Sin licencia explicita en la pagina (name your own price) | 5 coches JDM low-poly; evaluar antes de usar en produccion |
-| `boggle/` | [boggle - PSX Car 2 Seater Coupe](https://boggle.itch.io/2-seater-coupe) | Sin licencia explicita en la pagina (gratuito) | Coupe japones PSX con 5 variantes de color embebidas |
+| `cosmo/` | [Cosmo - Low Poly Cars](https://cosmo-art.itch.io/low-poly-cars) | CC0 | 12 modelos GLB del pack; todos PASA en el dictamen |
+| `ggbot/` | [GGBotNet - PSX Style Cars](https://ggbot.itch.io/psx-style-cars) | CC0 | Solo `Car06` (coche oxidado) sobrevivio el dictamen; el resto usa una textura gris plana sin detalle |
+| `boggle/` | [boggle - PSX Car 2 Seater Coupe](https://boggle.itch.io/2-seater-coupe) | Sin licencia explicita en la pagina (gratuito) | Coupe PSX; se conservan `Coupe.glb` (media pieza, util como decoracion) y `Coupe_crystal_white.glb` (completo); el color de carroceria se aplica por codigo (tecla C), las variantes de color se eliminaron |
+
+Descartados tras el dictamen (VEREDICTOS.md): designersoup2 y kokori
+(colores planos por `baseColorFactor`, sin texturas), nepenthe (igual, ademas
+ilegible en el visor), las 30 variantes grises de ggbot y las 3 variantes
+de color de boggle. Anteriores: kenney, quaternius, rgsdev y designersoup
+Vol 1 (estilo chibi). Los modelos de decoracion dictaminados PASA (conos y
+caja de Kenney) viven en `assets/decor/`.
 
 Descartados tras la revision (estilo demasiado chibi/cartoon para la
 vision del juego): kenney, quaternius, rgsdev y designersoup Vol 1. Los
@@ -35,6 +39,8 @@ distribuirse como GPL-2.0 (o compatible). Si el proyecto quiere otra
 licencia en el futuro, estas pistas tendrian que reemplazarse por
 assets CC0/CC-BY propios.
 
-Coches de nepenthe y boggle no tienen licencia explicita en su pagina:
-solo usarlos para prototipar o pedir permiso al autor antes de una
-version distribuible.
+Coches de boggle no tienen licencia explicita en su pagina: solo usarlos
+para prototipar o pedir permiso al autor antes de una version
+distribuible.
+
+El dictamen completo modelo por modelo esta en `VEREDICTOS.md`.
