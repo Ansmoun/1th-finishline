@@ -4,6 +4,7 @@
 #include "input.h"
 #include "menu.h"
 #include "options.h"
+#include "select.h"
 #include "hud.h"
 #include "car.h"
 #include "camera.h"
@@ -182,6 +183,8 @@ int main(void) {
             case GAME_STATE_LOGO:     UpdateLogoState(&state, dt); break;
             case GAME_STATE_MENU:     UpdateMenuState(&state); break;
             case GAME_STATE_OPTIONS:  UpdateOptionsMenu(&state); break;
+            case GAME_STATE_TRACK_SELECT: UpdateTrackSelectState(&state); break;
+            case GAME_STATE_CAR_SELECT: UpdateCarSelectState(&state, slots, &curSlot, dt); break;
             case GAME_STATE_GAMEPLAY: UpdateGameplayState(&car, &cc, slots, &curSlot, &showHud, &state, dt); break;
             case GAME_STATE_PAUSE:    UpdatePauseState(&state, &restart); break;
             case GAME_STATE_EXTRAS:   UpdateExtrasState(&state); break;
@@ -201,15 +204,20 @@ int main(void) {
         BeginDrawing();
 
         if (state == GAME_STATE_LOGO || state == GAME_STATE_MENU || state == GAME_STATE_OPTIONS
-            || state == GAME_STATE_EXTRAS) {
+            || state == GAME_STATE_EXTRAS || state == GAME_STATE_TRACK_SELECT) {
             ClearBackground(BLACK);
             switch (state) {
                 case GAME_STATE_LOGO:    DrawLogoState(); break;
                 case GAME_STATE_MENU:    DrawMenuState(); break;
                 case GAME_STATE_OPTIONS: DrawOptionsMenu(); break;
                 case GAME_STATE_EXTRAS:  DrawExtrasState(); break;
+                case GAME_STATE_TRACK_SELECT: DrawTrackSelectState(); break;
                 default:                 break;
             }
+        } else if (state == GAME_STATE_CAR_SELECT) {
+            ClearBackground((Color){ 18, 18, 24, 255 });
+            DrawCarSelectScene(slots, curSlot);
+            DrawCarSelectOverlay(curSlot, slots);
         } else {
             ClearBackground(SKYBLUE);
             DrawScene3D(&car, &cc, curSlot, slots);

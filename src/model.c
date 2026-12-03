@@ -194,6 +194,24 @@ void ModelCycle(ModelSlot *slots, int *curSlot) {
     *curSlot = -1;
 }
 
+void ModelCycleBack(ModelSlot *slots, int *curSlot) {
+    int next = *curSlot;
+    for (int k = 0; k <= MODEL_COUNT; k++) {
+        next = next - 1;
+        if (next < -1) next = MODEL_COUNT - 1;
+        if (next < 0) { *curSlot = -1; return; }
+        if (!slots[next].attempted)
+            slots[next].loaded = LoadSlotModel(next, &slots[next]);
+        if (slots[next].loaded) { *curSlot = next; return; }
+    }
+    *curSlot = -1;
+}
+
+const char *ModelPathOf(int i) {
+    if (i < 0 || i >= MODEL_COUNT) return NULL;
+    return g_modelPaths[i];
+}
+
 void ModelCycleTint(ModelSlot *slots, int curSlot) {
     if (curSlot < 0 || !slots[curSlot].loaded) return;
     ModelSlot *s = &slots[curSlot];

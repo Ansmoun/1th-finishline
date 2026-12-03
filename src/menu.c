@@ -11,10 +11,7 @@
 
 static int currentMainLine = MAIN_MENU_QUICK_RACE;
 static float logoTimer = 0.0f;
-static bool quickRaceOpen = false;
-static int quickRaceSelection = 0;
 static bool showExitConfirm = false;
-static float submenuSlide = 0.0f;
 static int pauseLine = PAUSE_CONTINUE;
 
 static char frases[FRASES_MAX][FRASE_LEN];
@@ -70,27 +67,9 @@ void DrawLogoState(void) {
 
 void UpdateMenuState(GameState *state) {
     LoadFrases();
-    if (quickRaceOpen) {
-        submenuSlide += GetFrameTime()*6.0f;
-        if (submenuSlide > 1.0f) submenuSlide = 1.0f;
-    } else {
-        submenuSlide -= GetFrameTime()*6.0f;
-        if (submenuSlide < 0.0f) submenuSlide = 0.0f;
-    }
-
     if (showExitConfirm) {
         if (IsKeyPressed(KEY_ENTER)) { *state = GAME_STATE_QUIT; }
         if (IsKeyPressed(KEY_ESCAPE)) showExitConfirm = false;
-        return;
-    }
-    if (quickRaceOpen) {
-        if (IsMenuUpPressed() || IsMenuDownPressed()) quickRaceSelection = (quickRaceSelection+1)%3;
-        if (IsMenuConfirmPressed()) {
-            TrackSelect(quickRaceSelection);
-            quickRaceOpen = false;
-            *state = GAME_STATE_GAMEPLAY;
-        }
-        if (IsKeyPressed(KEY_ESCAPE)) quickRaceOpen = false;
         return;
     }
     if (IsKeyPressed(KEY_ESCAPE)) { showExitConfirm = true; return; }
@@ -99,7 +78,7 @@ void UpdateMenuState(GameState *state) {
     if (IsMenuConfirmPressed()) {
         fraseIdx = GetRandomValue(0, fraseCount-1);
         switch (currentMainLine) {
-            case MAIN_MENU_QUICK_RACE: quickRaceOpen = true; quickRaceSelection = 0; break;
+            case MAIN_MENU_QUICK_RACE: *state = GAME_STATE_TRACK_SELECT; break;
             case MAIN_MENU_EXTRAS:     *state = GAME_STATE_EXTRAS; break;
             case MAIN_MENU_OPTIONS:    *state = GAME_STATE_OPTIONS; break;
             case MAIN_MENU_EXIT:       *state = GAME_STATE_QUIT; break;
@@ -153,20 +132,6 @@ void DrawMenuState(void) {
         Color c = sel ? RAYWHITE : LIGHTGRAY;
         DrawText(labels[i], panelX+(int)(55*s), y, (int)(22*s), c);
         DrawText(descs[i], panelX+(int)(55*s), y+(int)(20*s), (int)(11*s), Fade(GRAY, 0.7f));
-    }
-
-    if (submenuSlide > 0.01f) {
-        int subW = (int)(230*s), subH = (int)(125*s);
-        int subX = panelX + panelW + 5 + (int)((1.0f-submenuSlide)*50);
-        int subY = startY + (int)(50*s);
-        DrawRectangle(subX, subY, subW, subH, Fade(BLACK, 0.85f));
-        DrawRectangleLines(subX, subY, subW, subH, RED);
-        const char *qr[] = {"PISTA DE VELOCIDAD","TOUGE - AKINA","MINI CIUDAD"};
-        for (int i = 0; i < 3; i++) {
-            int yy = subY + (int)(8*s) + i*(int)(35*s);
-            if (i == quickRaceSelection) DrawRectangle(subX+4, yy-2, subW-8, (int)(28*s), Fade(RED, 0.3f));
-            DrawText(qr[i], subX+(int)(14*s), yy, (int)(15*s), (i==quickRaceSelection)?GOLD:LIGHTGRAY);
-        }
     }
 
     if (showExitConfirm) {
