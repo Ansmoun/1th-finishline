@@ -71,8 +71,10 @@ static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {
 
 static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const ModelSlot *slots) {
     BeginMode3D(cc->cam);
-    DrawPlane((Vector3){ 0.0f, -0.05f, 0.0f }, (Vector2){ 1200.0f, 1200.0f },
-              (Color){ 46, 92, 46, 255 });
+    if (!TrackIsModelTrack()) {
+        DrawPlane((Vector3){ 0.0f, -0.05f, 0.0f }, (Vector2){ 1200.0f, 1200.0f },
+                  (Color){ 46, 92, 46, 255 });
+    }
     TrackDraw();
     DecorDraw(cc->cam.position);
     DrawCarSlot(car, curSlot, slots);
@@ -82,6 +84,7 @@ static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const M
 static void ResetRace(Car *car, ChaseCam *cc) {
     CarInit(car);
     car->position = TrackStartPos();
+    car->yaw = TrackStartYaw();
     ChaseCamSnap(cc, car);
 }
 
@@ -121,6 +124,14 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         TrackSelect(2);
         ResetRace(car, cc);
     }
+    if (IsKeyPressed(KEY_FOUR) && TrackCurrent() != 3) {
+        TrackSelect(3);
+        ResetRace(car, cc);
+    }
+    if (IsKeyPressed(KEY_FIVE) && TrackCurrent() != 4) {
+        TrackSelect(4);
+        ResetRace(car, cc);
+    }
     if (IsKeyPressed(KEY_R)) ResetRace(car, cc);
     if (IsGameplayExitPressed()) *state = GAME_STATE_PAUSE;
 }
@@ -144,6 +155,7 @@ int main(void) {
 
     TrackBuild();
     car.position = TrackStartPos();
+    car.yaw = TrackStartYaw();
     ChaseCamSnap(&cc, &car);
 
     GameState state = GAME_STATE_LOGO;
