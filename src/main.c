@@ -123,7 +123,8 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         }
     }
 
-    car->position.y = TrackHeightAt(car->position.x, car->position.z) + 0.5f;
+    float gndY = TrackHeightAt(car->position.x, car->position.z);
+    if (gndY > -999.0f) car->position.y = gndY + 0.5f;
     ChaseCamUpdate(cc, car, dt);
 
     if (IsKeyPressed(KEY_F1)) *showHud = !*showHud;

@@ -127,9 +127,12 @@ static void GridBuild(void)
         return;
     }
 
-    unsigned int *tmp = (unsigned int *)RL_MALLOC(sizeof(unsigned int) * (size_t)totalTris * 8);
-    int *tmpCell = (int *)RL_MALLOC(sizeof(int) * (size_t)totalTris * 8);
-    int n = 0;
+    // pass 1: exact per-cell counts (triangles may span any number of cells)
+    int *cx0s = (int *)RL_MALLOC(sizeof(int) * (size_t)totalTris);
+    int *cx1s = (int *)RL_MALLOC(sizeof(int) * (size_t)totalTris);
+    int *cz0s = (int *)RL_MALLOC(sizeof(int) * (size_t)totalTris);
+    int *cz1s = (int *)RL_MALLOC(sizeof(int) * (size_t)totalTris);
+    int ti = 0;
     for (int i = 0; i < s_model.meshCount; i++) {
         Mesh *m = &s_model.meshes[i];
         for (int t = 0; t < m->triangleCount; t++) {
@@ -151,16 +154,35 @@ static void GridBuild(void)
             if (cz0 < 0) cz0 = 0;
             if (cx1 >= s_grid.cols) cx1 = s_grid.cols - 1;
             if (cz1 >= s_grid.rows) cz1 = s_grid.rows - 1;
+            cx0s[ti] = cx0; cx1s[ti] = cx1; cz0s[ti] = cz0; cz1s[ti] = cz1;
+            ti++;
+            for (int cz = cz0; cz <= cz1; cz++)
+                for (int cx = cx0; cx <= cx1; cx++)
+                    counts[cz * s_grid.cols + cx]++;
+        }
+    }
+
+    int totalEntries = 0;
+    for (int c = 0; c < cells; c++) totalEntries += counts[c];
+
+    unsigned int *tmp = (unsigned int *)RL_MALLOC(sizeof(unsigned int) * (size_t)(totalEntries > 0 ? totalEntries : 1));
+    int *tmpCell = (int *)RL_MALLOC(sizeof(int) * (size_t)(totalEntries > 0 ? totalEntries : 1));
+    int n = 0;
+    ti = 0;
+    for (int i = 0; i < s_model.meshCount; i++) {
+        Mesh *m = &s_model.meshes[i];
+        for (int t = 0; t < m->triangleCount; t++) {
             unsigned int packed = ((unsigned int)i << 20) | ((unsigned int)t & 0xFFFFFu);
-            for (int cz = cz0; cz <= cz1 && n < totalTris * 8; cz++)
-                for (int cx = cx0; cx <= cx1 && n < totalTris * 8; cx++) {
+            for (int cz = cz0s[ti]; cz <= cz1s[ti]; cz++)
+                for (int cx = cx0s[ti]; cx <= cx1s[ti]; cx++) {
                     tmp[n] = packed;
                     tmpCell[n] = cz * s_grid.cols + cx;
                     n++;
-                    counts[cz * s_grid.cols + cx]++;
                 }
+            ti++;
         }
     }
+    RL_FREE(cx0s); RL_FREE(cx1s); RL_FREE(cz0s); RL_FREE(cz1s);
 
     s_grid.cellStart = (int *)RL_MALLOC(sizeof(int) * (size_t)(cells + 1));
     int acc = 0;
@@ -217,7 +239,7 @@ static float HeightFromGrid(float x, float z, bool roadOnly)
         if (roadOnly && !s_isRoad[i]) continue;
         Vector3 a, b, cc;
         GridGetTri(packed, &a, &b, &cc);
-        float d = (b.z - a.z) * (cc.x - a.x) - (cc.z - a.z) * (b.x - a.x);
+        float d = (b.z - cc.z) * (a.x - cc.x) + (cc.x - b.x) * (a.z - cc.z);
         if (fabsf(d) < 1e-9f) continue;
         float w0 = ((b.z - cc.z) * (x - cc.x) + (cc.x - b.x) * (z - cc.z)) / d;
         float w1 = ((cc.z - a.z) * (x - cc.x) + (a.x - cc.x) * (z - cc.z)) / d;
@@ -230,12 +252,27 @@ static float HeightFromGrid(float x, float z, bool roadOnly)
     return best;
 }
 
+static float HeightFromGridProbe(float x, float z, bool roadOnly)
+{
+    float h = HeightFromGrid(x, z, roadOnly);
+    if (h > -999.0f) return h;
+    static const float off[8][2] = {
+        { 0.30f, 0.0f }, { -0.30f, 0.0f }, { 0.0f, 0.30f }, { 0.0f, -0.30f },
+        { 0.21f, 0.21f }, { -0.21f, 0.21f }, { 0.21f, -0.21f }, { -0.21f, -0.21f },
+    };
+    for (int i = 0; i < 8; i++) {
+        h = HeightFromGrid(x + off[i][0], z + off[i][1], roadOnly);
+        if (h > -999.0f) return h;
+    }
+    return h;
+}
+
 float TrackModelHeightAt(float x, float z)
 {
     if (!s_loaded) return 0.0f;
-    float road = HeightFromGrid(x, z, true);
+    float road = HeightFromGridProbe(x, z, true);
     if (road > -999.0f) return road;
-    return HeightFromGrid(x, z, false);
+    return HeightFromGridProbe(x, z, false);
 }
 
 bool TrackModelBuild(int idx)
@@ -307,7 +344,7 @@ void TrackModelSlopeAt(float x, float z, float *sX, float *sZ)
 bool TrackModelOnRoad(float x, float z)
 {
     if (!s_loaded) return true;
-    return HeightFromGrid(x, z, true) > -999.0f;
+    return HeightFromGridProbe(x, z, true) > -999.0f;
 }
 
 static inline void ClosestPointSeg2D(float px, float pz,
