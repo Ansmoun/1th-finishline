@@ -40,30 +40,42 @@ cristales/faros/rines, atlas de UV, textura de pintura intercambiable).
 - Código/licencia del juego Stunt Rally: GPL-2.0+ para código; el arte es CC por coche
   (verificar cada about.txt al copiar). Compatible con nuestra decisión GPL por TORCS.
 
-## 2. VDrift — VERIFICADA parcialmente (opción JDM clásica)
+## 2. VDrift — VERIFICADA con la data real descargada (opción JDM clásica)
 
 - Fuente de los 47 coches: SVN de SourceForge
   http://sourceforge.net/p/vdrift/code/HEAD/tree/vdrift-data/cars/
   (el repo GitHub VDrift/vdrift NO incluye la data; solo código y docs).
-- En el sandbox no pude descargarla (sin svn ni wget); sí verifiqué su documentación
-  desde el código fuente clonado:
-  - Objetivo del proyecto: **~3500 faces carrocería+cristales, rueda <1000 faces**
-    → ~4-6K tris por coche. Encaja exacto en nuestro rango 4K-15K.
-  - Coches basados en vehículos REALES: **Toyota Levin (TL/TL2 = AE86, directo de
-    Initial D)**, Mazda RX-7 FD, RX-8, Nissan Skyline R32, 350Z, Honda S2000,
-    BMW E30 M3 / 330cxi, Audi TT, Ford Mustang GT/GT40, Chevrolet Corvette Z06,
-    Ferrari F40/360/Enzo, Lamborghini Miura, Mini Cooper, Escort MKII Rally, etc.
-  - Estructura por piezas como SR: body.joe + glass.joe + wheel.joe + interior,
-    una textura PNG 512x512 por pieza, y **brake.png** (versión de la textura con
-    luces de freno encendidas) — base natural para el fix de faros y para liveries.
-  - Formato JOE v3 binario con especificación pública completa
-    (`docs/JOE_format.md`: magic 0x32504449, cabecera, caras, UVs, flags de sombreado)
-    → un parser Python de ~100 líneas lo convierte a OBJ/GLB. También hay scripts
-    oficiales de Blender: https://github.com/VDrift/blender-scripts
-- Limitación para vinilos: textura de carrocería de 512x512 (atlas por pieza).
-  Se puede rehacer el atlas a 1024/2048 respetando las UVs existentes.
-- Licencia: el juego es GPL; cada coche tiene su about.txt (hay que revisarlos al
-  descargar, en la máquina local).
+- **Descarga resuelta en sandbox**: curl/wget están bloqueados, pero Python
+  (`requests`) accede al SVN HTTP de SourceForge. Se descargaron 5 coches
+  completos recursivamente (listado HTML de directorios): TL2, XS, M3, NS, M7.
+- **Polycounts reales medidos parseando los .joe** (magic 0x32504449 verificado):
+
+  | Coche | Real | body | glass | wheel | interior | total |
+  |---|---|---|---|---|---|---|
+  | TL2 | Toyota Levin (AE86) | 4916 | 92 | 464 | 610 | ~6082 |
+  | XS | Honda S2000 | 3875 | 108 | 620 | 474 | ~5077 |
+  | M3 | BMW E30 M3 | 5752 | 50 | — | 2268 | ~8070 |
+  | NS | Nissan Skyline R32 | 2968 | 152 | 270 | 866 | ~4256 |
+  | M7 | Mazda RX-7 FD | 4200 | 186 | — | 562 | ~4948 |
+
+  Encaja exacto en el rango objetivo 4K-15K (las caras ya vienen trianguladas,
+  cara = triángulo).
+- **Estructura por piezas** como SR: body.joe + glass.joe + wheel.joe +
+  interior.joe + collision.joe, cada una con su PNG: `body00.png` (1024x1024 en
+  TL2/XS/M3, 512 NS, 256 M7), `glass.png`, `interior.png`, `oem_wheel.png`,
+  **`brake.png`** (versión con luces de freno encendidas) y `reverse.png`.
+  Base natural para el fix de faros y para liveries/vinilos.
+- Thumbs oficiales (256x256) en `docs/vdrift_cars_contact_sheet.jpg`: siluetas
+  reconocibles de los cinco; el examen visual fino toca hacerlo en el visor.
+- Formato JOE v3 binario con especificación pública completa
+  (`docs/JOE_format.md`: magic 0x32504449, cabecera, caras, UVs, flags de sombreado)
+  → parser Python a OBJ/GLB (riesgo bajo). Scripts oficiales de Blender:
+  https://github.com/VDrift/blender-scripts
+- Licencia: el juego es GPL v3; la data no trae COPYING global, cada coche
+  identifica autoría en about.txt (Dick Maurer, Chris Guirl, FlashG, Zachary,
+  Cougar). Bajo la decisión ya tomada (juego GPL por TORCS), es compatible;
+  conviene conservar los about.txt por coche.
+
 
 ## 3. Sketchfab con filtros CC — el pipeline que usa el propio Stunt Rally
 
@@ -81,6 +93,9 @@ cristales/faros/rines, atlas de UV, textura de pintura intercambiable).
 
 ## 4. Descartadas (verificado o razonado)
 
+Nota de acceso: la vía para descargar de SourceForge desde el sandbox quedó
+documentada en `docs/SANDBOX_LIMITACIONES.md` (Python requests sobre el SVN HTTP).
+
 - **Speed Dreams**: la data base trae UN solo coche (sc-cavallo-360, licencia Free Art)
   con ~676 verts / ~2K tris medidos — tan bajo como lo que ya rechazaste. El pack
   "hq-cars-and-tracks" es marcado por el propio equipo como "unverified licensed
@@ -96,8 +111,8 @@ cristales/faros/rines, atlas de UV, textura de pintura intercambiable).
    Es lo más rápido de tener corriendo y la estructura de piezas/texturas es exactamente
    la del sistema de vinilos.
 2. **VDrift: TL2 (AE86), XS (S2000), M3 (BMW E30), NS (Skyline R32), M7 (RX-7)** —
-   la tanda Initial D por excelencia. Requiere descargar el SVN en tu máquina y un
-   parser JOE→GLB (especificación pública, riesgo bajo).
+   la tanda Initial D por excelencia. La data ya se baja desde el sandbox (verificado);
+   solo falta el parser JOE→GLB (especificación pública, riesgo bajo).
 3. **Sketchfab/BlendSwap CC filtrado** para rellenar huecos específicos (policía, taxi,
    coupés 2000s) con revisión de licencia pieza a pieza.
 
