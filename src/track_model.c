@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "track_model.h"
+#include "route.h"
 #include "raylib.h"
 #include "rlgl.h"
 #include "raymath.h"
@@ -32,7 +33,7 @@ static const TrackModelDef kDefs[TM_COUNT] = {
     { "assets/tracks/aalborg.glb",  "assets/tracks/aalborg.road",  "assets/tracks/aalborg.rail",  {  640.0f, 0.0f, -293.2f }, 266.9f },
     { "assets/tracks/ole-road-1.glb", "assets/tracks/ole-road-1.road", "assets/tracks/ole-road-1.rail", { 1210.0f, 0.0f,   -1.7f }, 270.0f },
     { "assets/tracks/g-track-3.glb", "assets/tracks/g-track-3.road", "assets/tracks/g-track-3.rail", {  546.9f, 0.0f, -406.3f }, 270.0f },
-    { "assets/tracks/corkscrew.glb", "assets/tracks/corkscrew.road", "assets/tracks/corkscrew.rail", {  172.4f, 0.0f, -672.2f }, 356.3f },
+    { "assets/tracks/corkscrew.glb", "assets/tracks/corkscrew.road", "assets/tracks/corkscrew.rail", {  175.2f, 0.0f, -672.2f },  35.9f },
     { "assets/tracks/wheel-1.glb",  "assets/tracks/wheel-1.road",  "assets/tracks/wheel-1.rail",  {  315.8f, 0.0f, -441.5f }, 257.0f },
 };
 
@@ -274,12 +275,65 @@ static float HeightFromGridProbe(float x, float z, bool roadOnly)
     return h;
 }
 
+static float HeightFromGridNearest(float x, float z, bool roadOnly)
+{
+    int cx, cz;
+    if (!GridCellOf(x, z, &cx, &cz)) return -1000.0f;
+    float bestD2 = 1e12f;
+    float bestY = -1000.0f;
+    for (int r = 1; r <= 4; r++) {
+        bool foundInRing = false;
+        for (int dz = -r; dz <= r; dz++) {
+            for (int dx = -r; dx <= r; dx++) {
+                if (dx > -r && dx < r && dz > -r && dz < r) continue;
+                int ix = cx + dx, iz = cz + dz;
+                if (ix < 0 || iz < 0 || ix >= s_grid.cols || iz >= s_grid.rows) continue;
+                int c = iz * s_grid.cols + ix;
+                for (int e = s_grid.cellStart[c]; e < s_grid.cellStart[c + 1]; e++) {
+                    unsigned int packed = s_grid.entries[e];
+                    int mi = (int)(packed >> 20);
+                    if (roadOnly && !s_isRoad[mi]) continue;
+                    Vector3 a, b, cc;
+                    GridGetTri(packed, &a, &b, &cc);
+                    const Vector3 *edge[3][2] = {
+                        { &a, &b }, { &b, &cc }, { &cc, &a }
+                    };
+                    for (int k = 0; k < 3; k++) {
+                        float ex = edge[k][1]->x - edge[k][0]->x;
+                        float ez = edge[k][1]->z - edge[k][0]->z;
+                        float len2 = ex * ex + ez * ez;
+                        if (len2 < 1e-9f) continue;
+                        float t = ((x - edge[k][0]->x) * ex
+                                 + (z - edge[k][0]->z) * ez) / len2;
+                        if (t < 0.0f) t = 0.0f;
+                        if (t > 1.0f) t = 1.0f;
+                        float qx = edge[k][0]->x + t * ex;
+                        float qz = edge[k][0]->z + t * ez;
+                        float d2 = (x - qx) * (x - qx) + (z - qz) * (z - qz);
+                        if (d2 < bestD2) {
+                            bestD2 = d2;
+                            bestY = edge[k][0]->y + t * (edge[k][1]->y - edge[k][0]->y);
+                            foundInRing = true;
+                        }
+                    }
+                }
+            }
+        }
+        if (foundInRing) break;
+    }
+    return bestY;
+}
+
 float TrackModelHeightAt(float x, float z)
 {
     if (!s_loaded) return 0.0f;
     float road = HeightFromGridProbe(x, z, true);
     if (road > -999.0f) return road;
-    return HeightFromGridProbe(x, z, false);
+    road = HeightFromGridProbe(x, z, false);
+    if (road > -999.0f) return road;
+    road = HeightFromGridNearest(x, z, true);
+    if (road > -999.0f) return road;
+    return HeightFromGridNearest(x, z, false);
 }
 
 bool TrackModelBuild(int idx)
@@ -301,6 +355,14 @@ bool TrackModelBuild(int idx)
     float y0 = TrackModelHeightAt(kDefs[idx].spawnXZ.x, kDefs[idx].spawnXZ.z);
     if (y0 < -999.0f) y0 = 0.5f;
     s_start = (Vector3){ kDefs[idx].spawnXZ.x, y0 + 0.5f, kDefs[idx].spawnXZ.z };
+    char routeRel[PATH_MAX + 32];
+    snprintf(routeRel, sizeof(routeRel), "%s", kDefs[idx].rel);
+    char *dot = strrchr(routeRel, '.');
+    if (dot && strlen(dot) >= strlen(".glb")) {
+        snprintf(dot, sizeof(routeRel) - (size_t)(dot - routeRel), ".route");
+        if (!RouteLoad(routeRel))
+            TRACELOG(LOG_WARNING, "TRACK: ruta no encontrada para %s", routeRel);
+    }
     s_loaded = true;
     s_idx = idx;
     return true;
@@ -314,6 +376,7 @@ void TrackModelDraw(void)
 
 void TrackModelUnload(void)
 {
+    RouteUnload();
     if (s_loaded) UnloadModel(s_model);
     if (s_grid.cellStart) RL_FREE(s_grid.cellStart);
     if (s_grid.entries) RL_FREE(s_grid.entries);
@@ -372,6 +435,8 @@ static inline void ClosestPointSeg2D(float px, float pz,
 bool TrackModelWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
 {
     if (!s_loaded || !s_isRail || radius <= 0.05f) return false;
+    float roadY = HeightFromGridProbe(pos.x, pos.z, true);
+    float wallBase = (roadY > -999.0f) ? roadY + 0.9f : pos.y - 0.9f;
     int cx, cz;
     if (!GridCellOf(pos.x, pos.z, &cx, &cz)) return false;
     bool hit = false;
@@ -388,8 +453,8 @@ bool TrackModelWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
                 if (!s_isRail[i]) continue;
                 Vector3 a, b, cc;
                 GridGetTri(packed, &a, &b, &cc);
-                if (fmaxf(a.y, fmaxf(b.y, cc.y)) < pos.y - 2.5f) continue;
-                if (fminf(a.y, fminf(b.y, cc.y)) > pos.y + 1.5f) continue;
+                if (fmaxf(a.y, fmaxf(b.y, cc.y)) < wallBase) continue;
+                if (fminf(a.y, fminf(b.y, cc.y)) > pos.y + 1.2f) continue;
                 float qx = pos.x, qz = pos.z;
                 float tx, tz, d2;
                 float bestD2 = 1e30f, ox = 0.0f, oz = 0.0f;
@@ -445,4 +510,19 @@ float TrackModelStartYaw(void)
 {
     if (s_idx < 0) return 0.0f;
     return kDefs[s_idx].spawnYaw * DEG2RAD;
+}
+
+float TrackModelProgressAt(float x, float z, float *distOut)
+{
+    return RouteProgressAt(x, z, distOut);
+}
+
+void TrackModelProgressReset(void)
+{
+    RouteResetHint();
+}
+
+float TrackModelLapLength(void)
+{
+    return RouteLength();
 }

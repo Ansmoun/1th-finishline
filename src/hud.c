@@ -2,7 +2,51 @@
 #include "track.h"
 #include "raylib.h"
 #include <math.h>
+#include <stdio.h>
 #include <stddef.h>
+
+static void FmtTime(char *buf, size_t cap, float t)
+{
+    if (t <= 0.0f || t >= 359999.0f) {
+        snprintf(buf, cap, "--:--.--");
+        return;
+    }
+    int min = (int)(t / 60.0f);
+    float sec = t - 60.0f * min;
+    snprintf(buf, cap, "%d:%05.2f", min, sec);
+}
+
+void DrawLapHud(const LapHudInfo *info)
+{
+    if (info == NULL) return;
+
+    char cur[16], last[16], best[16];
+    FmtTime(cur, sizeof(cur), info->cur);
+    FmtTime(last, sizeof(last), info->last);
+    FmtTime(best, sizeof(best), info->best);
+
+    int w = 250;
+    int x = (GetScreenWidth() - w) / 2;
+    int y = 8;
+    Rectangle p = { (float)x, (float)y, (float)w, 78.0f };
+    DrawRectangleRec(p, (Color){ 0, 0, 0, 170 });
+    DrawRectangleLinesEx(p, 1.0f, RAYWHITE);
+
+    DrawText(TextFormat("VUELTA %d", info->laps + 1), x + 12, y + 8, 16, LIGHTGRAY);
+    DrawText(cur, x + w - 118, y + 6, 20, RAYWHITE);
+
+    DrawText(TextFormat("ULTIMA %s", last), x + 12, y + 30, 15, LIGHTGRAY);
+    DrawText(TextFormat("MEJOR  %s", best), x + 12, y + 48, 15, GOLD);
+
+    for (int k = 0; k < 3; k++) {
+        Rectangle c = { (float)(x + w - 92 + k * 26), (float)(y + 32), 20.0f, 20.0f };
+        DrawRectangleRec(c, info->cp[k] ? GREEN : (Color){ 40, 40, 40, 255 });
+        DrawRectangleLinesEx(c, 1.0f, RAYWHITE);
+        DrawText(TextFormat("%d", k + 1), (int)c.x + 7, (int)c.y + 4, 13,
+                info->cp[k] ? BLACK : GRAY);
+    }
+    DrawText("CP", x + w - 118, y + 36, 13, LIGHTGRAY);
+}
 
 void DrawCarHUD(const Car *car) {
     if (car == NULL) return;
@@ -76,7 +120,7 @@ void DrawTrackStrip(void) {
     Rectangle ctrl = { 10.0f, 10.0f, 940.0f, 32.0f };
     DrawRectangleRec(ctrl, (Color){ 0, 0, 0, 160 });
     DrawRectangleLinesEx(ctrl, 1.0f, RAYWHITE);
-    DrawText("W/S A/D ESPACIO-f.mano SHIFT-nitro  R-reset  F1-telemetria  ESC-pausa  TAB-modelo  C-color  1-5 pista  PG-UP/DN escala  HOME/END altura  INS/DEL giro",
+    DrawText("W/S A/D ESPACIO-f.mano SHIFT-nitro  R-reset  F1-telemetria  ESC-pausa  TAB-modelo  C-color  1-9 pista  PG-UP/DN escala  HOME/END altura  INS/DEL giro",
              18, 17, 15, YELLOW);
     DrawText(TextFormat("PISTA %d/%d: %s", TrackCurrent() + 1, TrackCount(), TrackName(TrackCurrent())),
              18, 46, 16, GREEN);

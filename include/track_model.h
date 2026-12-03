@@ -16,3 +16,6 @@ Vector3 TrackModelStartPos(void);
 float   TrackModelStartYaw(void);
 
 #endif
+float   TrackModelProgressAt(float x, float z, float *distOut);
+void    TrackModelProgressReset(void);
+float   TrackModelLapLength(void);

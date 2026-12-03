@@ -21,5 +21,8 @@ int     TrackBuildSerial(void);
 int     TrackSampleCount(void);
 Vector3 TrackSamplePoint(int i);
 float   TrackHalfWidth(void);
+float   TrackProgressAt(float x, float z, float *distOut);
+void    TrackProgressReset(void);
+float   TrackLapLength(void);
 
 #endif
