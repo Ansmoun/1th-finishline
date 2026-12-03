@@ -11,6 +11,10 @@ Chequeos por coche:
  2. Eje delantero mas cercano a -Z que el trasero (margen > 0.4 m).
  3. Eje de giro de la rueda (bbox mas fino) en X lateral.
  4. Centros de rueda bajo el origen (y<0).
+ 5. Ruedas/frenos del lado izquierdo espejados respecto a los derechos
+    (malla propia, bbox.x = -bbox.x del lado derecho).
+ 6. Cristales opacos (alphaMode != BLEND; el vidrio de SR/VDrift es
+    transparente al 100% y se ve la carretera a traves del coche).
 Salida: PASS/FAIL por coche.
 """
 import struct, json, sys, os
@@ -30,6 +34,11 @@ def acc(j, binc, idx):
     comp = {'VEC3': 3, 'SCALAR': 1, 'VEC2': 2}[a['type']]
     vals = struct.unpack_from('<' + 'f' * n * comp, binc, off)
     return [tuple(vals[i * comp:(i + 1) * comp]) for i in range(n)]
+
+def mesh_bbox_x(j, binc, mi):
+    pos = acc(j, binc, j['meshes'][mi]['primitives'][0]['attributes']['POSITION'])
+    xs = [p[0] for p in pos]
+    return min(xs), max(xs)
 
 def check(path):
     j, binc = parse_glb(path)
@@ -56,6 +65,23 @@ def check(path):
         errs.append('eje de rueda no lateral')
     if fr[1] >= 0:
         errs.append('ruedas no bajo el centro')
+    nodes = {nd.get('name', ''): nd for nd in j['nodes']}
+    for base in ('wheel', 'brake'):
+        for ls, rs in (('fl', 'fr'), ('rl', 'rr')):
+            l = next((nodes[k] for k in nodes if k.lower() == f'{base}_{ls}'), None)
+            r = next((nodes[k] for k in nodes if k.lower() == f'{base}_{rs}'), None)
+            if not (l and r):
+                continue
+            if l['mesh'] == r['mesh']:
+                errs.append(f'{base}_{ls} sin espejar (misma malla que {rs.upper()})')
+                continue
+            xr = mesh_bbox_x(j, binc, r['mesh'])
+            xl = mesh_bbox_x(j, binc, l['mesh'])
+            if abs(xl[0] + xr[1]) > 1e-3 or abs(xl[1] + xr[0]) > 1e-3:
+                errs.append(f'{base}_{ls} bbox no espejada')
+    for mat in j['materials']:
+        if 'glass' in mat.get('name', '').lower() and mat.get('alphaMode') == 'BLEND':
+            errs.append(f'cristal transparente ({mat["name"]})')
     return errs, not errs
 
 if __name__ == '__main__':
