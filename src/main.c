@@ -108,6 +108,20 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                   TrackOnRoad(car->position.x, car->position.z));
 
     CarUpdate(car, dt);
+
+    Vector2 wallN;
+    float wallPen;
+    if (TrackWallHit(car->position, 1.15f, &wallN, &wallPen)) {
+        car->position.x += wallN.x * wallPen;
+        car->position.z += wallN.y * wallPen;
+        float vn = car->velocity.x * wallN.x + car->velocity.z * wallN.y;
+        if (vn < 0.0f) {
+            car->velocity.x -= 1.35f * vn * wallN.x;
+            car->velocity.z -= 1.35f * vn * wallN.y;
+            car->yawRate *= 0.80f;
+        }
+    }
+
     car->position.y = TrackHeightAt(car->position.x, car->position.z) + 0.5f;
     ChaseCamUpdate(cc, car, dt);
 

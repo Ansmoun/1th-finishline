@@ -9,6 +9,7 @@ void    TrackUnload(void);
 float   TrackHeightAt(float x, float z);
 void    TrackSlopeAt(float x, float z, float *sX, float *sZ);
 bool    TrackOnRoad(float x, float z);
+bool    TrackWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen);
 Vector3 TrackStartPos(void);
 float   TrackStartYaw(void);
 bool    TrackIsModelTrack(void);
