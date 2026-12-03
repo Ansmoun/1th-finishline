@@ -53,6 +53,22 @@ Requiere raylib 5.x (o 6.x-dev). Por defecto busca raylib en
 ./build.sh && ./build/1th-finishline
 ```
 
+### Visor de packs de coches
+
+`assets/cars_packs/` contiene packs de coches low-poly CC0 candidatos
+(kenney, quaternius, cosmo, rgsdev, designersoup; licencias en
+`assets/cars_packs/LICENSES.md`). El visor `tools/car_viewer.c` permite
+recorrerlos y dar feedback:
+
+```sh
+tools/build_viewer.sh && ./build/car_viewer assets/cars_packs
+```
+
+Controles: IZQ/DER o TAB cambia de coche, PG-UP/PG-DN salta de pack,
+arrastre orbita, rueda hace zoom, ESPACIO alterna rotacion automatica,
+C cicla el color de carroceria, W activa wireframe, F12 guarda captura
+en `build/shots/`.
+
 `build.sh` compila todos los `src/*.c` con `gcc -Wall -Wextra -std=c99 -O2`
 y enlaza contra `libraylib.a` (la compila si no existe).
 
