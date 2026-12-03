@@ -49,6 +49,10 @@ Marco Monster ("Car Physics for Games") y la adaptacion de
 - HUD de conduccion (marcha, km/h, tacometro, alerta de drift, nitro) y
   telemetria de debug en F1.
 - Sistema de input con acciones mapeables y remapeo en caliente desde opciones.
+- Audio 100% procedural (sin assets, sin licencias): motor sintetizado con
+  armónicos cuyo pitch sigue el RPM (misma lógica de marchas que el HUD),
+  chirrido de derrape proporcional al ángulo de deriva, rumor fuera de
+  pista y whoosh de nitro, todo mezclado en streams continuos de raylib.
 
 ## Compilar
 
@@ -128,6 +132,7 @@ Todos los controles de conduccion son remapeables en OPCIONES.
 | `src/options.c` | Opciones de video y remapeo de teclas |
 | `src/input.c` | Sistema de acciones mapeadas y navegacion de menus |
 | `src/ui_core.c` | Widgets de UI reutilizables (paneles, fondos, titulos, listas) |
+| `src/audio_sys.c` | Audio procedural: motor por RPM, derrape, rumor, nitro |
 | `src/main.c` | Maquina de estados y bucle principal |
 | `assets/data/frases.txt` | Frases aleatorias del menu |
 
@@ -148,7 +153,8 @@ licencias y advertencia GPL de TORCS en `assets/cars_packs/LICENSES.md`.
 1. **Vuelta cronometrada**: checkpoints + meta sobre `ProjectToTrack`, tiempo
    de vuelta actual/ultima/mejor, HUD de carrera (en lugar de aparecernos ya
    corriendo), reset al ultimo checkpoint.
-2. **Audio**: motor (pitch por RPM), chirrido de drift, whoosh de nitro.
+2. ~~**Audio**: motor (pitch por RPM), chirrido de drift, whoosh de nitro~~
+   (hecho en `src/audio_sys.c`, pendiente de ajuste fino de mezcla).
 3. **Particulas y feedback**: humo de rueda al derrapar, polvo fuera de pista,
    marcas de frenada, FOV dinamico con la velocidad y el nitro.
 4. **Colisiones**: barreras laterales sobre la spline (distancia lateral +

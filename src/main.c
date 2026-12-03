@@ -9,8 +9,10 @@
 #include "camera.h"
 #include "model.h"
 #include "track.h"
+#include "audio_sys.h"
 #include "decor.h"
 #include <math.h>
+#include <stddef.h>
 
 static void DrawPanelBg(Rectangle r, Color fill, Color border) {
     DrawRectangleRec(r, fill);
@@ -144,6 +146,7 @@ int main(void) {
     SetExitKey(KEY_NULL);
     SetTargetFPS(60);
     InitInputSystem();
+    AudioSysInit();
 
     Car car; CarInit(&car);
     ChaseCam cc; ChaseCamInit(&cc); ChaseCamSnap(&cc, &car);
@@ -181,6 +184,8 @@ int main(void) {
             case GAME_STATE_EXTRAS:   UpdateExtrasState(&state); break;
             default:                  break;
         }
+
+        AudioSysUpdate((state == GAME_STATE_GAMEPLAY) ? &car : NULL, dt);
 
         if (restart) {
             ResetRace(&car, &cc);
@@ -222,6 +227,7 @@ int main(void) {
     ModelUnloadAll(slots);
     TrackUnload();
     DecorUnload();
+    AudioSysShutdown();
     CloseWindow();
     return 0;
 }
