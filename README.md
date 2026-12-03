@@ -78,14 +78,16 @@ Requiere raylib 5.x (o 6.x-dev). Por defecto busca raylib en
 
 ### Visor de packs de coches
 
-`assets/cars_packs/cosmo/` contiene los 12 coches CC0 del pack Cosmo,
-unico seleccionado en la revision del visor (los packs kenney,
-quaternius, rgsdev y designersoup fueron descartados por estilo
-chibi/cartoon; sus dictamenes quedaron en `build/cars_verdicts.txt`).
-Los conos y la caja de Kenney dictaminados como decoracion viven en
-`assets/decor/`. El juego usa `cosmo/coupe.glb` (mustang) y
-`cosmo/italia.glb` como coches preferidos; el visor
-`tools/car_viewer.c` sigue disponible para evaluar futuros packs:
+`assets/cars_packs/` contiene los coches dictaminados PASA: los 12 de
+Cosmo, el coupe PSX de boggle (con tinte de carroceria por codigo, tecla
+C en el juego) y el coche oxidado de ggbot. Los packs kenney,
+quaternius, rgsdev, designersoup, nepenthe y kokori fueron descartados
+(dictamen completo en `assets/cars_packs/VEREDICTOS.md`). Los conos y la
+caja de Kenney dictaminados como decoracion viven en `assets/decor/`.
+El juego usa `cosmo/coupe.glb` (mustang) y `cosmo/italia.glb` como
+coches preferidos; TAB cicla los 16 modelos, C cicla el color de
+carroceria; el visor `tools/car_viewer.c` sigue disponible para evaluar
+futuros packs:
 
 ```sh
 tools/build_viewer.sh && ./build/car_viewer assets/cars_packs
@@ -153,12 +155,11 @@ HUD y menus en espanol.
 
 ### Pistas y packs de la segunda revision (rama touge)
 
-`assets/cars_packs/` suma 47 GLB nuevos para dictaminar en el visor:
-`ggbot/` (31 coches PSX CC0 con variantes: AE86-like, policia, taxi...),
-`nepenthe/` (5 JDM), `designersoup2/` (Toro86 = AE86, Stuttgart996...),
-`boggle/` (coupe PSX + 4 colores) y `kokori/` (coche de tofu estilo
-Initial D, CC0). Las montanas alpinas viven en `assets/tracks/`. Ver
-licencias y advertencia GPL de TORCS en `assets/cars_packs/LICENSES.md`.
+Tras el dictamen de la segunda tanda, `assets/cars_packs/` queda con 15
+GLB aprobados (12 cosmo + 2 boggle + 1 ggbot); los 43 NO PASA se
+eliminaron. Las montanas alpinas viven en `assets/tracks/`. Ver
+licencias, advertencia GPL de TORCS y el dictamen completo en
+`assets/cars_packs/`.
 
 ## Roadmap
 

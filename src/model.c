@@ -27,16 +27,36 @@ static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/cars_packs/cosmo/police.glb",
     "assets/cars_packs/cosmo/rally.glb",
     "assets/cars_packs/cosmo/van.glb",
+    "assets/cars_packs/boggle/boggle__Coupe_crystal_white.glb",
+    "assets/cars_packs/ggbot/ggbot__Car06.glb",
     "assets/14a0cc3e-b881-460b-8ebb-ea35f6032622.glb",
-    "assets/oldZ.glb",
     "assets/3D-model-of-a-1976-Datsun-140Z-coupe-strictly-lo.glb",
-    "assets/white_mesh.glb",
-    "assets/kenney/3d/car/sedan-sports.glb",
-    "assets/kenney/3d/car/race-future.glb",
 };
 
 #define PREF_COUNT 2
 static const int g_prefs[PREF_COUNT] = { 1, 4 };
+
+static const Color kTints[] = {
+    { 255, 255, 255, 255 }, { 200, 30, 30, 255 },  { 230, 120, 20, 255 },
+    { 235, 200, 40, 255 },  { 40, 160, 60, 255 },  { 60, 140, 220, 255 },
+    { 90, 60, 200, 255 },   { 200, 60, 160, 255 }, { 40, 40, 48, 255 },
+};
+static const char *kTintNames[] = {
+    "original", "rojo", "naranja", "amarillo", "verde",
+    "azul", "violeta", "magenta", "negro",
+};
+#define TINT_COUNT ((int)(sizeof(kTints) / sizeof(kTints[0])))
+
+static void ApplyTint(ModelSlot *slot, Color tint, const char *name) {
+    for (int i = 0; i < slot->model.materialCount; i++) {
+        Material *mat = &slot->model.materials[i];
+        if (mat->maps != NULL && mat->maps[MATERIAL_MAP_ALBEDO].texture.id != 0)
+            mat->maps[MATERIAL_MAP_ALBEDO].color = tint;
+    }
+    slot->tint = tint;
+    snprintf(slot->tintName, sizeof(slot->tintName), "%s", name);
+    snprintf(g_status, sizeof(g_status), "Tinte de carroceria: %s", name);
+}
 
 static int ModelTotalVerts(const Model *m) {
     int n = 0;
@@ -129,6 +149,8 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
         snprintf(g_status, sizeof(g_status), "Modelo %d OK (%d mallas, %d verts, tam %.1fm, esc %.3f)",
                  i, slot->model.meshCount, ModelTotalVerts(&slot->model), dim, slot->scale);
         slot->loaded = true;
+        if (slot->tint.r != 255 || slot->tint.g != 255 || slot->tint.b != 255)
+            ApplyTint(slot, slot->tint, slot->tintName);
         return true;
     }
     snprintf(g_status, sizeof(g_status), "no encontrado: %s", g_modelPaths[i]);
@@ -143,6 +165,8 @@ void ModelInitSlots(ModelSlot *slots) {
         slots[i].scale     = 1.5f;
         slots[i].yOffset   = 0.0f;
         slots[i].yawOffset = PI;
+        slots[i].tint      = WHITE;
+        snprintf(slots[i].tintName, sizeof(slots[i].tintName), "original");
     }
 }
 
@@ -168,6 +192,20 @@ void ModelCycle(ModelSlot *slots, int *curSlot) {
         if (slots[next].loaded) { *curSlot = next; return; }
     }
     *curSlot = -1;
+}
+
+void ModelCycleTint(ModelSlot *slots, int curSlot) {
+    if (curSlot < 0 || !slots[curSlot].loaded) return;
+    ModelSlot *s = &slots[curSlot];
+    int idx = 0;
+    for (int i = 0; i < TINT_COUNT; i++) {
+        if (s->tint.r == kTints[i].r && s->tint.g == kTints[i].g
+            && s->tint.b == kTints[i].b && s->tint.a == kTints[i].a) {
+            idx = (i + 1) % TINT_COUNT;
+            break;
+        }
+    }
+    ApplyTint(s, kTints[idx], kTintNames[idx]);
 }
 
 void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt) {

@@ -113,6 +113,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
 
     if (IsKeyPressed(KEY_F1)) *showHud = !*showHud;
     if (IsKeyPressed(KEY_TAB)) ModelCycle(slots, curSlot);
+    if (IsKeyPressed(KEY_C))   ModelCycleTint(slots, *curSlot);
     ModelHandleAdjust(slots, *curSlot, dt);
     if (IsKeyPressed(KEY_ONE) && TrackCurrent() != 0) {
         TrackSelect(0);
