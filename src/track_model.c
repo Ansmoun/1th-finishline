@@ -18,13 +18,14 @@
 
 typedef struct {
     const char *rel;
+    const char *roadRel;
     Vector3 spawnXZ;
     float spawnYaw;
 } TrackModelDef;
 
 static const TrackModelDef kDefs[TM_COUNT] = {
-    { "assets/tracks/alpine-1.glb", {  493.4f, 0.0f, -654.3f }, 137.5f },
-    { "assets/tracks/alpine-2.glb", {  345.8f, 0.0f,  -44.9f }, 105.1f },
+    { "assets/tracks/alpine-1.glb", "assets/tracks/alpine-1.road", {  493.4f, 0.0f, -654.3f },  90.0f },
+    { "assets/tracks/alpine-2.glb", "assets/tracks/alpine-2.road", {  451.6f, 0.0f,  -15.0f },  90.0f },
 };
 
 static Model s_model;
@@ -32,6 +33,7 @@ static bool s_loaded = false;
 static int s_idx = -1;
 static float s_topY = 0.0f;
 static Vector3 s_start = { 0.0f, 0.5f, 0.0f };
+static bool *s_isRoad = NULL;
 
 typedef struct {
     BoundingBox bb3;
@@ -67,13 +69,13 @@ static bool TryOneRel(const char *rel, Model *out)
     return false;
 }
 
-float TrackModelHeightAt(float x, float z)
+static float RaycastAll(float x, float z, bool roadOnly)
 {
-    if (!s_loaded) return 0.0f;
     Ray ray = { { x, s_topY, z }, { 0.0f, -1.0f, 0.0f } };
     float best = -1000.0f;
     Matrix ident = MatrixIdentity();
     for (int i = 0; i < s_model.meshCount; i++) {
+        if (roadOnly && !s_isRoad[i]) continue;
         if (x < s_scope[i].minX || x > s_scope[i].maxX ||
             z < s_scope[i].minZ || z > s_scope[i].maxZ) continue;
         RayCollision col = GetRayCollisionMesh(ray, s_model.meshes[i], ident);
@@ -82,12 +84,52 @@ float TrackModelHeightAt(float x, float z)
     return best;
 }
 
+float TrackModelHeightAt(float x, float z)
+{
+    if (!s_loaded) return 0.0f;
+    float road = RaycastAll(x, z, true);
+    if (road > -999.0f) return road;
+    return RaycastAll(x, z, false);
+}
+
 bool TrackModelBuild(int idx)
 {
     if (idx < 0 || idx >= TM_COUNT) return false;
     if (s_loaded && s_idx == idx) return true;
     TrackModelUnload();
     if (!TryOneRel(kDefs[idx].rel, &s_model)) return false;
+    s_isRoad = (bool *)RL_CALLOC(sizeof(bool), (size_t)s_model.meshCount);
+    char roadPath[PATH_MAX + 64];
+    bool haveRoad = false;
+    FILE *rf = NULL;
+    char exeDir[PATH_MAX];
+    ssize_t n = readlink("/proc/self/exe", exeDir, sizeof(exeDir) - 1);
+    if (n > 0) {
+        exeDir[n] = '\0';
+        char *slash = strrchr(exeDir, '/');
+        if (slash) *slash = '\0';
+        snprintf(roadPath, sizeof(roadPath), "%s/../%s", exeDir, kDefs[idx].roadRel);
+        rf = fopen(roadPath, "r");
+        if (!rf) {
+            snprintf(roadPath, sizeof(roadPath), "%s/%s", exeDir, kDefs[idx].roadRel);
+            rf = fopen(roadPath, "r");
+        }
+    }
+    if (!rf) rf = fopen(kDefs[idx].roadRel, "r");
+    if (rf) {
+        int a, b;
+        while (fscanf(rf, "%d %d", &a, &b) == 2) {
+            if (a < 0) a = 0;
+            if (b >= s_model.meshCount) b = s_model.meshCount - 1;
+            for (int i = a; i <= b; i++) s_isRoad[i] = true;
+        }
+        fclose(rf);
+        haveRoad = true;
+    }
+    if (!haveRoad) {
+        for (int i = 0; i < s_model.meshCount; i++) s_isRoad[i] = true;
+        TRACELOG(LOG_WARNING, "TRACK: mascara de via no encontrada para %s (todo cuenta como via)", kDefs[idx].rel);
+    }
     BoundingBox bb = GetModelBoundingBox(s_model);
     s_topY = bb.max.y + 5.0f;
     s_scope = (MeshScope *)RL_MALLOC(sizeof(MeshScope) * (size_t)s_model.meshCount);
@@ -123,7 +165,9 @@ void TrackModelUnload(void)
 {
     if (s_loaded) UnloadModel(s_model);
     if (s_scope) RL_FREE(s_scope);
+    if (s_isRoad) RL_FREE(s_isRoad);
     s_scope = NULL;
+    s_isRoad = NULL;
     s_loaded = false;
     s_idx = -1;
 }
@@ -151,7 +195,7 @@ void TrackModelSlopeAt(float x, float z, float *sX, float *sZ)
 bool TrackModelOnRoad(float x, float z)
 {
     if (!s_loaded) return true;
-    return TrackModelHeightAt(x, z) > -999.0f;
+    return RaycastAll(x, z, true) > -999.0f;
 }
 
 Vector3 TrackModelStartPos(void)
