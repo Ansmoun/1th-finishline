@@ -64,10 +64,14 @@ recorrerlos y dar feedback:
 tools/build_viewer.sh && ./build/car_viewer assets/cars_packs
 ```
 
-Controles: IZQ/DER o TAB cambia de coche, PG-UP/PG-DN salta de pack,
-arrastre orbita, rueda hace zoom, ESPACIO alterna rotacion automatica,
-C cicla el color de carroceria, W activa wireframe, F12 guarda captura
-en `build/shots/`.
+Al arrancar genera `build/cars_report.txt` con la lista numerada de los
+95 modelos y su telemetria (tris, verts, meshes, materiales, texturas,
+peso, bbox) para dictaminar va/no va nombre por nombre; lo mismo imprime
+por consola. Controles: IZQ/DER o TAB cambia de coche, PG-UP/PG-DN salta
+de pack, arrastre orbita, rueda hace zoom, ESPACIO alterna rotacion
+automatica, C cicla el color de carroceria, W activa wireframe, F2
+muestra/oculta el panel de telemetria del modelo actual, F12 guarda
+captura en `build/shots/`.
 
 `build.sh` compila todos los `src/*.c` con `gcc -Wall -Wextra -std=c99 -O2`
 y enlaza contra `libraylib.a` (la compila si no existe).
