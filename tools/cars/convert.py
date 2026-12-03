@@ -220,7 +220,7 @@ def build_glb(parts, node_defs, name):
             'name': part['name'],
             'pbrMetallicRoughness': {'baseColorTexture': {'index': len(g.textures) - 1},
                                      'metallicFactor': 0.0, 'roughnessFactor': 0.65},
-            'doubleSided': bool(part['alpha']),
+            'doubleSided': bool(part['alpha']) or bool(part.get('ds')),
             **({'alphaMode': 'BLEND'} if part['alpha'] else {})
         })
         prim_of_part[pi] = len(meshes)
@@ -330,7 +330,10 @@ def parse_ogre_full(path):
             pos.append(struct.unpack_from('<3f', vdata, b + offs[1]))
             if 7 in offs:
                 u, v = struct.unpack_from('<2f', vdata, b + offs[7])
-                uvs.append((u, 1.0 - v))
+                # SIN flip V: verificado empiricamente en ES por normales de cara
+                # (las caras exteriores muestrean pintura 58%/detalles 14% sin flip;
+                # con flip 1-v caen 48% en detalles oscuros = atlas cruzado).
+                uvs.append((u, v))
             else:
                 uvs.append((0.0, 0.0))
         out.append({'name': s['mat'], 'pos': pos, 'uv': uvs, 'idx': list(s['idx']),
@@ -451,6 +454,19 @@ def conv_sr_cardir(cardir, code, name):
     # carroceria en el preview oficial (build/refs/sr_*.jpg). Blanco si no esta.
     CAR_PAINT = {'ES': (0.914, 0.541, 0.043)}
 
+    def brighten_texbuf(path, gain):
+        import numpy as np
+        im = Image.open(path).convert('RGB')
+        a = np.asarray(im).astype(np.float32) * gain
+        im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGB')
+        w, h = im.size
+        s = min(1024 / max(w, h), 1.0)
+        if s < 1.0:
+            im = im.resize((int(w * s), int(h * s)), Image.LANCZOS)
+        buf = io.BytesIO()
+        im.save(buf, 'PNG', optimize=True)
+        return buf
+
     def body_albedo_texbuf(red_path):
         # Compone el albedo del cuerpo igual que el shader de SR
         # (materials/main.shader:396-398):
@@ -534,6 +550,12 @@ def conv_sr_cardir(cardir, code, name):
                 buf = body_albedo_texbuf(tex)
                 if buf is not None:
                     part['texbuf'] = buf
+            if role == 'interior' and tex:
+                # interior visible: doble cara (desde fuera se ven caras traseras
+                # por los cristales) y aclarado al hornear (la textura de SR es
+                # muy oscura, brillo medio 22/255, y sin env-map de SR se ve vacio)
+                part['ds'] = True
+                part['texbuf'] = brighten_texbuf(tex, 3.0)
             parts.append(part)
 
     # no wheel mesh in this car? borrow ES's
