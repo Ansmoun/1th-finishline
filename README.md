@@ -40,17 +40,23 @@ la literatura publica (Pacejka, Marco Monster "Car Physics for Games",
   vs Corvette RWD).
 - Nitro de botella unica: solo con gas y en movimiento, se vacia sola, sin
   regeneracion.
-- Cinco pistas: tres splines Catmull-Rom (prototipos) y dos montanas
-  reales convertidas de TORCS:
-  1. Pista de Velocidad (circuito de pruebas, spline).
-  2. Touge Akina (recreacion del trazado de Initial D: 4 horquillas, eses,
-     130 m de desnivel, spline).
-  3. Alpina 1 (TORCS, montana real de 1250 m con 183 m de desnivel, trees
-     y guardarrailes horneados en el GLB).
-  4. Alpina 2 (TORCS, variante mas corta). Teclas 1-5 o desde el menu.
-- Las pistas alpinas cargan un GLB completo (`src/track_model.c`): altura
-  por raycast contra la malla, pendiente por diferencias finitas y salida
-  en el pie de la montana orientada segun el sentido de la via.
+- Nueve pistas reales convertidas de TORCS (GLB con texturas embebidas,
+  reescaladas a 384 px):
+  1. Alpina 1 (montana de 1250 m con 183 m de desnivel).
+  2. Alpina 2 (variante nevada).
+  3. Ciudad Street 1 (circuito urbano, ideal para carreras clandestinas).
+  4. E-Road (carretera rural de rectas rapidas).
+  5. Aalborg (circuito tecnico).
+  6. Ole Road 1 (carretera con collados).
+  7. G-Track 3 (montana con desniveles fuertes).
+  8. Corkscrew (descenso de montana en tornillo).
+  9. Wheel 1 (circuito con cruces a distinto nivel). Teclas 1-9 o desde
+  la pantalla de seleccion de pista (lista con captura y datos de cada
+  una: mallas fundidas, triangulos y mallas de valla con colision).
+- Todas las pistas cargan un GLB completo (`src/track_model.c`): altura
+  por raycast contra la malla, pendiente por diferencias finitas, salida
+  calculada sobre el asfalto orientada segun el sentido de la via, y
+  colision con vallas/muros (mascaras .road/.rail por indice de malla).
 - Modelo 3D del coche (GLB) con auto-escala, centrado por bounding box y
   pitch/roll medidos muestreando la altura de la pista en las 4 ruedas.
 - Camara de persecucion con heading suavizado (sin latigazos al driftear).
@@ -124,7 +130,7 @@ y enlaza contra `libraylib.a` (la compila si no existe).
 | F1 | Telemetria de debug |
 | F3 | Contador de FPS |
 | TAB | Cambiar modelo 3D |
-| 1 / 2 / 3 / 4 | Cambiar de pista (splines y montanas alpinas) |
+| 1-9 | Cambiar de pista en carrera |
 | PG-UP / PG-DN, HOME / END, INS / DEL | Ajuste manual de escala/altura/giro del modelo |
 | Ctrl+Shift+0 / 1 | Liberar / restaurar limite de FPS |
 | Ctrl+Shift+R | Parada de emergencia del coche |

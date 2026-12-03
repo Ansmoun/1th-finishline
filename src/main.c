@@ -138,13 +138,16 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     if (IsKeyPressed(KEY_TAB)) ModelCycle(slots, curSlot);
     if (IsKeyPressed(KEY_C))   ModelCycleTint(slots, *curSlot);
     ModelHandleAdjust(slots, *curSlot, dt);
-    if (IsKeyPressed(KEY_ONE) && TrackCurrent() != 0) {
-        TrackSelect(0);
-        ResetRace(car, cc, *curSlot);
-    }
-    if (IsKeyPressed(KEY_TWO) && TrackCurrent() != 1) {
-        TrackSelect(1);
-        ResetRace(car, cc, *curSlot);
+    static const int trackKeys[] = { KEY_ONE, KEY_TWO, KEY_THREE, KEY_FOUR, KEY_FIVE,
+                                     KEY_SIX, KEY_SEVEN, KEY_EIGHT, KEY_NINE };
+    int nKeys = (int)(sizeof(trackKeys) / sizeof(trackKeys[0]));
+    if (nKeys > TrackCount()) nKeys = TrackCount();
+    for (int i = 0; i < nKeys; i++) {
+        if (IsKeyPressed(trackKeys[i]) && TrackCurrent() != i) {
+            TrackSelect(i);
+            ResetRace(car, cc, *curSlot);
+            break;
+        }
     }
     if (IsKeyPressed(KEY_R)) ResetRace(car, cc, *curSlot);
     if (IsGameplayExitPressed()) *state = GAME_STATE_PAUSE;

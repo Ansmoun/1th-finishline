@@ -10,6 +10,13 @@ typedef struct {
 static const TrackDef kTracks[] = {
     { "Alpina 1 (TORCS)", 1 },
     { "Alpina 2 (TORCS)", 2 },
+    { "Ciudad Street 1 (TORCS)", 3 },
+    { "E-Road (TORCS)", 4 },
+    { "Aalborg (TORCS)", 5 },
+    { "Ole Road 1 (TORCS)", 6 },
+    { "G-Track 3 (TORCS)", 7 },
+    { "Corkscrew (TORCS)", 8 },
+    { "Wheel 1 (TORCS)", 9 },
 };
 #define TRACK_N ((int)(sizeof(kTracks) / sizeof(kTracks[0])))
 
