@@ -19,7 +19,9 @@ El proyecto acepta GPL v3 precisamente para poder usarlos.
 
 Import, ajustes de físicas y ruedas prestadas entre coches (ES/V1/V3 y SZ
 front/rear) por CryHam dentro del propio Stunt Rally. Conversión OGRE .mesh ->
-GLB hecha con un conversor propio de este proyecto.
+GLB hecha con un conversor propio de este proyecto. La textura difusa del
+body es la variante body00_red de cada coche (la variante body00_add es una
+máscara aditiva negra que no sirve de albedo).
 
 ## VDrift (data de https://svn.code.sf.net/p/vdrift/code/vdrift-data/cars/)
 
@@ -38,6 +40,12 @@ Formato JOE v3 parseado con el spec público (docs/JOE_format.md del propio
 VDrift) y convertido a GLB con el conversor propio. Ruedas escaladas por el
 tamaño de neumático de cada .car; e30m3 y rx7fd usan la rueda de TL2 (no
 incluyen malla propia).
+
+En VDrift la textura difusa del body (body00.png) lleva el color de pintura
+en el canal alfa como máscara: el albedo real se hornean como
+paint*(1-a) + rgb*a con el color de pintura por coche muestreado de su
+thumb.png original (TL2 rojo, XS/M7 azul, NS plata, etc.). misc1 es la capa
+de especular de VDrift y no se usa como albedo.
 
 ## Notas
 

@@ -26,12 +26,12 @@ typedef struct {
 } TrackCard;
 
 static const TrackCard kCards[SELECT_TRACK_N] = {
-    { "ALPINA 1 (TORCS)", "assets/tracks/alpine-1_thumb.jpg",
+    { "ALPINA 1 (TORCS)", "assets/tracks/alpine-1_thumb.png",
       { "Origen: pista alpine-1 de TORCS",
         "27 mallas fundidas  -  33.257 triangulos",
         "Vallas con colision: 8 mallas",
         "Montana  -  asfalto seco" } },
-    { "ALPINA 2 (TORCS)", "assets/tracks/alpine-2_thumb.jpg",
+    { "ALPINA 2 (TORCS)", "assets/tracks/alpine-2_thumb.png",
       { "Origen: pista alpine-2 de TORCS",
         "60 mallas fundidas  -  48.820 triangulos",
         "Vallas con colision: 11 mallas",

@@ -25,7 +25,19 @@ en pruebas, revisar aquí primero.
   `sed 's/FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT/FLAG_MSAA_4X_HINT/' src/main.c`.
 - Smoke estándar: 25 s de juego, exit 124 (timeout) = sin crash.
 
-## 3. Red
+## 3. RLSW intercambia canales R y B de las texturas
+
+- Verificado con un cubo plano con textura roja solida (205,45,45): en el
+  framebuffer sale azul (6536 px azules, 0 rojos); con un checker magenta/verde
+  no se detecta porque el magenta es simetrico bajo el intercambio.
+- Ocurre tambien sin GLB (GenImageColor + GenMeshCube), asi que es del renderer
+  software (rlsw.h, ruta de swTexImage2D/muestreo), NO del cargador de glTF ni
+  del juego: en la GPU real del usuario los colores son correctos.
+- Consecuencia practica: toda verificacion visual de color en sandbox debe
+  interpretarse con R/B intercambiado (rojo se ve azul y viceversa). La forma
+  de segmento de color (gris, negro, blanco) si es fiable.
+
+## 4. Red
 
 - `curl` y `wget` están bloqueados por el entorno (error explícito
   "Network requests via curl are not allowed").
@@ -35,7 +47,7 @@ en pruebas, revisar aquí primero.
   los coches de VDrift recursivamente vía listado HTML de directorios.
 - No hay binario `svn` ni permisos para instalar paquetes (sin root).
 
-## 4. Herramientas ausentes
+## 5. Herramientas ausentes
 
 - Sin `svn`, sin `assimp` binario, sin `blender`. Las conversiones de formato
   pesadas (FBX/OGRE/JOE → GLB) se hacen con assimp en la máquina real o con
