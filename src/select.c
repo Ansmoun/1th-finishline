@@ -16,7 +16,7 @@
 #define PATH_MAX 4096
 #endif
 
-#define SELECT_TRACK_N 2
+#define SELECT_TRACK_N 9
 #define SELECT_THUMB_W 400.0f
 #define SELECT_THUMB_H 250.0f
 
@@ -37,7 +37,45 @@ static const TrackCard kCards[SELECT_TRACK_N] = {
         "60 mallas fundidas  -  48.820 triangulos",
         "Vallas con colision: 11 mallas",
         "Montana  -  variante nevada" } },
+    { "CIUDAD STREET 1 (TORCS)", "assets/tracks/street-1_thumb.png",
+      { "Origen: pista street-1 de TORCS",
+        "44 mallas fundidas  -  29.247 triangulos",
+        "Vallas con colision: 5 mallas",
+        "Ciudad  -  ideal para carreras clandestinas" } },
+    { "E-ROAD (TORCS)", "assets/tracks/eroad_thumb.png",
+      { "Origen: pista eroad de TORCS",
+        "19 mallas fundidas  -  13.191 triangulos",
+        "Vallas con colision: 4 mallas",
+        "Carretera rural  -  rectas rapidas" } },
+    { "AALBORG (TORCS)", "assets/tracks/aalborg_thumb.png",
+      { "Origen: circuito aalborg de TORCS",
+        "27 mallas fundidas  -  12.305 triangulos",
+        "Vallas con colision: 2 mallas",
+        "Circuito  -  trazado tecnico conchas" } },
+    { "OLE ROAD 1 (TORCS)", "assets/tracks/ole-road-1_thumb.png",
+      { "Origen: pista ole-road-1 de TORCS",
+        "14 mallas fundidas  -  15.849 triangulos",
+        "Vallas con colision: 1 malla",
+        "Carretera  -  curvas amplias y collados" } },
+    { "G-TRACK 3 (TORCS)", "assets/tracks/g-track-3_thumb.png",
+      { "Origen: pista g-track-3 de TORCS",
+        "40 mallas fundidas  -  9.799 triangulos",
+        "Vallas con colision: 6 mallas",
+        "Montana  -  desniveles fuertes" } },
+    { "CORKSCREW (TORCS)", "assets/tracks/corkscrew_thumb.png",
+      { "Origen: pista corkscrew de TORCS",
+        "158 mallas fundidas  -  28.918 triangulos",
+        "Vallas con colision: 3 mallas",
+        "Montana  -  descenso en tornillo" } },
+    { "WHEEL 1 (TORCS)", "assets/tracks/wheel-1_thumb.png",
+      { "Origen: pista wheel-1 de TORCS",
+        "60 mallas fundidas  -  29.059 triangulos",
+        "Vallas con colision: 4 mallas",
+        "Circuito  -  cruces a distinto nivel" } },
 };
+
+static int s_scroll = 0;
+#define SELECT_VISIBLE 7
 
 static int s_sel = 0;
 static Texture2D s_thumbs[SELECT_TRACK_N] = { 0 };
@@ -77,8 +115,12 @@ static const Texture2D *ThumbOf(int i)
 
 void UpdateTrackSelectState(GameState *state)
 {
+    int prev = s_sel;
     if (IsMenuUpPressed())   s_sel = (s_sel - 1 + SELECT_TRACK_N) % SELECT_TRACK_N;
     if (IsMenuDownPressed()) s_sel = (s_sel + 1) % SELECT_TRACK_N;
+    if (s_sel < s_scroll) s_scroll = s_sel;
+    if (s_sel >= s_scroll + SELECT_VISIBLE) s_scroll = s_sel - SELECT_VISIBLE + 1;
+    if (s_sel != prev && (s_sel == 0 || s_sel == SELECT_TRACK_N - 1)) s_scroll = s_sel <= SELECT_VISIBLE - 1 ? 0 : s_sel - SELECT_VISIBLE + 1;
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) { *state = GAME_STATE_MENU; return; }
     if (IsMenuConfirmPressed()) {
         TrackSelect(s_sel);
@@ -99,19 +141,30 @@ void DrawTrackSelectState(void)
 
     float pulse = UIGetPulse();
     int listX = (int)(60*s), listY = (int)(130*s);
-    for (int i = 0; i < SELECT_TRACK_N; i++) {
-        int y = listY + i * (int)(56*s);
+    int rowStep = (int)(48*s);
+    int maxScroll = SELECT_TRACK_N - SELECT_VISIBLE;
+    if (maxScroll < 0) maxScroll = 0;
+    if (s_scroll > maxScroll) s_scroll = maxScroll;
+    int visible = SELECT_TRACK_N - s_scroll;
+    if (visible > SELECT_VISIBLE) visible = SELECT_VISIBLE;
+    for (int row = 0; row < visible; row++) {
+        int i = s_scroll + row;
+        int y = listY + row * rowStep;
         bool sel = (i == s_sel);
         if (sel) {
-            DrawRectangle(listX - (int)(10*s), y - (int)(8*s), (int)(360*s), (int)(46*s),
+            DrawRectangle(listX - (int)(10*s), y - (int)(8*s), (int)(360*s), (int)(40*s),
                           Fade(RED, 0.25f + pulse * 0.15f));
             DrawRectangleLinesEx((Rectangle){ (float)(listX - (int)(10*s)), (float)(y - (int)(8*s)),
-                                               (float)(int)(360*s), (float)(int)(46*s) }, 1.5f, RED);
+                                               (float)(int)(360*s), (float)(int)(40*s) }, 1.5f, RED);
             DrawText(">>", listX - (int)(52*s) + (int)(sinf((float)GetTime()*6.0f)*3.0f*s),
-                     y, (int)(24*s), GOLD);
+                     y, (int)(22*s), GOLD);
         }
-        DrawText(kCards[i].name, listX, y, (int)(24*s), sel ? RAYWHITE : LIGHTGRAY);
+        DrawText(kCards[i].name, listX, y, (int)(22*s), sel ? RAYWHITE : LIGHTGRAY);
     }
+    if (maxScroll > 0)
+        DrawText(TextFormat("%d/%d", s_sel + 1, SELECT_TRACK_N),
+                 listX + (int)(300*s), listY + visible * rowStep + (int)(6*s),
+                 (int)(14*s), GRAY);
 
     const TrackCard *c = &kCards[s_sel];
     int panelX = sw - (int)(SELECT_THUMB_W*s) - (int)(60*s);
