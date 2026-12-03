@@ -77,11 +77,11 @@ static void FillNoise(float skid, float rumble, float whoosh)
 {
     for (int i = 0; i < BUF_FRAMES; i++) {
         float n = ((float)rand() / (float)RAND_MAX) * 2.0f - 1.0f;
-        s_lpSkid += 0.35f * (n - s_lpSkid);
+        s_lpSkid += 0.18f * (n - s_lpSkid);
         s_lpRumble += 0.06f * (n - s_lpRumble);
         s_lpWhoosh += 0.75f * (n - s_lpWhoosh);
         float whooshBand = (n - s_lpWhoosh) * 0.5f;
-        float s = s_lpSkid * 2.2f * skid + s_lpRumble * 3.0f * rumble + whooshBand * 1.4f * whoosh;
+        float s = s_lpSkid * 0.9f * skid + s_lpRumble * 2.0f * rumble + whooshBand * 0.6f * whoosh;
         if (s > 1.0f) s = 1.0f;
         if (s < -1.0f) s = -1.0f;
         s_bufNoise[i] = (short)(s * 32000.0f);
@@ -105,7 +105,7 @@ bool AudioSysInit(void)
     s_bufEngine = (short *)MemAlloc(sizeof(short) * BUF_FRAMES);
     s_bufNoise = (short *)MemAlloc(sizeof(short) * BUF_FRAMES);
     SetAudioStreamVolume(s_engine, 1.0f);
-    SetAudioStreamVolume(s_noise, 0.9f);
+    SetAudioStreamVolume(s_noise, 0.75f);
     PlayAudioStream(s_engine);
     PlayAudioStream(s_noise);
     s_ready = true;
@@ -122,14 +122,14 @@ void AudioSysUpdate(const Car *car, float dt)
     if (car != NULL) {
         rpm = RpmEstimate(car);
         float speed = car->absVel;
-        tEngine = 0.16f + 0.42f * Clamp01(car->throttleInput) + 0.10f * Clamp01(speed / 50.0f);
+        tEngine = 0.38f + 0.50f * Clamp01(car->throttleInput) + 0.12f * Clamp01(speed / 50.0f);
         if (car->nitroActive) {
             tEngine += 0.08f;
-            tWhoosh = Clamp01(speed / 20.0f) * 0.8f;
+            tWhoosh = Clamp01(speed / 20.0f) * 0.45f;
         }
-        if (car->drifting) tSkid = Clamp01(fabsf(car->t_slipDeg) / 22.0f) * 0.75f;
-        else if (car->ebrakeInput > 0.5f && speed > 3.0f) tSkid = 0.25f;
-        if (car->offroad && speed > 4.0f) tRumble = Clamp01(speed / 35.0f) * 0.8f;
+        if (car->drifting) tSkid = Clamp01(fabsf(car->t_slipDeg) / 26.0f) * 0.42f;
+        else if (car->ebrakeInput > 0.5f && speed > 3.0f) tSkid = 0.14f;
+        if (car->offroad && speed > 4.0f) tRumble = Clamp01(speed / 35.0f) * 0.55f;
     }
     s_volEngine += (tEngine - s_volEngine) * k;
     s_volSkid += (tSkid - s_volSkid) * k;
