@@ -211,3 +211,26 @@ muestreado de sr_ES.jpg), blanco como fallback.
 Resultado: cuerpo naranja con huecos de ventana oscuros, faros y detalles
 (del analizador: pintura uniforme + detalles visibles, silueta identica a la
 version geometrica, IoU 0.97-1.0). Evidencia: docs/verificacion/ab_evo9_v3.png
+
+## Fix evo9 (3a pasada): el flip V sobraba (correccion de la pasada anterior)
+
+El usuario reporto texturas del bajo/luces/interior por toda la carroceria.
+Test por NORMALES DE CARA (mas fiable que el de regiones por vertices de la
+pasada anterior, que contaminaba el techo con sus caras interiores): con el
+flip 1-v, el 48% de las caras exteriores muestrea detalles oscuros del atlas
+y solo 42% pintura; sin flip, 58% pintura y 14% detalles (ventanas/luces,
+legitimos). Ogre guarda las UV en espacio imagen (v=0 arriba), igual que
+glTF: NO se voltea. Corregido en parse_ogre_full; afecta a todas las mallas
+SR (cuerpo, interior, cristal, ruedas).
+
+Interior: la textura ES_interior.png es muy oscura (brillo medio 22/255) y
+sin el env-map de SR el habitaculo se ve vacio. Al hornear se aclaran x3.0
+(brillo 66) y el material va doubleSided (desde fuera se ven caras traseras
+a traves del cristal; raylib ademas no hace culling por defecto, pero queda
+explicito en el GLB). El cristal ES_glass.png es 4x4 con alfa 51/255 (80%
+transparente), correcto.
+
+Verificado: embebido == compuesto fuente (diferencia 0.00), analizador
+confirma paneles uniformes con detalles solo en ventanas/arcos/luces y
+formas de salpicadero visibles por el parabrisas. Evidencia:
+docs/verificacion/ab_evo9_v4.png
