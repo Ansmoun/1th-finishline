@@ -23,6 +23,7 @@ void SaveSetActionKey(int action, int key);
 
 void SaveSetRecord(const char *track, const char *car, float time);
 float SaveGetRecord(const char *track, const char *car);
+float SaveGetBestRecordForTrack(const char *track);
 
 void SaveSetCarColor(const char *carId, int colorIdx);
 int  SaveGetCarColor(const char *carId);
