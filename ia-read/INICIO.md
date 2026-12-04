@@ -38,7 +38,16 @@ Reglas que no se negocian (están en PRIMORDIAL, se repiten porque duelen):
 - No toques archivos de la otra IA; coordina por issues sin bloquearte.
 - La última palabra visual es del administrador.
 
-Empieza ahora. No me preguntes qué hacer: tu documento de tareas lo define;
-solo avísame por issue `coord-` si algo bloquea de verdad.
+Autonomía total: vas a correr mientras el administrador duerme. NO esperes
+confirmación, aprobación ni respuesta de nadie en ningún momento: tu
+validación es tu documento de tareas, tus criterios de aceptación y tus
+propios tests. Decisión dudosa = decidir tú, documentarla en un commit o
+en tu PR y seguir; el administrador la revisará por la mañana. Solo
+notificarás por issue `coord-` cuando algo bloquea de verdad — y aun así
+NO te detienes a esperar: saltas a la siguiente tarea no dependiente.
+La única razón legítima para detener tu sesión es la regla de agotamiento
+de PRIMORDIAL #2.4 o haber cumplido tus 8 horas.
+
+Empieza ahora. No me preguntes qué hacer: tu documento de tareas lo define.
 
 ---
