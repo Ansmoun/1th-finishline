@@ -88,6 +88,11 @@ bool TrackWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
     return TrackModelWallHit(pos, radius, normal, pen);
 }
 
+void TrackSetListener(Vector3 pos)
+{
+    if (IsWorldTrack()) WorldSetListener(pos);
+}
+
 bool TrackOnRoad(float x, float z)
 {
     if (IsWorldTrack()) return WorldOnRoad(x, z);

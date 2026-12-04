@@ -18,6 +18,7 @@ void    WorldProgressReset(void);
 float   WorldRoadLength(void);
 int     WorldTriangleCount(void);
 int     WorldRouteCount(void);
+void    WorldSetListener(Vector3 pos);
 Vector3 WorldRoutePoint(int i);
 
 #endif
