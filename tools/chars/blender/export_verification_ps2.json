@@ -1,0 +1,12 @@
+{
+  "archivo": "/tmp/blchar/anime_ps2_v2.glb",
+  "bytes": 64364,
+  "mallas": 22,
+  "tris_reimportados": 1348,
+  "materiales": [
+    "contorno",
+    "pelo_osc_ps2",
+    "pelo_ps2",
+    "piel_ps2"
+  ]
+}
