@@ -28,11 +28,47 @@ Diagnostico 2026-12-04 (medido con git count-objects / rev-list):
 4. **AssetsSketchfab descargados manualmente**: igual que los VRM —
    Releases o carpeta local ignorada, nunca el pack git.
 
-## Limpieza del historial (requiere orden explicita del administrador)
+## Limpieza del historial: EJECUTADA (2026-12-04, orden del administrador)
 
-Se puede eliminar el 48% del peso (los blobs borrados y versiones viejas)
-reescribiendo el historial con `git filter-repo`. Es DESTRUCTIVO (fuerza
-un push --force, cambia todos los hashes, los issues/PRs referencian
-commits viejos) y se hace SOLO con backup y orden directa. Si el peso
-empieza a molestar de verdad (uploads lentos, clones caros), es el
-proximo paso; hoy con 81 MB no es urgente.
+La reescritura ya se hizo con `git filter-repo` en dos pases:
+
+1. `--invert-paths --paths-from-file <636 rutas borradas>`: elimino del
+   historial los 636 paths de assets/documentos ya borrados (~161 MB).
+2. `--strip-blobs-with-ids <77 hashes>`: elimino las versiones viejas
+   (>100 KB) de los GLB vigentes; de cada activo solo sobrevive la
+   copia actual (~31 MB comprimidos).
+
+Resultado: pack de **81 MB -> 45.4 MB** (-44%), 120 commits conservados,
+historial de codigo completo, arbol de trabajo identico, `git fsck`
+limpio y el juego compila igual. Los hashes de TODOS los commits
+cambiaron: los issues/PRs viejos referencian commits que ya no existen.
+
+Backup previo: bundle completo de todas las ramas creado ANTES de
+reescribir (`backup-finishline-full-historial-20261204.bundle`, 189 MB,
+verificado con `git bundle verify`). Restaurar con:
+`git clone backup-finishline-full-historial-20261204.bundle repo`.
+
+## COORDINACION BETA (y cualquier clon viejo): LEER OBLIGATORIO
+
+El historial fue reescrito: tu clon local y `origin/main` NO comparten
+ancestros. **NUNCA hagas `git pull` ni `git merge` sobre tu rama
+actual: mezclaria las dos historias y reintroduciria toda la grasa
+eliminada.** Procedimiento correcto, en orden:
+
+1. Guarda tu trabajo: `git add -A && git commit -m "..."` (o
+   `git stash -u` si es work-in-progress sucio).
+2. Exporta tus cambios como parches: `git format-patch origin/main -o /tmp/p`.
+3. Clon fresco del historial nuevo:
+   `git clone https://github.com/Ansmoun/1th-finishline && cd 1th-finishline`.
+4. Reaplica tus parches: `git am /tmp/p/*.patch` (resuelve conflictos si
+   los hay) y pushea a tu rama `vibe/*` con `--force-with-lease`.
+
+Alternativa rapida si tu rama no tiene trabajo sin pushear: borra el
+directorio local y clona de nuevo.
+
+## Limpieza futura (requiere orden explicita del administrador)
+
+Cualquier nueva reescritura repite el mismo protocolo: bundle de backup
+-> lista de blobs -> `git filter-repo` -> `git fsck` -> push --force ->
+coordenar reset de todos los clones. Es DESTRUCTIVO (cambia todos los
+hashes) y se hace SOLO con backup y orden directa del administrador.

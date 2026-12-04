@@ -43,7 +43,7 @@ void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt);
 void ModelUnloadAll(ModelSlot *slots);
 bool ModelSplitWheels(ModelSlot *slot);
 void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint);
-void ModelDrawWheels(ModelSlot *slot, float steerAngle, float spinAngle);
+void ModelDrawWheels(ModelSlot *slot, Vector3 offset, float steerAngle, float spinAngle);
 const char *ModelStatus(void);
 
 #endif

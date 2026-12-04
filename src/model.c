@@ -283,19 +283,21 @@ void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint)
     rlPopMatrix();
 }
 
-void ModelDrawWheels(ModelSlot *slot, float steerAngle, float spinAngle)
+void ModelDrawWheels(ModelSlot *slot, Vector3 offset, float steerAngle, float spinAngle)
 {
     if (!slot->loaded || !slot->hasWheels) return;
     for (int k = 0; k < slot->wheelCount; k++) {
         Model *w = &slot->wheelM[k];
         Vector3 ctr = slot->wheelCtr[k];
-        Matrix t = MatrixTranslate(ctr.x, ctr.y, ctr.z);
+        /* convencion raylib: Multiply(A,B) aplica A primero, luego B.
+           Pivote en ctr: alejar del pivote -> girar -> volver. */
+        Matrix t = MatrixTranslate(-ctr.x, -ctr.y, -ctr.z);
+        t = MatrixMultiply(t, MatrixRotateX(spinAngle));
         if (slot->wheelFront[k] && fabsf(steerAngle) > 0.0001f)
             t = MatrixMultiply(t, MatrixRotateY(steerAngle));
-        t = MatrixMultiply(t, MatrixRotateX(spinAngle));
-        t = MatrixMultiply(t, MatrixTranslate(-ctr.x, -ctr.y, -ctr.z));
+        t = MatrixMultiply(t, MatrixTranslate(ctr.x, ctr.y, ctr.z));
         w->transform = t;
-        DrawModel(*w, (Vector3){ 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+        DrawModel(*w, offset, 1.0f, WHITE);
     }
 }
 
