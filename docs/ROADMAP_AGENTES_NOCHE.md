@@ -21,6 +21,25 @@ Base de ambas: la cabeza de `vibe/touge-assets`. Rebase sobre esa cabeza al
 empezar; si una de las dos avanza y la otra rebase, AVISAR en el PR. Prohibido
 force-push y tocar la rama del otro.
 
+## Reconstruccion del entorno (el sandbox es efimero)
+
+Los datos fuente usados hasta ahora vivian en `/tmp` de una sesion anterior y
+puede que ya no existan. Si faltan, re-descargar SOLO con git/pip:
+
+- Datos SR (coches Ogre, 27 coches):
+  `git clone --depth 1 https://github.com/StuntRally/stunt-rally /tmp/sr`
+  (los coches estan en `data/cars/`; previews en `data/cars/_previews/`).
+- Datos VDrift (5 coches JOE): el SVN oficial no es git; alternativa con
+  espejo git (buscar "vdrift-data github mirror") o pip `svn` no existe:
+  usar `pip install --user wheel` no aplica; si no hay espejo git usable,
+  continuar solo con los GLB ya commiteados en `assets/cars/` + backups en
+  `assets/` y documentarlo.
+- raylib para compilar: el repo lo busca en `RAYLIB_BASE` (ver README);
+  en sandbox ya se usaba un clon en `/workspace/raylib-src-6`.
+- Xvfb/renderer software para smoke: ver `docs/SANDBOX_LIMITACIONES.md`.
+- NOTA: sin wget/curl; todo via git/pip. Los assets ya convertidos viven
+  commiteados en `assets/cars/` y `assets/cars_backup` no esta en git.
+
 ## Tabla de propiedad de archivos (no cruzar la linea)
 
 | Archivo/directorio            | Dueño | Nota |
