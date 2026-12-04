@@ -234,3 +234,40 @@ Verificado: embebido == compuesto fuente (diferencia 0.00), analizador
 confirma paneles uniformes con detalles solo en ventanas/arcos/luces y
 formas de salpicadero visibles por el parabrisas. Evidencia:
 docs/verificacion/ab_evo9_v4.png
+
+## Regeneracion completa de los 13 coches (metodologia evo9 + parches)
+
+Regenerados desde dato fuente recien descargado (git sparse-clone de
+stuntrally/stuntrally para data/cars + data/carsim; walker HTTP con python
+requests para vdrift-data SVN: TL2/XS/M3/NS/M7). evo9.glb NO se toca.
+
+Cambios hornados en los 13 GLB:
+- Espejo de rueda/freno: la rueda izquierda es malla propia (X negado,
+  winding invertido), no instanciadi de la derecha. Antes el lado izquierdo
+  mostraba el disco de freno sin rin.
+- Cristal opaco ahumado (RGB 28,32,40, BLEND->OPAQUE): las texturas de
+  cristal de SR/VDrift eran 100% transparentes y se veia la carretera a
+  traves del coche.
+- Albedo de cuerpo compuesto como el shader de SR (add.rgb*a + carColour)
+  con CAR_PAINT muestreado de los previews oficiales por coche.
+- Interior aclarado x3.0 + doubleSided (metodologia evo9).
+- Fix de tamaños mixtos de atlas: body00_add.png (1024) vs body00_red.png
+  (512) se reescala con NEAREST antes de componer.
+
+Orientacion (verificacion geometrica old-vs-new, Y de accessors):
+- SX/brz estaba boca abajo (body Y[-0.69,+0.47], interior hasta -0.83,
+  bajo el suelo -0.75); regenerado Y[-0.47,+0.69] con techo arriba, igual
+  que evo9. S8/FN idem.
+- rot_fix (XZ/V3/SZ/V1/LK4) y VDrift: geometria identica a la anterior
+  (correcta), solo se anade el espejo de ruedas.
+- sr_v1: el "body" (V1_body.mesh, 4579 verts) SIEMPRE estuvo en el GLB
+  con material heredado 'V1_interior'; el informe anterior de "body
+  perdido" era un falso negativo por nombre de material. V1 no lleva
+  mesh de cristal (asi es el dato fuente).
+- Nota: carsnap voltea la imagen (artefacto del renderizador, tambien en
+  evo9 que es correcto en el juego); NO usar para juzgar orientacion.
+
+Verificacion: check_glb 14/14 PASS (espejo FL/RL ±1e-3, cristal no-BLEND),
+carga raylib 14/14 OK, smoke 25 s exit 124 sin fallos glTF. Capturas 34/
+front/rear de los 13 en docs/verificacion/regen/ (rines ambos lados y
+cristal opaco confirmados por analizador en muestra brz/sr_v1).
