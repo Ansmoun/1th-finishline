@@ -519,3 +519,68 @@ piezas, sin saber modelar), y el pipeline VRM→GLB→juego ya esta probado en
 todas sus articulaciones: carga, malla, esqueleto, expresiones, texturas,
 escala y visor raylib. Un unico estilo coherente por construccion (todo sale
 de la misma herramienta).
+
+## 7. Ensamblaje modular de personajes por piezas (estilo CharacterStudio/M3) — verificado en sandbox
+
+Fecha: 2026-12-04. Contexto: el administrador no puede ejecutar VRoid Studio
+(PC por debajo de requisitos); se probe la "opcion B" (CharacterStudio,
+M3-org) y su mecanismo de fondo.
+
+#### Hallazgo principal
+
+CharacterStudio (M3-org, MIT) NO es la parte valiosa: es una app web
+React/three.js que requiere navegador+WebGL. Lo valioso es SU FORMATO DE
+ASSETS: piezas modulares VRM (cuerpo, ojos, peinado, torso, piernas, calzado,
+outer, accesorios) que comparten un rig identico y se apilan en runtime. Ese
+mecanismo se replica en Blender headless sin navegador y sin GPU:
+
+- Pack probado: `memelotsqui/character-assets` (2 familias: drophunter,
+  neurohacker; ~10 peinados, ~11 torsos, ~10 piernas, ~11 calzados, 3 outer,
+  2 accesorios, 30+ colores de ojos, colecciones de texturas por prenda).
+  Miles de combinaciones por familia.
+- Rigs identicos entre piezas: 198/198 huesos con los mismos nombres,
+  diferencia maxima de posicion 0.0. El ensamblaje es trivial.
+- Receta bpy (5.0.1, importador glTF, NO el importador VRM que no esta
+  disponible):
+  1. Importar primero el cuerpo (`body/*.vrm`): trae esqueleto (198 huesos),
+     mallas `body_geo` + `head_geo` (~5.800 verts en total: mid-poly real) y
+     cara con materiales Face/skin/mouth.
+  2. Importar cada pieza; a cada malla nueva: `parent` al esqueleto del cuerpo
+     y modifier `ARMATURE` apuntando al mismo; borrar el armature duplicado de
+     la pieza. Los vertex groups casan por nombre de hueso.
+  3. OJO: `manifest.json` marca `requiredTraits: ["body", "eyes"]` — sin la
+     pieza `eyes/regulareyes.vrm` la cara queda sin ojos definidos.
+  4. Render Cycles CPU 48 samples, sun + mundo claro. Con calibracion
+     empirica: camara a distancia 2.5, altura 0.82, objetivo (0,0,0.82).
+
+#### Trampas encontradas
+
+- Las mallas vienen en bind-pose deformada: sus `bound_box` NO reflejan el
+  tamaño visual (head_geo mide 6 cm sin armadura; las Icosphere de los ojos
+  miden 2 m). El encuadre por bounding box es inservible: calibrar a mano.
+- El cuerpo mira a -Y en estas piezas (la camara frontal va en -Y), distinto
+  del VRoid AvatarSample_A que miraba a +Y. Verificar por render, no asumir.
+- Las subcarpetas de cada categoria (`chest/hoodie/`) contienen solo iconos y
+  variantes de textura; los .vrm de piezas estan al nivel de la categoria
+  (`chest/hoodie.vrm`).
+
+#### Verificacion visual
+
+2 personajes ensamblados y renderizados (frente/lateral/espalda), validados
+por analizador de imagen: estilo anime streetwear coherente, cara y ojos bien
+definidos, cero huecos ni piezas flotantes, claramente distintos entre si.
+Renders en `docs/personajes/candidatos/m3_modular/`.
+
+#### Bloqueo legal (no tecnico)
+
+El pack NO tiene licencia declarada (GitHub `license: null`, sin archivo
+LICENSE; igual `m3-org/loot-assets`). Sin licencia = todos los derechos
+reservados: no se puede vendorizar en el juego GPL. Si esta via se elige:
+pedir licencia al autor (el repo es de la comunidad M3/Webaverse, posible que
+autoricen) o localizar pack modular equivalente con licencia libre.
+
+#### Script
+
+`/tmp/vrm_assemble.py` (efimero, recreable): lee `ASM_CFG` (JSON con outdir y
+lista de piezas, cuerpo primero) y `DIST` (distancia de camara), ensambla y
+renderiza frente/lateral/espalda con encuadre fijo calibrado.

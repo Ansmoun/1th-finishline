@@ -1,8 +1,11 @@
 # Candidatos de personaje (material de decision)
 
-Generados 2026-12-04 en sandbox desde AvatarSample_A (oficial VRoid, licencia
-de uso libre con edicion). NO son verificacion acumulada: son opciones para el
+Generados en sandbox. NO son verificacion acumulada: son opciones para el
 veredicto del administrador; se borran o reemplazan con cada ronda.
+
+## Ronda 1: `vroid_recolor/` (pipeline VRM aprobado, veredicto pendiente)
+
+Base: AvatarSample_A (oficial VRoid, licencia de uso libre con edicion).
 
 - `base_original.png`: personaje tal cual sale de la herramienta (castano,
   chaqueta beige).
@@ -11,5 +14,29 @@ veredicto del administrador; se borran o reemplazan con cada ronda.
 - `variante_rosa.png`: recolor multiplicativo exitoso (pelo rosa, ropa oscura).
 
 Metodo: las texturas del VRM son editables por material (5 texturas por
-variante, Pil/numpy sobre los pixels embebidos). Esto mismo es el mecanismo de
-personalizacion de color in-game (tint/variantes de textura).
+variante, PIL/numpy sobre los pixeles embebidos). Esto mismo es el mecanismo de
+personalizacion de color in-game (tinte/variantes de textura).
+
+Limite reconocido: recolor solos no bastan; el administrador pide personajes
+genuinamente distintos. De ahi la ronda 2.
+
+## Ronda 2: `m3_modular/` (opcion B probada; LICENCIA SIN RESOLVER)
+
+Base: piezas modulares del pack `memelotsqui/character-assets` (usado por
+CharacterStudio / M3-org, codigo MIT). 2 familias de personaje, cada prenda,
+peinado y accesorio es un VRM separado que comparte un rig identico (198 huesos,
+diferencia maxima 0.0 entre piezas).
+
+Ensamblado headless verificado en sandbox (ver `docs/TECNICAS.md` sección 7):
+- char1: cuerpo + ojos + coleta + hoodie + cargo + zapatillas.
+- char2: cuerpo + ojos + dreds + tanktop + falda + botas + media chaqueta.
+
+Estilo: anime 3D streetwear, mid-poly (cuerpo completo ~5.800 verts), rig
+estandar compatible con VRM/Mixamo.
+
+**BLOQUEO:** el pack de assets NO tiene licencia declarada (ni
+`memelotsqui/character-assets` ni `m3-org/loot-assets`; GitHub la reporta como
+null). Sin licencia es "todos los derechos reservados": NO se puede vendorizar
+en el juego GPL. Estos renders son solo material de decision visual. Si esta
+via se elige, hay que pedir permiso/licitencia al autor o encontrar un pack
+modular equivalente con licencia libre (CC0/CC-BY).
