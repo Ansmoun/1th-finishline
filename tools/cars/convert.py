@@ -261,7 +261,7 @@ def build_glb(parts, node_defs, name):
         'materials': g.materials,
         'textures': g.textures,
         'images': g.images,
-        'samplers': [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 33071, 'wrapT': 33071}],
+        'samplers': [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497}],
         'bufferViews': g.views,
         'accessors': g.accessors,
         'buffers': [{'byteLength': len(g.bin)}],
@@ -478,7 +478,7 @@ def conv_sr_cardir(cardir, code, name):
     CAR_PAINT = {'ES': (0.914, 0.541, 0.043),
                  'SX': (0.000, 0.314, 0.941),
                  'S8': (0.314, 0.690, 0.627),
-                 'FN': (0.690, 0.690, 0.690),
+                 'FN': (0.250, 0.600, 0.200),
                  'XZ': (0.627, 0.627, 0.627),
                  'SZ': (0.439, 0.565, 0.627),
                  'LK4': (0.188, 0.188, 0.188)}
@@ -486,7 +486,13 @@ def conv_sr_cardir(cardir, code, name):
     def brighten_texbuf(path, gain):
         import numpy as np
         im = Image.open(path).convert('RGB')
-        a = np.asarray(im).astype(np.float32) * gain
+        a = np.asarray(im).astype(np.float32)
+        if gain is None:
+            # objetivo de brillo medio ~60/255: el gain fijo 3.0 blanqueaba
+            # los interiores ya claros (LK4) y dejaba oscuros los muy oscuros
+            mean = max(a.mean(), 1.0)
+            gain = min(4.0, 60.0 / mean)
+        a = a * gain
         im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGB')
         w, h = im.size
         s = min(1024 / max(w, h), 1.0)
@@ -495,6 +501,13 @@ def conv_sr_cardir(cardir, code, name):
         buf = io.BytesIO()
         im.save(buf, 'PNG', optimize=True)
         return buf
+
+    # UV fuera de [0,1]: FN guarda el cuerpo con UV en [-1,1] y la mascara
+    # body00_red tiene los shells de la carroceria centrados: el muestreo raw
+    # pinta el 14% de los vertices (coche negro) y con shift +0.5,+0.5 el 52%
+    # (carroceria verde, negro solo bajos/interior). Empirico contra el preview
+    # oficial de SR (_previews/FN.jpg, carroceria verde claro completa).
+    UV_SHIFT = {'FN': (0.5, 0.5)}
 
     def body_albedo_texbuf(red_path):
         # Compone el albedo del cuerpo igual que el shader de SR
@@ -569,7 +582,9 @@ def conv_sr_cardir(cardir, code, name):
                 is_wheelish = role in ('wheel', 'brake')
                 glass = role == 'glass'
             fmap = wheel_map if is_wheelish else body_map
-            verts = [(fmap(p), uv) for p, uv in zip(s['pos'], s['uv'])]
+            ush = UV_SHIFT.get(code, (0.0, 0.0)) if not is_wheelish else (0.0, 0.0)
+            verts = [(fmap(p), (u + ush[0], v + ush[1]))
+                     for p, (u, v) in zip(s['pos'], s['uv'])]
             ymin = min(ymin, min(p[0][1] for p in verts))
             pi = len(parts)
             nm = (fn + ' ' + s['name']).lower()
@@ -592,7 +607,7 @@ def conv_sr_cardir(cardir, code, name):
                 # por los cristales) y aclarado al hornear (la textura de SR es
                 # muy oscura, brillo medio 22/255, y sin env-map de SR se ve vacio)
                 part['ds'] = True
-                part['texbuf'] = brighten_texbuf(tex, 3.0)
+                part['texbuf'] = brighten_texbuf(tex, None)
             parts.append(part)
 
     # no wheel mesh in this car? borrow ES's
