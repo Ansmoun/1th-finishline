@@ -22,6 +22,74 @@ El juego se define por TRES pilares, en este orden de importancia:
 Toda decisión de diseño se valida contra estos tres pilares. Si una feature
 no sirve a ninguno, es candidata a descarte.
 
+## 1bis. Visión del producto final — CONSTANCIA del administrador (2026-12-04)
+
+Respuestas literales (parafraseadas al mínimo) del administrador sobre cómo
+ve el juego terminado. Esta sección es la referencia máxima de diseño: los
+pilares de §1 se interpretan a través de esto.
+
+### Historia: episódica + sandbox con eventos
+
+- Narrativa prototipo: **un estudiante que, por x/y acontecimientos, termina
+  involucrado en carreras clandestinas y debe balancear su vida personal con
+  su vida nocturna**.
+- Estructura: **capítulos episódicos + eventos emergentes de sandbox** (híbrido).
+- Tras completar el arco del protagonista, **la historia se puede rejugar
+  desde la perspectiva de los demás personajes** (arcos alternativos).
+- **Los rivales son personajes con tramas y subtramas**, no cuadros de
+  nombre anónimos; además hay NPCs de relleno con vida propia.
+- Hay un **sistema de grupos y bandas** planeado (clanes, crews).
+
+### Ambientación: Japón por necesidad técnica, no por decisión estética
+
+- El administrador NO quiere fijar época ni país. Pero el plan técnico usa
+  **heightmaps de trazados reales de Japón y ciudades respaldadas por
+  OpenStreetMap**, así que la ambientación **es Japón** — declarada por
+  necesidad técnica, no como decisión estética cerrada.
+- El producto final incluye: **trazados touge, ciudades modernas, calles
+  desoladas y rurales**, etc.
+
+### Formato de juego: mundo abierto con carreras de todo tipo
+
+- Es **mundo abierto**: los eventos te encuentran conduciendo, **te pueden
+  retar aleatoriamente**. Combinación de sesiones cortas, eventos largos y
+  mundo libre.
+- Tipos de carrera planeados: **duelos de touge, circuitos callejeros,
+  sprints, checkpoints por tiempo, carreras de drift por puntos**, etc.
+
+### Economía: dinero + reputación + apuestas
+
+- Se gana **dinero Y reputación** en carreras (ambos, en paralelo).
+- Se puede **apostar dinero Y COCHES** en carreras (apuestas = mecánica
+  central, no cosmética).
+- Compras: coches, piezas, personalización (todo de §1bis personalización).
+
+### Personalización: el estándar es Juiced / NFSU2 / FR Legends
+
+Referencias explícitas del administrador: **Juiced, NFS Underground 2 y un
+poco de FR Legends**. Concretamente:
+
+- **Cada pieza del bodykit** se elige por separado (parachoques, faldones,
+  alerones, llantas, etc.).
+- **Cantidad libre de pegatinas/vinilos con PNG propios** del jugador
+  (composición en CPU — ver plan de vinilos).
+- **Cada pieza mecánica** se elige individualmente y con **atributos
+  seteables** (no solo presets cerrados).
+- "Etc etc": el listado anterior es el PISO, no el techo.
+
+### Lo que este juego NO es (límites duros)
+
+- **NO simulador puro** y **NO arcade puro**: simcade propio del proyecto
+  (ver README, física v2).
+- **NO microtransacciones**, nada. **Licencia: GPL 3** — el juego es libre.
+- **NO estética flat-chibi** en ningún asset destacable. Los packs Kenney
+  (y cualquier estilo similar) se toman **con pinzas**: solo si encajan con
+  un look serio/realista low-poly bien acabado.
+- **NO un producto de mal acabado, mal optimizado o estilo visual tosco**.
+  El juego HOY se ve "horrible" (palabra del administrador) pero estamos en
+  **fase prototípica**: el look actual es un placeholder, no la meta. La
+  barra de calidad visual/rendimiento del producto final es alta.
+
 ## 2. Las pistas TORCS son SOLO de prueba
 
 Las 9 pistas de `assets/tracks/` (aalborg, alpine, corkscrew, eroad,
