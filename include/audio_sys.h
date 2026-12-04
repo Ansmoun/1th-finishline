@@ -7,7 +7,7 @@
 typedef struct Car Car;
 
 bool AudioSysInit(void);
-void AudioSysUpdate(const Car *car, float dt);
+void AudioSysUpdate(const Car *car, int curSlot, float dt);
 void AudioSysShutdown(void);
 
 #endif
