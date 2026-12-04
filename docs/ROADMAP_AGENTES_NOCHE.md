@@ -1,5 +1,14 @@
 # Hoja de ruta: 3 agentes x 8 horas (ALFA, BRAVO, OMEGA)
 
+> **⚠️ OBSOLETO COMO PLAN ACTIVO (2026-12-04).** Este documento es
+> histórico: describe la PRIMERA noche de agentes y su reparto en 3 roles.
+> La realidad fue otra: OMEGA nunca corrió como agente y BRAVO absorbió su
+> alcance (save, economía, records). Los roles vigentes son **ALFA y OMEGA**
+> (`ia-read/DIRECCION.md` §3), con tipos de sesión pasiva/activa (§4) y la
+> política de main de §6. Lee esto solo para contexto de decisiones
+> anteriores (tabla de propiedad, reconstrucción del entorno). NO lo uses
+> como plan de trabajo.
+
 Plan de trabajo nocturno: cada agente es un programador experto con una
 sesion de 8 horas. 24 horas totales de ingenieria. Este documento es el
 contrato: que hace cada uno, en que orden, con que prioridad, y como no
