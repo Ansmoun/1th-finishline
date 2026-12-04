@@ -1,7 +1,7 @@
 # Hoja de ruta: trabajo nocturno con 2 agentes en paralelo
 
 Contrato de coordinacion para dos agentes autonomos trabajando en simultaneo.
-Antes de empezar, AMBOS deben leer:
+Antes de empezar, LOS TRES deben leer:
 
 1. `README.md` (objetivo del proyecto: C puro + raylib, corre en Celeron 847,
    geometria generada por codigo, cero PBR, cero postproceso).
