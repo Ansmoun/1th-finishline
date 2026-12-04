@@ -14,6 +14,7 @@
 #include "track.h"
 #include "audio_sys.h"
 #include "decor.h"
+#include "save.h"
 #include <math.h>
 #include <stddef.h>
 
@@ -222,7 +223,13 @@ int main(void) {
     SetExitKey(KEY_NULL);
     SetTargetFPS(60);
     InitInputSystem();
+    SaveInit();
+    for (int a = 0; a < INPUT_ACTION_COUNT; a++) {
+        int savedKey = SaveGetActionKey(a);
+        if (savedKey > 0) SetActionKey((GameAction)a, savedKey);
+    }
     AudioSysInit();
+    OptionsApplyPersisted();
 
     Car car; CarInit(&car);
     {
@@ -254,6 +261,7 @@ int main(void) {
         float dt = GetFrameTime();
         if (dt > 0.1f) dt = 0.1f;
 
+        SaveAutosave(dt);
         UpdateSystemInputs(&devMode);
         UpdateDeveloperShortcuts(&devMode, &car);
 
@@ -324,6 +332,7 @@ int main(void) {
     TrackUnload();
     DecorUnload();
     AudioSysShutdown();
+    SavePersist();
     CloseWindow();
     return 0;
 }
