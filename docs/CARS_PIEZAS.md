@@ -1,4 +1,4 @@
-# CARS_PIEZAS.md — Autos separables en piezas tuneables (investigación 2026-12-04)
+# CARS_PIEZAS.md — Autos separables en piezas tuneables (investigación 2026-12-04, 2a pasada)
 
 Pregunta del administrador: ¿cómo hacemos autos separables en piezas
 tuneables (estilo NFSU2/Juiced)? Este documento reemplaza a la pregunta
@@ -22,23 +22,52 @@ abierta y se basa en lo ya verificado en `docs/INFORME_CARS_MIDPOLY.md`.
   y no hay forma de intercambiar sub-mallas dentro de ese modelo. El
   sistema de piezas necesita un render por componentes (ver §4).
 
-## 2. Qué NO existe en el mundo de assets libres (hallazgo duro)
+## 2. Assets libres de piezas: SÍ existen (2a pasada de búsqueda, corregida)
 
-Se buscó un "kit de piezas de tuning" CC0/libre, mid-poly, coherente con
-nuestros coches (bumpers, capós, faldones, alerones, rines sueltos):
+La primera pasada fue superficial. Buscando en Sketchfab con filtros
+(descargable + licencia) hay material real, verificado página por página:
 
-- Sketchfab "CAR TUNING COLLECTION" (30+ rines/bumpers/spoilers/capós):
-  **sin licencia visible en ficha y sin descarga libre** (comentarios de
-  2022 pidiendo saber cómo descargar, sin respuesta). Descartado.
-- Kenney Car Kit (CC0): separado por piezas pero estética "Kenney" que el
-  administrador ya vetó como arte final ("tomar con pinzas"). Solo sirve
-  de placeholder para probar el sistema de anclaje.
-- Quaternius LowPoly Cars (CC0): coches enteros, no piezas.
-- CGTrader/TurboSquid: packs de piezas existen pero propietarios o
-  "editorial use" → incompatibles con GPL.
-- Conclusión: **el catálogo de piezas estilo NFSU2 es arte propietario por
-  naturaleza** (era el core comercial de esos juegos). No hay atajo de
-  descarga: las piezas se derivan o se generan.
+| Asset | Autor | Licencia | Sirve para |
+|---|---|---|---|
+| Ultimate Car Spoiler Pack (varios tipos) | DevPoly3D | **CC-BY** | alerones |
+| Car Wheels Pack — 10 diseños de rin | DevPoly3D | CC-BY (a confirmar en ficha al descargar) | rines |
+| Realistic JDM Rim Pack (4 diseños JDM) | Visthéique | **CC-BY** | rines |
+| Universal Spoiler 1 | the 86 guy | **CC-BY** | alerón |
+| Toyota GR86 Custom Widebody Kit | Zener Designs | **CC-BY** | kit COMPLETO para nuestro chasis BRZ (GR86 = gemelo) |
+| BMW E30 (widebody) | zacharyfrs | **CC-BY** | kit para nuestro chasis E30 |
+| Camaro WideBody Kit | metarex.4d | **CC-BY** | kit genérico músculo |
+| The_Breakers_Yard Part 1 (kitbash: motor, bumpers, spoiler, interior) | britdawgmasterfunk | **CC0** | piezas sueltas realistas |
+| Rowen Subaru BRZ RR Street Zero kit | Ddiaz Design | CC-BY-**NC**-SA | kit BRZ (solo si el juego queda no-comercial) |
+| Toyota GT86 HGK Body Kit | Quore | CC-BY-**NC** | kit GT86/BRZ (idem) |
+
+- **Flujo igual que VRoid Hub**: Sketchfab exige cuenta para descargar →
+  el administrador descarga manualmente los elegidos y los sube al repo;
+  las IAs verifican la licencia de cada ficha pública (los textos de
+  licencia ya salieron en los fetch de esta sesión) y hacen el fitting.
+- **Decisión pendiente del administrador**: ¿aceptamos CC-BY-NC (obliga
+  a que el juego NUNCA sea comercial) o solo CC-BY/CC0 estricto? Con
+  "GPL siempre, sin monetizar" NC sería válido hoy, pero cierra puertas.
+- Los kits vienen para el chasis REAL completo (ej. GR86 de Zener incluye
+  o referencia el coche base de otro autor): se toman SOLO las piezas del
+  kit y se acoplan a NUESTRO GLB con escala/offset (pipeline python ya
+  existente). Nada del coche-base del donante entra al repo.
+- Poly Pizza tiene además cuerpos sueltos ("Dominus Body v2", "Mazda
+  RX-7" de IvOfficial) útiles como DONANTES de secciones (paragolpes,
+  capós) con licencia por modelo (verificar ficha por ficha).
+
+Las piezas que no salgan de donantes (por encaje o estilo) se generan
+paramétricas (§3). Es un plan HÍBRIDO, no exclusivo.
+
+### Chequeo de salud de los GLB actuales (respuesta a "el parser los llenó de fallas")
+
+Medido programáticamente (JSON de cada GLB, numpy): **0 NaN, 0 primitivas
+sin UV, 0 sin normales**, triángulos degenerados: ae86 0/6546, s2000
+0/5697, e30m3 2/8998, r32 0/4526, rx7fd 0/5876, evo9 0/24137, brz
+2/56092, sr_xz 107/22503 (0.5%, artefacto del dato fuente SR).
+La estructura es SANA: los GLB de VDrift no están corruptos. Si el
+administrador ve fallas visuales en su máquina (texturas mal puestas,
+sombras, espejos), son problemas de MATERIAL/shading, no de geometría:
+reportar screenshot y coche concreto para atacar el caso específico.
 
 ## 3. La vía recomendada: piezas DERIVADAS/paramétricas del propio auto
 
