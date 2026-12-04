@@ -472,7 +472,16 @@ def conv_sr_cardir(cardir, code, name):
         return (-x, y, -z)
     # Color de pintura por coche (carColour del shader de SR), muestreado de la
     # carroceria en el preview oficial (build/refs/sr_*.jpg). Blanco si no esta.
-    CAR_PAINT = {'ES': (0.914, 0.541, 0.043)}
+    # carColour por coche muestreado de data/cars/_previews/<CODE>.jpg (el
+    # color de pintura en SR lo elige el jugador; el preview fija el por
+    # defecto). Fallback blanco. Excluida la banda de fondo (hierba oliva).
+    CAR_PAINT = {'ES': (0.914, 0.541, 0.043),
+                 'SX': (0.000, 0.314, 0.941),
+                 'S8': (0.314, 0.690, 0.627),
+                 'FN': (0.690, 0.690, 0.690),
+                 'XZ': (0.627, 0.627, 0.627),
+                 'SZ': (0.439, 0.565, 0.627),
+                 'LK4': (0.188, 0.188, 0.188)}
 
     def brighten_texbuf(path, gain):
         import numpy as np
@@ -504,8 +513,12 @@ def conv_sr_cardir(cardir, code, name):
         if add_p is None:
             return None
         import numpy as np
-        add = np.asarray(Image.open(add_p).convert('RGBA')).astype(np.float32) / 255.0
-        red = np.asarray(Image.open(red_path).convert('RGB')).astype(np.float32) / 255.0
+        add_im = Image.open(add_p).convert('RGBA')
+        red_im = Image.open(red_path).convert('RGB')
+        if red_im.size != add_im.size:
+            red_im = red_im.resize(add_im.size, Image.NEAREST)
+        add = np.asarray(add_im).astype(np.float32) / 255.0
+        red = np.asarray(red_im).astype(np.float32) / 255.0
         paint = np.array(CAR_PAINT.get(code, (1.0, 1.0, 1.0)), dtype=np.float32)
         a = add[..., 3:4]
         albedo = add[..., :3] * a + paint * red[..., :1] * (1.0 - a)
