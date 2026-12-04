@@ -199,3 +199,86 @@ con `ImageFlipVertical`).
 3. Conexión touge-ciudad y bucle de regreso (la región es punto a punto).
 4. Decor de `assets/decor/` sustituyendo al procedural.
 5. Streaming de chunks en un hilo si la generación bloquea (> 0.5 s).
+
+## 9. Japon (Akagi) real: heightmap de 15 km a escala 1:1 (esta sesion)
+
+Segunda implementacion del mundo abierto, ahora con datos geograficos reales
+(OpenStreetMap + DEM Terrarium AWS) y un modulo C dedicado (`src/japon.c`,
+API `include/japon.h`). Sustituye al generador de splines analiticas del §7
+cuando lo que se quiere es una trazada real: el terreno ya no se construye
+para sostener la via, sino que la via se talla en el terreno real.
+
+### Pipeline (Python, `tools/mundo_japon/build_japon.py`)
+
+1. **DEM**: mosaico Terrarium (z13, ~19 m/px) recortado a la ventana de
+   6912 x 6912 m (27 x 27 chunks de 256 m) centrada en la traza, con margen
+   para desplazamientos. Alturas en metros.
+2. **Trazada real**: cadena principal de la 前橋赤城線 (Maebashi-Akagi) desde
+   Ogo (foot, 597 m) hasta la cima (1428 m), ~15.0 km, mas vias OSM
+   secundarias/terciarias/residential dentro de la ventana (165 talladas).
+   Duplicados cadena-via a < 12 m se descartan (8).
+3. **Perfiles**: muestreo a 6 m, media movil de 150 m sobre el DEM y
+   `clamp_grade` a 12% (3 pasadas fwd/bwd). Pueblo de Ogo: planos de calle
+   hacia la media local (radio 820 m).
+4. **Auto-distancia >= 24 m (invariante clave)**: donde la cadena pasa cerca
+   de si misma en planta (dobles pasos de la cumbre a 3.5 m con 5.3 km de
+   arco de por medio, cuerdas que cortan horquillas) y el desnivel entre
+   pases es > 2 m, se desplaza lateralmente cada pase hasta 24 m de
+   separacion (3 iteraciones + suavizado de desplazamiento, tope 30 m).
+   Razon: con celdas de 8 m, los 4 nodos del stencil bilineal de cualquier
+   punto de ruta estan a <= 11.31 m; si otro pase con cota distinta reclama
+   alguno, la interpolacion mezcla cotas y el lecho se rompe (medido: 108 m
+   de desvio antes del invariante).
+5. **Tallado**: distance-field analitico por nodo de 8 m (`best_d2/best_z`);
+   el corredor principal se talla en un campo separado con prioridad (peso
+   pleno dentro de 12 m, hombro smoothstep 18 m) para que las vias menores
+   no lo sobrescriban; vias menores con corredor `half+2` y hombro 9 m.
+6. **Cotas de la ruta = heightmap final (tautologia)**: `rz` se muestrea con
+   la MISMA interpolacion tri-angular del lado C sobre la heightmap ya
+   finalizada (tras tallado + pueblo + bases de edificios). El desvio
+   malla/fisica deja de depender del pipeline: 1.61 m maximo en 1879
+   muestras (antes 108 m). `clamp_grade` final acota la pendiente escrita.
+7. **Salidas**: `heightmap.u16` (864x864, cuantizada al rango real
+   513-1695 m, 0.018 m/paso), `roads.bin` (x,z,y,s,wall a 8 m),
+   `buildings.bin` (2 OSM + 455 procedurales con base sobre el lecho),
+   `ground.png` 2048 (asfalto pintado + tintes por altitud), `preview.png`,
+   `japon_meta.h`/`meta.json` (constantes generadas, fuente unica).
+
+### Runtime (`src/japon.c`)
+
+- **Terreno**: streaming de chunks 33x33 vertices (celdas de 8 m) generados
+  bajo demanda alrededor del oyente (radio 4 chunks = ~1 km visible), cache
+  LRU 729, cero buffers muertos. La consulta de altura NO usa raycast: lee
+  `heightmap.u16` con la misma interpolacion triangular que los vertices de
+  la malla (los vertices se generan de esa misma funcion), malla y fisica
+  coinciden por construccion.
+- **Pendiente**: diferencias finitas de `JapHeightRaw` (e=1.5 m).
+- **Asfalto**: hash espacial CSR de celdas de 32 m sobre las 1879 muestras
+  de ruta; `JaponOnRoad` escanea la celda del punto en O(1) practico.
+- **Guardarrail**: solo montana (`s >= muro_desde_488_m`), cajas horneadas
+  en una malla por batch con color de vertice, deteccion de saltos de
+  brusquedad para no cruzar la via.
+- **Decor**: pinos/rocas/postes por hash de celda de 24 m, pendiente < 0.55,
+  fuera de via y del pueblo; batched en una malla.
+- **Progreso**: proyeccion por celdas del hash, monotono y pegado (test:
+  0.0 m de desvio final); `JaponRoadLength` para vueltas parciales.
+- **Draw calls**: < 60 en gameplay (chunks + asfalto + rail + decor +
+  edificios + cielo).
+
+### Verificacion (16 aserciones, `tools/japon_test.c`, todas en verde)
+
+| Concepto | Medido |
+|---|---|
+| Longitud de ruta | 14989.1 m |
+| Pendiente maxima | 12.0 % |
+| Desvio lecho malla/fisica | 1.61 m (antes 108) |
+| Cota salida / cima | 597.7 / 1428 m (DEM real) |
+| Guardarrail montana | impacto a 0.60 del lecho, normal correcta |
+| Pueblo sin muro | impacto 0.00 |
+| Progreso | monotono, desvio final 0.0 m |
+| Build (sin GL, solo datos) | 0.002 s |
+
+Lecciones (detalle en `docs/TECNICAS.md` §8): convencion de nodos
+`wx0 + (i+0.5)*px` compartida por Python y C; cotas de ruta muestreadas
+de la heightmap final y no del perfil de tallado; invariante de
+auto-distancia >= 24 m; interpolacion triangular identica en ambos lados.

@@ -17,7 +17,7 @@
 #define PATH_MAX 4096
 #endif
 
-#define SELECT_TRACK_N 3
+#define SELECT_TRACK_N 4
 #define SELECT_THUMB_W 400.0f
 #define SELECT_THUMB_H 250.0f
 
@@ -43,6 +43,11 @@ static const TrackCard kCards[SELECT_TRACK_N] = {
         "Terreno 256x256 m  -  touge de ~400 m",
         "Muros por distancia lateral: 1.15 m",
         "Prototipo 1 tile  -  altura analitica" } },
+    { "JAPON (AKAGI)", "assets/mundo_japon/preview.png",
+      { "Origen: OSM + DEM Terrarium (src/japon.c)",
+        "Trazada real de la Maebashi-Akagi: 15.0 km",
+        "Subida 598 -> 1428 m  -  pendiente <= 12%",
+        "Pueblo de Ogo  -  heightmap 1:1" } },
 };
 
 static int s_scroll = 0;
