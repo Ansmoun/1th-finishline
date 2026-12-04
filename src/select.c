@@ -134,9 +134,9 @@ void DrawTrackSelectState(void)
     int sw = GetScreenWidth(), sh = GetScreenHeight();
     UIDrawMenuBackground();
 
-    DrawText("SELECCION DE PISTA", sw/2 - MeasureText("SELECCION DE PISTA", (int)(40*s))/2,
+    UIText("SELECCION DE PISTA", sw/2 - UIMeasureText("SELECCION DE PISTA", (int)(40*s))/2,
              (int)(28*s), (int)(40*s), RED);
-    DrawText("Carrera rapida", sw/2 - MeasureText("Carrera rapida", (int)(15*s))/2,
+    UIText("Carrera rapida", sw/2 - UIMeasureText("Carrera rapida", (int)(15*s))/2,
              (int)(78*s), (int)(15*s), LIGHTGRAY);
 
     float pulse = UIGetPulse();
@@ -156,13 +156,13 @@ void DrawTrackSelectState(void)
                           Fade(RED, 0.25f + pulse * 0.15f));
             DrawRectangleLinesEx((Rectangle){ (float)(listX - (int)(10*s)), (float)(y - (int)(8*s)),
                                                (float)(int)(360*s), (float)(int)(40*s) }, 1.5f, RED);
-            DrawText(">>", listX - (int)(52*s) + (int)(sinf((float)GetTime()*6.0f)*3.0f*s),
+            UIText(">>", listX - (int)(52*s) + (int)(sinf((float)GetTime()*6.0f)*3.0f*s),
                      y, (int)(22*s), GOLD);
         }
-        DrawText(kCards[i].name, listX, y, (int)(22*s), sel ? RAYWHITE : LIGHTGRAY);
+        UIText(kCards[i].name, listX, y, (int)(22*s), sel ? RAYWHITE : LIGHTGRAY);
     }
     if (maxScroll > 0)
-        DrawText(TextFormat("%d/%d", s_sel + 1, SELECT_TRACK_N),
+        UIText(TextFormat("%d/%d", s_sel + 1, SELECT_TRACK_N),
                  listX + (int)(300*s), listY + visible * rowStep + (int)(6*s),
                  (int)(14*s), GRAY);
 
@@ -182,19 +182,19 @@ void DrawTrackSelectState(void)
                        (Vector2){ 0, 0 }, 0.0f, WHITE);
     } else {
         DrawRectangleRec(dst, (Color){ 30, 30, 38, 255 });
-        DrawText("sin captura", panelX + (int)(120*s), panelY + (int)(115*s), (int)(18*s), GRAY);
+        UIText("sin captura", panelX + (int)(120*s), panelY + (int)(115*s), (int)(18*s), GRAY);
     }
     DrawRectangleLinesEx(dst, 1.0f, Fade(RAYWHITE, 0.4f));
 
     int dy = panelY + (int)(SELECT_THUMB_H*s) + (int)(22*s);
     for (int i = 0; i < 4; i++) {
-        DrawText(c->data[i], panelX, dy, (int)(14*s),
+        UIText(c->data[i], panelX, dy, (int)(14*s),
                  i == 0 ? SKYBLUE : (i == 2 ? ORANGE : LIGHTGRAY));
         dy += (int)(25*s);
     }
 
-    DrawText("ENTER/ESPACIO: elegir coche   -   ESC: volver",
-             sw/2 - MeasureText("ENTER/ESPACIO: elegir coche   -   ESC: volver", (int)(15*s))/2,
+    UIText("ENTER/ESPACIO: elegir coche   -   ESC: volver",
+             sw/2 - UIMeasureText("ENTER/ESPACIO: elegir coche   -   ESC: volver", (int)(15*s))/2,
              sh - (int)(40*s), (int)(15*s), Fade(WHITE, 0.8f));
 }
 
@@ -233,7 +233,7 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
     float s = UIGetScale();
     int sw = GetScreenWidth(), sh = GetScreenHeight();
 
-    DrawText("SELECCION DE COCHE", sw/2 - MeasureText("SELECCION DE COCHE", (int)(36*s))/2,
+    UIText("SELECCION DE COCHE", sw/2 - UIMeasureText("SELECCION DE COCHE", (int)(36*s))/2,
              (int)(30*s), (int)(36*s), RED);
 
     char name[160] = "cubo por defecto";
@@ -250,11 +250,11 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
             if (dot) *dot = '\0';
         }
     }
-    DrawText(name, sw/2 - MeasureText(name, (int)(26*s))/2, sh - (int)(150*s), (int)(26*s), RAYWHITE);
+    UIText(name, sw/2 - UIMeasureText(name, (int)(26*s))/2, sh - (int)(150*s), (int)(26*s), RAYWHITE);
 
     if (curSlot >= 0 && slots[curSlot].loaded)
-        DrawText(TextFormat("tinte: %s   (C para cambiar)", slots[curSlot].tintName),
-                 sw/2 - MeasureText(TextFormat("tinte: %s   (C para cambiar)", slots[curSlot].tintName),
+        UIText(TextFormat("tinte: %s   (C para cambiar)", slots[curSlot].tintName),
+                 sw/2 - UIMeasureText(TextFormat("tinte: %s   (C para cambiar)", slots[curSlot].tintName),
                                     (int)(16*s))/2,
                  sh - (int)(112*s), (int)(16*s), SKYBLUE);
 
@@ -268,35 +268,35 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
         const CarBuild *b = PartsBuildFor(curSlot);
         char line[128];
         int dy = py + (int)(18*s);
-        DrawText("FICHA TECNICA", px + (int)(14*s), dy, (int)(17*s), RED);
+        UIText("FICHA TECNICA", px + (int)(14*s), dy, (int)(17*s), RED);
         dy += (int)(30*s);
 
         snprintf(line, sizeof(line), "Motor: %s", PartsEngineName(curSlot));
-        DrawText(line, px + (int)(14*s), dy, (int)(14*s), ORANGE);
+        UIText(line, px + (int)(14*s), dy, (int)(14*s), ORANGE);
         dy += (int)(22*s);
         snprintf(line, sizeof(line), "  %s", PartsEngineDesc(curSlot));
-        DrawText(line, px + (int)(14*s), dy, (int)(13*s), LIGHTGRAY);
+        UIText(line, px + (int)(14*s), dy, (int)(13*s), LIGHTGRAY);
         dy += (int)(24*s);
 
         snprintf(line, sizeof(line), "Transmision: %s", PartsGearboxName(curSlot));
-        DrawText(line, px + (int)(14*s), dy, (int)(14*s),
+        UIText(line, px + (int)(14*s), dy, (int)(14*s),
                  strcmp(PartsLayout(b), "AWD") == 0 ? SKYBLUE : GOLD);
         dy += (int)(24*s);
 
         snprintf(line, sizeof(line), "Chasis: %s", PartsChassisName(curSlot));
-        DrawText(line, px + (int)(14*s), dy, (int)(14*s), LIGHTGRAY);
+        UIText(line, px + (int)(14*s), dy, (int)(14*s), LIGHTGRAY);
         dy += (int)(24*s);
 
         snprintf(line, sizeof(line), "Neumaticos: %s", PartsTireName(curSlot));
-        DrawText(line, px + (int)(14*s), dy, (int)(14*s), LIGHTGRAY);
+        UIText(line, px + (int)(14*s), dy, (int)(14*s), LIGHTGRAY);
         dy += (int)(24*s);
 
         snprintf(line, sizeof(line), "Frenos: %s", PartsBrakeName(curSlot));
-        DrawText(line, px + (int)(14*s), dy, (int)(14*s), LIGHTGRAY);
+        UIText(line, px + (int)(14*s), dy, (int)(14*s), LIGHTGRAY);
     }
 
-    DrawText("IZQ/DER: cambiar coche   -   ENTER: correr   -   ESC: volver",
-             sw/2 - MeasureText("IZQ/DER: cambiar coche   -   ENTER: correr   -   ESC: volver",
+    UIText("IZQ/DER: cambiar coche   -   ENTER: correr   -   ESC: volver",
+             sw/2 - UIMeasureText("IZQ/DER: cambiar coche   -   ENTER: correr   -   ESC: volver",
                                 (int)(15*s))/2,
              sh - (int)(60*s), (int)(15*s), Fade(WHITE, 0.8f));
 }

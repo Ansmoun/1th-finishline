@@ -60,9 +60,9 @@ void DrawLogoState(void) {
     float pulse = UIGetPulse();
     Color tc = {(unsigned char)(220+pulse*35), (unsigned char)(40+pulse*30), (unsigned char)(40+pulse*20), 255};
     const char *title = "1TH-FINISHLINE";
-    DrawText(title, sw/2 - MeasureText(title, (int)(48*s))/2, (int)(200*s), (int)(48*s), tc);
+    UIText(title, sw/2 - UIMeasureText(title, (int)(48*s))/2, (int)(200*s), (int)(48*s), tc);
     const char *sub = "JUEGO DE CARRERAS ARCADE";
-    DrawText(sub, sw/2 - MeasureText(sub, (int)(16*s))/2, (int)(260*s), (int)(16*s), LIGHTGRAY);
+    UIText(sub, sw/2 - UIMeasureText(sub, (int)(16*s))/2, (int)(260*s), (int)(16*s), LIGHTGRAY);
 }
 
 void UpdateMenuState(GameState *state) {
@@ -94,23 +94,23 @@ void DrawMenuState(void) {
     float pulse = UIGetPulse(), time = (float)GetTime();
 
     const char *cinta = ">>> 1TH-FINISHLINE >>> ARCADE RACING >>> ";
-    int textW = MeasureText(cinta, (int)(18*s));
+    int textW = UIMeasureText(cinta, (int)(18*s));
     float offset = fmodf(time * 80.0f, textW);
     DrawRectangle(0, 6, sw, (int)(24*s), RED);
     for (float x = -textW + offset; x < sw + textW; x += textW)
-        DrawText(cinta, (int)x, 10, (int)(18*s), BLACK);
+        UIText(cinta, (int)x, 10, (int)(18*s), BLACK);
 
     Color tc = {(unsigned char)(220+pulse*35), (unsigned char)(40+pulse*30), (unsigned char)(40+pulse*20), 255};
-    DrawText("1TH-FINISHLINE", sw/2 - MeasureText("1TH-FINISHLINE", (int)(48*s))/2, (int)(45*s), (int)(48*s), tc);
-    DrawText("ARCADE RACING", sw/2 - MeasureText("ARCADE RACING", (int)(36*s))/2, (int)(95*s), (int)(36*s), GOLD);
+    UIText("1TH-FINISHLINE", sw/2 - UIMeasureText("1TH-FINISHLINE", (int)(48*s))/2, (int)(45*s), (int)(48*s), tc);
+    UIText("ARCADE RACING", sw/2 - UIMeasureText("ARCADE RACING", (int)(36*s))/2, (int)(95*s), (int)(36*s), GOLD);
 
     int fraseFont = (int)(13*s);
-    int fraseW = MeasureText(frases[fraseIdx], fraseFont) + (int)(24*s);
+    int fraseW = UIMeasureText(frases[fraseIdx], fraseFont) + (int)(24*s);
     if (fraseW < 200) fraseW = 200;
     int fraseX = sw/2 - fraseW/2, fraseY = (int)(142*s), fraseH = (int)(28*s);
     DrawRectangle(fraseX, fraseY, fraseW, fraseH, Fade(BLACK, 0.5f));
     DrawRectangleLines(fraseX, fraseY, fraseW, fraseH, Fade(RED, 0.4f));
-    DrawText(frases[fraseIdx], fraseX + (int)(12*s), fraseY + (int)(8*s), fraseFont, Fade(WHITE, 0.85f));
+    UIText(frases[fraseIdx], fraseX + (int)(12*s), fraseY + (int)(8*s), fraseFont, Fade(WHITE, 0.85f));
 
     int panelW = (int)(500*s), panelH = (int)(280*s);
     int panelX = (sw-panelW)/2, panelY = (int)(185*s);
@@ -127,11 +127,11 @@ void DrawMenuState(void) {
             DrawRectangle(panelX+10, y-5, panelW-20, (int)(40*s), Fade(RED, 0.25f+pulse*0.15f));
             DrawRectangleLines(panelX+10, y-5, panelW-20, (int)(40*s), RED);
             int arrowOff = (int)(sinf(time*6.0f)*3.0f);
-            DrawText(">>", panelX+20+arrowOff, y, (int)(24*s), GOLD);
+            UIText(">>", panelX+20+arrowOff, y, (int)(24*s), GOLD);
         }
         Color c = sel ? RAYWHITE : LIGHTGRAY;
-        DrawText(labels[i], panelX+(int)(55*s), y, (int)(22*s), c);
-        DrawText(descs[i], panelX+(int)(55*s), y+(int)(20*s), (int)(11*s), Fade(GRAY, 0.7f));
+        UIText(labels[i], panelX+(int)(55*s), y, (int)(22*s), c);
+        UIText(descs[i], panelX+(int)(55*s), y+(int)(20*s), (int)(11*s), Fade(GRAY, 0.7f));
     }
 
     if (showExitConfirm) {
@@ -139,9 +139,9 @@ void DrawMenuState(void) {
         int bw = (int)(350*s), bh = (int)(130*s), bx = (sw-bw)/2, by = (sh-bh)/2;
         DrawRectangle(bx, by, bw, bh, (Color){25,25,35,255});
         DrawRectangleLines(bx, by, bw, bh, RED);
-        DrawText("SALIR DEL JUEGO", bx+bw/2-(int)(80*s), by+(int)(20*s), (int)(18*s), GOLD);
-        DrawText("Se perdera el progreso no guardado.", bx+bw/2-(int)(130*s), by+(int)(50*s), (int)(13*s), LIGHTGRAY);
-        DrawText("[ENTER] Salir    [ESC] Cancelar", bx+bw/2-(int)(120*s), by+(int)(85*s), (int)(13*s), LIME);
+        UIText("SALIR DEL JUEGO", bx+bw/2-(int)(80*s), by+(int)(20*s), (int)(18*s), GOLD);
+        UIText("Se perdera el progreso no guardado.", bx+bw/2-(int)(130*s), by+(int)(50*s), (int)(13*s), LIGHTGRAY);
+        UIText("[ENTER] Salir    [ESC] Cancelar", bx+bw/2-(int)(120*s), by+(int)(85*s), (int)(13*s), LIME);
     }
 
     UIDrawFooter("[FLECHAS] Navegar    [ENTER] Seleccionar    [ESC] Salir");
@@ -174,15 +174,15 @@ void UpdatePauseState(GameState *state, bool *restart) {
 
 void DrawPauseState(void) {
     int sw = GetScreenWidth();
-    DrawText("PAUSA", sw / 2 - MeasureText("PAUSA", 40) / 2, 120, 40, GOLD);
+    UIText("PAUSA", sw / 2 - UIMeasureText("PAUSA", 40) / 2, 120, 40, GOLD);
     UIPanel panel = { (Rectangle){ sw/2.0f - 140.0f, 200.0f, 280.0f, 170.0f }, Fade(BLACK, 0.75f), RED, 1.0f };
     UIDrawPanel(panel);
     const char *labels[] = { "CONTINUAR", "REINICIAR PISTA", "MENU PRINCIPAL" };
     int startY = 220;
     for (int i = 0; i < PAUSE_MENU_COUNT; i++) {
         Color textColor = (i == pauseLine) ? GOLD : LIGHTGRAY;
-        if (i == pauseLine) DrawText(">>", sw/2 - 120, startY + (i * 44), 20, GOLD);
-        DrawText(labels[i], sw/2 - 90, startY + (i * 44), 20, textColor);
+        if (i == pauseLine) UIText(">>", sw/2 - 120, startY + (i * 44), 20, GOLD);
+        UIText(labels[i], sw/2 - 90, startY + (i * 44), 20, textColor);
     }
     UIDrawFooter("[ENTER] Seleccionar    [ESC] Continuar");
 }
@@ -195,8 +195,8 @@ void DrawExtrasState(void) {
     float s = UIGetScale();
     UIDrawOptionsBackground();
     UIDrawTitle("EXTRAS", "Estadisticas, codigos y mas", 28, 14);
-    DrawText("ESTADISTICAS (proximamente)", 100, (int)(180*s), (int)(22*s), LIGHTGRAY);
-    DrawText("INGRESAR CODIGO (proximamente)", 100, (int)(240*s), (int)(22*s), LIGHTGRAY);
-    DrawText("CREDITOS (proximamente)", 100, (int)(300*s), (int)(22*s), LIGHTGRAY);
+    UIText("ESTADISTICAS (proximamente)", 100, (int)(180*s), (int)(22*s), LIGHTGRAY);
+    UIText("INGRESAR CODIGO (proximamente)", 100, (int)(240*s), (int)(22*s), LIGHTGRAY);
+    UIText("CREDITOS (proximamente)", 100, (int)(300*s), (int)(22*s), LIGHTGRAY);
     UIDrawFooter("[ESC] Volver");
 }

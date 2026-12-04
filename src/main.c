@@ -6,6 +6,7 @@
 #include "options.h"
 #include "select.h"
 #include "hud.h"
+#include "ui_core.h"
 #include "car.h"
 #include <string.h>
 #include "parts.h"
@@ -87,35 +88,35 @@ static void DrawTelemetry(const Car *car, int curSlot, const ModelSlot *slots) {
     int x = 18;
     int y = (int)tel.y + 8;
 
-    DrawText(TextFormat("Vel %6.2f m/s  (%5.1f km/h)", car->t_vF, car->t_vF * 3.6f),
+    UIText(TextFormat("Vel %6.2f m/s  (%5.1f km/h)", car->t_vF, car->t_vF * 3.6f),
              x, y, 18, LIGHTGRAY);
-    DrawText(TextFormat("vLat %+5.2f  Slip %+5.1f deg", car->t_vR, car->t_slipDeg),
+    UIText(TextFormat("vLat %+5.2f  Slip %+5.1f deg", car->t_vR, car->t_slipDeg),
              x, y + 22, 18, SKYBLUE);
-    DrawText(TextFormat("Yaw %+5.2f  YawRate %+5.2f", car->yaw, car->yawRate),
+    UIText(TextFormat("Yaw %+5.2f  YawRate %+5.2f", car->yaw, car->yawRate),
              x, y + 44, 18, LIGHTGRAY);
-    DrawText(TextFormat("Steer %+0.2f", car->steerCurrent),
+    UIText(TextFormat("Steer %+0.2f", car->steerCurrent),
              x, y + 66, 18, SKYBLUE);
-    DrawText(TextFormat("Drift %s  t %+4.2fs  grip %+5.1f",
+    UIText(TextFormat("Drift %s  t %+4.2fs  grip %+5.1f",
                         car->drifting ? "ON " : "off",
                         car->driftTime, car->currentGrip),
              x, y + 88, 16, car->drifting ? ORANGE : DARKGRAY);
 
     if (curSlot < 0) {
-        DrawText("Modelo: ninguno (cubo)", x, y + 115, 16, LIGHTGRAY);
+        UIText("Modelo: ninguno (cubo)", x, y + 115, 16, LIGHTGRAY);
     } else if (slots[curSlot].loaded) {
-        DrawText(TextFormat("Modelo %d  esc %.3f  yOff %+.2f  yawOff %+.2f  uvFlipV %d",
+        UIText(TextFormat("Modelo %d  esc %.3f  yOff %+.2f  yawOff %+.2f  uvFlipV %d",
                             curSlot, slots[curSlot].scale,
                             slots[curSlot].yOffset,
                             slots[curSlot].yawOffset,
                             ModelUvFlipActive() ? 1 : 0),
                  x, y + 115, 16, GREEN);
     } else {
-        DrawText(TextFormat("Modelo %d: %s", curSlot, ModelStatus()),
+        UIText(TextFormat("Modelo %d: %s", curSlot, ModelStatus()),
                  x, y + 115, 16, RED);
     }
 
-    DrawText(TextFormat("FPS %d", GetFPS()), x, y + 145, 18, GREEN);
-    DrawText(TextFormat("Decor %d inst", DecorInstanceCount()), x, y + 169, 16, ORANGE);
+    UIText(TextFormat("FPS %d", GetFPS()), x, y + 145, 18, GREEN);
+    UIText(TextFormat("Decor %d inst", DecorInstanceCount()), x, y + 169, 16, ORANGE);
 }
 
 static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {

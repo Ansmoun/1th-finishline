@@ -168,9 +168,9 @@ void DrawOptionsMenu(void) {
         }
 
         if (i == currentLine) {
-            DrawText(">", 70, startY + (i * spacing), 20, GOLD);
+            UIText(">", 70, startY + (i * spacing), 20, GOLD);
         }
-        DrawText(buffer, 100, startY + (i * spacing), 20, textColor);
+        UIText(buffer, 100, startY + (i * spacing), 20, textColor);
     }
 
     UIDrawFooter("[Flechas/WASD] Navegar  |  [ENTER] Modificar Tecla / Opcion  |  [ESC] Volver");
