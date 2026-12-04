@@ -87,6 +87,10 @@ la dirección del juego manda sobre cualquier plan heredado.
 Tu entorno de ejecución es un sandbox Linux **efímero y sin GPU**. Esto define
 cómo trabajas:
 
+- **Recetas verificadas** de red (apt sin root), Wine, GL real (Xorg+dummy),
+  capturas y input sintético están en `ia-read/SANDBOX.md`: léelo ANTES de
+  intentar instalar o ejecutar nada Windows/GL. No re-descubras.
+
 - **Efímero**: todo lo que no esté commiteado y pusheado SE PIERDE al terminar
   tu sesión. `/tmp` se borra. El código fuente de terceros que clones se va.
 - **Sin GPU**: el juego corre con Xvfb en `:99` y el renderer software de
