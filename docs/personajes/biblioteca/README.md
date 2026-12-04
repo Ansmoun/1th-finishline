@@ -1,4 +1,9 @@
-# Biblioteca VRM: 48 personajes únicos descargados (material de decisión)
+# Biblioteca VRM: material de decisión (cosecha ToxSam + cosecha itch.io)
+
+**NUEVO (2026-12-04, sesión activa)**: segunda cosecha desde itch.io con
+88 personajes CC0 verificados por metadatos internos (Broadside2037: 5 packs
+streetwear/cascos; LBG Studios: 8 VRM). Detalle, muestras renderizadas y
+totales: `itch_cc0/README.md`. Total biblioteca CC0 limpia: **119**.
 
 Fecha: 2026-12-04. Origen: registro abierto `ToxSam/open-source-avatars`
 (metadatos CC0), que agrega colecciones de avatares VRM con licencia clara y
