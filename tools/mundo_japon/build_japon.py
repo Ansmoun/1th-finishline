@@ -17,8 +17,8 @@ LAT_RAD = math.radians(36.5)
 M_PER_DEG_LON = 111320.0 * math.cos(LAT_RAD)
 M_PER_DEG_LAT = 111320.0
 
-WIN_SIZE = 6656.0
-HM_DIM = 832
+WIN_SIZE = 6912.0
+HM_DIM = 864
 HM_PX = 8.0
 TEX_DIM = 2048
 
@@ -63,6 +63,28 @@ def resample(pts, step):
             out.append((ax + (bx - ax) * u, ay + (by - ay) * u))
             acc = 0.0
         acc += seg - pos
+    return out
+
+def resample3(pts, step):
+    if len(pts) < 2:
+        return list(pts)
+    out = [pts[0]]
+    acc = 0.0
+    for i in range(len(pts) - 1):
+        ax, ay, az = pts[i]
+        bx, by, bz = pts[i + 1]
+        seg = math.hypot(bx - ax, by - ay)
+        if seg < 1e-9:
+            continue
+        pos = 0.0
+        while pos + (step - acc) <= seg:
+            pos += step - acc
+            u = pos / seg
+            out.append((ax + (bx - ax) * u, ay + (by - ay) * u,
+                        az + (bz - az) * u))
+            acc = 0.0
+        acc += seg - pos
+    out.append(pts[-1])
     return out
 
 def moving_avg(vals, win_pts):
@@ -200,6 +222,35 @@ def main():
     town_roads = [r for r in roads if r["cls"] in TOWN_CLASSES and near_town(r)]
     mountain_roads = [r for r in roads if r not in town_roads]
 
+    chain_cell = {}
+    for idx, (x, y) in enumerate(main_pts_w):
+        chain_cell.setdefault((int(x // 32), int(y // 32)), []).append(idx)
+
+    def near_chain(x, y, rad=12.0):
+        cx, cz = int(x // 32), int(y // 32)
+        r2 = rad * rad
+        for dx in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                for k in chain_cell.get((cx + dx, cz + dz), ()):
+                    px, py = main_pts_w[k]
+                    ddx = px - x
+                    ddy = py - y
+                    if ddx * ddx + ddy * ddy < r2:
+                        return True
+        return False
+
+    for r in roads:
+        samples = r["pts"][::4]
+        if not samples:
+            r["dup"] = True
+            continue
+        hits = sum(1 for x, y in samples if near_chain(x, y))
+        r["dup"] = hits / len(samples) > 0.6
+    ndup = sum(1 for r in roads if r["dup"])
+    town_roads = [r for r in town_roads if not r["dup"]]
+    mountain_roads = [r for r in mountain_roads if not r["dup"]]
+    print('DEBUG duplicatas de la cadena eliminadas: %d' % ndup)
+
     gx = wx0 + (np.arange(HM_DIM) + 0.5) * HM_PX
     gy = wy0 + (np.arange(HM_DIM) + 0.5) * HM_PX
     GX, GY = np.meshgrid(gx, gy)
@@ -246,7 +297,42 @@ def main():
     px = [p[0] for p in rp]
     py = [p[1] for p in rp]
     zs = clamp_grade(px, py, zs, GRADE_MAX)
-    profiles.append({"cls": "main", "pts": rp, "z": zs, "half": ROAD_HALF})
+    P = np.asarray(list(zip(px, py)), dtype=np.float64)
+    Z = np.asarray(zs, dtype=np.float64)
+    npr = len(P)
+    sres = np.arange(npr) * PROFILE_STEP
+    disp = np.zeros((npr, 2))
+    for _ in range(3):
+        P2 = P + disp
+        push = np.zeros((npr, 2))
+        for i0 in range(0, npr, 256):
+            i1 = min(npr, i0 + 256)
+            D = np.sqrt(((P2[i0:i1, None, :] - P2[None, :, :]) ** 2).sum(-1))
+            far = (np.abs(sres[i0:i1, None] - sres[None, :]) > 40.0) & \
+                  (np.abs(Z[i0:i1, None] - Z[None, :]) > 2.0)
+            D = np.where(far, D, 1e18)
+            j = D.argmin(axis=1)
+            dm = D[np.arange(i1 - i0), j]
+            idx = np.where(dm < 24.0)[0]
+            if len(idx):
+                vec = P2[i0 + idx] - P2[j[idx]]
+                ln = np.maximum(np.sqrt((vec ** 2).sum(-1)), 1e-6)
+                push[i0 + idx] += (((24.0 - dm[idx]) / ln)[:, None] * vec)
+        disp = disp + push
+        mag = np.sqrt((disp ** 2).sum(-1))
+        over = mag > 30.0
+        if over.any():
+            disp[over] *= (30.0 / mag[over])[:, None]
+    disp[:, 0] = moving_avg(list(disp[:, 0]), 5)
+    disp[:, 1] = moving_avg(list(disp[:, 1]), 5)
+    px = list(P[:, 0] + disp[:, 0])
+    py = list(P[:, 1] + disp[:, 1])
+    rp = list(zip(px, py))
+    zs = [dem_at(x, y) or 500.0 for x, y in rp]
+    zs = moving_avg(zs, int(round(150.0 / PROFILE_STEP)))
+    zs = clamp_grade(px, py, zs, GRADE_MAX)
+    profiles.append({"cls": "main", "pts": rp, "z": zs, "half": ROAD_HALF,
+                     "shoulder": 18.0})
 
     for r in town_roads + mountain_roads:
         rp = resample(r["pts"], PROFILE_STEP)
@@ -255,24 +341,77 @@ def main():
         zs = [dem_at(x, y) or 500.0 for x, y in rp]
         zs = moving_avg(zs, max(4, int(round(70.0 / PROFILE_STEP))))
         profiles.append({"cls": r["cls"], "pts": rp, "z": zs,
-                         "half": ROAD_CLASSES.get(r["cls"], {"half": 3.0})["half"]})
+                         "half": ROAD_CLASSES.get(r["cls"], {"half": 3.0})["half"],
+                         "shoulder": SHOULDER})
 
-    pimg = Image.fromarray(hnat.copy())
-    mimg = Image.new("F", (HM_DIM, HM_DIM), 0.0)
-    pd = ImageDraw.Draw(pimg)
-    md = ImageDraw.Draw(mimg)
+    best_d2 = np.full((HM_DIM, HM_DIM), 1e18, dtype=np.float32)
+    best_z = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
+    main_d2 = np.full((HM_DIM, HM_DIM), 1e18, dtype=np.float32)
+    main_z = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
+    node_x = wx0 + (np.arange(HM_DIM) + 0.5) * HM_PX
+    node_y = wy0 + (np.arange(HM_DIM) + 0.5) * HM_PX
+    main_pr = profiles[0]
+
+    def carve(pr, td2, tz):
+        bed = max(pr["half"], 6.0) if pr["cls"] == "main" else pr["half"] + 2.0
+        corridor = bed + pr["shoulder"]
+        rpx = (np.asarray([p[0] for p in pr["pts"]], dtype=np.float64) - wx0) / HM_PX - 0.5
+        rpy = (np.asarray([p[1] for p in pr["pts"]], dtype=np.float64) - wy0) / HM_PX - 0.5
+        rpz = np.asarray(pr["z"], dtype=np.float64)
+        reach = corridor / HM_PX + 1.0
+        for i in range(len(rpx) - 1):
+            ax, ay, az = rpx[i], rpy[i], rpz[i]
+            bx, by, bz = rpx[i + 1], rpy[i + 1], rpz[i + 1]
+            ex, ey = bx - ax, by - ay
+            seg2 = ex * ex + ey * ey
+            if seg2 < 1e-12:
+                continue
+            ix0 = int(max(0, math.floor(min(ax, bx) - reach)))
+            ix1 = int(min(HM_DIM - 1, math.ceil(max(ax, bx) + reach)))
+            iy0 = int(max(0, math.floor(min(ay, by) - reach)))
+            iy1 = int(min(HM_DIM - 1, math.ceil(max(ay, by) + reach)))
+            if ix1 < ix0 or iy1 < iy0:
+                continue
+            sx = node_x[ix0:ix1 + 1]
+            sy = node_y[iy0:iy1 + 1]
+            SX, SY = np.meshgrid(sx, sy)
+            t = ((SX - (wx0 + ax * HM_PX)) * (ex * HM_PX) +
+                 (SY - (wy0 + ay * HM_PX)) * (ey * HM_PX)) / (seg2 * HM_PX * HM_PX)
+            t = np.clip(t, 0.0, 1.0)
+            pxw = wx0 + (ax + ex * t) * HM_PX
+            pyw = wy0 + (ay + ey * t) * HM_PX
+            d2 = (SX - pxw) ** 2 + (SY - pyw) ** 2
+            zv = az + (bz - az) * t
+            sub = td2[iy0:iy1 + 1, ix0:ix1 + 1]
+            updz = tz[iy0:iy1 + 1, ix0:ix1 + 1]
+            upd = d2 < sub
+            sub[upd] = d2[upd]
+            updz[upd] = zv[upd]
+
     for pr in profiles:
-        pts = [((p[0] - wx0) / HM_PX, (p[1] - wy0) / HM_PX) for p in pr["pts"]]
-        wid = max(2, int(round(2 * (pr["half"] + SHOULDER) / HM_PX)))
-        for i in range(len(pts) - 1):
-            zv = (pr["z"][i] + pr["z"][i + 1]) * 0.5
-            pd.line([pts[i], pts[i + 1]], fill=zv, width=wid)
-            md.line([pts[i], pts[i + 1]], fill=1.0, width=wid)
-    prow = blur_f(np.asarray(pimg, dtype=np.float32), 1.2)
-    mask = blur_f(np.asarray(mimg, dtype=np.float32), 1.2)
-    weight = np.clip(mask * 1.9, 0.0, 1.0)
-    weight = weight * weight * (3.0 - 2.0 * weight)
-    hmap = hnat * (1.0 - weight) + prow * weight
+        if pr is main_pr:
+            continue
+        carve(pr, best_d2, best_z)
+    dnode = np.sqrt(np.maximum(best_d2, 0.0))
+    weight = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
+    for pr in profiles:
+        if pr is main_pr:
+            continue
+        bed = pr["half"] + 2.0
+        corridor = bed + pr["shoulder"]
+        zone = dnode <= corridor
+        u = np.clip((corridor - dnode[zone]) / pr["shoulder"], 0.0, 1.0)
+        wgt = u * u * (3.0 - 2.0 * u)
+        weight[zone] = np.maximum(weight[zone], wgt)
+    hmap = hnat * (1.0 - weight) + best_z * weight
+    carve(main_pr, main_d2, main_z)
+    dm = np.sqrt(np.maximum(main_d2, 0.0))
+    mbed = 12.0
+    mcor = mbed + main_pr["shoulder"]
+    mu = np.clip((mcor - dm) / main_pr["shoulder"], 0.0, 1.0)
+    mw = mu * mu * (3.0 - 2.0 * mu)
+    mw[dm <= mbed] = 1.0
+    hmap = hmap * (1.0 - mw) + main_z * mw
 
     low = Image.fromarray(hmap).resize((24, 24), Image.BILINEAR)
     low = np.asarray(low.resize((HM_DIM, HM_DIM), Image.BILINEAR), dtype=np.float32)
@@ -414,21 +553,29 @@ def main():
     u16 = np.round((hmap - hmin) / (hmax - hmin) * 65535.0).astype("<u2")
     u16.tofile(os.path.join(OUT_DIR, "heightmap.u16"))
 
-    main_pr = profiles[0]
+    def bh_at(x, y):
+        fx = (x - wx0) / HM_PX - 0.5
+        fy = (y - wy0) / HM_PX - 0.5
+        ix, iy = int(math.floor(fx)), int(math.floor(fy))
+        if ix < 0 or iy < 0 or ix >= HM_DIM - 1 or iy >= HM_DIM - 1:
+            return hmin
+        tx, ty = fx - ix, fy - iy
+        h00 = float(hmap[iy, ix])
+        h10 = float(hmap[iy, ix + 1])
+        h01 = float(hmap[iy + 1, ix])
+        h11 = float(hmap[iy + 1, ix + 1])
+        if tx + ty <= 1.0:
+            return h00 + (h10 - h00) * tx + (h01 - h00) * ty
+        return h11 + (h01 - h11) * (1.0 - tx) + (h10 - h11) * (1.0 - ty)
+
     mpts = list(zip([p[0] for p in main_pr["pts"]],
                     [p[1] for p in main_pr["pts"]],
                     main_pr["z"]))
-    route = resample([(p[0], p[1]) for p in mpts], 8.0)
-    zsrc = mpts
-    rz = []
-    j = 0
-    for x, y in route:
-        while j < len(zsrc) - 2 and math.hypot(zsrc[j + 1][0] - x, zsrc[j + 1][1] - y) < \
-                math.hypot(zsrc[j][0] - x, zsrc[j][1] - y):
-            j += 1
-        rz.append(zsrc[j][2])
+    route3 = resample3(mpts, 8.0)
+    route = [(p[0], p[1]) for p in route3]
     rx = [p[0] for p in route]
     ryy = [p[1] for p in route]
+    rz = [bh_at(x, y) for x, y in route]
     rz = clamp_grade(rx, ryy, rz, GRADE_MAX)
     sarr = [0.0]
     for i in range(1, len(route)):
@@ -450,17 +597,6 @@ def main():
             f.write(np.float32(rz[i]).tobytes())
             f.write(np.float32(sarr[i]).tobytes())
             f.write(bytes([1 if sarr[i] >= wall_s else 0]))
-
-    def bh_at(x, y):
-        fx = (x - wx0) / HM_PX - 0.5
-        fy = (y - wy0) / HM_PX - 0.5
-        ix, iy = int(math.floor(fx)), int(math.floor(fy))
-        if ix < 0 or iy < 0 or ix >= HM_DIM - 1 or iy >= HM_DIM - 1:
-            return hmin
-        tx, ty = fx - ix, fy - iy
-        a = hmap[iy, ix] * (1 - tx) + hmap[iy, ix + 1] * tx
-        b = hmap[iy + 1, ix] * (1 - tx) + hmap[iy + 1, ix + 1] * tx
-        return float(a * (1 - ty) + b * ty)
 
     all_blds = []
     for pts in osm_blds:
