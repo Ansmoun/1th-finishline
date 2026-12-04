@@ -78,3 +78,14 @@ cómo trabajas:
    cualquier solución que dependa de hardware moderno.
 10. Verificación mínima antes de cada push de código: `./build.sh` sin
     warnings nuevos + smoke test 25 s cuando toques runtime.
+11. **Objetivos completados con tiempo sobrante**: si cumpliste ABSOLUTAMENTE
+    todos los objetivos de tu documento de tareas y aún quedan horas,
+    NO cierres sesión ni te quedes quieto: (a) audita el estado actual de
+    TODO el repositorio (compilación limpia, warnings, deuda en docs,
+    incoherencias, bugs conocidos sin asignar), (b) propón y escribe NUEVOS
+    objetivos de PULIDO del juego (rendimiento, feel de conducción, UI,
+    coherencia visual, robustez de carga de assets, limpieza de código),
+    (c) anótalos en tu reporte de fin de sesión para que el administrador
+    los valide, y (d) ejecútalos con el mismo régimen de commits por hito.
+    El pulido se elige por impacto en la experiencia del usuario en su
+    máquina (Celeron 847), no por lo fácil que sea.

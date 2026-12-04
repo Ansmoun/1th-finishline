@@ -64,3 +64,12 @@ coches que el usuario tiene marcados como rotos.
 - Nada se decide por renders del sandbox sin el veredicto UV de la H0-H1.
 - Al cierre: galería carsnap de todos los coches en `docs/verificacion/` y
   reporte final (horas, hecho, condición) según PRIMORDIAL #2.3.
+
+## Si terminas todo y aún quedan horas
+
+Aplica PRIMORDIAL #2.11: auditoría completa del repositorio + nuevos
+objetivos de pulido (ejemplos en tu dominio: revisar consistencia visual de
+todos los GLB con el veredicto UV cerrado, completar el inventario de
+sonidos/decoración que quedó corto, unificar LICENSES de todas las carpetas
+assets/, galería de contacto actualizada de todo el catálogo). Deja los
+nuevos objetivos en tu reporte para validación del administrador.
