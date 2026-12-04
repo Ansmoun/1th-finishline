@@ -47,6 +47,19 @@ paint*(1-a) + rgb*a con el color de pintura por coche muestreado de su
 thumb.png original (TL2 rojo, XS/M7 azul, NS plata, etc.). misc1 es la capa
 de especular de VDrift y no se usa como albedo.
 
+### Audio
+
+| Archivo                        | Origen                    | Licencia |
+|--------------------------------|---------------------------|----------|
+| audio/ae86_engine.wav          | VDrift TL2/engine.wav     | GPL v3   |
+| audio/s2000_engine.wav         | VDrift XS/engine.wav      | GPL v3   |
+| audio/e30m3_engine.wav         | VDrift M3/engine.wav      | GPL v3   |
+| audio/r32_engine.wav           | VDrift NS/engine.wav      | GPL v3   |
+| audio/rx7fd_engine.wav         | VDrift M7/engine.wav      | GPL v3   |
+
+Loop PCM 16-bit estéreo 44100 Hz reproducido con pitch por RPM en
+src/audio_sys.c (los 9 coches restantes mantienen el motor procedural).
+
 ## Notas
 
 - Los 14 GLB usan texturas PNG embebidas (raylib 6 no compila JPG por

@@ -2,8 +2,11 @@
 #include "raylib.h"
 #include "rlgl.h"
 #include "car.h"
+#include "model.h"
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define SR 44100
 #define BUF_FRAMES 4096
@@ -13,6 +16,18 @@ static const float kGearMax[5] = { 11.0f, 20.0f, 30.0f, 41.0f, 56.0f };
 static AudioStream s_engine;
 static AudioStream s_noise;
 static bool s_ready = false;
+
+static int s_wantSlot = -1;
+static AudioStream s_wav;
+static const short *s_wavData = NULL;
+static int s_wavFrames = 0;
+static int s_wavCh = 1;
+static Wave s_waveFile;
+static float s_wavPos = 0.0f;
+
+#define WAV_BASE_RPM 2600.0f
+#define WAV_MAX_PITCH 3.2f
+#define WAV_MIN_PITCH 0.45f
 
 static float s_phase = 0.0f;
 static float s_lpSkid = 0.0f;
@@ -88,6 +103,69 @@ static void FillNoise(float skid, float rumble, float whoosh)
     }
 }
 
+static void EngineWavUnload(void)
+{
+    if (s_wavData != NULL) {
+        StopAudioStream(s_wav);
+        UnloadAudioStream(s_wav);
+        UnloadWave(s_waveFile);
+        s_wavData = NULL;
+        s_wavFrames = 0;
+        s_wavPos = 0.0f;
+    }
+}
+
+static void EngineWavLoad(int slot)
+{
+    EngineWavUnload();
+    if (!s_ready || slot < 0) return;
+    const char *model = ModelPathOf(slot);
+    if (model == NULL) return;
+    const char *slash = strrchr(model, '/');
+    const char *base = slash ? slash + 1 : model;
+    char path[512];
+    snprintf(path, sizeof(path), "assets/cars/audio/%.*s_engine.wav",
+             (int)strcspn(base, "."), base);
+    if (!FileExists(path)) return;
+    s_waveFile = LoadWave(path);
+    if (s_waveFile.data == NULL || s_waveFile.frameCount == 0) return;
+    s_wavData = (const short *)s_waveFile.data;
+    s_wavFrames = (int)s_waveFile.frameCount;
+    s_wavCh = s_waveFile.channels;
+    s_wav = LoadAudioStream(s_waveFile.sampleRate, 16, s_wavCh);
+    if (s_wav.buffer == NULL) {
+        UnloadWave(s_waveFile);
+        s_wavData = NULL;
+        s_wavFrames = 0;
+        return;
+    }
+    SetAudioStreamVolume(s_wav, 1.0f);
+    PlayAudioStream(s_wav);
+    s_wavPos = 0.0f;
+    TRACELOG(LOG_INFO, "AUDIO: engine.wav del coche %d cargado (%s, %d frames)",
+             slot, path, s_wavFrames);
+}
+
+static void FillEngineWav(float rpm, float vol)
+{
+    float pitch = rpm / WAV_BASE_RPM;
+    if (pitch < WAV_MIN_PITCH) pitch = WAV_MIN_PITCH;
+    if (pitch > WAV_MAX_PITCH) pitch = WAV_MAX_PITCH;
+    float inc = pitch * (float)s_wavCh;
+    int total = s_wavFrames * s_wavCh;
+    float v = vol * 0.9f;
+    for (int i = 0; i < BUF_FRAMES; i++) {
+        s_wavPos += inc;
+        while (s_wavPos >= (float)total) s_wavPos -= (float)total;
+        int idx = (int)s_wavPos;
+        if (idx >= total - s_wavCh) idx = total - s_wavCh;
+        for (int c = 0; c < s_wavCh; c++) {
+            s_bufEngine[i * s_wavCh + c] =
+                (short)((float)s_wavData[idx + c] * v);
+        }
+    }
+}
+
 bool AudioSysInit(void)
 {
     InitAudioDevice();
@@ -102,7 +180,7 @@ bool AudioSysInit(void)
         TRACELOG(LOG_WARNING, "AUDIO: no se pudieron crear los streams");
         return false;
     }
-    s_bufEngine = (short *)MemAlloc(sizeof(short) * BUF_FRAMES);
+    s_bufEngine = (short *)MemAlloc(sizeof(short) * BUF_FRAMES * 2);
     s_bufNoise = (short *)MemAlloc(sizeof(short) * BUF_FRAMES);
     SetAudioStreamVolume(s_engine, 1.0f);
     SetAudioStreamVolume(s_noise, 0.75f);
@@ -113,9 +191,13 @@ bool AudioSysInit(void)
     return true;
 }
 
-void AudioSysUpdate(const Car *car, float dt)
+void AudioSysUpdate(const Car *car, int curSlot, float dt)
 {
     if (!s_ready) return;
+    if (curSlot != s_wantSlot) {
+        s_wantSlot = curSlot;
+        EngineWavLoad(curSlot);
+    }
     float k = 1.0f - expf(-9.0f * dt);
     float tEngine = 0.0f, tSkid = 0.0f, tRumble = 0.0f, tWhoosh = 0.0f;
     float rpm = 900.0f;
@@ -136,7 +218,12 @@ void AudioSysUpdate(const Car *car, float dt)
     s_volRumble += (tRumble - s_volRumble) * k;
     s_volWhoosh += (tWhoosh - s_volWhoosh) * k;
 
-    if (IsAudioStreamProcessed(s_engine)) {
+    if (s_wavData != NULL) {
+        if (IsAudioStreamProcessed(s_wav)) {
+            FillEngineWav(rpm, s_volEngine);
+            UpdateAudioStream(s_wav, s_bufEngine, BUF_FRAMES);
+        }
+    } else if (IsAudioStreamProcessed(s_engine)) {
         FillEngine(rpm, s_volEngine);
         UpdateAudioStream(s_engine, s_bufEngine, BUF_FRAMES);
     }
@@ -152,6 +239,7 @@ void AudioSysShutdown(void)
         if (IsAudioDeviceReady()) CloseAudioDevice();
         return;
     }
+    EngineWavUnload();
     StopAudioStream(s_engine);
     StopAudioStream(s_noise);
     UnloadAudioStream(s_engine);

@@ -273,7 +273,7 @@ int main(void) {
             default:                  break;
         }
 
-        AudioSysUpdate((state == GAME_STATE_GAMEPLAY) ? &car : NULL, dt);
+        AudioSysUpdate((state == GAME_STATE_GAMEPLAY) ? &car : NULL, curSlot, dt);
 
         if (restart) {
             ResetRace(&car, &cc, curSlot);
