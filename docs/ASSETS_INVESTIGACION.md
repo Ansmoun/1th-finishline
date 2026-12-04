@@ -90,3 +90,36 @@ banco de pruebas, no producto final. Opciones, de menor a mayor esfuerzo:
 4. Verificar la licencia de Quaternius **por pack**: los packs nuevos usan
    "Quaternius Asset License (QAL)" (no es CC0); usar solo packs cuyo campo
    License diga CC0 y guardarlo en LICENSES.
+
+## Veredicto del administrador (sesion activa 2026-12-04): personaje procedural DESCARTADO
+
+El prototipo `tools/chars/anime_char.py` (primitivas parametricas) fue
+evaluado visualmente por el administrador y RECHAZADO: "parece un prototipo
+de video 3D del 85". Confirmado con evidencia: un personaje anime NO se
+construye con figuras basicas; necesita un **molde real (base mesh
+esculturada, compuesta)**. NINGUN agente debe reinvertir tiempo en
+personaje procedural. El prototipo queda como banco de pruebas del pipeline
+(GLB + texturas + charsnap + verificacion), no como direccion de arte.
+
+La ruta valida sigue siendo la tabla de arriba: base modular riggeada
+(Quaternius Universal Base) + cabezas/pelo que vendan el look anime +
+outfits por piezas (Quaternius Modular Outfits, 62 piezas). El veredicto
+visual de cada candidato lo da el administrador via charsnap ANTES de
+entrar a assets/.
+
+## 2.5D: analisis de la idea del administrador
+
+Preguntado por el administrador. Respuesta tecnica:
+
+- **NO para el jugador ni personajes personalizables**: la personalizacion
+  extrema por piezas (bodykit, vinilos propios, ropa) en 2D implica
+  pre-renderizar sheets de sprites por CADA combinacion de piezas x angulo
+  x animacion = explosion combinatoria. En 3D es solo cambiar mallas.
+- **NO para la estetica objetivo**: el look descrito (mid-poly recorriendo
+  carreteras con camara persiguiendo, dia/noche) necesita volumen real;
+  sprites planos lo rompen.
+- **SI como optimizacion puntual**: NPCs/trafico lejano en billboard o
+  impostores (sprites renderizados desde el propio modelo 3D, tecnica
+  estandar de LOD). Eso es 2.5D como herramienta de rendimiento, no como
+  estilo. Anotado como opcion para la fase de optimizacion del mundo
+  abierto (ver MUNDO_ABIERTO.md).

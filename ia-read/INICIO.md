@@ -23,15 +23,20 @@ Antes de escribir una sola línea de código, haz esto en orden:
    bloqueante).
 3. Lee `ia-read/DIRECCION.md`: la identidad del producto (personalización
    extrema, historia profunda, tuning extremo, corre en cualquier máquina),
-   los roles vigentes (ALFA y OMEGA), y el tipo de sesión que el
-   administrador indique en su mensaje (PASIVA = él duerme, autonomía total
-   bajo hoja de ruta, nunca main; ACTIVA = él presente, gestiona y prueba el
-   juego a cada objetivo cumplido).
+   los roles vigentes (ALFA y BETA — OMEGA no existe), y el tipo de sesión
+   que el administrador indique en su mensaje (PASIVA = él duerme,
+   autonomía total bajo hoja de ruta, PROHIBIDO main; ACTIVA = él presente,
+   gestiona y prueba el juego a cada objetivo cumplido, push a main
+   permitido tras verificar en sandbox).
 4. Lee `ia-read/<NOMBRE>.md`: tus tareas priorizadas con su presupuesto
    horario y criterios de aceptación.
-5. Lee `README.md` y los documentos que tu tarea te remita
+5. Revisa `docs/ai-skills/`: si hay una skill pertinente a tu tarea, léela
+   ANTES de improvisar (DIRECCION §7).
+6. Lee `README.md` y los documentos que tu tarea te remita
    (ej. `docs/SANDBOX_LIMITACIONES.md`, `docs/HALLAZGO_UV_VFLIP.md`).
-6. Crea tu rama de trabajo y tu PR en draft, y arranca por tu tarea P0.
+7. En PASIVA: crea tu rama de trabajo y tu PR en draft. En ACTIVA: trabaja
+   desde main actualizado y entrega por objetivos verificados. Arranca por
+   tu tarea P0.
 
 Reglas que no se negocian (están en PRIMORDIAL, se repiten porque duelen):
 
