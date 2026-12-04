@@ -1,7 +1,9 @@
 #include "options.h"
 #include "input.h"
 #include "ui_core.h"
+#include "save.h"
 #include "raylib.h"
+#include "rlgl.h"
 
 typedef struct {
     int width;
@@ -36,6 +38,24 @@ static bool isFullscreen = false;
 static bool isVsync = true;
 static bool isWaitingForKey = false;
 
+void OptionsApplyPersisted(void) {
+    int res = SaveGetOptionInt("resolution", 0);
+    if (res >= 0 && res < resCount) {
+        selectedResIdx = res;
+        SetWindowSize(resList[res].width, resList[res].height);
+    }
+    isVsync = SaveGetOptionInt("vsync", 1) != 0;
+    if (rlGetVersion() != RL_OPENGL_SOFTWARE) {
+        if (isVsync) SetWindowState(FLAG_VSYNC_HINT);
+        else ClearWindowState(FLAG_VSYNC_HINT);
+    } else {
+        isVsync = false;
+        SaveSetOptionInt("vsync", 0);
+    }
+    isFullscreen = SaveGetOptionInt("fullscreen", 0) != 0;
+    if (isFullscreen) ToggleFullscreen();
+}
+
 void UpdateOptionsMenu(GameState *state) {
     if (!isWaitingForKey && IsGameplayExitPressed()) {
         *state = GAME_STATE_MENU;
@@ -48,6 +68,8 @@ void UpdateOptionsMenu(GameState *state) {
             if (pressedKey != KEY_ENTER && pressedKey != KEY_ESCAPE) {
                 GameAction targetAction = (GameAction)(currentLine - OPT_MAP_ACCEL);
                 SetActionKey(targetAction, pressedKey);
+                SaveSetActionKey((int)targetAction, pressedKey);
+                SavePersist();
             }
             isWaitingForKey = false;
         }
@@ -62,10 +84,12 @@ void UpdateOptionsMenu(GameState *state) {
             if (IsMenuRightPressed()) {
                 selectedResIdx = (selectedResIdx + 1) % resCount;
                 SetWindowSize(resList[selectedResIdx].width, resList[selectedResIdx].height);
+                SaveSetOptionInt("resolution", selectedResIdx);
             }
             if (IsMenuLeftPressed()) {
                 selectedResIdx = (selectedResIdx - 1 + resCount) % resCount;
                 SetWindowSize(resList[selectedResIdx].width, resList[selectedResIdx].height);
+                SaveSetOptionInt("resolution", selectedResIdx);
             }
             break;
 
@@ -73,6 +97,7 @@ void UpdateOptionsMenu(GameState *state) {
             if (IsMenuLeftPressed() || IsMenuRightPressed() || IsMenuConfirmPressed()) {
                 isFullscreen = !isFullscreen;
                 ToggleFullscreen();
+                SaveSetOptionInt("fullscreen", isFullscreen ? 1 : 0);
             }
             break;
 
@@ -81,6 +106,7 @@ void UpdateOptionsMenu(GameState *state) {
                 isVsync = !isVsync;
                 if (isVsync) SetWindowState(FLAG_VSYNC_HINT);
                 else ClearWindowState(FLAG_VSYNC_HINT);
+                SaveSetOptionInt("vsync", isVsync ? 1 : 0);
             }
             break;
 

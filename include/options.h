@@ -5,5 +5,6 @@
 
 void UpdateOptionsMenu(GameState *state);
 void DrawOptionsMenu(void);
+void OptionsApplyPersisted(void);
 
 #endif
