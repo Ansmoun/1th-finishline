@@ -69,3 +69,12 @@ para una noche: el orden de abajo es estricto, corta por bloque horario.
 - Al cierre: smoke 25 s, capturas por región en `docs/verificacion/mundo/`,
   formato del save documentado en `docs/SISTEMAS.md`, reporte final según
   PRIMORDIAL #2.3.
+
+## Si terminas todo y aún quedan horas
+
+Aplica PRIMORDIAL #2.11: auditoría completa del repositorio + nuevos
+objetivos de pulido (ejemplos en tu dominio: presupuesto de rendimiento
+del mundo medido y optimizado por chunk, robustez del save ante cortes de
+luz/corruptos, revisión de la cámara y el feel de conducción con las
+capture del juego, mapa de deuda de docs). Deja los nuevos objetivos en
+tu reporte para validación del administrador.
