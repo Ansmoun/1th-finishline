@@ -209,8 +209,10 @@ Toda mención a OMEGA en documentos viejos debe leerse como BETA.
   gestiona a los agentes y **prueba el juego cada vez que un agente cumple un
   objetivo**. Puede dirigir a uno solo. El agente entrega por unidades
   pequeñas verificables y espera el veredicto del administrador antes de
-  dar por cerrado cada objetivo. Los pushes a main siguen necesitando orden
-  explícita del administrador.
+  dar por cerrado cada objetivo. **En sesión activa SÍ se puede pushear a
+  main** (regla del administrador, 2026-12-04): él está presente, prueba cada
+  objetivo y puede revertir cualquier cambio al momento. Empezar el trabajo
+  desde main actualizado y mantener main verde (compilando + smoke OK).
 
 En ambos tipos rige PRIMORDIAL §0 (contrato de parada). En sesión activa,
 además, el objetivo no está "hecho" hasta que el administrador lo prueba.
@@ -236,10 +238,38 @@ Consecuencias para los agentes:
 
 ## 6. Política de `main` (única fuente de verdad sobre esto)
 
-- `main` es la rama del administrador. **Ningún agente pushea a `main` por
-  iniciativa propia, jamás** — ni aunque parezca urgente, ni aunque el PR
-  esté perfecto. Esto anula la lectura contraria de PRIMORDIAL #2.7 para los
-  agentes: la regla es "no tocar main SIN orden explícita del administrador",
-  y esa orden se da en sesión (normalmente activa, tras su verificación).
-- En sesión pasiva: rama propia + PR draft. Punto.
-- Si `main` avanza mientras trabajas, integra con merge (nunca force-push).
+- `main` es la rama del administrador. **Regla por tipo de sesión** (última
+  actualización 2026-12-04, anula lecturas anteriores):
+  - **SESIÓN PASIVA** (el administrador duerme): **PROHIBIDO pushear a main**
+    sin orden explícita previa del administrador. Cada agente trabaja en su
+    rama y PR draft; main se integra al despertar, tras su verificación.
+  - **SESIÓN ACTIVA** (el administrador presente): **push a main PERMITIDO**
+    después de que cada objetivo pase la verificación en sandbox (compila +
+    smoke OK), porque el administrador está mirando y puede revertir.
+    Nunca force-push: si main avanza, integra con merge.
+- Esto anula la lectura contraria de PRIMORDIAL #2.7 para los agentes:
+  la regla correcta es "en pasiva NO sin orden explícita; en activa SÍ con
+  verificación".
+
+## 7. Agent Skills (conocimiento empaquetado para IAs, 2026-12-04)
+
+El repositorio incluye skills de IA vendorizadas en `docs/ai-skills/`
+(blender-staged-scene-construction, concept-target-visual-gate,
+blender-rig-verification, voxel-diorama-blender,
+blender-mcp-isolated-sessions; licencia MIT, ver su README).
+
+Instrucción permanente para toda IA que trabaje en este repo:
+
+1. **Al arrancar una tarea**, revisa si existe una skill pertinente en
+   `docs/ai-skills/` y léela ANTES de improvisar (ej. cualquier trabajo 3D en
+   Blender → staged-scene-construction + rig-verification).
+2. **Si una skill te ahorra ensayo y error, úsala tal cual**; si el contexto
+   del proyecto la contradice (convención de cámaras Y-up, presupuesto
+   Celeron), manda el proyecto.
+3. **Si aprendes una técnica nueva que otra IA necesitará** (ej. cómo hacer
+   contorno inverted-hull en Cycles), documéntala en `docs/HALLAZGO_*.md`
+   para que la próxima IA no la redescubra.
+
+Fuente: estas skills son guías hechas PARA IAs (repositorio público del
+administrador, confirmado 2026-12-04). No son código del juego ni
+dependencias: son conocimiento operativo.
