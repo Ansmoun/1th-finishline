@@ -17,6 +17,9 @@ propio Stunt Rally; se copia aquí la fuente original por objeto.
 | big_tire.glb         | big_tire.mesh   | Clint Bellanger | CC-BY 3.0 | https://opengameart.org/content/big-tire |
 | barrel_oil_red.glb   | barrel_oil_red.mesh | farsmok    | CC-BY 4.0  | https://sketchfab.com/3d-models/oil-barrel-ec37cc2a844f4f0ca0873d85a8b3b976 |
 | tree_dead_01.glb     | tree_dead_01.mesh | Jagobo       | CC-BY 4.0  | https://sketchfab.com/3d-models/mountain-trees-b914384f931d4b3585bd4f0bf48f0da3 |
+| box.glb              | Kenney            | Kenney       | CC0        | https://kenney.nl |
+| cone-flat.glb        | Kenney            | Kenney       | CC0        | https://kenney.nl |
+| cone_kenney.glb      | Kenney            | Kenney       | CC0        | https://kenney.nl |
 
 ## Notas
 
@@ -27,3 +30,6 @@ propio Stunt Rally; se copia aquí la fuente original por objeto.
 - Verificación visual: docs/verificacion/decor_v1/ (3 vistas por objeto).
 - Los objetos sign_post/sign_bumps/sign_slippery de SR se descartaron: no
   figuran en el _readme.txt de licencias de data/objects.
+- box.glb, cone-flat.glb y cone_kenney.glb provienen de la decoracion Kenney
+  ya presente en el repo (sesion previa); cone.glb es el cono SR que sustituye
+  al Kenney previo con el mismo nombre.
