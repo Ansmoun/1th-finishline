@@ -14,6 +14,72 @@ static char g_status[160] = "sin modelo";
 
 const char *ModelStatus(void) { return g_status; }
 
+static const char kCarVS[] =
+    "#version 330                       \n"
+    "in vec3 vertexPosition;            \n"
+    "in vec2 vertexTexCoord;            \n"
+    "in vec4 vertexColor;               \n"
+    "out vec2 fragTexCoord;             \n"
+    "out vec4 fragColor;                \n"
+    "uniform mat4 mvp;                  \n"
+    "void main()                        \n"
+    "{                                  \n"
+    "    fragTexCoord = vertexTexCoord; \n"
+    "    fragColor = vertexColor;       \n"
+    "    gl_Position = mvp*vec4(vertexPosition, 1.0); \n"
+    "}                                  \n";
+
+static const char kCarFS[] =
+    "#version 330       \n"
+    "in vec2 fragTexCoord;              \n"
+    "in vec4 fragColor;                 \n"
+    "out vec4 finalColor;               \n"
+    "uniform sampler2D texture0;        \n"
+    "uniform vec4 colDiffuse;           \n"
+    "uniform float uvFlipV;             \n"
+    "void main()                        \n"
+    "{                                  \n"
+    "    vec2 uv = vec2(fragTexCoord.x, mix(fragTexCoord.y, 1.0 - fragTexCoord.y, uvFlipV)); \n"
+    "    vec4 texelColor = texture(texture0, uv);   \n"
+    "    finalColor = texelColor*colDiffuse*fragColor;        \n"
+    "}                                  \n";
+
+static Shader g_carShader = { 0 };
+static bool  g_carShaderReady = false;
+static int   g_uvFlipLoc = -1;
+static float g_uvFlipValue = 0.0f;
+
+static bool CarShaderReady(void) {
+    if (g_carShaderReady) return true;
+    g_carShader = LoadShaderFromMemory(kCarVS, kCarFS);
+    if (g_carShader.id != 0) {
+        g_uvFlipLoc = GetShaderLocation(g_carShader, "uvFlipV");
+        SetShaderValue(g_carShader, g_uvFlipLoc, &g_uvFlipValue, SHADER_UNIFORM_FLOAT);
+        g_carShaderReady = true;
+        TraceLog(LOG_INFO, "Shader del coche listo (uvFlipV=%d)", (int)g_uvFlipValue);
+    }
+    return g_carShaderReady;
+}
+
+static void ApplyCarShader(Model *m) {
+    if (!CarShaderReady()) return;
+    for (int i = 0; i < m->materialCount; i++) {
+        Material *mat = &m->materials[i];
+        if (mat->maps != NULL)
+            mat->shader = g_carShader;
+    }
+}
+
+bool ModelUvFlipActive(void) { return g_uvFlipValue > 0.5f; }
+
+void ModelToggleUvFlipV(void) {
+    if (!CarShaderReady()) return;
+    g_uvFlipValue = (g_uvFlipValue > 0.5f) ? 0.0f : 1.0f;
+    SetShaderValue(g_carShader, g_uvFlipLoc, &g_uvFlipValue, SHADER_UNIFORM_FLOAT);
+    snprintf(g_status, sizeof(g_status), "uvFlipV = %d (F7)", (int)g_uvFlipValue);
+    TraceLog(LOG_WARNING, "uvFlipV del coche alternado a %d", (int)g_uvFlipValue);
+}
+
 static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/cars/ae86.glb",
     "assets/cars/evo9.glb",
@@ -149,14 +215,16 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
     slot->attempted = true;
     slot->loaded = false;
     if (TryLoadModel(g_modelPaths[i], &slot->model)) {
+        ApplyCarShader(&slot->model);
         float dim = ModelMaxDim(&slot->model);
-        slot->scale = (dim > 0.001f) ? 4.3f / dim : 1.5f;
+        slot->scale = (dim > 0.001f) ? 4.4f / dim : 1.5f;
         BoundingBox bb = GetModelBoundingBox(slot->model);
         slot->ox = -0.5f * (bb.min.x + bb.max.x);
         slot->oz = -0.5f * (bb.min.z + bb.max.z);
         slot->oy = -bb.min.y - 0.5f / slot->scale;
-        snprintf(g_status, sizeof(g_status), "Modelo %d OK (%d mallas, %d verts, tam %.1fm, esc %.3f)",
-                 i, slot->model.meshCount, ModelTotalVerts(&slot->model), dim, slot->scale);
+        snprintf(g_status, sizeof(g_status), "Modelo %d OK (%d mallas, %d verts, tam %.1fm, esc %.3f, uvFlipV=%d)",
+                 i, slot->model.meshCount, ModelTotalVerts(&slot->model), dim, slot->scale,
+                 (int)g_uvFlipValue);
         slot->loaded = true;
         if (slot->tint.r != 255 || slot->tint.g != 255 || slot->tint.b != 255)
             ApplyTint(slot, slot->tint, slot->tintName);

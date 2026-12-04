@@ -26,6 +26,8 @@ void ModelCycleBack(ModelSlot *slots, int *curSlot);
 const char *ModelPathOf(int i);
 const char *ModelDisplayName(int i);
 void ModelCycleTint(ModelSlot *slots, int curSlot);
+void ModelToggleUvFlipV(void);
+bool ModelUvFlipActive(void);
 bool ModelTryLoadRel(const char *rel, Model *out);
 void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt);
 void ModelUnloadAll(ModelSlot *slots);
