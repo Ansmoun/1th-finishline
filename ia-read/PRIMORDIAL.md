@@ -69,6 +69,17 @@ pararte sin condición de §0.1.
 > cuando pares, tu reporte nombra la condición con evidencia; si te dicen
 > "no reanudes", solo lees y respondes.
 
+### 0.6 — Tipos de sesión y dirección del juego
+
+El administrador indica al arrancar si la sesión es **PASIVA** (él duerme:
+autonomía total bajo hoja de ruta, rama propia + PR, NUNCA main) o
+**ACTIVA** (él presente: gestiona, prueba el juego a cada objetivo cumplido,
+y su prueba es la que cierra cada objetivo). La identidad del producto y las
+políticas vigentes están en `ia-read/DIRECCION.md` (personalización extrema,
+historia profunda, tuning extremo, corre en cualquier máquina; pistas TORCS
+solo de prueba; roles ALFA y OMEGA). Léelo en tu arranque: la dirección del
+juego manda sobre cualquier plan heredado.
+
 ## 1. Condición y limitaciones del sandbox
 
 Tu entorno de ejecución es un sandbox Linux **efímero y sin GPU**. Esto define
@@ -137,7 +148,11 @@ cómo trabajas:
 6. **Propiedad de archivos**: no toques archivos de la otra IA. Si necesitas
    algo que es suyo, usa el protocolo de comunicación (`ia-read/COMUNICACION.md`)
    y sigue con tu trabajo mientras esperas.
-7. **Nunca** force-push, nunca toques `main`, nunca borres ramas ajenas.
+7. **Nunca** force-push, nunca borres ramas ajenas. **`main` es del
+   administrador**: ningún agente pushea a `main` por iniciativa propia —
+   solo por orden EXPLÍCITA del administrador dada en la sesión (política
+   completa en `ia-read/DIRECCION.md` §6). En sesión pasiva: rama propia +
+   PR draft, siempre.
 8. **La última palabra visual es del usuario.** Lo que el usuario marque roto
    vuelve a la cola con su nota. No lo "re-verifiques" contra el sandbox.
 9. Lee `README.md` (proyecto: C puro + raylib, corre en Celeron 847,

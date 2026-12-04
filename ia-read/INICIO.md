@@ -21,11 +21,17 @@ Antes de escribir una sola línea de código, haz esto en orden:
 2. Lee `ia-read/COMUNICACION.md`: el protocolo de coordinación con la otra
    IA (issues `coord-` en GitHub, comunicación solo por hitos, nunca
    bloqueante).
-3. Lee `ia-read/<NOMBRE>.md`: tus tareas priorizadas con su presupuesto
+3. Lee `ia-read/DIRECCION.md`: la identidad del producto (personalización
+   extrema, historia profunda, tuning extremo, corre en cualquier máquina),
+   los roles vigentes (ALFA y OMEGA), y el tipo de sesión que el
+   administrador indique en su mensaje (PASIVA = él duerme, autonomía total
+   bajo hoja de ruta, nunca main; ACTIVA = él presente, gestiona y prueba el
+   juego a cada objetivo cumplido).
+4. Lee `ia-read/<NOMBRE>.md`: tus tareas priorizadas con su presupuesto
    horario y criterios de aceptación.
-4. Lee `README.md` y los documentos que tu tarea te remita
+5. Lee `README.md` y los documentos que tu tarea te remita
    (ej. `docs/SANDBOX_LIMITACIONES.md`, `docs/HALLAZGO_UV_VFLIP.md`).
-5. Crea tu rama de trabajo y tu PR en draft, y arranca por tu tarea P0.
+6. Crea tu rama de trabajo y tu PR en draft, y arranca por tu tarea P0.
 
 Reglas que no se negocian (están en PRIMORDIAL, se repiten porque duelen):
 
@@ -48,6 +54,10 @@ Reglas que no se negocian (están en PRIMORDIAL, se repiten porque duelen):
   ejecutar trabajo hasta que yo lo levante explícitamente.
 - Si cumples absolutamente todos tus objetivos y sobran horas: PRIMORDIAL
   #2.11 (audita el repo, propón nuevos objetivos de pulido, ejecútalos).
+- En sesión ACTIVA, tu objetivo no está "hecho" hasta que el administrador
+  lo pruebe en su máquina: entrega en unidades pequeñas y di exactamente qué
+  probar (menú, pista, tecla). En sesión PASIVA, deja todo compilable y con
+  smoke verde: el administrador lo probará al despertar.
 - No toques archivos de la otra IA; coordina por issues sin bloquearte.
 - La última palabra visual es del administrador.
 

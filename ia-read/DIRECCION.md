@@ -1,0 +1,92 @@
+# DIRECCIÓN del juego — la verdad sobre QUÉ es este producto
+
+Este documento fija la **dirección final del juego** y las **políticas de
+trabajo** decididas por el administrador. Ningún documento viejo (hojas de
+ruta, informes, PRIMORDIAL) puede interpretarse en contra de lo que se dice
+aquí. Última actualización: 2026-12-04.
+
+## 1. Identidad del producto (lo que define al juego)
+
+El juego se define por TRES pilares, en este orden de importancia:
+
+1. **Personalización extrema** — es el LOGO del juego. Presets de coche,
+   piezas visuales, vinilos/pegatinas propias (PNG del usuario compuestos en
+   CPU). El jugador debe poder hacer SU coche.
+2. **Modo historia profundo** — la mayoría de los juegos de carreras tienen
+   historias mediocres; este NO debe ser uno de ellos. La progresión
+   (dinero, coches, piezas, eventos) debe servir a una narrativa real.
+3. **Tuning extremo + corre en casi cualquier máquina** — física ajustable
+   por piezas y specs, presupuesto Celeron 847 (C puro + raylib, cero PBR,
+   cero postproceso).
+
+Toda decisión de diseño se valida contra estos tres pilares. Si una feature
+no sirve a ninguno, es candidata a descarte.
+
+## 2. Las pistas TORCS son SOLO de prueba
+
+Las 9 pistas de `assets/tracks/` (aalborg, alpine, corkscrew, eroad,
+g-track-3, ole-road-1, street-1, wheel-1) existen **única y exclusivamente
+para probar la física y los sistemas**. **NO son parte del producto final.**
+El producto final tendrá sus propias pistas/mundos (touge propio, ciudad,
+conectores — ver `docs/MUNDO_ABIERTO.md`). No inviertas esfuerzo en embellecer
+pistas TORCS: úsalas como banco de pruebas.
+
+## 3. Roles: ALFA y OMEGA, nada más
+
+A partir de ahora solo hay **DOS roles** de agente:
+
+- **ALFA** — assets, coches, texturas, sonido, personalización visual
+  (vinilos, presets, piezas visuales).
+- **OMEGA** — sistemas: economía con propósito (garaje, tienda, piezas
+  comprables, vinilos), modo historia, y hereda el trabajo de mundo abierto
+  que hizo BRAVO (`src/world.c`, `docs/MUNDO_ABIERTO.md`).
+
+BRAVO como rol se retira: su trabajo ya está integrado en main y sus dominios
+pasan a OMEGA. (La sesión nocturna real de OMEGA nunca ocurrió como agente;
+BRAVO absorbió parte de su alcance. Por eso esta reorganización.)
+
+## 4. Tipos de sesión (el administrador indica cuál al arrancar)
+
+- **SESIÓN PASIVA** (el administrador duerme): los dos agentes (o uno, según
+  la orden de arranque) trabajan coordinados bajo una hoja de ruta vigente.
+  Autonomía total, cero esperas. **Prohibido pushear a main**: cada agente
+  trabaja en su rama y PR; el administrador integra (o lo ordena) al
+  despertar, después de su verificación manual.
+- **SESIÓN ACTIVA** (el administrador despierto y presente): el administrador
+  gestiona a los agentes y **prueba el juego cada vez que un agente cumple un
+  objetivo**. Puede dirigir a uno solo. El agente entrega por unidades
+  pequeñas verificables y espera el veredicto del administrador antes de
+  dar por cerrado cada objetivo. Los pushes a main siguen necesitando orden
+  explícita del administrador.
+
+En ambos tipos rige PRIMORDIAL §0 (contrato de parada). En sesión activa,
+además, el objetivo no está "hecho" hasta que el administrador lo prueba.
+
+## 5. El veredicto del usuario (cómo se acepta el trabajo)
+
+El administrador **NO da veredictos por issues ni por formularios**: su
+veredicto visual es **compilar y probar el juego manualmente**, en dos
+momentos:
+
+- tras el cierre de una **sesión pasiva** (cuando despierta), y
+- durante una **sesión activa**, a cada objetivo cumplido.
+
+Consecuencias para los agentes:
+
+- Tu verificación en sandbox (build, tests, smoke, capturas) es
+  **necesaria pero nunca suficiente**: lo que el administrador pruebe en su
+  máquina manda.
+- Deja el trabajo SIEMPRE en estado compilable y probado por smoke, porque
+  puede ser probado por el administrador en cualquier momento.
+- En tus reportes, incluye exactamente QUÉ debe probar el administrador a
+  mano (qué menú, qué pista, qué tecla) para verificar lo nuevo.
+
+## 6. Política de `main` (única fuente de verdad sobre esto)
+
+- `main` es la rama del administrador. **Ningún agente pushea a `main` por
+  iniciativa propia, jamás** — ni aunque parezca urgente, ni aunque el PR
+  esté perfecto. Esto anula la lectura contraria de PRIMORDIAL #2.7 para los
+  agentes: la regla es "no tocar main SIN orden explícita del administrador",
+  y esa orden se da en sesión (normalmente activa, tras su verificación).
+- En sesión pasiva: rama propia + PR draft. Punto.
+- Si `main` avanza mientras trabajas, integra con merge (nunca force-push).
