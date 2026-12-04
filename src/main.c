@@ -177,6 +177,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                   TrackOnRoad(car->position.x, car->position.z));
 
     CarUpdate(car, dt);
+    TrackSetListener(car->position);
 
     Vector2 wallN;
     float wallPen;
