@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar dependencias
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libx11-dev libgl1-mesa-dev xvfb
+
+      - name: Compilar raylib
+        run: |
+          git clone --depth 1 https://github.com/raysan5/raylib /tmp/raylib
+          make -C /tmp/raylib/src PLATFORM=PLATFORM_DESKTOP -j"$(nproc)"
+
+      - name: Compilar el juego
+        run: RAYLIB_BASE=/tmp/raylib ./build.sh
+
+      - name: Tests (save, economia, mundo)
+        run: |
+          SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
+          for t in save_test economy_test world_test; do
+            gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude \
+              tools/$t.c $SRCS /tmp/raylib/src/libraylib.a \
+              -o build/$t -lm -lpthread -ldl
+            ./build/$t
+          done
+
+      - name: Smoke 25 s (Xvfb, software GL)
+        run: |
+          Xvfb :99 -screen 0 1024x768x24 &
+          sleep 2
+          set +e
+          DISPLAY=:99 timeout 25 ./build/1th-finishline > /tmp/smoke.log 2>&1
+          code=$?
+          set -e
+          tail -5 /tmp/smoke.log || true
+          if [ "$code" -eq 124 ]; then
+            echo "Smoke OK: 25 s sin crash (exit 124 = timeout esperado)"
+          else
+            echo "Smoke FALLO: exit $code"; exit 1
+          fi
