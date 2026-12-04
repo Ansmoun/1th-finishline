@@ -30,4 +30,4 @@ gcc -Wall -Wextra -std=c99 -O2 \
     -lGL -lm -lpthread -ldl -lrt -lX11
 
 echo "Binario generado: $PWD/build/car_viewer"
-echo "Uso: ./build/car_viewer assets/cars_packs"
+echo "Uso: ./build/car_viewer assets/cars"
