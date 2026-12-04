@@ -74,11 +74,16 @@ la literatura publica (Pacejka, Marco Monster "Car Physics for Games",
 
 ## Compilar
 
+Ubicación canónica del repo en la máquina del administrador:
+`/home/ansmoun/proyectos/1th-finishline`.
+
 Requiere raylib 5.x (o 6.x-dev). Por defecto busca raylib en
 `/home/ansmoun/Descargas/raylib`; se puede sobreescribir con la variable
 `RAYLIB_BASE`.
 
 ```sh
+cd /home/ansmoun/proyectos/1th-finishline
+git fetch origin && git checkout main && git pull origin main
 ./build.sh && ./build/1th-finishline
 ```
 
