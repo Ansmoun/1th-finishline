@@ -1,0 +1,14 @@
+{
+  "archivo": "/tmp/blchar/anime_blender_v1.glb",
+  "bytes": 719928,
+  "mallas": 32,
+  "tris_reimportados": 35396,
+  "materiales": [
+    "blanco",
+    "iris",
+    "oscuro",
+    "pelo",
+    "pelo_osc",
+    "piel"
+  ]
+}
