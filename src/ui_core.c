@@ -1,7 +1,52 @@
 #include "ui_core.h"
 #include <math.h>
+#include <string.h>
 
 static float currentScale = 1.0f;
+
+static Font s_font;
+static bool s_fontTried = false;
+static bool s_fontOk = false;
+
+static void UIFontEnsure(void)
+{
+    if (s_fontTried) return;
+    s_fontTried = true;
+    static const int codepoints[] = {
+        0x00BF, 0x00A1, 0x00B0,
+        0x00C1, 0x00C9, 0x00CD, 0x00D1, 0x00D3, 0x00DA, 0x00DC,
+        0x00E1, 0x00E9, 0x00ED, 0x00F1, 0x00F3, 0x00FA, 0x00FC,
+    };
+    int cps[128 + 17];
+    for (int i = 0; i < 95; i++) cps[i] = 32 + i;
+    for (int i = 0; i < 17; i++) cps[95 + i] = codepoints[i];
+    s_font = LoadFontEx("assets/fonts/Rajdhani-Bold.ttf", 64, cps, 95 + 17);
+    if (s_font.texture.id != 0) {
+        SetTextureFilter(s_font.texture, TEXTURE_FILTER_BILINEAR);
+        s_fontOk = true;
+    }
+}
+
+void UIText(const char *text, int x, int y, int fontSize, Color color)
+{
+    UIFontEnsure();
+    if (s_fontOk) {
+        DrawTextEx(s_font, text, (Vector2){ (float)x, (float)y }, (float)fontSize,
+                   (float)fontSize / 10.0f, color);
+    } else {
+        DrawText(text, x, y, fontSize, color);
+    }
+}
+
+int UIMeasureText(const char *text, int fontSize)
+{
+    UIFontEnsure();
+    if (s_fontOk) {
+        Vector2 v = MeasureTextEx(s_font, text, (float)fontSize, (float)fontSize / 10.0f);
+        return (int)v.x;
+    }
+    return MeasureText(text, fontSize);
+}
 
 void UI_SetScale(float scale) {
     currentScale = scale;
@@ -80,10 +125,10 @@ void UIDrawGarageBackground(void) {
     int bannerY = 8, bannerH = 28;
     DrawRectangle(0, bannerY, GetScreenWidth(), bannerH, RED);
     const char *txt = ">>> GARAJE >>> ";
-    int textW = MeasureText(txt, 22);
+    int textW = UIMeasureText(txt, 22);
     float offset = fmodf(time * 100.0f, textW);
     for (float x = -textW + offset; x < GetScreenWidth() + textW; x += textW)
-        DrawText(txt, (int)x, bannerY + 4, 22, BLACK);
+        UIText(txt, (int)x, bannerY + 4, 22, BLACK);
 }
 
 void UIDrawPanel(UIPanel panel) {
@@ -95,11 +140,11 @@ void UIDrawPanel(UIPanel panel) {
 void UIDrawTitle(const char *mainTitle, const char *subtitle, int titleFontSize, int subtitleFontSize) {
     float s = UIGetScale();
     float pulse = UIGetPulse();
-    DrawText(mainTitle, 34, 24, (int)(titleFontSize*s), BLACK);
+    UIText(mainTitle, 34, 24, (int)(titleFontSize*s), BLACK);
     Color tc = {(unsigned char)(220+pulse*35), (unsigned char)(40+pulse*30), (unsigned char)(40+pulse*20), 255};
-    DrawText(mainTitle, 30, 20, (int)(titleFontSize*s), tc);
+    UIText(mainTitle, 30, 20, (int)(titleFontSize*s), tc);
     if (subtitle && subtitleFontSize > 0)
-        DrawText(subtitle, 30, 20 + (int)(titleFontSize*s) + 8, (int)(subtitleFontSize*s), LIGHTGRAY);
+        UIText(subtitle, 30, 20 + (int)(titleFontSize*s) + 8, (int)(subtitleFontSize*s), LIGHTGRAY);
 }
 
 void UIDrawFooter(const char *helpText) {
@@ -107,7 +152,7 @@ void UIDrawFooter(const char *helpText) {
     DrawRectangle(0, GetScreenHeight() - (int)(50*s), GetScreenWidth(), (int)(50*s), Fade(BLACK, 0.85f));
     DrawLine(0, GetScreenHeight() - (int)(50*s), GetScreenWidth(), GetScreenHeight() - (int)(50*s), RED);
     if (helpText)
-        DrawText(helpText, 30, GetScreenHeight() - (int)(32*s), (int)(13*s), LIGHTGRAY);
+        UIText(helpText, 30, GetScreenHeight() - (int)(32*s), (int)(13*s), LIGHTGRAY);
 }
 
 void UIDrawOptionList(UIOption *options, int count, int selectedIndex, Rectangle area) {
@@ -124,11 +169,11 @@ void UIDrawOptionList(UIOption *options, int count, int selectedIndex, Rectangle
             DrawRectangle(area.x + 10, optY - 5, area.width - 20, (int)(40*s), Fade(RED, 0.25f + pulse*0.15f));
             DrawRectangleLines(area.x + 10, optY - 5, area.width - 20, (int)(40*s), RED);
             int arrowOff = (int)(sinf(time * 6.0f) * 3.0f);
-            DrawText(">>", area.x + 20 + arrowOff, optY, (int)(28*s), GOLD);
+            UIText(">>", area.x + 20 + arrowOff, optY, (int)(28*s), GOLD);
         }
         Color tc = (i == selectedIndex) ? RAYWHITE : LIGHTGRAY;
-        DrawText(options[i].label, area.x + (int)(60*s), optY, (int)(24*s), tc);
+        UIText(options[i].label, area.x + (int)(60*s), optY, (int)(24*s), tc);
         if (options[i].description)
-            DrawText(options[i].description, area.x + (int)(60*s), optY + (int)(22*s), (int)(11*s), Fade(GRAY, 0.7f));
+            UIText(options[i].description, area.x + (int)(60*s), optY + (int)(22*s), (int)(11*s), Fade(GRAY, 0.7f));
     }
 }

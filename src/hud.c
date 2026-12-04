@@ -1,4 +1,5 @@
 #include "hud.h"
+#include "ui_core.h"
 #include "track.h"
 #include "raylib.h"
 #include <math.h>
@@ -32,20 +33,20 @@ void DrawLapHud(const LapHudInfo *info)
     DrawRectangleRec(p, (Color){ 0, 0, 0, 170 });
     DrawRectangleLinesEx(p, 1.0f, RAYWHITE);
 
-    DrawText(TextFormat("VUELTA %d", info->laps + 1), x + 12, y + 8, 16, LIGHTGRAY);
-    DrawText(cur, x + w - 118, y + 6, 20, RAYWHITE);
+    UIText(TextFormat("VUELTA %d", info->laps + 1), x + 12, y + 8, 16, LIGHTGRAY);
+    UIText(cur, x + w - 118, y + 6, 20, RAYWHITE);
 
-    DrawText(TextFormat("ULTIMA %s", last), x + 12, y + 30, 15, LIGHTGRAY);
-    DrawText(TextFormat("MEJOR  %s", best), x + 12, y + 48, 15, GOLD);
+    UIText(TextFormat("ULTIMA %s", last), x + 12, y + 30, 15, LIGHTGRAY);
+    UIText(TextFormat("MEJOR  %s", best), x + 12, y + 48, 15, GOLD);
 
     for (int k = 0; k < 3; k++) {
         Rectangle c = { (float)(x + w - 92 + k * 26), (float)(y + 32), 20.0f, 20.0f };
         DrawRectangleRec(c, info->cp[k] ? GREEN : (Color){ 40, 40, 40, 255 });
         DrawRectangleLinesEx(c, 1.0f, RAYWHITE);
-        DrawText(TextFormat("%d", k + 1), (int)c.x + 7, (int)c.y + 4, 13,
+        UIText(TextFormat("%d", k + 1), (int)c.x + 7, (int)c.y + 4, 13,
                 info->cp[k] ? BLACK : GRAY);
     }
-    DrawText("CP", x + w - 118, y + 36, 13, LIGHTGRAY);
+    UIText("CP", x + w - 118, y + 36, 13, LIGHTGRAY);
 }
 
 void DrawCarHUD(const Car *car) {
@@ -69,10 +70,10 @@ void DrawCarHUD(const Car *car) {
         gearStr[0] = (char)('1' + gear - 1);
     }
 
-    DrawText(gearStr, hudX + 22, hudY + 22, 52, BLACK);
-    DrawText(gearStr, hudX + 20, hudY + 20, 52, ORANGE);
-    DrawText(TextFormat("%03d", speedKmh), hudX + 85, hudY + 25, 38, RAYWHITE);
-    DrawText("km/h", hudX + 160, hudY + 45, 12, LIGHTGRAY);
+    UIText(gearStr, hudX + 22, hudY + 22, 52, BLACK);
+    UIText(gearStr, hudX + 20, hudY + 20, 52, ORANGE);
+    UIText(TextFormat("%03d", speedKmh), hudX + 85, hudY + 25, 38, RAYWHITE);
+    UIText("km/h", hudX + 160, hudY + 45, 12, LIGHTGRAY);
 
     int barWidth = 170;
     int barHeight = 10;
@@ -94,11 +95,11 @@ void DrawCarHUD(const Car *car) {
 
     DrawRectangle(barX, barY, filledWidth, barHeight, rpmColor);
     DrawRectangleLines(barX, barY, barWidth, barHeight, LIGHTGRAY);
-    DrawText(TextFormat("RPM: %d", (int)rpm), barX, barY + 16, 11, LIGHTGRAY);
+    UIText(TextFormat("RPM: %d", (int)rpm), barX, barY + 16, 11, LIGHTGRAY);
 
     if (car->drifting && (((int)(GetTime() * 5.0f)) % 2) == 0) {
         DrawRectangle(hudX, hudY - 28, 210, 22, RED);
-        DrawText("DRIFT", hudX + 82, hudY - 24, 12, RAYWHITE);
+        UIText("DRIFT", hudX + 82, hudY - 24, 12, RAYWHITE);
     }
 
     Rectangle nb = { 10.0f, (float)GetScreenHeight() - 34.0f, 340.0f, 26.0f };
@@ -112,7 +113,7 @@ void DrawCarHUD(const Car *car) {
     DrawRectangleRec(fill, ncol);
     const char *nlabel = car->nitroActive ? "  [ACTIVO]"
                        : (car->nitro <= 0.5f ? "  [VACIA]" : "");
-    DrawText(TextFormat("NITRO %3.0f%%%s", car->nitro, nlabel),
+    UIText(TextFormat("NITRO %3.0f%%%s", car->nitro, nlabel),
              (int)nb.x + 12, (int)nb.y + 5, 16, RAYWHITE);
 }
 
@@ -120,8 +121,8 @@ void DrawTrackStrip(void) {
     Rectangle ctrl = { 10.0f, 10.0f, 940.0f, 32.0f };
     DrawRectangleRec(ctrl, (Color){ 0, 0, 0, 160 });
     DrawRectangleLinesEx(ctrl, 1.0f, RAYWHITE);
-    DrawText("W/S A/D ESPACIO-f.mano SHIFT-nitro  R-reset  F1-telemetria  ESC-pausa  TAB-modelo  C-color  1-9 pista  PG-UP/DN escala  HOME/END altura  INS/DEL giro",
+    UIText("W/S A/D ESPACIO-f.mano SHIFT-nitro  R-reset  F1-telemetria  ESC-pausa  TAB-modelo  C-color  1-9 pista  PG-UP/DN escala  HOME/END altura  INS/DEL giro",
              18, 17, 15, YELLOW);
-    DrawText(TextFormat("PISTA %d/%d: %s", TrackCurrent() + 1, TrackCount(), TrackName(TrackCurrent())),
+    UIText(TextFormat("PISTA %d/%d: %s", TrackCurrent() + 1, TrackCount(), TrackName(TrackCurrent())),
              18, 46, 16, GREEN);
 }

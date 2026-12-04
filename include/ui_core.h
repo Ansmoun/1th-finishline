@@ -19,6 +19,8 @@ typedef struct {
 float UIGetPulse(void);
 float UIGetScale(void);
 void UI_SetScale(float scale);
+void UIText(const char *text, int x, int y, int fontSize, Color color);
+int UIMeasureText(const char *text, int fontSize);
 
 void UIDrawBackground(void);
 void UIDrawOptionsBackground(void);
