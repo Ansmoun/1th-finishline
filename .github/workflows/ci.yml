@@ -31,7 +31,7 @@ jobs:
           for t in save_test economy_test world_test; do
             gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude \
               tools/$t.c $SRCS /tmp/raylib/src/libraylib.a \
-              -o build/$t -lm -lpthread -ldl
+              -o build/$t -lGL -lm -lpthread -ldl -lrt -lX11
             ./build/$t
           done
 
