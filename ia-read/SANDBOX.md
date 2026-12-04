@@ -186,3 +186,18 @@ start`, `RoGetActivationFactory DispatcherQueue`, fixme Common-Controls,
   + renders headless (Unity/bpy) + capturas §4.
 - Inventario actual de personajes en `ia-read/personajes/` y
   `docs/ASSETS_INVESTIGACION.md`.
+
+## 9. Blending en RLSW (regla para transparencias)
+
+- El rasterizador software RLSW DESACTIVA el blending si la textura ligada
+  no tiene canal alfa (`rlsw.h`: `boundTexture->alpha == SW_PIXEL_ALPHA_NONE`)
+  o si ningun color de vertice tiene alpha < 1. Poner alpha solo en
+  `baseColorFactor` del glTF NO produce blend en RLSW (en GPU real si).
+- Regla: hornear el alpha EN la textura (RGBA, ej. cristal 4x4 alpha 107)
+  -> blend identico en RLSW y GPU real. Verificado con quad de prueba:
+  resultado = 0.42*texel + 0.58*fondo exacto.
+- Raylib ignora `alphaMode` del glTF al cargar; el blend sale del alpha del
+  texel * colDiffuse. Para transparencias ordenadas, el mesh transparente
+  debe dibujarse ULTIMO (mover el nodo glass al final en el GLB), si no el
+  depth test tapa lo que hay detras.
+- Herramienta: `tools/cars/fix_glass.py` (parchea los GLB de assets/cars).

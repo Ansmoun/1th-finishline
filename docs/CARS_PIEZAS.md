@@ -149,11 +149,14 @@ para el veredicto final del administrador).
 ### 6.1 Defectos confirmados (con causa raiz)
 
 1. **Cristales = agujeros negros (TODOS los coches, incluso evo9/brz).**
-   Material `glass`: textura 4x4 color plano (28,32,40),
-   `alphaMode: OPAQUE`. La decision historica del pipeline fue "cristal
-   opaco"; visualmente el resultado es una ventana negra sin cristal.
-   FIX: textura 4x4 con alpha ~110/255 + `alphaMode: BLEND` (raylib ya
-   soporta blend por material), o gradiente con banda de reflejo.
+   Material `glass`: textura 4x4 color plano (28,32,40) con alpha 255.
+   **ARREGLADO** (sesion activa 2026-12-04, `tools/cars/fix_glass.py`,
+   aplicado a los 13 GLB): textura RGBA nueva con alpha 107 horneado +
+   `alphaMode: BLEND` + nodo glass movido al final del orden (debe
+   dibujarse DESPUES del interior o el depth test lo tapa). Verificado
+   con carsnap: pixeles de fondo visible a traves del cristal 10 -> 2669
+   en la vista 3/4 del ae86. Raylib ignora alphaMode, pero su blend por
+   defecto es alpha y el shader multiplica texelColor*colDiffuse.
 
 2. **Carroceria sin detalle pintado (ae86, s2000, e30m3).**
    Gradiente medio del albedo del body: ae86 0.92 (plano), s2000 1.37,
