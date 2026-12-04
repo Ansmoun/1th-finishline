@@ -49,12 +49,48 @@ void DrawLapHud(const LapHudInfo *info)
     UIText("CP", x + w - 118, y + 36, 13, LIGHTGRAY);
 }
 
+static Texture2D SpeedoTex(void)
+{
+    static Texture2D tex = { 0 };
+    static bool tried = false;
+    if (!tried) {
+        tried = true;
+        if (FileExists("assets/hud/speedometer.png"))
+            tex = LoadTexture("assets/hud/speedometer.png");
+    }
+    return tex;
+}
+
 void DrawCarHUD(const Car *car) {
     if (car == NULL) return;
 
     int speedKmh = (int)(fabsf(car->t_vF) * 3.6f);
     int hudX = GetScreenWidth() - 230;
     int hudY = GetScreenHeight() - 150;
+
+    Texture2D speedo = SpeedoTex();
+    if (speedo.id != 0) {
+        int gs = 150;
+        int gx = hudX - gs - 14;
+        int gy = GetScreenHeight() - gs - 12;
+        Rectangle src = { 0, 0, (float)speedo.width, (float)speedo.height };
+        Rectangle dst = { (float)gx, (float)gy, (float)gs, (float)gs };
+        Vector2 org = { 0, 0 };
+        DrawTexturePro(speedo, src, dst, org, 0.0f, WHITE);
+
+        float frac = (float)speedKmh / 240.0f;
+        if (frac > 1.0f) frac = 1.0f;
+        float ang = (135.0f + 270.0f * frac) * DEG2RAD;
+        float cx = (float)gx + gs * 0.5f;
+        float cy = (float)gy + gs * 0.5f;
+        Vector2 tip = { cx + cosf(ang) * gs * 0.36f, cy + sinf(ang) * gs * 0.36f };
+        DrawLineEx((Vector2){ cx, cy }, tip, 5.0f, RED);
+        DrawCircleV((Vector2){ cx, cy }, 6.0f, ORANGE);
+        UIText(TextFormat("%d", speedKmh), gx + gs / 2 - UIMeasureText(TextFormat("%d", speedKmh), 26) / 2,
+               gy + gs - 40, 26, RAYWHITE);
+        const char *k = "km/h";
+        UIText(k, gx + gs / 2 - UIMeasureText(k, 13) / 2, gy + gs - 12, 13, LIGHTGRAY);
+    }
 
     DrawRectangle(hudX, hudY, 210, 130, Fade(BLACK, 0.65f));
     DrawRectangleLines(hudX, hudY, 210, 130, DARKGRAY);
