@@ -15,28 +15,63 @@ static char g_status[160] = "sin modelo";
 const char *ModelStatus(void) { return g_status; }
 
 static const char *g_modelPaths[MODEL_COUNT] = {
-    "assets/cars_packs/cosmo/armor.glb",
-    "assets/cars_packs/cosmo/coupe.glb",
-    "assets/cars_packs/cosmo/fenyr.glb",
-    "assets/cars_packs/cosmo/ghini.glb",
-    "assets/cars_packs/cosmo/italia.glb",
-    "assets/cars_packs/cosmo/jeep.glb",
-    "assets/cars_packs/cosmo/kamaro.glb",
-    "assets/cars_packs/cosmo/lamb.glb",
-    "assets/cars_packs/cosmo/mobil.glb",
-    "assets/cars_packs/cosmo/police.glb",
-    "assets/cars_packs/cosmo/rally.glb",
-    "assets/cars_packs/cosmo/van.glb",
-    "assets/14a0cc3e-b881-460b-8ebb-ea35f6032622.glb",
-    "assets/oldZ.glb",
-    "assets/3D-model-of-a-1976-Datsun-140Z-coupe-strictly-lo.glb",
-    "assets/white_mesh.glb",
-    "assets/kenney/3d/car/sedan-sports.glb",
-    "assets/kenney/3d/car/race-future.glb",
+    "assets/cars/ae86.glb",
+    "assets/cars/evo9.glb",
+    "assets/cars/brz.glb",
+    "assets/cars/s2000.glb",
+    "assets/cars/e30m3.glb",
+    "assets/cars/r32.glb",
+    "assets/cars/rx7fd.glb",
+    "assets/cars/sr_xz.glb",
+    "assets/cars/sr_v3.glb",
+    "assets/cars/sr_sz.glb",
+    "assets/cars/sr_v1.glb",
+    "assets/cars/sr_s8.glb",
+    "assets/cars/sr_fn.glb",
+    "assets/cars/sr_lk4.glb",
+};
+
+static const char *g_modelNames[MODEL_COUNT] = {
+    "Toyota Levin AE86",
+    "Mitsubishi Lancer Evo 9",
+    "Subaru BRZ Varis",
+    "Honda S2000",
+    "BMW E30 M3",
+    "Nissan Skyline R32",
+    "Mazda RX-7 FD",
+    "SR XZ",
+    "SR V3",
+    "SR SZ",
+    "SR V1",
+    "SR S8",
+    "SR FN",
+    "SR LK4",
 };
 
 #define PREF_COUNT 2
-static const int g_prefs[PREF_COUNT] = { 1, 4 };
+static const int g_prefs[PREF_COUNT] = { 0, 1 };
+
+static const Color kTints[] = {
+    { 255, 255, 255, 255 }, { 200, 30, 30, 255 },  { 230, 120, 20, 255 },
+    { 235, 200, 40, 255 },  { 40, 160, 60, 255 },  { 60, 140, 220, 255 },
+    { 90, 60, 200, 255 },   { 200, 60, 160, 255 }, { 40, 40, 48, 255 },
+};
+static const char *kTintNames[] = {
+    "original", "rojo", "naranja", "amarillo", "verde",
+    "azul", "violeta", "magenta", "negro",
+};
+#define TINT_COUNT ((int)(sizeof(kTints) / sizeof(kTints[0])))
+
+static void ApplyTint(ModelSlot *slot, Color tint, const char *name) {
+    for (int i = 0; i < slot->model.materialCount; i++) {
+        Material *mat = &slot->model.materials[i];
+        if (mat->maps != NULL && mat->maps[MATERIAL_MAP_ALBEDO].texture.id != 0)
+            mat->maps[MATERIAL_MAP_ALBEDO].color = tint;
+    }
+    slot->tint = tint;
+    snprintf(slot->tintName, sizeof(slot->tintName), "%s", name);
+    snprintf(g_status, sizeof(g_status), "Tinte de carroceria: %s", name);
+}
 
 static int ModelTotalVerts(const Model *m) {
     int n = 0;
@@ -107,13 +142,7 @@ bool ModelTryLoadRel(const char *rel, Model *out)
 
 static bool TryLoadModel(const char *rel, Model *out)
 {
-    if (TryOneRel(rel, out)) return true;
-    if (strncmp(rel, "assets/kenney/", 14) == 0) {
-        char alt[512];
-        snprintf(alt, sizeof(alt), "assets/kenney/kenney-main/%s", rel + 14);
-        return TryOneRel(alt, out);
-    }
-    return false;
+    return TryOneRel(rel, out);
 }
 
 static bool LoadSlotModel(int i, ModelSlot *slot) {
@@ -129,6 +158,8 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
         snprintf(g_status, sizeof(g_status), "Modelo %d OK (%d mallas, %d verts, tam %.1fm, esc %.3f)",
                  i, slot->model.meshCount, ModelTotalVerts(&slot->model), dim, slot->scale);
         slot->loaded = true;
+        if (slot->tint.r != 255 || slot->tint.g != 255 || slot->tint.b != 255)
+            ApplyTint(slot, slot->tint, slot->tintName);
         return true;
     }
     snprintf(g_status, sizeof(g_status), "no encontrado: %s", g_modelPaths[i]);
@@ -142,7 +173,9 @@ void ModelInitSlots(ModelSlot *slots) {
     for (int i = 0; i < MODEL_COUNT; i++) {
         slots[i].scale     = 1.5f;
         slots[i].yOffset   = 0.0f;
-        slots[i].yawOffset = PI;
+        slots[i].yawOffset = 0.0f;
+        slots[i].tint      = WHITE;
+        snprintf(slots[i].tintName, sizeof(slots[i].tintName), "original");
     }
 }
 
@@ -168,6 +201,43 @@ void ModelCycle(ModelSlot *slots, int *curSlot) {
         if (slots[next].loaded) { *curSlot = next; return; }
     }
     *curSlot = -1;
+}
+
+void ModelCycleBack(ModelSlot *slots, int *curSlot) {
+    int next = *curSlot;
+    for (int k = 0; k <= MODEL_COUNT; k++) {
+        next = next - 1;
+        if (next < -1) next = MODEL_COUNT - 1;
+        if (next < 0) { *curSlot = -1; return; }
+        if (!slots[next].attempted)
+            slots[next].loaded = LoadSlotModel(next, &slots[next]);
+        if (slots[next].loaded) { *curSlot = next; return; }
+    }
+    *curSlot = -1;
+}
+
+const char *ModelPathOf(int i) {
+    if (i < 0 || i >= MODEL_COUNT) return NULL;
+    return g_modelPaths[i];
+}
+
+const char *ModelDisplayName(int i) {
+    if (i < 0 || i >= MODEL_COUNT) return NULL;
+    return g_modelNames[i];
+}
+
+void ModelCycleTint(ModelSlot *slots, int curSlot) {
+    if (curSlot < 0 || !slots[curSlot].loaded) return;
+    ModelSlot *s = &slots[curSlot];
+    int idx = 0;
+    for (int i = 0; i < TINT_COUNT; i++) {
+        if (s->tint.r == kTints[i].r && s->tint.g == kTints[i].g
+            && s->tint.b == kTints[i].b && s->tint.a == kTints[i].a) {
+            idx = (i + 1) % TINT_COUNT;
+            break;
+        }
+    }
+    ApplyTint(s, kTints[idx], kTintNames[idx]);
 }
 
 void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt) {

@@ -6,3 +6,4 @@ assets/kenny/
 assets/kenney
 assets/*.zip
 assets/oldZ.glb
+__pycache__/

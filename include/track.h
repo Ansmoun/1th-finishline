@@ -9,7 +9,10 @@ void    TrackUnload(void);
 float   TrackHeightAt(float x, float z);
 void    TrackSlopeAt(float x, float z, float *sX, float *sZ);
 bool    TrackOnRoad(float x, float z);
+bool    TrackWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen);
 Vector3 TrackStartPos(void);
+float   TrackStartYaw(void);
+bool    TrackIsModelTrack(void);
 int     TrackCount(void);
 int     TrackCurrent(void);
 const char *TrackName(int idx);
@@ -18,5 +21,8 @@ int     TrackBuildSerial(void);
 int     TrackSampleCount(void);
 Vector3 TrackSamplePoint(int i);
 float   TrackHalfWidth(void);
+float   TrackProgressAt(float x, float z, float *distOut);
+void    TrackProgressReset(void);
+float   TrackLapLength(void);
 
 #endif

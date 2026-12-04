@@ -3,7 +3,50 @@
 
 #include "raylib.h"
 
+#define CAR_MAX_GEARS 7
+
+typedef struct CarSpec {
+    float mass;
+    float inertia;
+    float wheelBase;
+    float cgFrontRatio;
+    float cgHeight;
+    float wheelRadius;
+    float maxSteer;
+    float steerRate;
+    float steerSpeedFall;
+    float tireB;
+    float tireC;
+    float tireD;
+    float tireE;
+    float loadSens;
+    float maxTorque;
+    float redline;
+    float idle;
+    float shiftUp;
+    float shiftDown;
+    int   gearCount;
+    float gears[CAR_MAX_GEARS];
+    float finalDrive;
+    float driveEff;
+    float driveBias;
+    float brakeForce;
+    float brakeBias;
+    float reverseForce;
+    float dragCoef;
+    float downforce;
+    float rollResist;
+    float handbrakeGrip;
+    float handbrakeForce;
+    float yawDamping;
+    float yawFriction;
+    float nitroBoost;
+    float nitroDrain;
+} CarSpec;
+
 typedef struct Car {
+    CarSpec spec;
+
     Vector3 position;
     Vector3 velocity;
 
@@ -17,6 +60,7 @@ typedef struct Car {
     float   steer;
     float   steerAngle;
     float   steerCurrent;
+    float   steerRad;
 
     float   inertia;
     float   wheelBase;
@@ -28,18 +72,16 @@ typedef struct Car {
     float   ebrakeInput;
     float   nitroInput;
 
-    float   rearGrip;
-    float   frontGrip;
+    float   nitro;
+    bool    nitroActive;
+
     float   slipRear;
-    float   wCapSmooth;
     float   roll;
     float   pitch;
 
     bool    drifting;
     float   driftTime;
-
-    float   nitro;
-    bool    nitroActive;
+    float   driftAmount;
 
     float   slopeFwd;
     float   slopeRight;
@@ -47,12 +89,19 @@ typedef struct Car {
     float   terrainRoll;
     bool    offroad;
 
+    int     gear;
+    float   rpm;
+
     float   t_vF, t_vR;
     float   t_slipDeg;
     float   currentGrip;
+
+    bool    reversing;
+    float   revHoldTime;
 } Car;
 
 void    CarInit(Car *c);
+void    CarApplySpec(Car *c, const CarSpec *sp);
 Vector3 CarForward(const Car *c);
 Vector3 CarRight(const Car *c);
 void    CarUpdate(Car *c, float dt);

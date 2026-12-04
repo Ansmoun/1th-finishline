@@ -2,9 +2,51 @@
 #include "track.h"
 #include "raylib.h"
 #include <math.h>
+#include <stdio.h>
 #include <stddef.h>
 
-static const float gearMaxSpeeds[5] = { 11.0f, 20.0f, 30.0f, 41.0f, 56.0f };
+static void FmtTime(char *buf, size_t cap, float t)
+{
+    if (t <= 0.0f || t >= 359999.0f) {
+        snprintf(buf, cap, "--:--.--");
+        return;
+    }
+    int min = (int)(t / 60.0f);
+    float sec = t - 60.0f * min;
+    snprintf(buf, cap, "%d:%05.2f", min, sec);
+}
+
+void DrawLapHud(const LapHudInfo *info)
+{
+    if (info == NULL) return;
+
+    char cur[16], last[16], best[16];
+    FmtTime(cur, sizeof(cur), info->cur);
+    FmtTime(last, sizeof(last), info->last);
+    FmtTime(best, sizeof(best), info->best);
+
+    int w = 250;
+    int x = (GetScreenWidth() - w) / 2;
+    int y = 8;
+    Rectangle p = { (float)x, (float)y, (float)w, 78.0f };
+    DrawRectangleRec(p, (Color){ 0, 0, 0, 170 });
+    DrawRectangleLinesEx(p, 1.0f, RAYWHITE);
+
+    DrawText(TextFormat("VUELTA %d", info->laps + 1), x + 12, y + 8, 16, LIGHTGRAY);
+    DrawText(cur, x + w - 118, y + 6, 20, RAYWHITE);
+
+    DrawText(TextFormat("ULTIMA %s", last), x + 12, y + 30, 15, LIGHTGRAY);
+    DrawText(TextFormat("MEJOR  %s", best), x + 12, y + 48, 15, GOLD);
+
+    for (int k = 0; k < 3; k++) {
+        Rectangle c = { (float)(x + w - 92 + k * 26), (float)(y + 32), 20.0f, 20.0f };
+        DrawRectangleRec(c, info->cp[k] ? GREEN : (Color){ 40, 40, 40, 255 });
+        DrawRectangleLinesEx(c, 1.0f, RAYWHITE);
+        DrawText(TextFormat("%d", k + 1), (int)c.x + 7, (int)c.y + 4, 13,
+                info->cp[k] ? BLACK : GRAY);
+    }
+    DrawText("CP", x + w - 118, y + 36, 13, LIGHTGRAY);
+}
 
 void DrawCarHUD(const Car *car) {
     if (car == NULL) return;
@@ -17,22 +59,15 @@ void DrawCarHUD(const Car *car) {
     DrawRectangleLines(hudX, hudY, 210, 130, DARKGRAY);
 
     char gearStr[2] = "N";
-    int gear = 0;
-    float rpm = 900.0f;
+    float rpm = car->rpm;
     if (car->t_vF < -0.1f) {
         gearStr[0] = 'R';
-        rpm = 900.0f + 6600.0f * (fabsf(car->t_vF) / 12.0f);
-    } else if (fabsf(car->t_vF) < 0.1f) {
-        gearStr[0] = 'N';
     } else {
-        while (gear < 4 && car->t_vF > gearMaxSpeeds[gear]) gear++;
-        float lo = (gear == 0) ? 0.0f : gearMaxSpeeds[gear - 1];
-        float span = gearMaxSpeeds[gear] - lo;
-        rpm = 900.0f + 6600.0f * ((car->t_vF - lo) / span);
-        gearStr[0] = (char)('1' + gear);
+        int gear = car->gear;
+        if (gear < 1) gear = 1;
+        if (gear > car->spec.gearCount) gear = car->spec.gearCount;
+        gearStr[0] = (char)('1' + gear - 1);
     }
-    if (rpm > 7500.0f) rpm = 7500.0f;
-    if (rpm < 900.0f) rpm = 900.0f;
 
     DrawText(gearStr, hudX + 22, hudY + 22, 52, BLACK);
     DrawText(gearStr, hudX + 20, hudY + 20, 52, ORANGE);
@@ -45,7 +80,7 @@ void DrawCarHUD(const Car *car) {
     int barY = hudY + 85;
     DrawRectangle(barX, barY, barWidth, barHeight, GRAY);
 
-    float rpmRatio = rpm / 7500.0f;
+    float rpmRatio = rpm / car->spec.redline;
     if (rpmRatio > 1.0f) rpmRatio = 1.0f;
     if (rpmRatio < 0.0f) rpmRatio = 0.0f;
     int filledWidth = (int)(barWidth * rpmRatio);
@@ -85,7 +120,7 @@ void DrawTrackStrip(void) {
     Rectangle ctrl = { 10.0f, 10.0f, 940.0f, 32.0f };
     DrawRectangleRec(ctrl, (Color){ 0, 0, 0, 160 });
     DrawRectangleLinesEx(ctrl, 1.0f, RAYWHITE);
-    DrawText("W/S A/D ESPACIO-f.mano SHIFT-nitro  R-reset  F1-telemetria  ESC-pausa  TAB-modelo  1/2-pista  PG-UP/DN escala  HOME/END altura  INS/DEL giro",
+    DrawText("W/S A/D ESPACIO-f.mano SHIFT-nitro  R-reset  F1-telemetria  ESC-pausa  TAB-modelo  C-color  1-9 pista  PG-UP/DN escala  HOME/END altura  INS/DEL giro",
              18, 17, 15, YELLOW);
     DrawText(TextFormat("PISTA %d/%d: %s", TrackCurrent() + 1, TrackCount(), TrackName(TrackCurrent())),
              18, 46, 16, GREEN);
