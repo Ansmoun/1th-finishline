@@ -17,6 +17,16 @@ static void FmtTime(char *buf, size_t cap, float t)
     snprintf(buf, cap, "%d:%05.2f", min, sec);
 }
 
+void DrawMoneyHud(int money)
+{
+    char buf[32];
+    snprintf(buf, sizeof(buf), "$ %d", money);
+    int x = 10, y = 8;
+    DrawRectangle(x - 6, y - 4, (int)MeasureText(buf, 24) + 16, 32,
+                  (Color){ 0, 0, 0, 170 });
+    DrawText(buf, x, y, 24, GOLD);
+}
+
 void DrawLapHud(const LapHudInfo *info)
 {
     if (info == NULL) return;

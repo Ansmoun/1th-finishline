@@ -1,0 +1,119 @@
+#include "save.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+
+extern void SaveResetForTest(void);
+
+static int g_fails = 0;
+
+static void Check(const char *name, bool ok) {
+    printf("%s: %s\n", ok ? "OK  " : "FAIL", name);
+    if (!ok) g_fails++;
+}
+
+static void WipeSave(void) {
+    remove("build/save.ini");
+    remove("build/save.ini.tmp");
+    remove("build/cars_verdicts.txt");
+}
+
+int main(void) {
+    mkdir("build", 0755);
+    WipeSave();
+
+    SaveInit();
+    Check("primera ejecucion: dinero a 0", SaveGetMoney() == 0);
+    Check("primera ejecucion: opcion por defecto", SaveGetOptionInt("resolution", -1) == -1);
+    Check("primera ejecucion: record inexistente", SaveGetRecord("alpina1", "cosmo/coupe.glb") == 0.0f);
+    Check("primera ejecucion: color por defecto", SaveGetCarColor("cosmo/coupe.glb") == 0);
+
+    SaveAddMoney(1500);
+    SaveAddMoney(-200);
+    Check("economia suma y resta", SaveGetMoney() == 1300);
+    SaveAddMoney(-9999);
+    Check("dinero nunca negativo", SaveGetMoney() == 0);
+
+    SaveSetOptionInt("resolution", 1);
+    SaveSetOptionInt("vsync", 0);
+    SaveSetActionKey(0, 72);
+    SaveSetActionKey(5, 341);
+    SaveSetRecord("alpina1", "cosmo/coupe.glb", 83.42f);
+    SaveSetCarColor("cosmo/coupe.glb", 3);
+    SaveSetVerdict("cosmo/coupe.glb", 1, "mustang dorado");
+    SavePersist();
+
+    Check("archivo creado", access("build/save.ini", F_OK) == 0);
+    Check("tmp eliminado tras persist", access("build/save.ini.tmp", F_OK) != 0);
+
+    SaveResetForTest();
+    SaveInit();
+    Check("recarga: dinero persistido", SaveGetMoney() == 0);
+    Check("recarga: opciones", SaveGetOptionInt("resolution", -1) == 1 && SaveGetOptionInt("vsync", -1) == 0);
+    Check("recarga: remapeo", SaveGetActionKey(0) == 72 && SaveGetActionKey(5) == 341);
+    Check("recarga: record", SaveGetRecord("alpina1", "cosmo/coupe.glb") > 83.0f);
+    Check("record solo mejora", (SaveSetRecord("alpina1", "cosmo/coupe.glb", 90.0f), SavePersist(), true));
+    Check("recarga: record sigue siendo 83", SaveGetRecord("alpina1", "cosmo/coupe.glb") > 83.0f);
+    Check("recarga: color de coche", SaveGetCarColor("cosmo/coupe.glb") == 3);
+    Check("recarga: dictamen", SaveGetVerdict("cosmo/coupe.glb") == 1);
+    Check("recarga: nota dictamen", strcmp(SaveGetVerdictNote("cosmo/coupe.glb"), "mustang dorado") == 0);
+
+    FILE *f = fopen("build/save.ini", "r");
+    Check("save legible", f != NULL);
+    if (f) {
+        char buf[256];
+        bool hasVer = false, hasMoney = false;
+        while (fgets(buf, sizeof(buf), f)) {
+            if (strncmp(buf, "ver=1", 5) == 0) hasVer = true;
+            if (strncmp(buf, "[money]", 7) == 0) hasMoney = true;
+        }
+        fclose(f);
+        Check("save versionado ver=1", hasVer);
+        Check("seccion money presente", hasMoney);
+    }
+
+    f = fopen("build/save.ini", "w");
+    fprintf(f, "esto no es un ini===\n[seccion sin cerrar\nbasura=%%\n");
+    fclose(f);
+    SaveResetForTest();
+    SaveInit();
+    SaveAddMoney(500);
+    Check("save corrupto no tira el juego", SaveGetMoney() >= 0);
+    SavePersist();
+    Check("rescate tras corrupto", access("build/save.ini", F_OK) == 0);
+
+    f = fopen("build/cars_verdicts.txt", "w");
+    fprintf(f, "cosmo/italia.glb\tPASA\tnota migrada\nboggle/coupe.glb\tNO\t");
+    fclose(f);
+    remove("build/save.ini");
+    SaveResetForTest();
+    SaveInit();
+    Check("migracion dictamenes del visor", SaveVerdictCount() == 2);
+    Check("migracion: valor PASA", SaveGetVerdict("cosmo/italia.glb") == 1);
+    Check("migracion: valor NO", SaveGetVerdict("boggle/coupe.glb") == 2);
+    Check("migracion: nota", strcmp(SaveGetVerdictNote("cosmo/italia.glb"), "nota migrada") == 0);
+    Check("migracion marca dirty", SaveIsDirty());
+    SavePersist();
+    Check("migracion persistida", access("build/save.ini", F_OK) == 0);
+
+    WipeSave();
+
+    Check("mejor record pista vacia", SaveGetBestRecordForTrack("Alpina 1 (TORCS)") == 0.0f);
+    SaveSetRecord("Alpina 1 (TORCS)", "coche/a.glb", 61.5f);
+    SaveSetRecord("Alpina 1 (TORCS)", "coche/b.glb", 59.2f);
+    SaveSetRecord("Alpina 2 (TORCS)", "coche/a.glb", 70.0f);
+    Check("mejor record pista elige minimo", fabsf(SaveGetBestRecordForTrack("Alpina 1 (TORCS)") - 59.2f) < 0.001f);
+    Check("mejor record pista separa pistas", fabsf(SaveGetBestRecordForTrack("Alpina 2 (TORCS)") - 70.0f) < 0.001f);
+    SavePersist();
+    SaveResetForTest();
+    SaveInit();
+    Check("mejor record pista persiste", fabsf(SaveGetBestRecordForTrack("Alpina 1 (TORCS)") - 59.2f) < 0.001f);
+
+    WipeSave();
+    printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS", g_fails);
+    return g_fails == 0 ? 0 : 1;
+}

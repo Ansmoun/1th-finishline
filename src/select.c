@@ -4,6 +4,7 @@
 #include "input.h"
 #include "parts.h"
 #include "track.h"
+#include "save.h"
 #include "raylib.h"
 #include "rlgl.h"
 #include "raymath.h"
@@ -16,7 +17,7 @@
 #define PATH_MAX 4096
 #endif
 
-#define SELECT_TRACK_N 9
+#define SELECT_TRACK_N 10
 #define SELECT_THUMB_W 400.0f
 #define SELECT_THUMB_H 250.0f
 
@@ -72,6 +73,11 @@ static const TrackCard kCards[SELECT_TRACK_N] = {
         "60 mallas fundidas  -  29.059 triangulos",
         "Vallas con colision: 4 mallas",
         "Circuito  -  cruces a distinto nivel" } },
+    { "MUNDO (PROTOTIPO)", "assets/tracks/mundo_thumb.png",
+      { "Origen: generado por codigo (src/world.c)",
+        "Terreno 256x256 m  -  touge de ~400 m",
+        "Muros por distancia lateral: 1.15 m",
+        "Prototipo 1 tile  -  altura analitica" } },
 };
 
 static int s_scroll = 0;
@@ -192,6 +198,16 @@ void DrawTrackSelectState(void)
                  i == 0 ? SKYBLUE : (i == 2 ? ORANGE : LIGHTGRAY));
         dy += (int)(25*s);
     }
+    float rec = SaveGetBestRecordForTrack(TrackName(s_sel));
+    char recBuf[32];
+    if (rec > 0.0f) {
+        int m = (int)(rec / 60.0f);
+        snprintf(recBuf, sizeof(recBuf), "Record: %d:%05.2f", m, rec - 60.0f * m);
+    } else {
+        snprintf(recBuf, sizeof(recBuf), "Record: --:--.--");
+    }
+    DrawText(recBuf, panelX, dy, (int)(14*s), GOLD);
+    dy += (int)(25*s);
 
     UIText("ENTER/ESPACIO: elegir coche   -   ESC: volver",
              sw/2 - UIMeasureText("ENTER/ESPACIO: elegir coche   -   ESC: volver", (int)(15*s))/2,
