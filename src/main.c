@@ -15,6 +15,7 @@
 #include "audio_sys.h"
 #include "decor.h"
 #include "save.h"
+#include "economy.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -34,6 +35,7 @@ static LapState s_lap;
 static void LapReset(void)
 {
     TrackProgressReset();
+    Economy_ResetLap();
     s_lap.cur = 0.0f;
     s_lap.last = 0.0f;
     s_lap.prevValid = 0;
@@ -66,6 +68,7 @@ static void LapUpdate(Car *car, float dt)
                     if (s_lap.best <= 0.0f || s_lap.last < s_lap.best)
                         s_lap.best = s_lap.last;
                     s_lap.laps++;
+                    Economy_OnLapComplete(s_lap.last, 1);
                 }
                 s_lap.cur = 0.0f;
                 memset(s_lap.cp, 0, sizeof(s_lap.cp));
@@ -178,6 +181,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     Vector2 wallN;
     float wallPen;
     if (TrackWallHit(car->position, 1.15f, &wallN, &wallPen)) {
+        Economy_NoteWallHit();
         car->position.x += wallN.x * wallPen;
         car->position.z += wallN.y * wallPen;
         float vn = car->velocity.x * wallN.x + car->velocity.z * wallN.y;
@@ -187,6 +191,8 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
             car->yawRate *= 0.80f;
         }
     }
+
+    if (car->drifting) Economy_AddDrift(car->driftAmount * fabsf(car->t_vF) * dt);
 
     float gndY = TrackHeightAt(car->position.x, car->position.z);
     if (gndY > -999.0f) car->position.y = gndY + 0.5f;
@@ -319,6 +325,7 @@ int main(void) {
                 .laps = s_lap.laps,
                 .cp = { s_lap.cp[0] != 0, s_lap.cp[1] != 0, s_lap.cp[2] != 0 },
             });
+            DrawMoneyHud(SaveGetMoney());
             if (showHud) DrawTelemetry(&car, curSlot, slots);
             if (state == GAME_STATE_PAUSE) {
                 DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, 0.65f));

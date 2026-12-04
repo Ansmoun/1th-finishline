@@ -15,5 +15,6 @@ typedef struct {
 void DrawCarHUD(const Car *car);
 void DrawTrackStrip(void);
 void DrawLapHud(const LapHudInfo *info);
+void DrawMoneyHud(int money);
 
 #endif
