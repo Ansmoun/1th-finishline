@@ -16,6 +16,7 @@ Antes de empezar, AMBOS deben leer:
 |--------|----------------------------|-------------|---------|
 | A      | `vibe/assets-noche-<slug>` | nuevo draft | coches, sonidos, assets |
 | B      | `vibe/world-noche-<slug>`  | nuevo draft | mundo abierto, terreno, pistas |
+| C      | `vibe/systems-noche-<slug>`| nuevo draft | guardado, economia, garaje, piezas, vinilos |
 
 Base de ambas: la cabeza de `vibe/touge-assets`. Rebase sobre esa cabeza al
 empezar; si una de las dos avanza y la otra rebase, AVISAR en el PR. Prohibido
@@ -49,10 +50,21 @@ puede que ya no existan. Si faltan, re-descargar SOLO con git/pip:
 | `src/model.c`, `src/car.c`    | A     | escala/camara incluidos |
 | `src/audio_sys.c`             | A     | soporte WAV de motor |
 | `src/track_model.c`, `src/track.c`, `src/route.c`, `src/decor.c` | B | terreno/mundo |
+| `src/save.c`, `src/economy.c`, `src/garage.c`, `src/vinyl.c` (+.h) | C | sistemas nuevos, archivos propios |
+| `src/parts.c` | C | extender con builds multiples |
+| `src/common.h`, `src/main.c` | C | GameState y hooks de init/update/draw |
+| `src/options.c` | C | persistir opciones y remapeo en el save |
+| `src/hud.c` | C | solo mostrar dinero/ganancias |
 | `src/menu.c`, `src/select.c`  | B     | A no toca UI de pistas; si A necesita UI de coches, avisar en PR y coordinar |
-| `src/main.c`                  | AMBOS | solo sumar 1 linea de init si es imprescindible; resolver conflicto con rebase |
 | `assets/tracks/**`            | B     | |
 | `docs/`                       | AMBOS | archivos distintos, nunca editar el mismo .md |
+| `src/select.c`                | B + C | B: pista; C: coche/garaje; nunca tocar la seccion del otro |
+| `src/menu.c`                  | B + C | B: submenu de pistas; C: entradas garaje/tienda; un bloque por agente |
+
+Conflictos esperados: `common.h`/`main.c` son de C (A y B solo leen). Si A o
+B necesitan un estado o hook de main, lo piden en su PR y C lo integra al
+rebase. C rebasea ultimo: los estados nuevos de main podrian romper la
+compilacion de A/B si rebasean antes sin C.
 
 Regla general: si un cambio exige tocar un archivo del otro agente, NO tocarlo;
 dejarlo anotado en el PR como "necesita coord".
@@ -96,6 +108,66 @@ Orden de trabajo (cada item = 1 commit):
 
 Regla de oro de A: **ninguna decision de textura basada en renders de
 sandbox de orientacion V** sin antes completar el punto 1.
+
+## Agente C — Sistemas (guardado, economia, garaje, vinilos)
+
+Estado real del codigo que C encontrara (verificado hoy):
+
+- `src/parts.c` YA tiene el catalogo de piezas con datos reales de VDrift/SR
+  (motores con curva de par, cajas con relaciones, chasis, neumaticos,
+  frenos) y `PartsCompose(CarSpec*, const CarBuild*)` ya compone la fisica
+  desde un build. `PartsPowerHp/PartsMassKg/PartsLayout` ya dan stats.
+- NO existe ningun sistema de guardado (cero SaveFileText/SaveFileData en
+  src/): opciones, remapeo de input y dictamenes del visor sobreviven cada
+  uno a su manera o no sobreviven.
+- El color de carroceria ya existe (tecla C en el juego) pero no se guarda.
+- El README promete pegatinas PNG (ImageDraw + UpdateTexture) sin
+  implementacion todavia.
+
+Orden de trabajo (cada item depende del anterior, 1 commit por item):
+
+1. **`src/save.c` — el cimiento.**
+   - Archivo unico, texto plano tipo INI versionado (`ver=1`), mismo
+     espiritu que `build/cars_verdicts.txt`: secciones `[money]`,
+     `[options]`, `[input]`, `[car:<id>]`, `[record:<track>]`. C99 puro.
+   - Ruta: seguir la convencion del visor (`build/`) o XDG
+     (`$XDG_DATA_HOME/1th-finishline/`); decidir y documentar.
+   - API `Save_Load/Save_Save/Save_Autosave` + getters/setters tipados.
+   - Migrar de inmediato: opciones, remapeo de input, dictamenes.
+   - Autosave al cambiar cualquier cosa.
+2. **`src/economy.c` — economia.** Precios estaticos en C (sin data
+   files). Ganancias: carrera por posicion, vuelta limpia, puntos de drift
+   (el drift YA se mide en car.c). Solo se gana via
+   `Economy_Add(reason, amount)` que escribe en save.
+3. **Garaje (`src/garage.c`) esqueleto minimo primero:** coches del
+   jugador (al inicio 1 coche gratis), por coche: color persistido, build
+   por categoria con el catalogo existente de parts.c, stats
+   antes/despues con los getters de parts.c, vender al 50%.
+4. **Piezas jugables:** 2-3 builds por categoria (calle/deportiva/carrera)
+   como variantes del dato ya existente (multiplicadores de par, masa,
+   agarre). Cambiar build = PartsCompose = fisica distinta gratis.
+   Bloquear builds no comprados.
+5. **Tienda:** pestanas coches (catalogo = GLB en assets/cars, precio por
+   entrada) y piezas. Coche no comprado no aparece en el garaje. Reusar
+   widgets de ui_core.
+6. **Vinilos custom (`src/vinyl.c`) — diseño concreto:**
+   - Carpeta escaneada con LoadDirectoryFiles (`vinyls/` del juego y en
+     datos de usuario); el usuario suelta PNGs ahi.
+   - Composicion en CPU sobre la textura ALBEDO del GLB
+     (ReadTexturePixels -> blend RGBA de capas -> UpdateTexture). Coste
+     cero en runtime: solo se recompone al editar. Tope 1024x1024.
+   - Editor minimo por teclado (posicion flechas, escala PGUP/PGDN,
+     rotacion Q/E), lista de capas, persistido por coche en save.
+   - Validar el compositor con captura carsnap ANTES de hacer UI fina.
+7. **Records locales:** mejor vuelta por pista+coche en save, mostrada en
+   el selector de pista y en HUD fin de vuelta.
+
+Alcance realista de una noche: 1-5 completos. El 6 como prototipo
+funcional del compositor aunque la UI sea burda; pulir queda para la
+sesion siguiente. El 7 si sobra tiempo.
+
+Regla de oro de C: **save.c primero, nada de UI sin estado persistido
+detras**.
 
 ## Agente B — Mundo abierto (terreno, touge, ciudad)
 
