@@ -18,7 +18,9 @@ def main():
     W, H = psd.size
     canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 
-    hair_style = opts["hair_style"].lower()
+    hair_style = opts.get("hair_style", "").lower()
+    hair_front = opts.get("hair_style_front", hair_style).lower()
+    hair_behind = opts.get("hair_style_behind", hair_style).lower()
     color = opts["color"].lower()
     outfit = opts["outfit"].lower()
     expr = opts["expression"].lower()
@@ -26,11 +28,16 @@ def main():
 
     def include(top_name, layer_path, layer):
         names = [low(n) for n in layer_path] + [low(layer.name)]
-        if top_name == "hair behind" or top_name == "hairfront" or top_name == "hair front":
+        if top_name == "hair behind":
             style_i = 1 if names[0] == top_name else 0
             if len(names) - style_i >= 2:
-                return names[style_i] == hair_style and names[style_i + 1] == color
-            return names[style_i] == hair_style
+                return names[style_i] == hair_behind and names[style_i + 1] == color
+            return names[style_i] == hair_behind
+        if top_name in ("hairfront", "hair front"):
+            style_i = 1 if names[0] in ("hairfront", "hair front") else 0
+            if len(names) - style_i >= 2:
+                return names[style_i] == hair_front and names[style_i + 1] == color
+            return names[style_i] == hair_front
         if top_name in ("costume", "outfit"):
             return names[-1] == outfit
         if top_name == "expression":
