@@ -15,9 +15,10 @@ else
 fi
 
 RAYLIB_LIB="$RAYLIB_DIR/src/libraylib.a"
+RAYLIB_PLATFORM="${RAYLIB_PLATFORM:-PLATFORM_DESKTOP}"
 if [ ! -f "$RAYLIB_LIB" ]; then
     echo "Compilando raylib en $RAYLIB_DIR/src ..."
-    ( cd "$RAYLIB_DIR/src" && make PLATFORM=PLATFORM_DESKTOP -j"$(nproc)" )
+    ( cd "$RAYLIB_DIR/src" && make PLATFORM=$RAYLIB_PLATFORM -j"$(nproc)" )
 fi
 
 mkdir -p build
@@ -26,9 +27,11 @@ SOURCES=$(find src -maxdepth 1 -name '*.c' | sort)
 gcc -Wall -Wextra -std=c99 -O2 \
     -I"$RAYLIB_DIR/src" \
     -Iinclude \
+    ${RAYLIB_EXTRA_CFLAGS:-} \
     $SOURCES \
     "$RAYLIB_LIB" \
     -o build/1th-finishline \
-    -lGL -lm -lpthread -ldl -lrt -lX11
+    -lGL -lm -lpthread -ldl -lrt -lX11 \
+    ${RAYLIB_EXTRA_LIBS:-}
 
 echo "Binario generado: $PWD/build/1th-finishline"

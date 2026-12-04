@@ -1,0 +1,201 @@
+# Mundo abierto — diseño (BRAVO)
+
+Documento de diseño del primer mundo abierto jugable. Regla de oro del plan
+BRAVO: **nada se escala hasta que el prototipo de 1 tile funcione end-to-end**
+(coche recorre 400 m sin atravesar el suelo ni flotar).
+
+## 1. Objetivo y presupuesto de hardware
+
+Máquina objetivo: Celeron 847 (2 núcleos, 1.1 GHz), 2 GB RAM, Intel HD 2000
+(OpenGL 3.3). Restricciones del proyecto: C puro + raylib, geometría por
+código, texturas horneadas (una difusa por material), cero PBR, cero
+postproceso.
+
+Presupuesto por frame (estimado inicial, **a medir** en el prototipo):
+
+| Concepto | Presupuesto |
+|---|---|
+| Triángulos totales en pantalla | < 250.000 |
+| Triángulos por chunk visible | < 40.000 |
+| Draw calls por frame | < 100 |
+| RAM de mallas del mundo | < 150 MB |
+| FPS mínimos aceptables | 30 (60 deseable) |
+
+## 2. Regiones
+
+1. **Touge** (montaña): passes con horquillas, desnivel 300-600 m, taludes y
+   muros. Vía de asfalto: **7.0 m**. ALFA confirmó escala final de coches
+   (issue coord- #7): largo 4.4 m, ancho 1.79-1.98 m (mediana ~1.86 m) y
+   recomienda 5.4-5.6 m para 2 carriles; se mantienen 7.0 m como margen
+   generoso (coche cabe con ~2.5 m de aire por lado).
+2. **Ciudad**: retícula de manzanas, calles de **8.0 m**. Queda para la
+   siguiente sesión (retícula de manzanas no entra en el prototipo).
+3. **Conexión**: la carretera de la touge desemboca en el anillo urbano.
+
+Margen de colisión de muros: 1.15 m desde el borde del asfalto (mismo margen
+que las pistas-GLB actuales).
+
+## 3. Chunking
+
+- Chunk = **256 x 256 m** de terreno (1 tile del prototipo = 1 chunk).
+- Malla de terreno por chunk: rejilla de **2 m** por celda (129 x 129 vértices,
+  32.768 triángulos). Coste asumido: el terreno es la geometría dominante.
+- Cada chunk es un `Mesh` independiente con su `Model` (una textura de terreno
+  compartida + color de vértice para niebla/tono). Descarga y carga bajo
+  demanda cuando exista más de un chunk; en el prototipo hay uno solo.
+- La carretera se genera **tallada en el terreno**: la spline de centro de vía
+  (Catmull-Rom) define una elevación lisa `roadY(s)`; el terreno se deforma
+  hacia esa elevación en un radio de 3.5 m (ancho de vía /2) y mezcla con el
+  terreno natural en un hombrera de 8 m (smoothstep).
+- Decorado por chunk: postes/guardarraíles cada 8 m (geometría por código) y
+  lo que extraiga ALFA a `assets/decor/`.
+
+## 4. Niebla y límite de vista
+
+- Sin postproceso y sin shader propio: la niebla se hornea en **color de
+  vértice** (mezcla hacia el color del cielo con la distancia, ~600 m de
+  alcance). `ClearBackground(SKYBLUE)` ya usa ese cielo en gameplay.
+- El chunk fuera del alcance de niebla no se dibuja (culling por distancia del
+  chunk al coche) cuando haya más de uno.
+
+## 5. Prototipo de 1 tile (alcance de esta sesión)
+
+1 tile de 256 x 256 m con una touge corta de ~525 m transitable (objetivo
+del plan eran ~400 m; la spline con 13 puntos de control y pendiente <= 7 %
+entre ellos da 524.5 m, dentro del rango de aceptación 400-560 m):
+
+- Terreno analítico: `h(x,z)` suma de senos suaves (colinas) + hombrera
+  tallada por la carretera. La altura de juego se consulta con la **misma
+  función analítica** que genera la malla (cero raycast: el coche no puede
+  atravesar el suelo ni flotar por desajuste malla/consulta).
+- Spline de vía: Catmull-Rom con horquillas suaves, elevación `roadY(s)` con
+  pendiente máxima medida **10.4 %** en un tramo corto (límite de diseño 11 %).
+- Asfalto: franja de quads a lo largo de la spline con textura de asfalto
+  generada por código (ruido gris + línea central discontinua), UVs
+  tileadas cada 10 m.
+- Muros: colisión funcional por distancia lateral al centro de vía (radio
+  4.65 m = 3.5 + 1.15), con guardarraíl visual de postes cada 8 m.
+- Integrado como pista **"Mundo (prototipo)"** (tecla 0 / entrada 10 en el
+  selector), reutilizando la API `Track*` existente: spawn sobre el asfalto
+  orientado al sentido de la vía, altura/pendiente por la función analítica.
+- Regresión cero: las 9 pistas TORCS y todos los estados del juego quedan
+  intactos; el mundo es una pista nueva.
+
+## 6. Presupuesto medido del prototipo
+
+Números reales medidos en sandbox con el harness `tools/world_test.c`
+(10 comprobaciones, todas en verde; WorldBuild cronometrado con `GetTime`):
+
+| Concepto | Medido |
+|---|---|
+| Longitud de vía | 524.5 m (177 muestras cada 2 m) |
+| Pendiente máxima | 10.4 % |
+| Terreno (129 x 129 celdas de 2 m) | 32.768 triángulos |
+| Asfalto (franja de 524.5 m) | 352 triángulos |
+| Guardarraíl (postes cada 8 m, DrawCube) | ~130 cubos (12 tris/cubo) |
+| **Total tile** | **33.120 triángulos de malla** |
+| WorldBuild (generación completa) | 0.005 s |
+| Desajuste malla/consulta de altura | 0.0000 (misma función analítica) |
+| Muros | 11 impactos verificados a 4.65 m del centro |
+
+Captura hero: `docs/verificacion/mundo/mundo_tile_hero.png` (render RLSW
+software: canales R/B intercambiados respecto al juego real; captura corregida
+en Y con `ImageFlipVertical`).
+
+Cabezal: la generación completa del tile es 5 ms en sandbox (medición de
+`WorldBuild`), sin asignaciones en caliente durante gameplay: `WorldHeightAt`
+es O(N muestras de spline) por consulta con N ~ 177, ~6 consultas por frame.
+
+## 7. Región touge jugable (P1.5, esta sesión)
+
+Escala honesta: 300 m de desnivel a pendiente <= 10 % exigen ~3.2 km de subida.
+El tile de 256 m no alcanza; la región touge se define así:
+
+- **Región: 6 x 6 chunks de 256 m = 1536 x 1536 m**, centrada en el origen.
+- **Terreno por chunk**: celdas de 4 m (65 x 65 vértices, 8.192 tris/chunk,
+  294.912 tris en toda la región). Misma función analítica para malla y
+  consulta (cero desajuste por diseño); la malla a 4 m introduce solo error
+  de interpolación (< 0.5 m fuera del corredor, tapado por el asfalto dentro
+  de él).
+- **Montaña: cordillera-cresta**: `TerrainNaturalY` = llanura base (~24 m,
+  ruido suave) **máximo** con una cresta gaussiana que sigue la traza de la
+  vía (keyframes cada ~35 m de ruta, sigma 84 m). La montaña sostiene a la
+  carretera: corte natural-vía ~0 en toda la ruta (la vía nunca flota ni
+  exige taludes de > 200 m). Desnivel región = subida de la vía (>= 300 m).
+  Sigma elegido por medición: el gradiente transversal máximo de la cresta
+  es amplitud/(sigma·sqrt(e)); con 312 m de desnivel y sigma 84 el talud de
+  la ladera queda en <= 2.3 m/m (con sigma 52 medía 4.4 m/m y el harness lo
+  marcaba como precipicio).
+- **Vía: puerto de subida (hillclimb) con horquillas dobles**: espiral
+  alrededor de la cumbre (radio 620 -> 360 m, ~400º de barrido, 26 puntos de
+  control, subida 26 -> ~356 m, pendiente media ~7 %, límite 9.5 %), con 2
+  complejos de horquilla insertados. Cada complejo es un zigzag real de 2
+  inversiones de 180º: U de radio 44 m hacia el interior, ramal
+  antiparalelo a 88 m, U de retorno, repisa a 136 m y fusión diagonal con
+  el siguiente tramo de espiral. La holgura retorno-aproximación (>= 50 m
+  con salto vertical ~30 m) es obligatoria: con corredores apilados a menos
+  de ~18 m ningún superficie continua baja de 3 m/m entre bordes (medido:
+  pared de 4.6 m/m con la geometría de 48 m). La ruta
+  termina en la cumbre: un descenso en espiral alrededor del mismo centro
+  siempre recruzaría la subida (mismo radio a igual ángulo); el regreso
+  queda para §8. Longitud objetivo 4.5-7.0 km.
+- **Superficie fuera del asfalto**: mezcla ponderada de TODOS los segmentos
+  de vía cercanos: cada consulta se proyecta sobre los segmentos
+  (punto-segmento, con t y desvío lateral interpolando roadY y corte a lo
+  largo del segmento; las muestras aisladas sesgan en las curvas, medido
+  -5 m en el borde exterior de una horquilla). Peso = (1-ss)^3 con
+  ss = smoothstep del desvío sobre el hombro adaptativo
+  (8 + 0.55·corte, tope 45 m). Elimina la costura del "ramal más cercano"
+  entre ramales antiparalelos de horquilla (salto C0 de decenas de metros)
+  por un rampado continuo C1; dentro del asfalto devuelve el roadY
+  interpolado del segmento más próximo (también elimina el escalón de
+  0.4 m del muestreo por muestra más cercana).
+- **Asfalto**: igual que el prototipo (franja 7.0 m, textura horneada, UV
+  cada 10 m), una sola malla para toda la región (~4.3k tris, 1 draw call).
+- **Guardarrail**: horneado en UNA malla con color de vértice (cajas gris +
+  capuchón rojo cada 8 m por lado; ~26k tris, 1 draw call). Sustituye a los
+  DrawCube por muestra (serían >2000 draw calls en la región).
+- **Decor procedural** (mientras `assets/decor/` no exista): una malla global
+  con pinos (tronco + copa piramidal) y rocas, colocación determinista por
+  hash de celda de 40 m, solo donde pendiente transitable, distancia a vía
+  > 15 m y altitud 60-300 m (~10-15k tris, 1 draw call).
+- **Culling**: `WorldSetListener(pos)` (posición del coche vía `Track*`);
+  en `WorldDraw` se omite el chunk si el oyente está a más de
+  `WORLD_FOG_DIST + 200 m` del centro del chunk (ya está en niebla plena).
+  Draw calls esperados en gameplay: < 60.
+- **Índice espacial de vía**: rejilla CSR de celdas de 32 m sobre las
+  muestras de la spline; las consultas (altura/pendiente/muro/progreso)
+  escanean 5 x 5 celdas en O(1) práctico en vez de O(muestras).
+
+Presupuesto región (objetivo, a medir en el harness): tris totales en RAM
+< 600k, tris en pantalla < 250k, draw calls < 100, WorldBuild < 2 s,
+RAM de mallas < 100 MB.
+
+Números reales de la región medidos con el harness (14 comprobaciones,
+todas en verde):
+
+| Concepto | Medido |
+|---|---|
+| Longitud de vía | 4791.5 m |
+| Pendiente máxima | 9.5 % |
+| Desnivel | 312.5 m (26.0 .. 338.5) |
+| Horquillas | 2 complejos (4 inversiones de 180º), detectadas por tangentes locales |
+| Salto máximo de superficie (rejilla 1 m) | 2.28 m/m (límite 3.0) |
+| Suavidad fuera de vía (curvatura 1.7 m) | 0.610 m |
+| Muros | 16 impactos verificados a 4.65 m del centro |
+| Triángulos totales en RAM | 320.808 (terreno 294.912 + asfalto + rail + decor) |
+| WorldBuild (región completa) | 0.160 s |
+| Desajuste malla/consulta en vía | 0.0000 (misma función analítica) |
+
+Capturas por región: `docs/verificacion/mundo/mundo_region_hero.png` y
+`docs/verificacion/mundo/mundo_region_via.png` (render RLSW software:
+canales R/B intercambiados respecto al juego real; captura corregida en Y
+con `ImageFlipVertical`).
+
+## 8. Escalado a mundo completo (próximas sesiones, NO esta noche)
+
+1. Más regiones: mismo generador, mundo = lista de regiones con culling.
+2. Ciudad: retícula de manzanas sobre terreno plano, edificios Kenney.
+3. Conexión touge-ciudad y bucle de regreso (la región es punto a punto).
+4. Decor de `assets/decor/` sustituyendo al procedural.
+5. Streaming de chunks en un hilo si la generación bloquea (> 0.5 s).
