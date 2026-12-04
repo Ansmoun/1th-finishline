@@ -17,7 +17,7 @@
 #define PATH_MAX 4096
 #endif
 
-#define SELECT_TRACK_N 10
+#define SELECT_TRACK_N 3
 #define SELECT_THUMB_W 400.0f
 #define SELECT_THUMB_H 250.0f
 
@@ -38,41 +38,6 @@ static const TrackCard kCards[SELECT_TRACK_N] = {
         "60 mallas fundidas  -  48.820 triangulos",
         "Vallas con colision: 11 mallas",
         "Montana  -  variante nevada" } },
-    { "CIUDAD STREET 1 (TORCS)", "assets/tracks/street-1_thumb.png",
-      { "Origen: pista street-1 de TORCS",
-        "44 mallas fundidas  -  29.247 triangulos",
-        "Vallas con colision: 5 mallas",
-        "Ciudad  -  ideal para carreras clandestinas" } },
-    { "E-ROAD (TORCS)", "assets/tracks/eroad_thumb.png",
-      { "Origen: pista eroad de TORCS",
-        "19 mallas fundidas  -  13.191 triangulos",
-        "Vallas con colision: 4 mallas",
-        "Carretera rural  -  rectas rapidas" } },
-    { "AALBORG (TORCS)", "assets/tracks/aalborg_thumb.png",
-      { "Origen: circuito aalborg de TORCS",
-        "27 mallas fundidas  -  12.305 triangulos",
-        "Vallas con colision: 2 mallas",
-        "Circuito  -  trazado tecnico conchas" } },
-    { "OLE ROAD 1 (TORCS)", "assets/tracks/ole-road-1_thumb.png",
-      { "Origen: pista ole-road-1 de TORCS",
-        "14 mallas fundidas  -  15.849 triangulos",
-        "Vallas con colision: 1 malla",
-        "Carretera  -  curvas amplias y collados" } },
-    { "G-TRACK 3 (TORCS)", "assets/tracks/g-track-3_thumb.png",
-      { "Origen: pista g-track-3 de TORCS",
-        "40 mallas fundidas  -  9.799 triangulos",
-        "Vallas con colision: 6 mallas",
-        "Montana  -  desniveles fuertes" } },
-    { "CORKSCREW (TORCS)", "assets/tracks/corkscrew_thumb.png",
-      { "Origen: pista corkscrew de TORCS",
-        "158 mallas fundidas  -  28.918 triangulos",
-        "Vallas con colision: 3 mallas",
-        "Montana  -  descenso en tornillo" } },
-    { "WHEEL 1 (TORCS)", "assets/tracks/wheel-1_thumb.png",
-      { "Origen: pista wheel-1 de TORCS",
-        "60 mallas fundidas  -  29.059 triangulos",
-        "Vallas con colision: 4 mallas",
-        "Circuito  -  cruces a distinto nivel" } },
     { "MUNDO (PROTOTIPO)", "assets/tracks/mundo_thumb.png",
       { "Origen: generado por codigo (src/world.c)",
         "Terreno 256x256 m  -  touge de ~400 m",

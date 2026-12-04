@@ -53,19 +53,14 @@ la literatura publica (Pacejka, Marco Monster "Car Physics for Games",
   (pipeline verificado, ver `docs/DECISIONES.md` y `docs/TECNICAS.md` §6).
 - Nitro de botella unica: solo con gas y en movimiento, se vacia sola, sin
   regeneracion.
-- Nueve pistas reales convertidas de TORCS (GLB con texturas embebidas,
-  reescaladas a 384 px):
+- Dos pistas reales de TORCS conservadas tras el recorte del 2026-12-04 (las
+  unicas validadas visualmente; GLB con texturas embebidas reescaladas a
+  384 px) mas el prototipo de mundo abierto generado por codigo:
   1. Alpina 1 (montana de 1250 m con 183 m de desnivel).
   2. Alpina 2 (variante nevada).
-  3. Ciudad Street 1 (circuito urbano, ideal para carreras clandestinas).
-  4. E-Road (carretera rural de rectas rapidas).
-  5. Aalborg (circuito tecnico).
-  6. Ole Road 1 (carretera con collados).
-  7. G-Track 3 (montana con desniveles fuertes).
-  8. Corkscrew (descenso de montana en tornillo).
-  9. Wheel 1 (circuito con cruces a distinto nivel). Teclas 1-9 o desde
-  la pantalla de seleccion de pista (lista con captura y datos de cada
-  una: mallas fundidas, triangulos y mallas de valla con colision).
+  3. Mundo (prototipo 1 tile, touge ~400 m — `src/world.c`).
+  Teclas 1-3 o desde la pantalla de seleccion de pista. Las pistas TORCS son
+  SOLO banco de pruebas: el producto final tendra pistas propias.
 - Todas las pistas cargan un GLB completo (`src/track_model.c`): altura
   por raycast contra la malla, pendiente por diferencias finitas, salida
   calculada sobre el asfalto orientada segun el sentido de la via, y
