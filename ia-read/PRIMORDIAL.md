@@ -77,8 +77,8 @@ autonomía total bajo hoja de ruta, rama propia + PR, NUNCA main) o
 y su prueba es la que cierra cada objetivo). La identidad del producto y las
 políticas vigentes están en `ia-read/DIRECCION.md` (personalización extrema,
 historia profunda, tuning extremo, corre en cualquier máquina; pistas TORCS
-solo de prueba; roles ALFA y OMEGA). Léelo en tu arranque: la dirección del
-juego manda sobre cualquier plan heredado.
+solo de prueba; roles ALFA y BETA — OMEGA no existe). Léelo en tu arranque:
+la dirección del juego manda sobre cualquier plan heredado.
 
 ## 1. Condición y limitaciones del sandbox
 
