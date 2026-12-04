@@ -33,7 +33,7 @@ Antes de escribir una sola línea de código, haz esto en orden:
 5. Revisa `docs/ai-skills/`: si hay una skill pertinente a tu tarea, léela
    ANTES de improvisar (DIRECCION §7).
 6. Lee `README.md` y los documentos que tu tarea te remita
-   (ej. `docs/SANDBOX_LIMITACIONES.md`, `docs/HALLAZGO_UV_VFLIP.md`).
+   (ej. `docs/TECNICAS.md`).
 7. En PASIVA: crea tu rama de trabajo y tu PR en draft. En ACTIVA: trabaja
    desde main actualizado y entrega por objetivos verificados. Arranca por
    tu tarea P0.

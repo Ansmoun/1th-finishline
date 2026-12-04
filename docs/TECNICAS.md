@@ -1,0 +1,521 @@
+# TECNICAS.md — Hallazgos técnicos del sandbox (fuente única)
+
+Documento único de técnica. Consolidó (2026-12-04) los antiguos
+`SANDBOX_LIMITACIONES.md`, `HALLAZGO_BLENDER_SANDBOX.md`, `HALLAZGO_UV_VFLIP.md`,
+`HALLAZGO_CONTORNO_CYCLES.md`, `HALLAZGO_SPHERE_WINDING.md` y la prueba del
+pipeline VRM. **Actualiza este archivo** (una sección nueva por hallazgo),
+no crees más HALLAZGO_*.md.
+
+## 1. Limitaciones del sandbox (renderer software, sin GPU)
+
+### Limitaciones y bugs conocidos del sandbox de trabajo
+
+Documento vivo: todo lo que compromete o degrada la capacidad del entorno
+donde compilo y verifico el juego. Si algo de esto aparece como "bug del juego"
+en pruebas, revisar aquí primero.
+
+#### 1. Render software (RLSW) — DrawText no pinta
+
+- En el sandbox el juego corre con Xvfb en :99 y renderer software de raylib 6
+  (RLSW / plataformas RGFW). En ese modo **DrawText no renderiza ningún píxel**
+  (verificado con un harness que cuenta píxeles en framebuffer tras DrawText:
+  0 píxeles; DrawRectangle sí pinta).
+- Es un artefacto del renderer software del sandbox, no del juego: en la máquina
+  real del usuario el texto se ve. Toda verificación visual de texto
+  (menús, selección de pista/coche, telemetría) debe hacerse en máquina real.
+- Lo que sí funciona en sandbox: rects, texturas, 3D, render-to-texture
+  (así se generaron los thumbs de pistas y las hojas de contactos).
+
+#### 2. RGFW/RLSW — FLAG_VSYNC_HINT segfaulta en raylib 6.2
+
+- `InitWindow` con `FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT` provoca SIGSEGV en
+  `InitPlatform → RGFW_window_swapInterval_OpenGL` bajo el renderer software.
+- NO es un bug del juego. Para el smoke test del sandbox se copia `src/`+
+  `include/` a /tmp/smoke y se compila con
+  `sed 's/FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT/FLAG_MSAA_4X_HINT/' src/main.c`.
+- Smoke estándar: 25 s de juego, exit 124 (timeout) = sin crash.
+
+#### 3. RLSW intercambia canales R y B de las texturas
+
+- Verificado con un cubo plano con textura roja solida (205,45,45): en el
+  framebuffer sale azul (6536 px azules, 0 rojos); con un checker magenta/verde
+  no se detecta porque el magenta es simetrico bajo el intercambio.
+- Ocurre tambien sin GLB (GenImageColor + GenMeshCube), asi que es del renderer
+  software (rlsw.h, ruta de swTexImage2D/muestreo), NO del cargador de glTF ni
+  del juego: en la GPU real del usuario los colores son correctos.
+- Consecuencia practica: toda verificacion visual de color en sandbox debe
+  interpretarse con R/B intercambiado (rojo se ve azul y viceversa). La forma
+  de segmento de color (gris, negro, blanco) si es fiable.
+
+#### 4. RLSW guarda los screenshots invertidos verticalmente (framebuffer Y-flip)
+
+- `TakeScreenshot` bajo RLSW escribe el PNG con el framebuffer volteado en Y:
+  la prueba es la flecha verde de carsnap (dibujada a nivel del suelo) que
+  aparecia en el CUARTO SUPERIOR de la imagen (filas 42-180 de 495) cuando
+  geometricamente debe quedar en el cuarto inferior (filas ~350-490).
+- Esto invalida silenciosamente toda comparacion visual hecha en sandbox:
+  un modelo correcto se ve boca abajo y un modelo invertido "se ve bien".
+  Es la causa raiz de por que las hojas de verificacion anteriores
+  contrastaban mal contra los previews oficiales.
+- No ocurre en GPU real (solo en el renderer software). Mitigado en
+  `tools/cars/carsnap.c`: tras TakeScreenshot se re-carga el PNG, se aplica
+  ImageFlipVertical y se re-exporta, para que las verificaciones visuales del
+  sandbox sean legibles.
+
+#### 5. Red
+
+- `curl` y `wget` están bloqueados por el entorno (error explícito
+  "Network requests via curl are not allowed").
+- Vías que SÍ funcionan: `git clone` (https), y **Python** (`requests`,
+  `urllib`, pip con señal). Con requests se accedió con éxito al SVN HTTP de
+  SourceForge (`https://svn.code.sf.net/p/vdrift/code/...`) y se descargaron
+  los coches de VDrift recursivamente vía listado HTML de directorios.
+- No hay binario `svn` ni permisos para instalar paquetes (sin root).
+
+#### 5. Herramientas ausentes
+
+- Sin `svn`, sin `assimp` binario, sin `blender`. Las conversiones de formato
+  pesadas (FBX/OGRE/JOE → GLB) se hacen con assimp en la máquina real o con
+  parsers Python propios (JOE tiene especificación pública).
+- `gdb` disponible en `/workspace/tools-x/usr/bin/gdb`; ASan compila con
+  `-fsanitize=address` (raylib.a queda sin instrumentar, pero los
+  interceptores globales funcionan — así se diagnosticó el heap overflow de
+  track_model.c).
+
+#### 5. Otras notas
+
+- Build de referencia usa raylib 6 fuente en `/workspace/raylib-src-6` con
+  librería estática precompilada y X11 mínimo en `/workspace/x11min`.
+- DrawText: pendiente en máquina real verificar las pantallas nuevas
+  (selección de pista/coche) — solo texto, el resto ya verificado en sandbox.
+
+## 2. Blender headless en sandbox (bpy)
+
+### Blender headless en el sandbox: instalacion, metodo y trampas
+
+Sesion ALFA activa 2026-12-04. Blender funciona como modulo Python (`bpy`)
+headless. Documentado para que los descendientes NO repitan 2 horas de
+instalacion ni la trampa de camaras.
+
+#### 1. Instalacion en este sandbox (verificada, Blender 5.0.1)
+
+`curl` y `wget` estan BLOQUEADOS por wrapper, pero **pip/urllib llegan a
+internet** y git clone a GitHub funciona. Blender no se descarga de su web
+(blockeado): se instala como wheel `bpy` de PyPI.
+
+```sh
+uv python install 3.11                      # bpy exige CPython 3.11
+uv venv --python 3.11 /tmp/blenv
+uv pip install --python /tmp/blenv/bin/python bpy
+```
+
+Faltan libs de sistema (sin root, apt inutilizable). Descargar .debs de
+Debian trixie con urllib y extraer con `dpkg -x` (script probado:
+paquetes libx11-6 libxext6 libxfixes3 libxi6 libxxf86vm1 libxrender1
+libgl1 libglvnd0 libglx0 libxkbcommon0 libxcb1 libxau6 libxdmcp6 libbsd0
+libmd0 libxcb-glx0 libglx-mesa0 libdrm2 libxshmfence1 libsm6 libice6
+libuuid1). Ejecutar con:
+
+```sh
+LD_LIBRARY_PATH=/tmp/syslibs/root/usr/lib/x86_64-linux-gnu:/tmp/syslibs/root/usr/lib \
+  /tmp/blenv/bin/python script.py
+```
+
+Notas de render:
+- Cycles CPU funciona; **BLENDER_WORKBENCH aborta** (pide libEGL).
+- `scene.view_settings.view_transform = 'Standard'`: sin esto AgX oscurece
+  los colores saturados (el pelo turquesa salia negro).
+- `film_transparent = True` + canal alpha del PNG = silueta exacta para
+  medicion por pxeles (el color de fondo con AgX no se puede adivinar).
+
+#### 2. TRAMPA de convencion de camaras (costo: horas)
+
+El juego usa **Y-arriba, frente=-Z**. Blender camara: mira -Z local,
+up local Y. Para vista frontal del personaje poner la camara en
+`centro + (0, dy, -d)` (lado -Z). NUNCA en `(0,-d,0)`: esa es vista desde
+abajo (los pies), y una cabeza vista desde abajo se lee como esfera
+perfecta. `Vector.to_track_quat('-Z','Y')` resuelve el up hacia el eje que
+quede libre; con la camara en -Y el up acaba siendo +Z (mundo) y la imagen
+sale de costado/abajo.
+
+#### 3. Metodo aplicado (skill blender-staged-scene-construction, MIT)
+
+- Escrituras por etapas numeradas con checkpoint .blend:
+  `01_head.py` -> `01_cabeza.blend`, `02_hair_face.py` -> `02_personaje.blend`,
+  `03_export.py` -> GLB + verificacion por re-importacion.
+- Geometria con `mesh.from_pydata` (nada de operadores en bucles).
+- Cabeza = jaula 32x24 con **perfil de anchura/profundidad por tablas**
+  (craneo 1.20, mandibula en V, menton 0.13) + Subsurf 2.
+- Pelo = casquete con linea de nacimiento + mechones (`strand()`: anillos
+  a lo largo de paths de 3 puntos con radio variable).
+- Ojos = esferas escaladas (almendra + iris + pupila + brillo) + pestañas
+  y cejas como strands. Boca = strand oscuro.
+- Verificacion de silueta por FRACCIONES de ancho por fila (alpha): max
+  1.00 en linea de mejillas, 0.56 al 80% (mandibula), 0.19 al 93%
+  (menton). Los numeros definen la forma; el ojo del analizador visual
+  solo da el veredicto final.
+
+#### 4. Estado del candidato v1
+
+- `tools/chars/blender/anime_blender_v1.glb`: 32 mallas, 35396 tris,
+  6 materiales. Verificado re-importacion y carga en charsnap (raylib).
+- Renders de critica: `docs/verificacion/chars/blender_v1/` (Blender y
+  subcarpeta `motor/` con las vistas del motor).
+- Pendiente del administrador: veredicto visual de la cabeza v1.
+- Siguiente etapa si hay OK: cuerpo completo (torso/falda/brazos con
+  strands + subsurf), rig basico y hair physical variation.
+
+#### 5. Repositorio de skills (el "rumor" del administrador)
+
+Confirmado: existe un ecosistema de Agent Skills (SKILL.md = guias de
+texto que una IA lee y sigue, con catalogos de fallos y verificacion).
+Vendorizado con atribucion en `docs/ai-skills/blender-agent-skills/`
+(MIT, oh-ashen-one). Los relevantes aqui:
+`blender-staged-scene-construction` y `concept-target-visual-gate`.
+Indice general: `zhuyansen/awesome-3d-skills` (GitHub).
+
+## 3. Convención UV / flip V de texturas en GLB
+
+### Hallazgo en curso: convencion UV / flip V en los coches convertidos
+
+Documento de estado de la investigacion del bug "texturas negras / rines al
+reves" reportado en maquina real para los coches VDrift (ae86, s2000, e30m3,
+rx7fd) y detalles en los SR. Leelo completo antes de tocar `tools/cars/convert.py`.
+
+#### 1. Hechos verificados (no repetir estos experimentos)
+
+1. **Geometria, materiales, luz y binding OK.** GLB body-only de TL2 con
+   textura solida: el render da 60% del color exacto (220,30,30), 0% negro.
+   El problema NUNCA fue de carga del modelo ni de materiales.
+2. **VDrift no voltea las texturas al cargar.** `src/graphics/texture.cpp`
+   de VDrift (`LoadPNG` -> `glTexImage2D` directo, sin flip): fila 0 del PNG
+   = v 0. Misma convencion que glTF. Por tanto la conversion correcta a GLB
+   es **sin flip V** (coincide con lo ya dictaminado para SR en commit
+   e3bb955: "el flip V de las UV sobraba").
+3. **Shader CARPAINT de VDrift** (`shaders/gl3/gbufferfill.frag`):
+   `albedo.rgb = mix(colorTint.rgb, albedo.rgb, albedo.a)`. La segunda
+   textura del par en el .car (`*-misc1.png`) NO es albedo: es el mapa de
+   propiedades de material (reflectividad F0 + gloss en alpha). El bake
+   `paint*(1-a) + rgb*a` con alpha=255 en `convert.py::bake_paint_albedo`
+   es la formula correcta.
+4. **El sandbox RLSW muestrea V invertida respecto a glTF.** Test limpio
+   body-only con textura gradiente (R=u, G=v, /tmp/snaps/bd_grad_34.png):
+   - GLB UV: u mean 0.04, v mean 0.83.
+   - Imagen renderizada: u mean 0.05 (identidad), v mean 0.13 (~ 1 - 0.83).
+   Si esto se confirma (ver 2), **ningun render de sandbox sirve para juzgar
+   la orientacion V de una textura**, salvo que se pre-flipee la UV solo
+   para la verificacion (nunca commitear ese flip).
+5. La evidencia anterior contradictoria ("V raster 0.11 vs GLB 0.83",
+   test de mitades 52.9%) estaba contaminada: el gradiente del coche
+   completo incluia cristal ahumado/interior/ruedas con sus propias UV, y
+   los pixeles negros tienen G=0 arrastrando la media. No usar de nuevo.
+
+#### 2. Test decisivo CERRADO (carsnap3, sesion ALFA 2026-12-04)
+
+El harness `tools/cars/carsnap3.c` + `tools/cars/carsnap3_analyze.py` resolvio
+numericamente las dos preguntas, corriendo en este sandbox con raylib 6
+`PLATFORM_MEMORY` + rlsw + `LoadImageFromScreen` (este sandbox nuevo no tiene
+X11 ni Xvfb, pero PLATFORM_MEMORY corre headless):
+
+- **A. El framebuffer leido sale INVERTIDO en Y y con R/B intercambiados.**
+  Dibujando un rectangulo ROJO arriba-izquierda, el pixel leido aparece abajo
+  con valor (45,45,205). Corregido con flip-Y + swap R/B, los 4 marcadores de
+  mundo caen donde la geometria dice: esfera ROJA (+Y) fila 152 < esfera AZUL
+  (suelo) fila 282; cilindro ROJO (frente -Z) fila 179 < cilindro AZUL
+  (cola +Z) fila 319. El `ImageFlipVertical` de `carsnap` sigue siendo
+  NECESARIO, y el swap R/B de SANDBOX_LIMITACIONES #3 aplica tambien a
+  `LoadImageFromScreen` (no solo a `TakeScreenshot`).
+- **B. El muestreo V de textura es IDENTIDAD respecto a la imagen almacenada.**
+  Cuadro con textura gradiente (fila 0 = rojo) renderizado: la fila 0 de la
+  textura aparece en la parte superior del cuadro, es decir v=0 muestrea la
+  fila 0 del PNG tal como se guarda/carga. Con la convencion de VDrift (fila
+  0 del PNG = v 0, sin flip) y la de glTF (v 0 = fila superior), **la
+  conversion correcta es UV crudas SIN flip**, igual que lo ya dictaminado
+  para SR. El pipeline de conversion `convert.py` actual (sin flip V) es el
+  correcto.
+- Capturas de verificacion: `docs/verificacion/carsnap3_raw.png` (crudo) y
+  `carsnap3_tex.png` (gradiente de referencia).
+
+Lo unico que sigue pendiente de la maquina real es el veredicto del usuario
+con **F7**: `src/model.c` ahora lleva un shader propio del coche con uniform
+`uvFlipV` (0 = sin flip, convencion correcta segun este test); F7 lo alterna
+en caliente y la telemetria (F1) muestra el estado. Si en maquina real el
+coche se ve bien con uvFlipV=0, el caso queda cerrado sin tocar `convert.py`.
+
+#### 2b. Pregunta abierta original (historica)
+
+Falta encadenar dos flips para cerrar el diagnostico:
+
+- **A. Orientacion de la captura guardada.** `SANDBOX_LIMITACIONES.md` #4
+  dice que RLSW guarda el framebuffer invertido y `carsnap` lo corrige con
+  `ImageFlipVertical`. Ese dictamen se verifico con metodos que podrian
+  ser ambiguos. Test carsnap3 (15 min): dibujar marcadores en posiciones
+  de mundo conocidas (esfera ROJA arriba/+Y, AZUL abajo en el suelo; ROJA
+  frente -Z, AZUL cola +Z) y verificar numéricamente donde caen en el PNG.
+- **B. Flip V del muestreo RLSW.** El test del gradiente de 1) dice que
+  RLSW invierte V *si la captura esta derecha*. Si A demuestra que la
+  captura sigue boca abajo, entonces RLSW muestrea identidad y el artefacto
+  era otro.
+
+**Resultado practico pendiente en maquina real:** con raw UV el usuario ve
+texturas negras/rotas, pero raw UV es lo correcto segun glTF y segun VDrift
+(fact 2 y 4). Si RLSW invierte V (fact 4), el sandbox nunca pudo reproducir
+lo que el usuario ve. Antes de seguir especulando:
+
+- **Test del usuario (10 s, recomendado):** agregar en `src/model.c` una
+  tecla debug (ej. F7) que alterne un uniform `uvFlipV` en el shader del
+  coche (`v = 1.0 - v`). El usuario mira el coche en pantalla: el estado
+  que se vea bien define la conversion final. Cero ambiguedad.
+- Alternativa pasiva: pedir al usuario un screenshot del ae86 actual y
+  comparar contra el atlas `TL2/body00.png` (region de parabrisas vs
+  pintura) para saber hacia donde muestrea su maquina.
+
+#### 3. Estado por coche (veredicto del usuario, pendiente de fix)
+
+| Coche    | Malla  | Texturas                              | Fix previsto |
+|----------|--------|---------------------------------------|--------------|
+| ae86/TL2 | OK     | rines al reves, resto negro           | convencion UV + bake |
+| evo9/ES  | OK     | OK                                    | nada |
+| brz/SX   | OK     | interior vacio, cristales chicos, luces grises | luces + cristales |
+| s2000/XS | OK     | rotas                                 | convencion UV |
+| e30m3/M3 | OK     | rotas                                 | convencion UV |
+| r32/NS   | OK     | rines al reves, luces frontales grises | convencion UV + luces |
+| rx7fd/M7 | OK     | rotas                                 | convencion UV |
+| sr_xz/XZ | OK     | trozos negros en llantas, luces grises | luces + revisar llantas |
+| sr_5z/SZ | OK     | detalles blancos que deben ser negros | mapeo de material |
+| sr_58/S8 | rota   | faltan paragolpes/zocalo/union de cristales | textura por material-name (no por rollo), remap UV [-1,1] |
+| sr_fn/FN | OK     | negras                                | remap UV [-1,1] + CAR_PAINT verde |
+| sr_lk4   | OK     | piezas blancas que deben ser oscuras  | mapeo de material |
+| sr_v1/V1 | nave   | -                                     | REEMPLAZAR por coche real (SR HI/OT/TU/TW) |
+| sr_v3/V3 | nave   | -                                     | REEMPLAZAR por coche real (SR HI/OT/TU/TW) |
+
+Ademas (fuera de coches): escala del coche vs pista pequena y camara de
+persecucion muy lejos -> `src/model.c`.
+
+## 4. Contorno (inverted hull) y toon shading
+
+### HALLAZGO: Contorno negro (inverted hull) en Cycles y en el pipeline GLB
+
+Fecha: 2026-12-04. Contexto: cabeza anime PS2 v2
+(`tools/chars/blender/04_head_ps2.py`).
+
+#### Receta del contorno estilo PS2 (inverted hull)
+
+Duplicar la malla, desplazar los vértices `thick` a lo largo de sus
+normales (`bm.normal_update()` ANTES del offset), y darle un material que
+solo se vea en el borde de la silueta:
+
+- Nodos: `Geometry.Backfacing` -> `Mix Shader.Fac`;
+  `Transparent BSDF` -> input 1; `Emission` (negro) -> input 2.
+- Así los rayos de cámara atraviesan el anverso (transparente), ven el
+  modelo, y solo en el borde siluetean el reverso del cascarón (negro).
+
+#### Trampa 1 — el hull bloquea TODA la luz (la cabeza se vuelve negra)
+
+El mix anterior deja pasar los rayos de cámara pero NO los de SOMBRA: un
+rayo de sombra que sale de la cabeza atraviesa el cascarón desde dentro,
+golpea su reverso -> `Backfacing=1` -> Emission opaca -> el hull actúa de
+sombrilla y toda la cabeza cae en el lado oscuro del Toon (60% del render
+casi negro).
+
+**Fix**: `objeto.visible_shadow = False` en cada hull (solo afecta rayos
+de sombra; el borde negro de cámara se conserva).
+
+Método de diagnóstico que funcionó (recomendado para futuros casos):
+renders aislando objetos (ocultar hulls / solo hull / solo cabeza) +
+escaneo de píxeles comparando negro de emision vs negro de sombra (son
+colores distintos: (38,38,48) vs (33,28,31)).
+
+#### Trampa 2 — "negro" de emision no se ve negro
+
+Con `view_transform='Standard'`, emisión lineal 0.02 se muestra en sRGB
+como **(38,38,48)**: un gris azulado que el ojo y el analizador visual no
+leen como línea negra. Para un contorno negro real: color lineal
+`0.0015` (sRGB ~(5,5,7)).
+
+#### Verificación objetiva (más fiable que el analizador visual)
+
+Escaneo de píxeles del PNG con alpha:
+1. Silueta = alpha > 60.
+2. Contorno = píxeles del color exacto de emisión a <=2px de fondo
+   transparente.
+3. Cobertura angular: dividir el contorno en 24 sectores de 15°; un
+   anillo completo debe cubrir ~24/24. Resultado v2: 1352 px, 24/24.
+
+El analizador visual dio falsos negativos (dijo "ojos no visibles" con
+1264 px de iris medibles). REGLA: ante contradicción, escaneo de píxeles
+primero; el analizador solo como segunda opinión.
+
+#### Convención UV de la cabeza (verificada empíricamente)
+
+NO fiarse de comentarios del código: leer las UVs del mesh. Resultado
+real: **v crece hacia abajo (v=1 mentón, v=0 corona)** — cara frontal
+en u=0.75. En PIL, `vy(v) = (1-v)*S`. La boca (v=0.635) está DEBAJO de
+los ojos (v=0.485): correcto. La "boca invisible" era tamaño/contraste,
+no posición.
+
+#### Export glTF: Toon no existe para glTF
+
+El exportador glTF de Blender **ignora ShaderNodeBsdfToon**: exporta sin
+texturas ni baseColor (la piel sale gris en el motor). Fix
+(`04_export.py`): antes de exportar, rewirar cada material a
+`ShaderNodeBsdfPrincipled` (piel -> textura embebida; pelo ->
+baseColorFactor) solo en memoria, sin reguardar el blend. El motor (RLSW)
+aplica su propio shading, así que Principled + colores planos basta.
+
+#### charsnap (motor) — requisitos
+
+- Necesita la variable `DISPLAY` definida (cualquier valor: el renderer
+  es software, RLSW) o no escribe PNGs.
+- El directorio de salida debe existir ANTES (no lo crea).
+- Salida: `<outdir>/<name>_front.png`, `_34.png`, `_rear.png`.
+- El framebuffer RLSW intercambia canales R/B: los colores del PNG del
+  motor salen permutados respecto al Blender. Verificar con píxeles, no
+  con nombres de color.
+
+## 5. Winding de esferas generadas por código
+
+### Hallazgo: winding de `sphere()` y sombra de parametro `rz` (personaje anime)
+
+Sesion ALFA activa 2026-12-04. Documentado para que NINGUN agente repita
+estas 2 horas de depuracion: el sintoma era "la cara del personaje no se ve,
+se ve la nuca". Aplica a `tools/chars/anime_char.py` y a cualquier geometria
+esferica nueva generada con el patron del escritor GLB del proyecto.
+
+#### Causa 1: `rz = math.radians(rot_z_deg)` pisaba el radio Z
+
+`sphere(cx, cy, cz, rx, ry, rz, ..., rot_z_deg=0.0)` usa `rz` como radio Z,
+pero la linea 120 reasignaba `rz = math.radians(rot_z_deg)`. Con
+`rot_z_deg=0` (todas las llamadas) el termino `cz + z * rz` multiplicaba Z
+por 0.0: **la esfera colapsaba a un disco plano con Z=0 en todos los
+vertices**. Verificado dumpeando el GLB: `Z range 0.000..0.000`. Fix:
+renombrar la variable de rotacion a `rot`.
+
+Leccion: al dumpear geometria, verificar SIEMPRE el rango de los 3 ejes de
+cada parte antes de hipotetizar sobre UVs o render.
+
+#### Causa 2: winding de `sphere()` invertido para RLSW
+
+Con la esfera ya tridimensional, la cara seguia sin verse y la camara
+frontal mostraba la nuca. Test de franjas U (4 colores por cuartos) +
+escaneo programmatico de pixeles: la camara frontal (-Z) veia UNICAMENTE
+las bandas u=[0,0.5] (hemisferio +Z, la nuca). Conclusion: **RLSW culls
+backfaces con winding contrario al que genera `sphere()`** (los `tube()` y
+`cone()` del mismo archivo renderizan bien; en coches no se noto porque sus
+esferas son color plano).
+
+Fix: invertir el orden de indices en `sphere()`:
+`idx += [a, c, b, b, c, d]` -> `idx += [a, b, c, b, d, c]`.
+
+Verificacion post-fix (escaneo de pixeles con swap R/B del framebuffer,
+ver SANDBOX_LIMITACIONES #3 y HALLAZGO_UV_VFLIP.md #2A):
+
+- `char_front.png`: iris 89 px + pupila 39 px en el centro exacto de la
+  cabeza (y=69 vs centro geométrico y=69).
+- `char_34.png`: iris 45 px. `char_rear.png`: 0 px (correcto, la cara solo
+  mira a -Z).
+- Capturas: `docs/verificacion/chars/v6/`.
+
+#### Lecciones de metodo (para descendientes)
+
+1. **No confiar en el analizador visual para crops**: dos veces el zoom
+   describio la region equivocada. El escaneo de colores por pixel
+   (contando px por color objetivo con tolerancia) es deterministico y
+   barato: usarlo primero.
+2. **El limite de llamadas al analizador de imagenes por turno es finito
+   (20)**: reservarlo para el veredicto final, no para explorar.
+3. Hipotesis descartadas en el camino (no repetir): espejo U de RLSW
+   (falso, el mapeo U es identidad), flip V del personaje (el V es
+   correcto), textura mal pegada (el paste era correcto).
+
+## 6. Pipeline VRM (VRoid Studio) → GLB — verificado end-to-end
+
+### Prueba de pipeline VRoid Studio → VRM → GLB (Idea 1, personajes 3D)
+
+Fecha: sesion activa. Objetivo: dar PRUEBAS de que la Idea 1 (VRoid Studio como
+herramienta de personajes, VRM como formato, GLB como formato de juego) funciona
+de extremo a extremo con nuestro toolchain actual, sin integrar nada aun.
+
+#### Fuente de la prueba
+
+- Modelos: `AvatarSample_A.vrm` (oficial de VRoid Studio, pixiv).
+- Origen: https://github.com/madjin/vrm-samples (espejo de las muestras oficiales).
+- Licencia: VRoid Studio permite exportar modelos para uso comercial sin credito.
+  Las muestras A/B/C tienen condiciones de uso en
+  https://vroid.pixiv.help/hc/en-us/articles/4402394424089 (uso libre, editable).
+- **Los .vrm NO se vendorizan** (mismo criterio que LinXueLian): solo renders de
+  verificacion + este documento. Si el admin aprueba la Idea 1, el flujo es que
+  CADA personaje se disena en VRoid Studio y se exporta; los .vrm/.glb finales
+  seran assets propios generados con la herramienta.
+
+#### Resultados (todos verificados en sandbox)
+
+##### 1. VRM = glTF binario (conversion trivial)
+
+`head -c 4 AvatarSample_A.vrm` → `glTF`. Un .vrm ES un .glb con extension VRM.
+Copiar con extension `.glb` es la "conversion" completa.
+
+##### 2. Importacion en Blender (bpy 5.0.1) conserva TODO lo que necesitamos
+
+Import de `AvatarSample_A.vrm` via `bpy.ops.import_scene.gltf`:
+
+- 4 mallas, 18.071 verts, 24.934 polys (rango mid-poly sano para PS2-anime).
+- 1 armadura con **103 huesos** (esqueleto humanoid completo → poses por animacion).
+- **57 shape keys** en la cara → expresiones por morph targets.
+- 17 materiales VRoid (Skin/Face/EyeIris/EyeWhite/Hair/Tops/Bottoms/Shoes) con
+  sus 17 texturas embebidas, importadas sin perdida.
+
+##### 3. Render con texturas correctas (Cycles CPU, sin GPU)
+
+- `a_full_front.png`, `a_full_side.png`, `a_full_34.png`: personaje full-body
+  completo, cara con ojos, pelo, ropa, sin artefactos.
+- Convencion encontrada: el VRM mira hacia **+Y** (no -Y como asumimos primero);
+  la primera pasada de renders mostro la espalda. Para el escritor GLB del juego
+  (frente -Z) hay que rotar -90° en Z al exportar.
+
+##### 4. Expresiones: diff de pixeles programatico
+
+Renders de la cara con shape key a 0 vs a 1 (`expr_neutro.png` vs
+`expr_target_N.png`), diff con PIL:
+
+- `target_1`: 481 pixeles cambiados
+- `target_2`: 644
+- `target_3`: 1263
+- `target_4`: 612
+- `target_5`: 1110
+- (`target_0`: 0 — probablemente key no facial o de ojos diminuta)
+
+5 de 6 keys probadas cambian la cara visiblemente → **multi-expresion funciona
+por morph targets, sin sprites**.
+
+##### 5. Compatibilidad con raylib (charsnap)
+
+`charsnap` sobre el .vrm renombrado a .glb:
+
+- Proceso exitoso, sin errores. `bb=[-0.68 -0.05 -0.14][0.68 1.56 0.31]`,
+  `meshes=90` (el split por materiales de VRoid genera sub-mallas; se puede
+  fusionar al exportar).
+- Escala humana correcta (1.56 m de alto).
+- `charsample_front.png`: personaje completo con cara/pelo/ropa legibles en el
+  visor raylib.
+- `charsample_rear.png` y vistas 3/4: partes blancas (luz unilateral del
+  snap) y posible swap R/B ya documentado en el uso previo de charsnap.
+  Son detalles del harness de verificacion, no del modelo.
+
+#### Que NO prueba esta sesion (honestidad)
+
+- El toon shading MToon nativo de VRM no llega vivo a Blender/raylib: los
+  materiales importan como PBR con texturas. Nuestro look toon se aplica con
+  las tecnicas ya documentadas (`docs/HALLAZGO_CONTORNO_CYCLES.md`,
+  inverted-hull) en el shader del juego.
+- Spring bones (pelo/falda fisica) no se probó en raylib; en el juego serian
+  huesos con simulacion propia o huesos animados simples.
+- Falta probar retarget de animaciones (poses/caminar) sobre el esqueleto VRM.
+
+#### Consecuencia practica
+
+Cualquier persona puede disenar el elenco completo en VRoid Studio (sliders y
+piezas, sin saber modelar), y el pipeline VRM→GLB→juego ya esta probado en
+todas sus articulaciones: carga, malla, esqueleto, expresiones, texturas,
+escala y visor raylib. Un unico estilo coherente por construccion (todo sale
+de la misma herramienta).

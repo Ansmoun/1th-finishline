@@ -38,6 +38,19 @@ la literatura publica (Pacejka, Marco Monster "Car Physics for Games",
 - Coche definido por un `CarSpec` (~35 parametros: masa, inercia, neumaticos,
   motor, caja, frenos, nitro...), listo para specs JSON por coche (Integra FWD
   vs Corvette RWD).
+- Catalogo de 14 coches GLB: 7 de VDrift (GPL) y 7 de Stunt Rally
+  (CC-BY/CC-BY-SA), con audio de motor WAV real por coche VDrift (pitch por
+  RPM; los SR usan el motor procedural). Licencias en `assets/cars/LICENSES.md`,
+  origen en `docs/INFORME_CARS_MIDPOLY.md`.
+- Decoracion low-poly de Stunt Rally + primitivas Kenney en `assets/decor/`
+  (catalogada con licencias; integracion en runtime en curso).
+- Fuente Rajdhani (OFL) en HUD/menus via wrapper `UIText` (`src/ui_core.c`).
+- Save INI versionado, economia (dinero en HUD) y records por pista+coche
+  (ver `docs/SISTEMAS.md`).
+- Mundo abierto: prototipo de 1 tile con terreno y via tallada
+  (`docs/MUNDO_ABIERTO.md`).
+- Direccion de personajes definida: anime 3D mid-poly via VRoid Studio/VRM
+  (pipeline verificado, ver `docs/DECISIONES.md` y `docs/TECNICAS.md` §6).
 - Nitro de botella unica: solo con gas y en movimiento, se vacia sola, sin
   regeneracion.
 - Nueve pistas reales convertidas de TORCS (GLB con texturas embebidas,
@@ -87,36 +100,15 @@ git fetch origin && git checkout main && git pull origin main
 ./build.sh && ./build/1th-finishline
 ```
 
-### Visor de packs de coches
+### Visor de modelos
 
-`assets/cars_packs/` contiene los coches dictaminados PASA: los 12 de
-Cosmo, el coupe PSX de boggle (con tinte de carroceria por codigo, tecla
-C en el juego) y el coche oxidado de ggbot. Los packs kenney,
-quaternius, rgsdev, designersoup, nepenthe y kokori fueron descartados
-(dictamen completo en `assets/cars_packs/VEREDICTOS.md`). Los conos y la
-caja de Kenney dictaminados como decoracion viven en `assets/decor/`.
-El juego usa `cosmo/coupe.glb` (mustang) y `cosmo/italia.glb` como
-coches preferidos; TAB cicla los 16 modelos, C cicla el color de
-carroceria; el visor `tools/car_viewer.c` sigue disponible para evaluar
-futuros packs:
+El visor `tools/car_viewer.c` sigue disponible para evaluar carpetas de
+GLB (coches nuevos, decor, personajes) con telemetria y dictamen
+(PASA/NO PASA/BORRA + notas en `build/cars_verdicts.txt`):
 
 ```sh
-tools/build_viewer.sh && ./build/car_viewer assets/cars_packs
+tools/build_viewer.sh && ./build/car_viewer assets/cars
 ```
-
-Barra inferior a todo el ancho con la telemetria del modelo actual
-(nombre del archivo, ruta, tris, verts, meshes, materiales, texturas,
-peso, bbox) mas botones de dictamen: **PASA [P]**, **NO PASA [N]**,
-**BORRA [B]** (clicables o por teclado) y **EDITAR NOTA [ENTER]** para
-dejar notas adjuntas al modelo. Los dictamenes y notas se guardan en
-`build/cars_verdicts.txt` al instante y sobreviven entre sesiones, con
-clave `pack/archivo.glb` (sobreviven a reordenamientos y podas); el
-informe `build/cars_report.txt` con telemetria completa, dictamen y
-nota se genera al arrancar. Controles:
-IZQ/DER o TAB cambia de coche, PG-UP/PG-DN salta de pack, arrastre
-orbita, rueda hace zoom, ESPACIO alterna rotacion automatica, C cicla
-el color de carroceria, W activa wireframe, F12 guarda captura en
-`build/shots/`.
 
 `build.sh` compila todos los `src/*.c` con `gcc -Wall -Wextra -std=c99 -O2`
 y enlaza contra `libraylib.a` (la compila si no existe).
@@ -164,13 +156,12 @@ Todos los controles de conduccion son remapeables en OPCIONES.
 Convenciones: C99 sin comentarios, 0 warnings con `-Wall -Wextra`, mensajes de
 HUD y menus en espanol.
 
-### Pistas y packs de la segunda revision (rama touge)
+### Catalogo actual
 
-Tras el dictamen de la segunda tanda, `assets/cars_packs/` queda con 15
-GLB aprobados (12 cosmo + 2 boggle + 1 ggbot); los 43 NO PASA se
-eliminaron. Las montanas alpinas viven en `assets/tracks/`. Ver
-licencias, advertencia GPL de TORCS y el dictamen completo en
-`assets/cars_packs/`.
+El catalogo del juego son los 14 GLB de `assets/cars/` (TAB cicla).
+El visor de coches de la primera revision (`assets/cars_packs/`) fue
+reemplazado por este catalogo; su dictamen historico vive en
+`ia-read/reportes/` y `docs/INFORME_CARS_MIDPOLY.md`.
 
 ## Roadmap
 
@@ -187,9 +178,15 @@ licencias, advertencia GPL de TORCS y el dictamen completo en
 6. **Garaje y tuning**: rediseniar el garage/tuning/parts de V.E.I.N contra la
    fisica nueva (los originales estaban acoplados a la fisica vieja).
 7. **Rivales IA** que siguen la spline con velocidad segun curvatura.
-8. **Persistencia**: guardar opciones, remapeos y mejores vueltas entre
-   sesiones.
-9. **Decorado**: vegetacion, postes, niebla, cielo (kits CC0 de Kenney/
-   Quaternius, o modelos propios low-poly con texturas horneadas).
+8. ~~**Persistencia**: guardar opciones, remapeos y mejores vueltas entre
+   sesiones~~ (hecho: save INI versionado, economia y records —
+   `docs/SISTEMAS.md`).
+9. **Decorado**: integrar en runtime el catalogo de `assets/decor/`;
+   vegetacion, postes, niebla, cielo.
 10. **Pegatinas**: importar PNG del usuario y componerlo sobre la textura del
     coche (slots con posicion/escala/rotacion en UV).
+11. **Personajes 3D**: pipeline VRM aprobado (`docs/DECISIONES.md`); toon
+    shading propio en raylib, retarget de animaciones y export del primer
+    personaje disenado en VRoid Studio.
+12. **Mundo abierto**: del prototipo 1 tile (`docs/MUNDO_ABIERTO.md`) al
+    mundo con pistas propias (touge, ciudad, rural).

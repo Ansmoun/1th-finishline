@@ -232,8 +232,6 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
     }
     snprintf(g_status, sizeof(g_status), "no encontrado: %s", g_modelPaths[i]);
     TraceLog(LOG_WARNING, "NINGUNA ruta funciono para: %s", g_modelPaths[i]);
-    const char *alt = "assets/white_mesh.glb_";
-    if (strstr(g_modelPaths[i], "white_mesh") && TryLoadModel(alt, &slot->model)) return true;
     return false;
 }
 

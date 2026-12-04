@@ -267,7 +267,7 @@ Instrucción permanente para toda IA que trabaje en este repo:
    del proyecto la contradice (convención de cámaras Y-up, presupuesto
    Celeron), manda el proyecto.
 3. **Si aprendes una técnica nueva que otra IA necesitará** (ej. cómo hacer
-   contorno inverted-hull en Cycles), documéntala en `docs/HALLAZGO_*.md`
+   contorno inverted-hull en Cycles), documéntala como sección nueva en `docs/TECNICAS.md`
    para que la próxima IA no la redescubra.
 
 Fuente: estas skills son guías hechas PARA IAs (repositorio público del

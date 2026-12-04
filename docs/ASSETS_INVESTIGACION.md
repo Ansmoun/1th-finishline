@@ -1,5 +1,9 @@
 # Investigación de assets — candidatos que encajan con la dirección
 
+> **Estado (2026-12-04):** investigación cerrada. Coches ejecutados (ver
+> `INFORME_CARS_MIDPOLY.md`); personajes: línea 2D archivada, decisión vigente
+> VRM 3D (`DECISIONES.md`). Se conserva como referencia de fuentes con licencia.
+
 Investigación de coordinación (2026-12-04) tras el énfasis del administrador:
 **los assets son la mayor preocupación del proyecto**. Objetivo: fuentes de
 modelos 3D con licencia compatible con GPL 3 (CC0/CC-BY/CC-BY-SA ideal;

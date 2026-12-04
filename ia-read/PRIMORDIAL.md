@@ -1,8 +1,10 @@
 # PRIMORDIAL — lee esto ANTES que cualquier otra cosa
 
 Documento obligatorio para toda IA agéntica que trabaje en este repositorio.
-Si algo de aquí choca con un documento viejo (`docs/ROADMAP_AGENTES_NOCHE.md`,
-`docs/INFORME_*`), manda ESTE documento.
+Si algo de aquí choca con un documento viejo, manda ESTE documento. La
+limpieza del 2026-12-04 consolidó `docs/` (ver `docs/README.md`): los
+hallazgos técnicos viven ahora en `docs/TECNICAS.md` y los veredictos en
+`docs/DECISIONES.md`.
 
 ## 0. Contrato de parada y obediencia (INVOLABLE — se lee antes que nada)
 
@@ -89,7 +91,7 @@ cómo trabajas:
   tu sesión. `/tmp` se borra. El código fuente de terceros que clones se va.
 - **Sin GPU**: el juego corre con Xvfb en `:99` y el renderer software de
   raylib (RLSW). Limitaciones verificadas (detalle completo y por qué en
-  `docs/SANDBOX_LIMITACIONES.md`):
+  `docs/TECNICAS.md` §1):
   1. `DrawText` NO pinta píxeles en sandbox (sí en máquina real).
   2. RLSW intercambia canales R y B de las texturas: el rojo se ve azul.
      La FORMA de los segmentos de color (gris/negro/blanco) sí es fiable.
@@ -97,9 +99,9 @@ cómo trabajas:
      (`carsnap`) corrigen con `ImageFlipVertical`.
   4. `FLAG_VSYNC_HINT` junto a `FLAG_MSAA_4X_HINT` segfaulta al iniciar
      ventana en sandbox: para smoke tests se compila sin VS_HINT (ver
-     `docs/SANDBOX_LIMITACIONES.md` #2).
+     `docs/TECNICAS.md` §1 #2).
   5. RLSW parece muestrear la coordenada V de textura invertida respecto a
-     glTF: ver `docs/HALLAZGO_UV_VFLIP.md`. NUNCA decidas orientación de
+     glTF: ver `docs/TECNICAS.md` §3. NUNCA decidas orientación de
      texturas por renders del sandbox sin leer ese documento primero.
 - **Red**: hay `git` y `pip`. NO hay `wget` ni `curl`: toda descarga de datos
   de terceros se hace con `git clone --depth 1` o `pip install --user`.
@@ -118,7 +120,7 @@ cómo trabajas:
    contra `libraylib.a`; la compila si no existe).
 3. Para correr sin display: `Xvfb :99 -screen 0 1024x768x24` + `DISPLAY=:99`.
    Si no hay Xvfb instalado, el smoke test se hace compilando y corriendo
-   25 s con timeout (exit 124 = sin crash, ver SANDBOX_LIMITACIONES #2).
+   25 s con timeout (exit 124 = sin crash, ver `docs/TECNICAS.md` §1).
 
 ## 2. Reglas de trabajo (no negociables)
 

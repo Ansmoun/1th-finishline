@@ -42,8 +42,8 @@ sandbox; mundo abierto con retos aleatorios y bandas).
   tira el juego; sin save, el juego se comporta como hoy (regresión cero).
 - La economía solo entra por `Economy_Add` (única vía; ver SISTEMAS.md).
   Las apuestas se diseñan sobre esa API, no alrededor.
-- `docs/ROADMAP_AGENTES_NOCHE.md` es histórico: la tabla de propiedades de
-  archivos que menciona a OMEGA debe leerse como BETA.
+- `docs/ROADMAP_AGENTES_NOCHE.md` fue borrado (2026-12-04): era histórico y
+  mencionaba a OMEGA (rol que nunca existió como agente). Tú eres BETA.
 
 ## Criterios de aceptación
 

@@ -431,7 +431,7 @@ static void DibujarBarraInferior(void) {
 }
 
 int main(int argc, char **argv) {
-    const char *base = argc > 1 ? argv[1] : "assets/cars_packs";
+    const char *base = argc > 1 ? argv[1] : "assets/cars";
     SetTraceLogLevel(LOG_ERROR);
     SetConfigFlags(FLAG_MSAA_4X_HINT);
     InitWindow(1280, 720, "1th-finishline - visor de packs de coches");
@@ -483,7 +483,7 @@ int main(int argc, char **argv) {
             DrawText(TextFormat("%s/%s", g_items[g_actual].pack, g_items[g_actual].nombre),
                      12, 7, 18, RAYWHITE);
         } else {
-            DrawText("Sin modelos: pasa la carpeta como argumento (ej: assets/cars_packs)",
+            DrawText("Sin modelos: pasa la carpeta como argumento (ej: assets/cars)",
                      12, 7, 18, ORANGE);
         }
         DibujarBarraInferior();
