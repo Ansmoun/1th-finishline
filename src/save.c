@@ -162,6 +162,17 @@ float SaveGetRecord(const char *track, const char *car) {
     return r ? r->best : 0.0f;
 }
 
+float SaveGetBestRecordForTrack(const char *track) {
+    if (!track) return 0.0f;
+    float best = 0.0f;
+    for (int i = 0; i < s_recordCount; i++) {
+        if (strcmp(s_records[i].track, track) != 0) continue;
+        if (s_records[i].best > 0.0f && (best <= 0.0f || s_records[i].best < best))
+            best = s_records[i].best;
+    }
+    return best;
+}
+
 void SaveSetRecord(const char *track, const char *car, float time) {
     if (!track || !car || time <= 0.0f) return;
     SaveRecord *r = FindRecord(track, car);

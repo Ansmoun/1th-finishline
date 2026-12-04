@@ -4,6 +4,7 @@
 #include "input.h"
 #include "parts.h"
 #include "track.h"
+#include "save.h"
 #include "raylib.h"
 #include "rlgl.h"
 #include "raymath.h"
@@ -197,6 +198,16 @@ void DrawTrackSelectState(void)
                  i == 0 ? SKYBLUE : (i == 2 ? ORANGE : LIGHTGRAY));
         dy += (int)(25*s);
     }
+    float rec = SaveGetBestRecordForTrack(TrackName(s_sel));
+    char recBuf[32];
+    if (rec > 0.0f) {
+        int m = (int)(rec / 60.0f);
+        snprintf(recBuf, sizeof(recBuf), "Record: %d:%05.2f", m, rec - 60.0f * m);
+    } else {
+        snprintf(recBuf, sizeof(recBuf), "Record: --:--.--");
+    }
+    DrawText(recBuf, panelX, dy, (int)(14*s), GOLD);
+    dy += (int)(25*s);
 
     DrawText("ENTER/ESPACIO: elegir coche   -   ESC: volver",
              sw/2 - MeasureText("ENTER/ESPACIO: elegir coche   -   ESC: volver", (int)(15*s))/2,

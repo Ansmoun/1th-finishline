@@ -31,6 +31,7 @@ typedef struct {
 } LapState;
 
 static LapState s_lap;
+static const char *s_recordCar = "?";
 
 static void LapReset(void)
 {
@@ -41,6 +42,7 @@ static void LapReset(void)
     s_lap.prevValid = 0;
     s_lap.prevU = 0.0f;
     memset(s_lap.cp, 0, sizeof(s_lap.cp));
+    s_lap.best = SaveGetRecord(TrackName(TrackCurrent()), s_recordCar);
 }
 
 static void LapUpdate(Car *car, float dt)
@@ -68,6 +70,7 @@ static void LapUpdate(Car *car, float dt)
                     if (s_lap.best <= 0.0f || s_lap.last < s_lap.best)
                         s_lap.best = s_lap.last;
                     s_lap.laps++;
+                    SaveSetRecord(TrackName(TrackCurrent()), s_recordCar, s_lap.last);
                     Economy_OnLapComplete(s_lap.last, 1);
                 }
                 s_lap.cur = 0.0f;
@@ -145,6 +148,8 @@ static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const M
 }
 
 static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
+    const char *carKey = ModelPathOf(curSlot);
+    s_recordCar = carKey ? carKey : "?";
     CarInit(car);
     const CarBuild *build = PartsBuildFor(curSlot);
     if (build) {

@@ -1,4 +1,5 @@
 #include "save.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -98,6 +99,19 @@ int main(void) {
     Check("migracion marca dirty", SaveIsDirty());
     SavePersist();
     Check("migracion persistida", access("build/save.ini", F_OK) == 0);
+
+    WipeSave();
+
+    Check("mejor record pista vacia", SaveGetBestRecordForTrack("Alpina 1 (TORCS)") == 0.0f);
+    SaveSetRecord("Alpina 1 (TORCS)", "coche/a.glb", 61.5f);
+    SaveSetRecord("Alpina 1 (TORCS)", "coche/b.glb", 59.2f);
+    SaveSetRecord("Alpina 2 (TORCS)", "coche/a.glb", 70.0f);
+    Check("mejor record pista elige minimo", fabsf(SaveGetBestRecordForTrack("Alpina 1 (TORCS)") - 59.2f) < 0.001f);
+    Check("mejor record pista separa pistas", fabsf(SaveGetBestRecordForTrack("Alpina 2 (TORCS)") - 70.0f) < 0.001f);
+    SavePersist();
+    SaveResetForTest();
+    SaveInit();
+    Check("mejor record pista persiste", fabsf(SaveGetBestRecordForTrack("Alpina 1 (TORCS)") - 59.2f) < 0.001f);
 
     WipeSave();
     printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS", g_fails);
