@@ -200,3 +200,12 @@ cómo trabajas:
     salta a la siguiente tarea no dependiente. Las únicas paradas
     legítimas son las tres de §0.1 (8 horas, agotamiento del analizador
     visual, u orden directa del administrador).
+13. **PROHIBIDO comandos con timeouts larguísimos o sleeps bloqueantes.**
+    Un comando que se queda esperando minutos (descargas grandes, renders
+    por lotes, compilaciones largas, `sleep` para "esperar algo") desperdicia
+    tiempo de sesión y puede morir a la mitad sin dejar nada. Patrón
+    correcto: (a) lanza la tarea larga EN SEGUNDO PLANO escribiendo su
+    salida a un log (`nohup tarea > log 2>&1 &`), (b) sondea el log con
+    comprobaciones cortas (< 30 s) entre pasos, y (c) si la tarea muere,
+    el log dice hasta dónde llegó y se reanuda desde ahí, no desde cero.
+    Un timeout de shell NUNCA es una estrategia de espera.
