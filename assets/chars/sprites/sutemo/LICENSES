@@ -1,0 +1,32 @@
+Sutemo — Visual Novel Character Sprites (Female + Male)
+========================================================
+
+Fuente:
+- Female: https://sutemo.itch.io/female-character
+- Male:   https://sutemo.itch.io/male-character-sprite-for-visual-novel
+
+Autor: sutemo (https://sutemo.itch.io/) — ilustrador anime, character designer.
+
+Licencia (según la página del autor): los sprites pueden usarse en proyectos
+personales Y comerciales. NO se puede revender el sprite por sí solo
+(incluye NFTs). No requiere crédito (el autor lo confirmó en su perfil),
+pero lo damos igualmente por cortesía.
+
+Compatibilidad con este proyecto: código GPL 3; los assets NO son propiedad
+del proyecto y quedan sujetos a la licencia de su creador (política de
+assets de ia-read/DIRECCION.md). "Free for personal and commercial" es
+compatible; no es "personal use only".
+
+Qué es este directorio:
+- female/ y male/: 161 PNGs extraídos capa por capa del PSD original
+  (paperdoll): base, hair_behind/, hair_front/, outfit|costume/,
+  expression/, accessories|glasses/, blush/.
+- Los PSD originales (12MB c/u) NO se vendorizan; se pueden bajar de las
+  URLs de arriba. La extracción es reproducible con
+  tools/chars/sprites/extract_sutemo.py (psd-tools + pillow).
+
+Contenido:
+- FEMALE: 1 base + 4 peinados x 5 colores (front+behind) + 9 trajes +
+  11 expresiones + 3 gafas + flor + choker + 2 blush.
+- MALE: 1 base + 7 peinados front x 5 colores + 4 hair behind + 14 outfits +
+  11 expresiones + gafas + auriculares + hair front 2.
