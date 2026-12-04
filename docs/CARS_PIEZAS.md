@@ -137,3 +137,68 @@ Riesgos: (a) el offset de malla para bumpers/faldones puede necesitar
 ajuste manual por coche — mitigar midiendo perfiles con python; (b) RLSW
 del sandbox no es fiel para juzgar materiales — las decisiones visuales
 finales las toma el administrador en su PC (como ya se acordó).
+
+## 6. Verificacion visual de los portados VDrift (orden del administrador)
+
+Se renderizaron los 7 coches con carsnap (3 vistas cada uno, camara cerca
+`d = len*1.05+0.4`) y se analizaron las capturas + los GLB por dentro
+(texturas extraidas, materiales, gradientes). Referencias Stunt Rally:
+evo9 y brz. Capturas crudas en el sandbox (no commiteadas, RLSW no es fiel
+para el veredicto final del administrador).
+
+### 6.1 Defectos confirmados (con causa raiz)
+
+1. **Cristales = agujeros negros (TODOS los coches, incluso evo9/brz).**
+   Material `glass`: textura 4x4 color plano (28,32,40),
+   `alphaMode: OPAQUE`. La decision historica del pipeline fue "cristal
+   opaco"; visualmente el resultado es una ventana negra sin cristal.
+   FIX: textura 4x4 con alpha ~110/255 + `alphaMode: BLEND` (raylib ya
+   soporta blend por material), o gradiente con banda de reflejo.
+
+2. **Carroceria sin detalle pintado (ae86, s2000, e30m3).**
+   Gradiente medio del albedo del body: ae86 0.92 (plano), s2000 1.37,
+   e30m3 2.16, frente a r32 6.70 / rx7fd 5.74 / evo9 3.74. Faros, rejilla,
+   lineas de puerta y manijas NO estan en la textura: el coche se ve como
+   una masa de color lisa. El ae86 es el peor pese a ser 1024x1024: su
+   albedo es casi un color plano.
+   FIX: no se recupera del GLB; requiere repintado del atlas (piesa por
+   pieza) o reemplazo de modelo (kits Sketchfab / nuevos donantes).
+
+3. **Texturas de body de baja resolucion (rx7fd 256x256).**
+   rx7fd usa 256x256 para la carroceria → borrosa de cerca; ae86 1024
+   pero plano (ver punto 2); s2000/e30m3/r32 512. evo9/brz (SR) usan
+   1024 en todo → nítidos.
+
+4. **Geometria con costuras/huecos y proporciones fuera (rx7fd, s2000,
+   e30m3).** El analisis visual de las capturas cercanas reporta
+   deformacion y costuras visibles en el FD y el S2000; r32 y ae86
+   geometricamente limpios. Coincide con la impresion del administrador
+   ("la mayoria tiene fallas").
+
+5. **Ruedas heterogeneas.** s2000: llanta lisa (cilindro sin radios);
+   ae86/e30m3/r32/rx7fd: llanta con detalle. Las texturas de rueda son
+   espejos (misma imagen FL/FR 512x512). evo9/brz llevan brake disc
+   separado; los VDrift portados NO (perdio el brake mesh).
+
+6. **Interior 256x256 y oscuro** (ae86 medio RGB 35,34,41) — irrelevante
+   hoy porque el cristal es opaco, pero sera visible cuando se arregle
+   el punto 1.
+
+### 6.2 Que NO esta roto
+
+- Estructura de nodos (body/glass/interior/wheel_fl..rr) intacta en los 7.
+- 0 NaN, 0 UV faltantes, 0 normales faltantes (check previo).
+- Orientacion frente=-Z correcta (flecha verde de carsnap alineada).
+- evo9 y brz (Stunt Rally) muy por encima: 1024², faros y rejilla
+  pintados, ruedas con disco de freno. SR es la barra de calidad.
+
+### 6.3 Implicaciones para la ruta de tuning
+
+- Los 5 VDrift NO sirven como base "bonita" para el modo tuning tal
+  cual estan: el punto 2 (albedo plano) mata la personalizacion visual
+  (los vinilos caerian sobre una superficie sin detalle).
+- Orden recomendado: (1) FIX cristal translucido — 1 linea de pipeline,
+  mejora todos los coches de inmediato; (2) F0 ruedas girando; (3)
+  decidir por coche: repintar atlas (r32/rx7fd son candidatos viables
+  por tener textura con contenido) vs reemplazar el modelo (ae86/s2000
+  /e30m3) con donantes Sketchfab descargados por el administrador.
