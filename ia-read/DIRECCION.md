@@ -122,6 +122,51 @@ usuario) — así la licencia nunca es un bloqueo.
 que te ganó el coche **lo usa** (lo verás circulando en su poder) y puedes
 retarle para recuperarlo.
 
+### Ronda 3 de respuestas (mismo día, 2026-12-04)
+
+**Nombre.** Sin nombre final todavía ("1th-finishline" es nombre de repo,
+no de producto). No inventar branding: queda abierto.
+
+**Estética visual (la más delicada — atención máxima de ALFA).**
+
+- **Personajes estilo anime 3D de formas simples PERO con animaciones
+  fluidas que les den vida.** El juego entero con estética **vibrante y
+  emocionante**: entremedio entre lo oscuro/callejero de NFSU2/Juiced y el
+  look documental de Initial D. Ni un extremo ni el otro.
+- Imagen mental del administrador: **modelos mid-poly corriendo por
+  carreteras abandonadas con apenas señales de tránsito**, y pasar poco a
+  poco, a toda velocidad, a una **ciudad semirural**.
+- **Los personajes también se personalizan** (no solo el coche).
+- ⚠️ **Mayor preocupación del administrador: los assets.** "No encontrar un
+  ajuste a esto sería catastrófico". Toda selección de assets nuevos debe
+  buscar este look (vibrante, mid-poly, anime-3D de formas simples, NO
+  chibi, NO Kenney plano). Si un asset no encaja, no se fuerza: se
+  documenta por qué no encaja.
+
+**Cámaras.** Se quieren MÁS cámaras (no solo persecución). Además, fix
+pendiente: la cámara actual está **muy lejos y se aleja aún más con la
+velocidad** — eso va contra el feel deseado. Tarea de cámara para ALFA:
+acercar y reconsiderar la dependencia con velocidad.
+
+**Dificultad.** Decisión aplazada: el administrador la elegirá a futuro. No
+construir mecanicas de dificultad rígidas que cuesten deshacer.
+
+**Monetización.** Ninguna: GPL siempre. El juego es 100% libre.
+
+**MVP ("la versión que me emociona").** Carreras rápidas donde: modificar
+mi coche → elegir pista → correr, **con visuales hermosos y escuchando mi
+música favorita**. Ese es el primer producto que cuenta como "juego": no
+historia todavía, sino el loop corto con brillo visual y música propia.
+
+**Crew: social Y mecánico.** Ambos: según la relación con cada miembro se
+desbloquean eventos distintos **y beneficios distintos** (mecánicos).
+
+**Ciudad.** "Una ciudad es una ciudad": el mundo abierto debe ser un MUNDO
+de verdad. El presupuesto Celeron 847 no recorta la ambición: se resuelve
+con optimización (mallas, texturas, **LOD**, no renderizar lo que no se
+ve, culling). La escala de la ciudad no se pide menor; se pide bien
+optimizada.
+
 ## 2. Las pistas TORCS son SOLO de prueba
 
 Las 9 pistas de `assets/tracks/` (aalborg, alpine, corkscrew, eroad,

@@ -160,6 +160,24 @@ cómo trabajas:
    cualquier solución que dependa de hardware moderno.
 10. Verificación mínima antes de cada push de código: `./build.sh` sin
     warnings nuevos + smoke test 25 s cuando toques runtime.
+10b. **CI (GitHub Actions, `.github/workflows/ci.yml`)**: en cada push a
+    `main` y en cada PR, GitHub compila raylib + el juego, corre los 3 tests
+    (`save_test`, `economy_test`, `world_test`) y un smoke de 25 s con Xvfb.
+    Qué significa para ti:
+    - **El CI NO sustituye tu verificación local**: sigue corriendo
+      `./build.sh` + tests + smoke ANTES de pushear (el CI corre después, y
+      un rojo tuyo = trabajo de todos detenido).
+    - Tras pushear, CONSULTA el resultado del CI en tu PR (o con
+      `gh run list --repo Ansmoun/1th-finishline --limit 3`): si está rojo,
+      **es la prioridad #1**: lee los logs con
+      `gh run view <id> --repo Ansmoun/1th-finishline --log-failed`,
+      corrige y pushea. No apiles trabajo sobre un CI rojo.
+    - El CI corre en Ubuntu con raylib clonado a `/tmp/raylib`: no asumas
+      rutas ni dependencias del sandbox; todo lo que el build necesite
+      debe estar en el repo o instalarse con apt/git/pip.
+    - Si un test falla SOLO en CI y no localmente, es casi siempre un
+      problema de entorno (rutas, assets, audio): reproduce el entorno
+      mental del CI antes de culpar al código.
 11. **Objetivos completados con tiempo sobrante**: si cumpliste ABSOLUTAMENTE
     todos los objetivos de tu documento de tareas y aún quedan horas,
     NO cierres sesión ni te quedes quieto: (a) audita el estado actual de
