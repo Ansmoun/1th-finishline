@@ -162,6 +162,25 @@ start`, `RoGetActivationFactory DispatcherQueue`, fixme Common-Controls,
 
 - El administrador entrará a VRoid Hub y descargará los modelos MANUALMENTE
   en su PC. Las IAs NO deben intentar logins ni descargas de VRoid Hub.
+- **Prueba de descarga directa (2026-12-04, NEGATIVA, no reintentar):**
+  1. El sandbox SÍ llega a Internet genérico (pip/git), pero
+     `hub.vroid.com` responde **403 Forbidden** a HTTP directo desde el
+     sandbox (CDN con bloqueo anti-bot). No reintentar con distintas
+     UAs: no es un problema de cabeceras.
+  2. La descarga del archivo VRM en VRoid Hub exige **sesión iniciada**
+     incluso en navegador; no hay URL pública del binario.
+  3. No existe conector de plataforma para pixiv/VRoid Hub.
+  4. Conclusión: crear una cuenta para la IA NO sirve; la única vía es
+     que el administrador descargue y suba al repo (§8, reglas abajo).
+- **LO QUE SÍ FUNCIONA (verificado):** las **páginas públicas** de VRoid
+  Hub se pueden leer con la herramienta `web_fetch` de la plataforma (no
+  con la red del sandbox). Cada página de modelo expone la ficha de
+  licencia completa en texto plano (formato VRM, uso de avatar, violencia,
+  sexual, comercial personal, redistribución, modificación, crédito).
+  Ejemplo verificado: modelo "Autumn" de NorthrnPoakr (VRM 0.0) = todo OK
+  excepto que exige crédito: "My Autumn Themed OC by NorthrnPoakr/Poakrvxx".
+  → Pipeline de licencias: el administrador pasa LINKS; la IA lee cada
+  página con web_fetch y vuelca las condiciones exactas al inventario.
 - Los VRM llegan vía el repo (el administrador los sube) y se verifican en
   sandbox con el pipeline ya usado: análisis de metadatos (JSON/¿licencia?)
   + renders headless (Unity/bpy) + capturas §4.
