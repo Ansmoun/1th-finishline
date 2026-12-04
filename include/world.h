@@ -1,0 +1,23 @@
+#ifndef WORLD_H
+#define WORLD_H
+
+#include "raylib.h"
+#include <stdbool.h>
+
+bool    WorldBuild(void);
+void    WorldDraw(void);
+void    WorldUnload(void);
+float   WorldHeightAt(float x, float z);
+void    WorldSlopeAt(float x, float z, float *sX, float *sZ);
+bool    WorldOnRoad(float x, float z);
+bool    WorldWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen);
+Vector3 WorldStartPos(void);
+float   WorldStartYaw(void);
+float   WorldProgressAt(float x, float z, float *distOut);
+void    WorldProgressReset(void);
+float   WorldRoadLength(void);
+int     WorldTriangleCount(void);
+int     WorldRouteCount(void);
+Vector3 WorldRoutePoint(int i);
+
+#endif

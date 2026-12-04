@@ -17,6 +17,7 @@
 #include "save.h"
 #include <math.h>
 #include <stddef.h>
+#include <stdlib.h>
 
 typedef struct {
     float cur;
@@ -134,10 +135,6 @@ static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {
 
 static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const ModelSlot *slots) {
     BeginMode3D(cc->cam);
-    if (!TrackIsModelTrack()) {
-        DrawPlane((Vector3){ 0.0f, -0.05f, 0.0f }, (Vector2){ 1200.0f, 1200.0f },
-                  (Color){ 46, 92, 46, 255 });
-    }
     TrackDraw();
     DecorDraw(cc->cam.position);
     DrawCarSlot(car, curSlot, slots);
@@ -200,7 +197,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     if (IsKeyPressed(KEY_C))   ModelCycleTint(slots, *curSlot);
     ModelHandleAdjust(slots, *curSlot, dt);
     static const int trackKeys[] = { KEY_ONE, KEY_TWO, KEY_THREE, KEY_FOUR, KEY_FIVE,
-                                     KEY_SIX, KEY_SEVEN, KEY_EIGHT, KEY_NINE };
+                                     KEY_SIX, KEY_SEVEN, KEY_EIGHT, KEY_NINE, KEY_ZERO };
     int nKeys = (int)(sizeof(trackKeys) / sizeof(trackKeys[0]));
     if (nKeys > TrackCount()) nKeys = TrackCount();
     for (int i = 0; i < nKeys; i++) {
@@ -247,7 +244,13 @@ int main(void) {
     int curSlot = -1;
     ModelLoadPreferred(slots, &curSlot);
 
-    TrackBuild();
+    const char *startEnv = getenv("1TH_START_TRACK");
+    if (startEnv) {
+        int startIdx = atoi(startEnv);
+        if (startIdx > 0 && startIdx < TrackCount()) TrackSelect(startIdx);
+        else TrackBuild();
+    }
+    else TrackBuild();
     car.position = TrackStartPos();
     car.yaw = TrackStartYaw();
     ChaseCamSnap(&cc, &car);

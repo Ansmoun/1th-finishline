@@ -1,5 +1,6 @@
 #include "track.h"
 #include "track_model.h"
+#include "world.h"
 #include "raylib.h"
 
 typedef struct {
@@ -17,11 +18,17 @@ static const TrackDef kTracks[] = {
     { "G-Track 3 (TORCS)", 7 },
     { "Corkscrew (TORCS)", 8 },
     { "Wheel 1 (TORCS)", 9 },
+    { "Mundo (prototipo)", 0 },
 };
 #define TRACK_N ((int)(sizeof(kTracks) / sizeof(kTracks[0])))
 
 static int s_cur = 0;
 static int s_buildSerial = 0;
+
+static bool IsWorldTrack(void)
+{
+    return kTracks[s_cur].glbIdx == 0;
+}
 
 bool TrackIsModelTrack(void)
 {
@@ -30,48 +37,66 @@ bool TrackIsModelTrack(void)
 
 float TrackStartYaw(void)
 {
+    if (IsWorldTrack()) return WorldStartYaw();
     return TrackModelStartYaw();
 }
 
 void TrackBuild(void)
 {
     TrackUnload();
+    if (IsWorldTrack()) {
+        if (WorldBuild()) s_buildSerial++;
+        return;
+    }
     if (TrackModelBuild(kTracks[s_cur].glbIdx - 1))
         s_buildSerial++;
 }
 
 void TrackDraw(void)
 {
+    if (IsWorldTrack()) {
+        WorldDraw();
+        return;
+    }
     TrackModelDraw();
 }
 
 void TrackUnload(void)
 {
+    if (IsWorldTrack()) WorldUnload();
     TrackModelUnload();
 }
 
 float TrackHeightAt(float x, float z)
 {
+    if (IsWorldTrack()) return WorldHeightAt(x, z);
     return TrackModelHeightAt(x, z);
 }
 
 void TrackSlopeAt(float x, float z, float *sX, float *sZ)
 {
+    if (IsWorldTrack()) {
+        WorldSlopeAt(x, z, sX, sZ);
+        return;
+    }
     TrackModelSlopeAt(x, z, sX, sZ);
 }
 
 bool TrackWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
 {
+    if (IsWorldTrack()) return WorldWallHit(pos, radius, normal, pen);
     return TrackModelWallHit(pos, radius, normal, pen);
 }
 
 bool TrackOnRoad(float x, float z)
 {
+    if (IsWorldTrack()) return WorldOnRoad(x, z);
     return TrackModelOnRoad(x, z);
 }
 
 Vector3 TrackStartPos(void)
 {
+    if (IsWorldTrack()) return WorldStartPos();
     return TrackModelStartPos();
 }
 
