@@ -47,8 +47,11 @@ la literatura publica (Pacejka, Marco Monster "Car Physics for Games",
 - Fuente Rajdhani (OFL) en HUD/menus via wrapper `UIText` (`src/ui_core.c`).
 - Save INI versionado, economia (dinero en HUD) y records por pista+coche
   (ver `docs/SISTEMAS.md`).
-- Mundo abierto: prototipo de 1 tile con terreno y via tallada
-  (`docs/MUNDO_ABIERTO.md`).
+- Mundo abierto: prototipo de 1 tile (`docs/MUNDO_ABIERTO.md` §5-§8) y
+  **Japon (Akagi) real**: heightmap 1:1 de 6912 m con la trazada real de la
+  前橋赤城線 (15.0 km, 598->1428 m, datos OSM + DEM Terrarium), pueblo de Ogo
+  con calles y edificios OSM, streaming de chunks, guardarrail y decor en
+  `src/japon.c` (`docs/MUNDO_ABIERTO.md` §9).
 - Direccion de personajes definida: anime 3D mid-poly via VRoid Studio/VRM
   (pipeline verificado, ver `docs/DECISIONES.md` y `docs/TECNICAS.md` §6).
 - Nitro de botella unica: solo con gas y en movimiento, se vacia sola, sin
@@ -59,7 +62,9 @@ la literatura publica (Pacejka, Marco Monster "Car Physics for Games",
   1. Alpina 1 (montana de 1250 m con 183 m de desnivel).
   2. Alpina 2 (variante nevada).
   3. Mundo (prototipo 1 tile, touge ~400 m — `src/world.c`).
-  Teclas 1-3 o desde la pantalla de seleccion de pista. Las pistas TORCS son
+  4. Japon (Akagi) — heightmap real de 15 km, subida 598->1428 m
+     (`src/japon.c`, datos OSM+DEM).
+  Teclas 1-4 o desde la pantalla de seleccion de pista. Las pistas TORCS son
   SOLO banco de pruebas: el producto final tendra pistas propias.
 - Todas las pistas cargan un GLB completo (`src/track_model.c`): altura
   por raycast contra la malla, pendiente por diferencias finitas, salida
