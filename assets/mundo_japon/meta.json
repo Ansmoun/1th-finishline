@@ -1,0 +1,38 @@
+{
+  "ventana_metros": 6144,
+  "heightmap": {
+    "dim": 864,
+    "px_m": 8.0,
+    "hmin_m": 513.2480764377931,
+    "hmax_m": 1695.41650390625
+  },
+  "origen_lonlat": [
+    139.10594370127842,
+    36.553037984207684
+  ],
+  "ruta_principal": {
+    "puntos": 1879,
+    "largo_m": 14989.14809102666,
+    "cota_pie_m": 597.7133709547635,
+    "cota_cima_m": 1428.327219865598,
+    "pendiente_media": 0.055414346690462433
+  },
+  "carreteras_talladas": 172,
+  "edificios": {
+    "osm": 2,
+    "procedurales": 455,
+    "total": 457
+  },
+  "muro_desde_m": 487.7822955367919,
+  "inicio": {
+    "x": 4908.459132182862,
+    "z": 9629.647544000029,
+    "y": 597.7133709547635,
+    "yaw": -2.655034604246644
+  },
+  "textura": {
+    "dim": 2048,
+    "px_m": 3.375
+  },
+  "proyeccion": "x=(lon-139.06)*111320*cos(36.5deg), z=(36.58-lat)*111320"
+}

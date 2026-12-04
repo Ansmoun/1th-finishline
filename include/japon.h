@@ -1,0 +1,24 @@
+#ifndef JAPON_H
+#define JAPON_H
+
+#include "raylib.h"
+#include <stdbool.h>
+
+bool    JaponLoadData(void);
+void    JaponDataUnload(void);
+bool    JaponBuild(void);
+void    JaponDraw(void);
+void    JaponUnload(void);
+float   JaponHeightAt(float x, float z);
+void    JaponSlopeAt(float x, float z, float *sX, float *sZ);
+bool    JaponOnRoad(float x, float z);
+bool    JaponWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen);
+Vector3 JaponStartPos(void);
+float   JaponStartYaw(void);
+float   JaponProgressAt(float x, float z, float *distOut);
+void    JaponProgressReset(void);
+float   JaponRoadLength(void);
+int     JaponTriangleCount(void);
+void    JaponSetListener(Vector3 pos);
+
+#endif

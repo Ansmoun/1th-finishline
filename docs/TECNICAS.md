@@ -584,3 +584,70 @@ autoricen) o localizar pack modular equivalente con licencia libre.
 `/tmp/vrm_assemble.py` (efimero, recreable): lee `ASM_CFG` (JSON con outdir y
 lista de piezas, cuerpo primero) y `DIST` (distancia de camara), ensambla y
 renderiza frente/lateral/espalda con encuadre fijo calibrado.
+
+## 8. Heightmap real (DEM+OSM) con lecho coherente — Japon/Akagi, verificado en sandbox
+
+Construir una heightmap de 8 m/px sobre la que se conduce con fisica
+"lecho de ruta" (la via manda, el terreno se talla) tiene tres trampas
+medidas esta sesion; las tres rompian el test de coherencia
+`JaponHeightAt(muestra_ruta) - y_ruta < 2.5 m` con desvios de hasta 108 m:
+
+### 1. Convencion de nodos compartida (mitad de celda)
+
+Los nodos de la heightmap estan en `wx0 + (i + 0.5) * HM_PX`, no en
+`wx0 + i * HM_PX`. Toda distancia del tallado, todo el muestreo de cotas y
+toda la interpolacion del lado C (`JapHeightRaw`: `fx = (x - WIN_X0)/px - 0.5`)
+deben usar la MISMA convencion. Con v0.5 de celda de desajuste el lecho
+se desplaza 4 m lateralmente y las cotas cambian decenas de metros en
+taludes.
+
+### 2. Cotas de ruta muestreadas de la heightmap FINAL (tautologia)
+
+Escribir en `roads.bin` el `z` del perfil de tallado es frágil: el perfil
+pasa despues por el aplanado del pueblo, las bases de edificios y el
+desplazamiento de pases, y cualquier mezcla bilineal con nodos vecinos
+(naturales o de otra via) se cobra en el desvio. Solucion: tras congelar la
+heightmap, `rz[i] = HeightInterp(x_i, y_i)` con la misma funcion triangular
+que usa el runtime (`tx+tz<=1 ? h00+(h10-h00)tx+(h01-h00)tz
+: h11+(h01-h11)(1-tx)+(h10-h11)(1-tz)` — NO bilineal plana, la diagonal
+importa en celdas con salto de 100 m). El desvio deja de ser una propiedad
+del pipeline y pasa a ser ~el error de la clava final de pendiente
+(1.61 m medidos). La pendiente se acota DESPUES del muestreo, con
+`clamp_grade`, que solo aparta la cota lo minimo imprescindible.
+
+### 3. Invariante de auto-distancia >= 24 m entre pases de la ruta
+
+Un stencil bilineal alcanza nodos a <= 11.31 m (diagonal de celda de 8 m).
+Si la ruta pasa a menos de ~23 m de si misma EN PLANTA con desnivel entre
+pases (la cadena de OSM lo hace: dobles pasos de cumbre a 3.5 m con 5 km de
+arco intermedio, cuerdas que cortan horquillas), un nodo del stencil de un
+pase puede quedar reclamado por el otro (nearest-segment-wins) y la
+interpolacion mezcla dos cotas separadas 14-45 m. Ninguna heightmap lo
+arregla; tampoco una "fusion de cotas" (el clamp de pendiente la deshace).
+Solucion: detectar pares con `|s_i - s_j| > 40 m` de arco y desnivel > 2 m
+a menos de 24 m en planta, desplazar lateralmente cada pase lo necesario
+(3 iteraciones, suavizado del vector de desplazamiento en ~30 m, tope 30 m)
+y re-muestrear el DEM en la posicion final. Con >= 24 m, todo nodo del
+stencil de un punto queda mas cerca de SU pase que de cualquier otro
+(|N-A| + |N-B| >= |A-B| >= 24 y |N-A| <= 11.31) y la tautologia del §8.2
+se cumple sola. Efecto secundario honesto: los pases conflictivos quedan
+como dos terrazas paralelas con pared de corte entre ellas, que es como se
+ve una horquilla real en un heightmap de 8 m.
+
+### 4. Prioridad del corredor principal en el tallado
+
+Con `best_z` unico por nodo y orden de tallado, una via menor que pasa
+más cerca del nodo que la principal lo sobrescribe con su DEM sin clampear.
+El corredor principal se talla en campo separado (`main_d2/main_z`) y se
+aplica al final con peso pleno en 12 m y smoothstep en el hombro (18 m);
+las vias menores solo ganan fuera. Verificado: los 4 nodos del stencil de
+cualquier punto de ruta llevan la cota clampeada del corredor principal.
+
+### Chequeo de regreso
+
+`tools/japon_test.c` (16 aserciones, sin GL): carga, longitud 14-16 km,
+cota de salida, salida sobre asfalto, desvio lecho < 2.5 m, pendiente
+<= 12.5%, cima ~1429, guardarrail con normal, sin muro en pueblo,
+punto de ruta sobre asfalto, progreso monotono y pegado, pendiente fisica
+< 1.2, unload/recarga seguros. TODO OK tras el pipeline
+`python3 tools/mundo_japon/build_japon.py`.
