@@ -1,7 +1,8 @@
 # BRAVO — Mundo abierto + sistemas (8 h)
 
 Rama: `vibe/bravo-world-<slug>`. PR: draft nuevo desde `main`/`vibe/touge-assets`.
-Lee PRIMORDIAL.md primero. Tienes 8 horas: corta por bloque horario, pushea todo.
+Lee PRIMORDIAL.md primero (§0 ANTES que nada, y el POSTMORTEM-2026-12-04).
+Tienes 8 horas: corta por bloque horario, pushea todo.
 
 ## Misión
 
