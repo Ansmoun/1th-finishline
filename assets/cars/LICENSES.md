@@ -10,9 +10,9 @@ El proyecto acepta GPL v3 precisamente para poder usarlos.
 | evo9.glb       | ES        | VeTi             | CC-BY-SA      | blendswap.com/blends/view/15406 (lancer-evo-9)|
 | brz.glb        | SX        | Socksthecat      | CC-BY 4.0     | sketchfab: subaru-brz-varis                   |
 | sr_xz.glb      | XZ        | Neubi            | CC0           | blendswap.com/blends/view/19869               |
-| sr_v3.glb      | V3        | jumahsafarty     | CC-BY         | blendswap.com/blends/view/72790               |
+| sr_mo.glb      | MO        | aleksandr.yatsenco | CC-BY 4.0    | sketchfab: drunk-monster-truck               |
 | sr_sz.glb      | SZ        | cobe571          | CC-BY         | blendswap.com/blends/view/22108               |
-| sr_v1.glb      | V1        | benja            | CC0           | blendswap.com/blends/view/66541               |
+| sr_hr.glb      | HR        | thiagohenrinrique | CC-BY         | blendswap.com/blends/view/66599               |
 | sr_s8.glb      | S8        | lubomircenovsky  | CC-BY-SA 3.0  | blendswap.com/blends/view/47523               |
 | sr_fn.glb      | FN        | Neubi            | CC-BY-SA      | blendswap.com/blends/view/15406               |
 | sr_lk4.glb     | LK4       | clarabox         | CC0           | blendswap.com/blends/view/18708               |
