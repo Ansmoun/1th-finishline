@@ -201,7 +201,8 @@ void DrawCarSelectScene(const ModelSlot *slots, int curSlot)
         rlTranslatef(0.0f, 0.55f, 0.0f);
         rlRotatef(s_showYaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
         rlScalef(sl->scale, sl->scale, sl->scale);
-        DrawModel(sl->model, (Vector3){ sl->ox, sl->oy, sl->oz }, 1.0f, WHITE);
+        ModelDrawBody(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, WHITE);
+        ModelDrawWheels((ModelSlot *)sl, 0.0f, 0.0f);
         rlPopMatrix();
     } else {
         DrawCube((Vector3){ 0, 0.55f, 0 }, 1.8f, 0.7f, 4.0f, GRAY);

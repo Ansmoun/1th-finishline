@@ -7,6 +7,9 @@
 
 #define MODEL_TINT_MAX_NAME 24
 
+#define CAR_WHEEL_CORNERS 4
+#define CAR_MAX_WHEEL_MESHES 12
+
 typedef struct {
     Model model;
     bool  loaded;
@@ -17,6 +20,13 @@ typedef struct {
     float ox, oy, oz;
     Color tint;
     char  tintName[MODEL_TINT_MAX_NAME];
+    Model  wheelM[CAR_MAX_WHEEL_MESHES];
+    Vector3 wheelCtr[CAR_MAX_WHEEL_MESHES];
+    bool   wheelFront[CAR_MAX_WHEEL_MESHES];
+    int    wheelCount;
+    bool  *wheelMask;
+    int    wheelMaskCount;
+    bool   hasWheels;
 } ModelSlot;
 
 void ModelInitSlots(ModelSlot *slots);
@@ -31,6 +41,9 @@ bool ModelUvFlipActive(void);
 bool ModelTryLoadRel(const char *rel, Model *out);
 void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt);
 void ModelUnloadAll(ModelSlot *slots);
+bool ModelSplitWheels(ModelSlot *slot);
+void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint);
+void ModelDrawWheels(ModelSlot *slot, float steerAngle, float spinAngle);
 const char *ModelStatus(void);
 
 #endif

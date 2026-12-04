@@ -121,9 +121,16 @@ Cada pieza sale como GLB propio, posicionada en **espacio del coche**
 
 ## 5. Plan por fases (aprobación pendiente del administrador)
 
-- **F0 — ruedas independientes + giro/dirección visual** (1 sesión):
-  extraer ruedas a GLB, componer el render por componentes, girar con
-  wheelOmega. Impacto visual inmediato en TODOS los coches.
+- **F0 — ruedas independientes + giro/dirección visual** —
+  **IMPLEMENTADO** (sesión activa 2026-12-04): `ModelSplitWheels`
+  (src/model.c) detecta los meshes de rueda/freno geométricamente (caja
+  pequeña + pegada al costado + baja; umbrales calibrados con las cajas
+  reales de los 14 coches, incluye el monster truck sr_mo), los separa en
+  sub-Modelos que comparten buffers/materiales y los dibuja girando con
+  `Car.wheelSpin` (acumulado en car.c con wheelOmega) y dirección
+  `steerAngle` en las delanteras (front = -Z). El cuerpo se dibuja con
+  `ModelDrawBody` saltando esos meshes. Verificado en sandbox: 14/14
+  coches split OK, el giro mueve solo la región de las ruedas.
 - **F1 — sockets + attach** (1 sesión): car.json por coche, loader de
   piezas, garage dibuja el coche con piezas activas.
 - **F2 — generador de piezas exteriores** (1-2 sesiones): lips, faldones,

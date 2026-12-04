@@ -61,6 +61,7 @@ typedef struct Car {
     float   steerAngle;
     float   steerCurrent;
     float   steerRad;
+    float   wheelSpin;
 
     float   inertia;
     float   wheelBase;

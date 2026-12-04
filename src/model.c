@@ -1,6 +1,8 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "model.h"
+#include "raymath.h"
+#include "rlgl.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -206,6 +208,97 @@ bool ModelTryLoadRel(const char *rel, Model *out)
     return TryLoadModel(rel, out);
 }
 
+/* --- F0: ruedas independientes (giro + direccion visual) ----------------
+   Los GLB traen los meshes wheel_* / brake_* como nodos propios y este
+   raylib hornea la transformada del nodo en los vertices (no hay
+   transforms por mesh). Deteccion geometrica: caja pequena, pegada a un
+   costado y baja. Cada mesh de rueda se separa en un sub-Modelo de 1 mesh
+   (comparte buffers y materiales con el padre) que se dibuja girando
+   alrededor de su propio centro; en el cuerpo se saltan esos meshes.
+   Los sub-Modelos NUNCA se pasan por UnloadModel (duplicaria frees). */
+
+bool ModelSplitWheels(ModelSlot *slot)
+{
+    Model *m = &slot->model;
+    slot->hasWheels = false;
+    slot->wheelCount = 0;
+    if (m->meshCount < 5) return false;
+
+    BoundingBox bb = GetModelBoundingBox(*m);
+    Vector3 half = { 0.5f * (bb.max.x - bb.min.x),
+                     0.5f * (bb.max.y - bb.min.y),
+                     0.5f * (bb.max.z - bb.min.z) };
+    if (half.x <= 0.0f || half.y <= 0.0f || half.z <= 0.0f) return false;
+
+    slot->wheelMask = (bool *)MemAlloc(m->meshCount * sizeof(bool));
+    slot->wheelMaskCount = m->meshCount;
+    for (int i = 0; i < m->meshCount; i++) slot->wheelMask[i] = false;
+
+    for (int i = 0; i < m->meshCount; i++) {
+        if (slot->wheelCount >= CAR_MAX_WHEEL_MESHES) break;
+        BoundingBox wb = GetMeshBoundingBox(m->meshes[i]);
+        float ex = wb.max.x - wb.min.x, ey = wb.max.y - wb.min.y;
+        float ez = wb.max.z - wb.min.z;
+        float cx = 0.5f * (wb.min.x + wb.max.x);
+        float cy = 0.5f * (wb.min.y + wb.max.y);
+        float cz = 0.5f * (wb.min.z + wb.max.z);
+        if (ex > 0.65f * half.x || ez > 0.75f * half.z) continue;
+        if (ey > 1.20f * half.y) continue;
+        if (fabsf(cx) < 0.35f * half.x) continue;
+        if (cy > 0.10f * half.y) continue;
+
+        int k = slot->wheelCount++;
+        Model *w = &slot->wheelM[k];
+        memset(w, 0, sizeof(Model));
+        w->meshCount = 1;
+        w->meshes = (Mesh *)MemAlloc(sizeof(Mesh));
+        w->meshes[0] = m->meshes[i];
+        w->materialCount = m->materialCount;
+        w->materials = m->materials;
+        w->meshMaterial = (int *)MemAlloc(sizeof(int));
+        w->meshMaterial[0] = m->meshMaterial[i];
+        w->transform = MatrixIdentity();
+        slot->wheelCtr[k] = (Vector3){ cx, cy, cz };
+        slot->wheelFront[k] = (cz < 0.0f);
+        slot->wheelMask[i] = true;
+    }
+    slot->hasWheels = (slot->wheelCount > 0);
+    return slot->hasWheels;
+}
+
+void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint)
+{
+    const Model *m = &slot->model;
+    rlPushMatrix();
+    rlTranslatef(offset.x, offset.y, offset.z);
+    for (int i = 0; i < m->meshCount; i++) {
+        if (slot->wheelMask != NULL && i < slot->wheelMaskCount
+            && slot->wheelMask[i]) continue;
+        Material mat = m->materials[m->meshMaterial[i]];
+        Color colDiffuse = mat.maps[MATERIAL_MAP_DIFFUSE].color;
+        mat.maps[MATERIAL_MAP_DIFFUSE].color = tint;
+        DrawMesh(m->meshes[i], mat, m->transform);
+        mat.maps[MATERIAL_MAP_DIFFUSE].color = colDiffuse;
+    }
+    rlPopMatrix();
+}
+
+void ModelDrawWheels(ModelSlot *slot, float steerAngle, float spinAngle)
+{
+    if (!slot->loaded || !slot->hasWheels) return;
+    for (int k = 0; k < slot->wheelCount; k++) {
+        Model *w = &slot->wheelM[k];
+        Vector3 ctr = slot->wheelCtr[k];
+        Matrix t = MatrixTranslate(ctr.x, ctr.y, ctr.z);
+        if (slot->wheelFront[k] && fabsf(steerAngle) > 0.0001f)
+            t = MatrixMultiply(t, MatrixRotateY(steerAngle));
+        t = MatrixMultiply(t, MatrixRotateX(spinAngle));
+        t = MatrixMultiply(t, MatrixTranslate(-ctr.x, -ctr.y, -ctr.z));
+        w->transform = t;
+        DrawModel(*w, (Vector3){ 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+    }
+}
+
 static bool TryLoadModel(const char *rel, Model *out)
 {
     return TryOneRel(rel, out);
@@ -228,6 +321,7 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
         slot->loaded = true;
         if (slot->tint.r != 255 || slot->tint.g != 255 || slot->tint.b != 255)
             ApplyTint(slot, slot->tint, slot->tintName);
+        ModelSplitWheels(slot);
         return true;
     }
     snprintf(g_status, sizeof(g_status), "no encontrado: %s", g_modelPaths[i]);
@@ -320,6 +414,17 @@ void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt) {
 
 void ModelUnloadAll(ModelSlot *slots) {
     for (int i = 0; i < MODEL_COUNT; i++) {
-        if (slots[i].loaded) UnloadModel(slots[i].model);
+        if (!slots[i].loaded) continue;
+        for (int k = 0; k < slots[i].wheelCount; k++) {
+            MemFree(slots[i].wheelM[k].meshes);
+            MemFree(slots[i].wheelM[k].meshMaterial);
+        }
+        if (slots[i].wheelMask != NULL) {
+            MemFree(slots[i].wheelMask);
+            slots[i].wheelMask = NULL;
+        }
+        slots[i].wheelCount = 0;
+        slots[i].hasWheels = false;
+        UnloadModel(slots[i].model);
     }
 }
