@@ -15,7 +15,7 @@
 #define PATH_MAX 4096
 #endif
 
-#define TM_COUNT 9
+#define TM_COUNT 2
 
 typedef struct {
     const char *rel;
@@ -28,13 +28,6 @@ typedef struct {
 static const TrackModelDef kDefs[TM_COUNT] = {
     { "assets/tracks/alpine-1.glb", "assets/tracks/alpine-1.road", "assets/tracks/alpine-1.rail", {  493.4f, 0.0f, -654.3f },  90.0f },
     { "assets/tracks/alpine-2.glb", "assets/tracks/alpine-2.road", "assets/tracks/alpine-2.rail", {  451.6f, 0.0f,  -15.0f },  90.0f },
-    { "assets/tracks/street-1.glb", "assets/tracks/street-1.road", "assets/tracks/street-1.rail", {  388.9f, 0.0f, -264.5f }, 264.4f },
-    { "assets/tracks/eroad.glb",    "assets/tracks/eroad.road",    "assets/tracks/eroad.rail",    {  379.8f, 0.0f, -511.8f }, 269.9f },
-    { "assets/tracks/aalborg.glb",  "assets/tracks/aalborg.road",  "assets/tracks/aalborg.rail",  {  640.0f, 0.0f, -293.2f }, 266.9f },
-    { "assets/tracks/ole-road-1.glb", "assets/tracks/ole-road-1.road", "assets/tracks/ole-road-1.rail", { 1210.0f, 0.0f,   -1.7f }, 270.0f },
-    { "assets/tracks/g-track-3.glb", "assets/tracks/g-track-3.road", "assets/tracks/g-track-3.rail", {  546.9f, 0.0f, -406.3f }, 270.0f },
-    { "assets/tracks/corkscrew.glb", "assets/tracks/corkscrew.road", "assets/tracks/corkscrew.rail", {  175.2f, 0.0f, -672.2f },  35.9f },
-    { "assets/tracks/wheel-1.glb",  "assets/tracks/wheel-1.road",  "assets/tracks/wheel-1.rail",  {  315.8f, 0.0f, -441.5f }, 257.0f },
 };
 
 static Model s_model;

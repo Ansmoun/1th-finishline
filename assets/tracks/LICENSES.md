@@ -1,8 +1,11 @@
 # Licencias de las pistas (assets/tracks)
 
-Las 9 pistas provienen de los datos oficiales de TORCS (torcs-data, paquete
+Las pistas provienen de los datos oficiales de TORCS (torcs-data, paquete
 `tracks/road/*`), cuya licencia es GPL; el proyecto acepta GPL para poder
-usarlas.
+usarlas. Recorte 2026-12-04 por orden del administrador: se conservan solo
+las dos alpinas (las únicas que el veredicto visual dio por buenas); el
+resto de pistas TORCS fue eliminado. Las pistas de TORCS son SOLO banco de
+pruebas: el producto final tendrá pistas propias.
 
 ## Origen
 
@@ -10,13 +13,6 @@ usarlas.
 |----------------|----------------------|
 | alpine-1.glb   | tracks/road/alpine-1 |
 | alpine-2.glb   | tracks/road/alpine-2 |
-| street-1.glb   | tracks/road/street-1 |
-| eroad.glb      | tracks/road/eroad    |
-| aalborg.glb    | tracks/road/aalborg  |
-| ole-road-1.glb | tracks/road/ole-road-1 |
-| g-track-3.glb  | tracks/road/g-track-3 |
-| corkscrew.glb  | tracks/road/corkscrew |
-| wheel-1.glb    | tracks/road/wheel-1  |
 
 ## Conversion
 
