@@ -81,7 +81,14 @@ poco de FR Legends**. Concretamente:
 
 - **NO simulador puro** y **NO arcade puro**: simcade propio del proyecto
   (ver README, física v2).
-- **NO microtransacciones**, nada. **Licencia: GPL 3** — el juego es libre.
+- **NO microtransacciones**, nada. **Licencia: GPL 3 para el CÓDIGO** — el
+  juego es libre. Los **assets NO son propiedad del proyecto**: cada asset
+  conserva la licencia de su creador (documentada con fuente+autor+enlace en
+  el LICENSES de su carpeta) y el juego las lista. Por eso NO es obligatorio
+  usar solo CC0: valen CC-BY, CC-BY-SA, OFL y cualquier licencia libre que
+  permita redistribución en el juego y crédito correcto. Lo que sigue
+  prohibido: "personal use only", licencias sin redistribución, y assets de
+  origen incierto.
 - **NO estética flat-chibi** en ningún asset destacable. Los packs Kenney
   (y cualquier estilo similar) se toman **con pinzas**: solo si encajan con
   un look serio/realista low-poly bien acabado.
