@@ -19,20 +19,46 @@ Las colecciones de abajo son el equivalente legítimo: cientos de personajes
 
 ## Contenido de la cosecha (48 de una selección de 50; 2 sin archivo VRM válido)
 
-| Colección | Cant. | Licencia | Estilo | Peso aprox. |
-|---|---|---|---|---|
-| VIPE Heroes Genesis | 13 | **CC-BY** (atribución) | anime 3D, mid-poly (12.9k verts, 77 huesos) | ~70 MB |
-| Grifters Squaddies | 5 | CC0 | streetwear cartoon (variantes de 20 cuerpos; hay 812 en el registro) | ~70 MB |
-| 100Avatars R1/R2/R3 (Polygonal Mind) | 25 | CC0 | stylized diverso (criaturas, objetos, personas; low-poly 2.7k verts, SIN expresiones faciales) | ~45 MB |
-| Halloween Rising / Xmas Chibis / ToxSam / NeonGlitch | 5 | CC0 | temáticos | ~28 MB |
+Licencias verificadas DENTRO de cada archivo VRM (metadatos del propio
+modelo, fuente autoritativa; el label del registro puede mentir y en
+algunos casos miente):
 
-Total: ~290 MB en sandbox. Verificación: magia glTF en los 48; importación bpy
-OK en muestra de 3 familias (malla + esqueleto completos).
+| Colección | Cant. | Licencia EN EL ARCHIVO | ¿Usable en el juego? |
+|---|---|---|---|
+| 100Avatars R1/R2/R3 (Polygonal Mind) | 24 | **CC0 + Everyone + comercial Allow** | **SÍ, limpia** |
+| Grifters Squaddies (ToxSam) | 5 | **CC0 + Everyone + comercial Allow** | **SÍ, limpia** |
+| ToxSam | 2 | **CC0 + Everyone + comercial Allow** | **SÍ, limpia** |
+| VIPE Heroes Genesis | 13 | CC_BY + **ExplicitlyLicensedPerson** | **NO sin permiso escrito** |
+| Halloween Rising | 2 | Other + ExplicitlyLicensedPerson | NO |
+| Xmas Chibis | 2 | **Redistribution_Prohibited** | NO |
+
+**Corrección importante (2026-12-04):** una versión anterior de este README
+decía que VIPE era "CC-BY compatible". Eso era el label del registro y está
+mal: los archivos dicen `allowedUserName: ExplicitlyLicensedPerson` — solo
+quien tenga licencia explícita del autor (en la práctica, holders del NFT)
+puede usarlos como avatar. Hay un issue abierto en el registro cuestionando
+exactamente esto y otro usuario llegó a la misma conclusión ("no voy a
+arriesgarme"). Usar VIPE en el juego requiere permiso escrito de
+Polygonal Mind / VIPE (twitter.com/vipeio // twitter.com/polygonalmind).
+Xmas Chibis además prohíbe redistribución; Halloween es igual de restringido.
+
+### Lo que sí queda disponible con licencia limpia (31 de 48)
+
+- 100Avatars R1-R3 (24): estilo stylized diverso, NO anime, low-poly, sin
+  expresiones faciales. CC0 puro.
+- Grifters (5) y ToxSam (2): CC0 + Everyone confirmado en archivo; hay 812
+  Grifters más en el registro.
+
+Estilo: anime 3D streetwear coherente (los renders en `m3_modular/`), rig
+estandar compatible con VRM/Mixamo.
 
 ## Archivos
 
 - `contact_sheet_1.png`, `contact_sheet_2.png`: los 48 personajes etiquetados
   (nombre + colección + licencia) para el veredicto visual del administrador.
+- `vipe_fullbody_sheet.png`: los 13 VIPE de cuerpo completo renderizados en
+  sandbox (las miniaturas oficiales solo muestran el rostro; los "marcos tipo
+  carta" son el formato PFP de las miniaturas, no parte del modelo 3D).
 - `inventario.json`: nombre, colección, licencia, bytes, URL de origen y
   miniatura de cada personaje.
 
