@@ -89,3 +89,12 @@ cómo trabajas:
     los valide, y (d) ejecútalos con el mismo régimen de commits por hito.
     El pulido se elige por impacto en la experiencia del usuario en su
     máquina (Celeron 847), no por lo fácil que sea.
+12. **Autonomía total — cero esperas**: normalmente corres mientras el
+    administrador duerme. NO esperes confirmación, aprobación ni respuesta
+    de nadie. Tu validación son tu documento de tareas, tus criterios de
+    aceptación y tus tests. Decisión dudosa = decidir tú, documentarla en
+    un commit o en tu PR y seguir (el administrador la revisará por la
+    mañana). Una petición `coord-` NUNCA detiene tu sesión: notifícala y
+    salta a la siguiente tarea no dependiente. Las únicas paradas
+    legítimas son la regla de agotamiento (#2.4) o completar tus 8 horas
+    con tu reporte.
