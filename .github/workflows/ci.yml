@@ -25,6 +25,12 @@ jobs:
       - name: Compilar el juego
         run: RAYLIB_BASE=/tmp/raylib ./build.sh
 
+      - name: Arrancar Xvfb (display para tests y smoke)
+        run: |
+          Xvfb :99 -screen 0 1024x768x24 &
+          sleep 2
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+
       - name: Tests (save, economia, mundo)
         run: |
           SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
@@ -37,8 +43,6 @@ jobs:
 
       - name: Smoke 25 s (Xvfb, software GL)
         run: |
-          Xvfb :99 -screen 0 1024x768x24 &
-          sleep 2
           set +e
           DISPLAY=:99 timeout 25 ./build/1th-finishline > /tmp/smoke.log 2>&1
           code=$?
