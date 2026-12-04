@@ -651,6 +651,33 @@ VD_PAINT = {
     'M7': (40, 70, 150),
 }
 
+def bake_body_albedo(path, paint, overlays=()):
+    """Bake del albedo del cuerpo: pintura * (1-alpha) + albedo * alpha, y
+    encima las capas emisivas (brake.png = piloto trasero encendido,
+    reverse.png = lampara blanca) en sus zonas brillantes. Mismas UV que body00
+    (en VDrift son draw=emissive sobre body.joe)."""
+    import numpy as np
+    im = Image.open(path).convert('RGBA')
+    arr = np.asarray(im).astype(np.float32)
+    a = arr[..., 3:4] / 255.0
+    pr, pg, pb = paint
+    out = arr[..., :3] * a + np.array([pr, pg, pb], dtype=np.float32) * (1.0 - a)
+    for ov_path in overlays:
+        if not os.path.exists(ov_path):
+            continue
+        ov = np.asarray(Image.open(ov_path).convert('RGB')).astype(np.float32)
+        h = min(out.shape[0], ov.shape[0])
+        w = min(out.shape[1], ov.shape[1])
+        ov = ov[:h, :w]
+        bright = ov.sum(axis=2, keepdims=True) > 90.0
+        out[:h, :w] = np.where(bright, ov, out[:h, :w])
+    res = Image.fromarray(np.uint8(np.clip(out, 0, 255)))
+    import io
+    buf = io.BytesIO()
+    res.save(buf, 'PNG', optimize=True)
+    buf.seek(0)
+    return buf
+
 def bake_paint_albedo(path, paint):
     from PIL import Image
     im = Image.open(path).convert('RGBA')
@@ -680,6 +707,7 @@ def conv_vdrift_cardir(cardir, code, name):
     VD_FLIP = set()
     do_flip = code in VD_FLIP
     paint = VD_PAINT.get(code, (180, 180, 185))
+    overlays = [os.path.join(cardir, 'brake.png'), os.path.join(cardir, 'reverse.png')]
     texmap = {
         'body': ['body00.png', 'body.png'],
         'glass': ['glass.png'],
@@ -756,9 +784,9 @@ def conv_vdrift_cardir(cardir, code, name):
         alpha = False
         glass = role == 'glass'
         texbuf = None
-        if role == 'body' and has_alpha(tex):
-            texbuf = bake_paint_albedo(tex, paint)
-            print(f'  baked paint albedo {code} paint={paint}')
+        if role == 'body':
+            texbuf = bake_body_albedo(tex, paint, overlays)
+            print(f'  baked paint albedo {code} paint={paint} overlays={[os.path.basename(o) for o in overlays if os.path.exists(o)]}')
         ms = parse_joe(os.path.join(cardir, fn))
         body_map_vd = vd_to_game_flip if (do_flip and role == 'body') else vd_to_game
         for s in ms:
