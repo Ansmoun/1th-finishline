@@ -7,3 +7,4 @@ assets/kenney
 assets/*.zip
 assets/oldZ.glb
 __pycache__/
+assets/chars/vrm/
