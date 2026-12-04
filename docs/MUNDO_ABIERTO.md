@@ -24,8 +24,10 @@ Presupuesto por frame (estimado inicial, **a medir** en el prototipo):
 ## 2. Regiones
 
 1. **Touge** (montaña): passes con horquillas, desnivel 300-600 m, taludes y
-   muros. Vía de asfalto: **7.0 m** (asunción BRAVO pendiente de confirmación
-   de ALFA, issue coord- #7: coche 4.4 x 1.9 m).
+   muros. Vía de asfalto: **7.0 m**. ALFA confirmó escala final de coches
+   (issue coord- #7): largo 4.4 m, ancho 1.79-1.98 m (mediana ~1.86 m) y
+   recomienda 5.4-5.6 m para 2 carriles; se mantienen 7.0 m como margen
+   generoso (coche cabe con ~2.5 m de aire por lado).
 2. **Ciudad**: retícula de manzanas, calles de **8.0 m**. Queda para la
    siguiente sesión (retícula de manzanas no entra en el prototipo).
 3. **Conexión**: la carretera de la touge desemboca en el anillo urbano.
