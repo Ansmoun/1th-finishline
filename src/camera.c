@@ -16,13 +16,13 @@ static float MixAngle(float a, float b, float t) {
 }
 
 void ChaseCamInit(ChaseCam *cc) {
-    cc->dist = 8.0f;
-    cc->height = 4.0f;
-    cc->lookAhead = 2.0f;
+    cc->dist = 6.0f;
+    cc->height = 2.6f;
+    cc->lookAhead = 1.5f;
     cc->smoothK = 8.0f;
     cc->heading = 0.0f;
     cc->cam = (Camera3D){
-        .position = {0.0f, 4.0f, 8.0f},
+        .position = {0.0f, 2.6f, 6.0f},
         .target = {0.0f, 0.5f, 0.0f},
         .up = {0.0f, 1.0f, 0.0f},
         .fovy = 60.0f,

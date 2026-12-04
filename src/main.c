@@ -103,10 +103,11 @@ static void DrawTelemetry(const Car *car, int curSlot, const ModelSlot *slots) {
     if (curSlot < 0) {
         DrawText("Modelo: ninguno (cubo)", x, y + 115, 16, LIGHTGRAY);
     } else if (slots[curSlot].loaded) {
-        DrawText(TextFormat("Modelo %d  esc %.3f  yOff %+.2f  yawOff %+.2f",
+        DrawText(TextFormat("Modelo %d  esc %.3f  yOff %+.2f  yawOff %+.2f  uvFlipV %d",
                             curSlot, slots[curSlot].scale,
                             slots[curSlot].yOffset,
-                            slots[curSlot].yawOffset),
+                            slots[curSlot].yawOffset,
+                            ModelUvFlipActive() ? 1 : 0),
                  x, y + 115, 16, GREEN);
     } else {
         DrawText(TextFormat("Modelo %d: %s", curSlot, ModelStatus()),
@@ -195,6 +196,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     ChaseCamUpdate(cc, car, dt);
 
     if (IsKeyPressed(KEY_F1)) *showHud = !*showHud;
+    if (IsKeyPressed(KEY_F7)) ModelToggleUvFlipV();
     if (IsKeyPressed(KEY_TAB)) ModelCycle(slots, curSlot);
     if (IsKeyPressed(KEY_C))   ModelCycleTint(slots, *curSlot);
     ModelHandleAdjust(slots, *curSlot, dt);
