@@ -16,7 +16,7 @@
 #define PATH_MAX 4096
 #endif
 
-#define SELECT_TRACK_N 9
+#define SELECT_TRACK_N 10
 #define SELECT_THUMB_W 400.0f
 #define SELECT_THUMB_H 250.0f
 
@@ -72,6 +72,11 @@ static const TrackCard kCards[SELECT_TRACK_N] = {
         "60 mallas fundidas  -  29.059 triangulos",
         "Vallas con colision: 4 mallas",
         "Circuito  -  cruces a distinto nivel" } },
+    { "MUNDO (PROTOTIPO)", "assets/tracks/mundo_thumb.png",
+      { "Origen: generado por codigo (src/world.c)",
+        "Terreno 256x256 m  -  touge de ~400 m",
+        "Muros por distancia lateral: 1.15 m",
+        "Prototipo 1 tile  -  altura analitica" } },
 };
 
 static int s_scroll = 0;
