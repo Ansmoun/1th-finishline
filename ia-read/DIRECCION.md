@@ -90,6 +90,38 @@ poco de FR Legends**. Concretamente:
   **fase prototípica**: el look actual es un placeholder, no la meta. La
   barra de calidad visual/rendimiento del producto final es alta.
 
+### Ronda 2 de respuestas (mismo día, 2026-12-04)
+
+**Plataformas y distribución.** El código DEBE ser multiplataforma:
+**Linux, Windows y Android** (Android comparte la salida binaria con la
+entrada táctil — el teclado es ciudadano de primera). itch.io es un
+posible canal de distribución (no descartado). El administrador no tiene
+mando para testear: teclado primero, gamepad después.
+
+**Nombres de coches.** Las MARCAS tienen copyright, pero los NOMBRES DE
+MODELO no: **mk4, ae86, toyobaru, etc. son válidos** como nombres de coches.
+
+**Policía.** En debate, pero el administrador se declara positivo: "me
+encantaría meterla". Trátala como probable, no como descartada.
+
+**Día/noche y vida cotidiana (referencia: Persona).** Ciclo día/noche real.
+El jugador decide su día a día: puede correr toda la noche, o decidir no ir.
+**El mantenimiento del coche consume tiempo** (tiempo = recurso de juego).
+Se puede pasar el tiempo con los personajes del crew o en actividades
+aleatorias (a definir).
+
+**Traducciones.** Prioridad baja por diseño: el juego NO tiene voces; el
+administrador mismo traducirá a cualquier lenguaje. No sobre-ingeniería
+de i18n, pero textos externalizables.
+
+**Música.** Habrá música con licencia libre, Y el jugador podrá usar su
+**música local propia** mientras juega (reproductor de archivos del
+usuario) — así la licencia nunca es un bloqueo.
+
+**Apuestas (detalle).** No se puede apostar si solo tienes un coche. El NPC
+que te ganó el coche **lo usa** (lo verás circulando en su poder) y puedes
+retarle para recuperarlo.
+
 ## 2. Las pistas TORCS son SOLO de prueba
 
 Las 9 pistas de `assets/tracks/` (aalborg, alpine, corkscrew, eroad,
