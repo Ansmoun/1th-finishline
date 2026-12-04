@@ -99,19 +99,20 @@ El producto final tendrá sus propias pistas/mundos (touge propio, ciudad,
 conectores — ver `docs/MUNDO_ABIERTO.md`). No inviertas esfuerzo en embellecer
 pistas TORCS: úsalas como banco de pruebas.
 
-## 3. Roles: ALFA y OMEGA, nada más
+## 3. Roles: ALFA y BETA, nada más (corrección del administrador)
 
-A partir de ahora solo hay **DOS roles** de agente:
+Solo existen **DOS roles** de agente, elegidos por logística:
 
 - **ALFA** — assets, coches, texturas, sonido, personalización visual
-  (vinilos, presets, piezas visuales).
-- **OMEGA** — sistemas: economía con propósito (garaje, tienda, piezas
-  comprables, vinilos), modo historia, y hereda el trabajo de mundo abierto
-  que hizo BRAVO (`src/world.c`, `docs/MUNDO_ABIERTO.md`).
+  (vinilos, presets, piezas visuales). Doc: `ia-read/ALFA.md`.
+- **BETA** — sistemas y mundo: economía con propósito (garaje, tienda,
+  piezas comprables, vinilos, apuestas), modo historia, y el mundo abierto
+  (hereda el trabajo que hizo BRAVO: `src/world.c`,
+  `docs/MUNDO_ABIERTO.md`). Doc: `ia-read/BETA.md`.
 
-BRAVO como rol se retira: su trabajo ya está integrado en main y sus dominios
-pasan a OMEGA. (La sesión nocturna real de OMEGA nunca ocurrió como agente;
-BRAVO absorbió parte de su alcance. Por eso esta reorganización.)
+OMEGA y BRAVO como roles NO existen. BRAVO fue un rol de la primera noche
+(noche real de trabajo ya integrada en main); su alcance pertenece a BETA.
+Toda mención a OMEGA en documentos viejos debe leerse como BETA.
 
 ## 4. Tipos de sesión (el administrador indica cuál al arrancar)
 

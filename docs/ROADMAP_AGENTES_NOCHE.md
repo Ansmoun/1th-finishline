@@ -3,7 +3,7 @@
 > **⚠️ OBSOLETO COMO PLAN ACTIVO (2026-12-04).** Este documento es
 > histórico: describe la PRIMERA noche de agentes y su reparto en 3 roles.
 > La realidad fue otra: OMEGA nunca corrió como agente y BRAVO absorbió su
-> alcance (save, economía, records). Los roles vigentes son **ALFA y OMEGA**
+> alcance (save, economía, records). Los roles vigentes son **ALFA y BETA**
 > (`ia-read/DIRECCION.md` §3), con tipos de sesión pasiva/activa (§4) y la
 > política de main de §6. Lee esto solo para contexto de decisiones
 > anteriores (tabla de propiedad, reconstrucción del entorno). NO lo uses

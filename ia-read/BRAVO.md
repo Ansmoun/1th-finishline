@@ -1,5 +1,11 @@
 # BRAVO — Mundo abierto + sistemas (8 h)
 
+> **ROLES HISTÓRICO (2026-12-04).** BRAVO como rol ya no existe: los roles
+> vigentes son **ALFA y BETA** (`ia-read/DIRECCION.md` §3). El alcance de
+> mundo+sistemas de este documento pertenece hoy a **BETA**
+> (`ia-read/BETA.md`). Este archivo se conserva solo como registro del
+> trabajo de la primera noche (ya integrado en `main`).
+
 Rama: `vibe/bravo-world-<slug>`. PR: draft nuevo desde `main`/`vibe/touge-assets`.
 Lee PRIMORDIAL.md primero (§0 ANTES que nada, y el POSTMORTEM-2026-12-04).
 Tienes 8 horas: corta por bloque horario, pushea todo.
