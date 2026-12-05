@@ -21,7 +21,7 @@ ver=1
 amount=12345
 
 [options]
-<clave>=<valor entero>        (p.ej. msaa=2, vsync=1, volume=8)
+<clave>=<valor entero>        (p.ej. msaa=2, vsync=1, volume=4)
 
 [input]
 accelerate=<glKeyCode>
@@ -140,3 +140,32 @@ Reglas de implementación (respetan PRIMORDIAL #7 y #8):
 Verificación: harness fuera del repo cicla 0→8→0 en los 14 coches sin
 crash, con restauración byte-idéntica al set 0 (md5); capturas de
 muestra en `docs/verificacion/tuning/`.
+
+### 3.3 Modo vinilo en el garaje (`src/vinyl.c`, `src/select.c`)
+
+Edición de decals sobre el albedo del coche (bake CPU + `UpdateTexture`;
+detalles del pipeline y patologías en `docs/CARS_PIEZAS.md` §6.1).
+
+- Teclas de edición: flechas mueven el decal, **S/A** escala, **R** rota
+  (pasos de 90°), **F** refleja horizontalmente.
+- Miniatura: el panel MODO VINILO dibuja el decal seleccionado con
+  `VinylGetTexture` (copia reescalada a ≤256 px subida a GPU una vez y
+  cacheada) y `DrawTexturePro` preservando el aspecto.
+- Gating de input: con `v->editMode` activo (`vinylEditing`), las teclas
+  **C/T/Y/U** de tinte/alerón/llantas se ignoran; el foco es exclusivo
+  del decal y no se cambia de coche sin querer.
+- Persistencia: por coche en `save.ini`, dentro de `[car:<carId>]`
+  (claves `vinyl`, `vx`, `vy`, `vsc`, `vrot`, `vflip`; `SaveSetCarVinyl`).
+
+## 4. Opciones (`src/options.c`)
+
+Menú de opciones del juego; cada opción persiste como entero en
+`[options]` vía `SaveSetOptionInt` y se restaura en `OptionsApplyPersisted`
+tras `AudioSysInit`.
+
+- **Volumen** (`OPT_VOLUME`): 5 niveles 0/25/50/75/100 %
+  (`kVolumeLevels` → `SetMasterVolume`). Persistida como `volume=N`
+  con N en 0..4 (`VOLUME_N`), por defecto el máximo. Ciclo con izq/der
+  en el propio menú.
+- Resto de opciones previas: msaa, vsync, distancia de dibujado.
+
