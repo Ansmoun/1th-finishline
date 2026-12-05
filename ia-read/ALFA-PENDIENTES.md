@@ -108,7 +108,7 @@ redistribución/modificación) antes de cualquier redistribución.
   a personalización.
 - **Personalización por piezas**: presets + piezas visuales individuales (el
   admin lo define como EL sello del juego; referencias: NFSU2, Juiced,
-  FrLegends — ver `docs/DIRECCION.md` y `docs/SISTEMAS.md`).
+  FrLegends — ver `ia-read/DIRECCION.md` y `docs/SISTEMAS.md`).
 - **Vinilos (prioridad explícita del admin)**: el jugador aplica SUS propios
   PNG al coche. Investigar/implementar: capa decal sobre el body con
   transform (offset/escala/rotación/reflexión) + composición de textura en
@@ -126,8 +126,9 @@ redistribución/modificación) antes de cualquier redistribución.
 ### M5 — VDrift a fondo
 
 - **Descomponer el formato de coches VDrift a la perfección** antes de portar
-  nada nuevo: `docs/HALLAZGO_UV_VFLIP.md` tiene el diagnóstico previo (toggle
-  F7 `uvFlipV` en shader pendiente de veredicto del admin); `ia-read/ALFA.md`
+  nada nuevo: el diagnóstico UV (toggle F7 `uvFlipV` en shader, pendiente de
+  veredicto del admin) está consolidado en `docs/TECNICAS.md` — el doc
+  `HALLAZGO_UV_VFLIP.md` fue fusionado allí en la limpieza del repo; `ia-read/ALFA.md`
   tiene el inventario de fuentes (5 coches JOE: TL2/AE86, XS/S2000, M3/E30,
   NS/R32, M7/RX-7 FD; coches Ogre de Stunt Rally).
 - **Portar SOLO coches tipo stock, similares a su versión real.** NADA de
@@ -143,8 +144,9 @@ redistribución/modificación) antes de cualquier redistribución.
 
 ### Fuera de tu alcance
 
-- **Mundo abierto**: de BRAVO/BETA (ver `ia-read/BRAVO.md` y el feedback de
-  Akagi en `ia-read/reportes/2026-12-04-ALFA-feedback-akagi.md`). No lo toques.
+- **Mundo abierto**: de BRAVO/BETA (ver `ia-read/BRAVO.md` y el handover del
+  mapa en `docs/HANDOVER_MAPA_GUNMA.md`; el feedback de Akagi fue borrado tras
+  cerrarse — sus medidas quedaron en `docs/MUNDO_ABIERTO.md` §9-§10). No lo toques.
 
 ---
 
