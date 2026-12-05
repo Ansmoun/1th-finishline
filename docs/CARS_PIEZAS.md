@@ -212,3 +212,27 @@ para el veredicto final del administrador).
   decidir por coche: repintar atlas (r32/rx7fd son candidatos viables
   por tener textura con contenido) vs reemplazar el modelo (ae86/s2000
   /e30m3) con donantes Sketchfab descargados por el administrador.
+
+---
+
+## Actualizacion 2026-12-05 (ALFA): que ya esta IMPLEMENTADO de este plan
+
+- **Ruedas giran y giran de direccion**: la limitacion del render cayo.
+  `ModelSplitWheels` (src/model.c) separa las mallas wheel_*/brake_* en
+  sub-Modelos que comparten buffers del padre y `ModelDrawWheels` los dibuja
+  con pivote `T(-ctr) -> RotateX(spin) -> [RotateY(steer) si delantera] ->
+  T(ctr)` en TODOS los 14 coches (4 u 8 mallas de rueda).
+- **Alerones parametricos**: `src/tuning.c` genera oem/ducktail/GT/biplano
+  desde la bbox (4 colores). Teclas T/Y en el garaje.
+- **Rines reemplazables**: 8 sets del Kenney Car Kit (CC0, verificado 2x)
+  en `assets/tuning/llantas/`, tecla U, escala horneada al diametro original
+  con ancho X limitado (los sets de tractor son anchisimos). Detalles y
+  verificacion en `docs/TUNING_PACKS_CANDIDATOS.md` y `docs/SISTEMAS.md` s3.
+- **Persistencia**: tinte (C), aleron/color (T/Y), llantas (U) y vinilo (V)
+  se guardan por coche en `build/save.ini` (`SaveSetCarColor`,
+  `SaveSetCarTuning`, `SaveSetCarVinyl`) y se restauran al cargar
+  (`TuningRestore`, `VinylRestore`). Verificado con save_test y
+  `tools/cars/tuning_restore_test.c`.
+- **Pendiente de este plan** (canal Drive + decision del admin): kits
+  widebody de Sketchfab (GR86/E30/Camaro) y packs de rines CC-BY de mayor
+  detalle; decision sobre CC-BY-NC.
