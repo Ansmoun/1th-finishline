@@ -167,19 +167,19 @@ redistribución/modificación) antes de cualquier redistribución.
    push a main: **el push frecuente a main está permitido y ordenado.**
 3. **Prohibido lanzar comandos con timeouts larguísimos** — desperdician horas.
    Trabaja por bloques cortos con progreso visible.
-3. **Issues = canal de comunicación ALFA ↔ BRAVO**, nunca órdenes del admin.
+4. **Issues = canal de comunicación ALFA ↔ BRAVO**, nunca órdenes del admin.
    Las órdenes vienen SOLO del admin.
-4. **Assets pesados por el canal Drive** (punto 0), nunca por la conexión del
+5. **Assets pesados por el canal Drive** (punto 0), nunca por la conexión del
    admin, nunca presumiendo que git lo reanuda todo.
-5. Verificación visual: las capturas del sandbox salen **flip-Y y con R/B
+6. Verificación visual: las capturas del sandbox salen **flip-Y y con R/B
    invertidas** — normalízalo al renderizarlas. El veredicto final de estética
    SIEMPRE es del admin compilando y jugando.
-6. Convención crítica de raylib (aprendida con el bug de ruedas):
+7. Convención crítica de raylib (aprendida con el bug de ruedas):
    `MatrixMultiply(A, B)` aplica **A primero, luego B**. Pivote correcto:
    `T(-ctr) → rotación → T(ctr)` compuestas en ese orden. Firma actual de
    ruedas: `ModelDrawWheels(slot, offset, steer, spin)` — el offset
    `{ox,oy,oz}` del slot es obligatorio.
-7. Los VRM comparten buffers/materiales del padre si se usan sub-Modelos —
+8. Los VRM comparten buffers/materiales del padre si se usan sub-Modelos —
    nunca `UnloadModel` de las partes.
 
 ## 3. Deudas técnicas abiertas (pequeñas, de esta sesión)
