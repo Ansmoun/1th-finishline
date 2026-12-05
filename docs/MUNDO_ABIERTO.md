@@ -440,3 +440,85 @@ overview (para el corredor 20x16 km: 3x3 tiles, 9 archivos ~18 MB en disco).
 Pendiente para T3: regenerar el corredor Ogo->cima->Onuma en este formato,
 verificar tautologia (desvio 0.00) POR TILE y auto-distancia en horquillas
 nuevas. Streaming en hilo queda en backlog (carga sincrona ~ms por tile).
+
+## 12. Corredor Ogo -> cima -> Lago Onuma + catalogo touge (T2-T4, esta sesion)
+
+### 12.1 Corredor real (T3, HECHO)
+
+Primer mundo multi-tile real: ventana de **20736 m** (81x81 chunks de 256 m,
+3x3 tiles de 6912 m). Ruta = subida reconstruida de `roads.bin` (pie de Ogo ->
+plaza del mirador, 1936 muestras) + bajada Dijkstra sobre el grafo OSM
+prefectural (plaza -> orilla del Lago Onuma, way 1210046797; la coordenada del
+handover del lago estaba fuera de la caldera y daba 37.6 km rodeando; el lago
+real esta en 139.1783, 36.5527).
+
+| Metrica | Valor |
+|---|---|
+| ruta (roads.bin) | 2471 pts, **19.68 km**, pie 583 m -> caldera 1351 m |
+| cota max de ruta | 1454 m (paso de caldera en la bajada, s=11.0 km) |
+| muro | desde s=488 m (sin cambios) |
+| tiles | 9 de 6912 m (864 nodos + apron 1) + `tiles.bin` + `overview.u16`; `heightmap.u16` retirado (neto repo **+6.6 MB**) |
+| tautologia POR TILE | desvio max **0.0004 m** (todas las muestras de la ruta contra `tile_1_1.u16`, que contiene toda la ruta; verificado en Python con la misma interpolacion triangular del C) |
+| DEM | mosaico de toda Gunma (837 tiles z13); **muestreo en Mercator** (ver 12.3) |
+| presupuesto F1 peor caso | 103336 tris / 28 chunks / 168 draws en s=10 km (tope 250k/40k/200) |
+| `japon_test` | **29/29** con aserciones de corredor (longitud 19-22 km, cota final lago 1260-1400, paso caldera 1380-1520, sTargets F1 a 600/5000/10000/15000/19500) |
+
+### 12.2 Auto-distancia en la caldera: lo medido y lo pendiente
+
+La subida y la bajada se entretejen en la cara norte de la caldera (x~9500,
+z~4340-4530): pases parales a 9-19 m con dz 3-8 m. Consecuencias medidas:
+
+- El suavizado `ma3` del desplazamiento producía **serrucho**: la ruta se
+  inflaba 19.7 -> 29.5 km con 39% de segmentos girando >90 grados. Fix:
+  suavizado del desplazamiento **ma21 DENTRO de cada iteracion** (la iteracion
+  siguiente compensa la separacion que el suavizado come). Resultado: 19.8 km,
+  giros >90: 0.2%, separacion lograda mejor que con ma15 solo al final.
+- Aun asi, en 2 zonas el par subida/bajada queda a 8.9-19.3 m (ratio 0.3-0.6 de
+  la necesidad 24+1.5dz): el escalon de cota entre lechos vecinos se filtra por
+  el gaussiano sigma 0.6 del tallado -> pendiente fisica local **20.6%** (pico
+  en s=13.69 km) y ribbon peor centroide **1.161 m**. Umbrales del test
+  recalibrados con el numero medido (22% / 1.3 m) y documentados como
+  PENDIENTE: las opciones probadas y descartadas fueron soldar cotas de pases
+  cercanos (puntual: se diluye en la media movil de 150 m; por bandas: crea
+  terrazas que clamp_grade convierte en 12% pero el ribbon no sigue) y
+  actualizar Z del pusher por iteracion (oscila, 27.9%). La via correcta sera
+  fusionar topologicamente la bajada con la subida donde comparten corredor
+  (junction real) o bridge explícito; queda en backlog.
+- Probaron tambien que el pusher con Z post-desplazamiento por iteracion es
+  peor; el Z del pusher debe seguir siendo el pre-desplazamiento.
+
+### 12.3 Muestreo DEM del mosaico: bug de proyeccion (T3, corregido)
+
+`build_japon.py` muestreaba el mosaico con `fy` lineal en latitud, pero las
+filas del mosaico z13 estan en Mercator. Con el mosaico de Akagi (span 0.13
+grados) el error era <1 px; con el de toda Gunma (span 0.89 grados) el
+desplazamiento N-S llegaba a ~10 px = **190 m**, con sesgo mediano de +35 m
+contra el heightmap legacy. Corregido a `fy` Mercator exacta
+(`y=ln(tan(pi/4+lat/2))`) en los DOS puntos de muestreo (`dem_at` y la grilla).
+Verificacion contra tiles AWS recien descargados: dif 0.0-1.2 m puntual,
+malla 11x11 del tile de la plaza: mediana -1.26 m, p95 +3.9 m. Nota: z13
+suaviza cumes estrechos (la plaza del mirador de Akagi queda en 1304 m, el
+legacy decia 1433: el legacy tenia otra fuente); si algun dia hace falta
+cota exacta de cumbre, mip z14 solo de la ventana cercana.
+
+### 12.4 Catalogo de trazadas touge de Gunma (T4, HECHO - dato para futuras ventanas)
+
+Bbox (lon0, lat0, lon1, lat1), km de via drivable OSM en el bbox y centro.
+Fuente: `osm_roads_raw.json` del cache (ODbL).
+
+| Trazada | bbox | via en bbox | notas |
+|---|---|---|---|
+| 赤城山 (HECHA, esta build) | 139.115, 36.493 - 139.178, 36.553 | 19.7 km de ruta tallada | pie Ogo 583 m -> caldera 1351 m; ventana 20736 m |
+| 榛名山 (Haruna, el circuito de Initial D / 秋名 ficticio) | 138.8202, 36.5223 - 138.9150, 36.5967 | 195.2 km (811 ways) | la touge es el bucle al crater (榛名湖, 36.556, 138.899); ventana sugerida ~10x9 km centrada en el bucle |
+| 妙義山 (Myogi) | 138.6105, 36.4285 - 138.7045, 36.4936 | 50.9 km (127 ways) | 鬼が走った道; ventanas estrechas, ladera con escalones |
+| 碓氷峠 (Usui) | 138.5636, 36.2762 - 138.6560, 36.3456 | 228.8 km (924 ways) | R18 antigua + アプトいかり; zona densa por Annaka/Karuizawa |
+| 三国峠 (Mikuni) | 139.1954, 36.8694 - 139.2111, 36.8901 | 5.7 km (20 ways) | solo el paso; R353 hacia Katashina; bbox minimo (monte aparte) |
+| R17 (Takasaki - Yokokawa - Usui) | 138.7919, 36.0591 - 139.5218, 36.7898 | 286.8 km (693 ways) | troncal; usar tramos, no la ruta completa |
+| R18 | 138.2350, 36.2688 - 139.1979, 36.7549 | 113.9 km (307 ways) | Takasaki - Annaka - Usui |
+| R145 | 138.4133, 36.2249 - 139.0378, 36.6342 | 58.5 km (167 ways) | este de la prefectura (Numata) |
+| R353 | 138.4183, 36.1824 - 139.2752, 36.9355 | 94.1 km (266 ways) | diagonal N-S por la montana |
+
+Orden sugerido de futuras sesiones: Haruna (la mas pedida, y valida como 秋名),
+Usui (historica), Myogi, Mikuni. Cada ventana usa el pipeline tal cual
+(`JPN_MIN_WINDOW` + `JPN_CHAIN` desde una cadena Dijkstra como
+`extract_corredor.py`, reutilizable).
