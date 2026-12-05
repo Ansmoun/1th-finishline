@@ -610,6 +610,43 @@ def main():
                          "half": ROAD_CLASSES.get(r["cls"], {"half": 3.0})["half"],
                          "shoulder": SHOULDER})
 
+    # Cruces con la ruta principal (backlog #6): donde una via secundaria
+    # se acerca al lecho principal, adopta su cota con rampa suave; los dos
+    # lechos comparten corredor y desaparece el escalon que se veia como
+    # "corte" de carretera. Rampa adaptativa: W = dz/12% (35..160 m).
+    mx = np.asarray([p[0] for p in main_pr['pts']], dtype=np.float64)
+    my = np.asarray([p[1] for p in main_pr['pts']], dtype=np.float64)
+    mz = np.asarray(main_pr['z'], dtype=np.float64)
+    n_ajust = 0
+    for pr in profiles[1:]:
+        sx = np.asarray([p[0] for p in pr['pts']], dtype=np.float64)
+        sy = np.asarray([p[1] for p in pr['pts']], dtype=np.float64)
+        sz = np.asarray(pr['z'], dtype=np.float64)
+        if len(sx) < 2:
+            continue
+        dmin = np.empty(len(sx), dtype=np.float64)
+        jmin = np.empty(len(sx), dtype=np.int64)
+        for i0 in range(0, len(sx), 512):
+            i1 = min(len(sx), i0 + 512)
+            dd = (sx[i0:i1, None] - mx[None, :]) ** 2 + \
+                 (sy[i0:i1, None] - my[None, :]) ** 2
+            jmin[i0:i1] = dd.argmin(axis=1)
+            dmin[i0:i1] = np.sqrt(dd[np.arange(i1 - i0), jmin[i0:i1]])
+        zmain = mz[jmin]
+        t = np.zeros(len(sx), dtype=np.float64)
+        inner = dmin <= 20.0
+        t[inner] = 1.0
+        outer = ~inner
+        W = np.clip(np.abs(zmain[outer] - sz[outer]) / 0.12, 35.0, 160.0)
+        t[outer] = np.clip(1.0 - (dmin[outer] - 20.0) / W, 0.0, 1.0)
+        t = list(t * t * (3.0 - 2.0 * t))
+        t = moving_avg(t, 3)
+        pr['z'] = [float(a * (1.0 - b) + c * b)
+                   for a, b, c in zip(sz, t, zmain)]
+        n_ajust += int((dmin < 24.0).sum())
+    print('cruces: %d pts de vias secundarias ajustados a la cota del lecho principal'
+          % n_ajust)
+
     dump_path = os.environ.get("JPN_DUMP_PROFILES")
     if dump_path:
         json.dump(profiles, open(dump_path, "w"), default=float)
