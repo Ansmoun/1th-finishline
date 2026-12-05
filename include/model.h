@@ -60,6 +60,7 @@ void TuningCycleSpoiler(ModelSlot *slot);
 void TuningCycleSpoilerColor(ModelSlot *slot);
 void TuningCycleWheels(ModelSlot *slot);
 void TuningResetWheels(ModelSlot *slot);
+void TuningRebakeWheels(ModelSlot *slot);
 void TuningDraw(const ModelSlot *slot);
 const char *TuningWheelName(int v);
 bool ModelLoadRel(const char *rel, Model *out);

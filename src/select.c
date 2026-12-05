@@ -201,7 +201,10 @@ void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, floa
         if (IsMenuLeftPressed())  ModelCycleBack(slots, curSlot);
         if (IsMenuRightPressed()) ModelCycle(slots, curSlot);
     }
-    if (IsKeyPressed(KEY_C) && sl && sl->loaded) ModelCycleTint(slots, *curSlot);
+    if (IsKeyPressed(KEY_C) && sl && sl->loaded) {
+        ModelCycleTint(slots, *curSlot);
+        TuningRebakeWheels(sl);
+    }
     if (IsKeyPressed(KEY_T) && sl && sl->loaded) TuningCycleSpoiler(sl);
     if (IsKeyPressed(KEY_Y) && sl && sl->loaded) TuningCycleSpoilerColor(sl);
     if (IsKeyPressed(KEY_U) && sl && sl->loaded) TuningCycleWheels(sl);

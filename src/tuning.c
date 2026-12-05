@@ -11,6 +11,8 @@
 #include <string.h>
 #include <math.h>
 
+#define TUNING_MAX_MATERIAL_MAPS 12   /* mismo valor que rmodels.c */
+
 static const Color kSpoilerCols[] = {
     { 38, 38, 42, 255 },   /* carbono */
     { 235, 235, 240, 255 },/* blanco */
@@ -282,7 +284,7 @@ static float WheelMeshDiameter(const Mesh *m)
     return fmaxf(dy, dz);
 }
 
-static bool BakeWheel(const Model *base, float scale, Model *out)
+static bool BakeWheel(const Model *base, float scale, Color tint, Model *out)
 {
     if (base->meshCount <= 0 || base->meshes == NULL) return false;
     Mesh src = base->meshes[0];
@@ -314,8 +316,21 @@ static bool BakeWheel(const Model *base, float scale, Model *out)
     out->meshCount = 1;
     out->meshes = (Mesh *)MemAlloc(sizeof(Mesh));
     out->meshes[0] = dst;
+    /* los materiales del cache son compartidos: clon profundo por sub-Modelo
+       para poder teñir cada coche sin tocar el cache (mismo criterio que
+       ApplyTint: solo materiales con textura albedo). */
     out->materialCount = base->materialCount;
-    out->materials = base->materials;
+    out->materials = (Material *)MemAlloc(out->materialCount * sizeof(Material));
+    memcpy(out->materials, base->materials, out->materialCount * sizeof(Material));
+    for (int mi = 0; mi < out->materialCount; mi++) {
+        Material *m = &out->materials[mi];
+        const Material *sm = &base->materials[mi];
+        m->maps = (MaterialMap *)MemAlloc(TUNING_MAX_MATERIAL_MAPS * sizeof(MaterialMap));
+        memcpy(m->maps, sm->maps, TUNING_MAX_MATERIAL_MAPS * sizeof(MaterialMap));
+        if ((tint.r != 255 || tint.g != 255 || tint.b != 255)
+            && m->maps[MATERIAL_MAP_ALBEDO].texture.id != 0)
+            m->maps[MATERIAL_MAP_ALBEDO].color = tint;
+    }
     out->meshMaterial = (int *)MemAlloc(sizeof(int));
     out->meshMaterial[0] = base->meshMaterial[0];
     out->transform = MatrixIdentity();
@@ -330,6 +345,12 @@ static void FreeBakedWheels(ModelSlot *slot)
             UnloadMesh(w->meshes[0]);
             MemFree(w->meshes);
             w->meshes = NULL;
+        }
+        if (w->materials != NULL) {
+            for (int mi = 0; mi < w->materialCount; mi++)
+                MemFree(w->materials[mi].maps);
+            MemFree(w->materials);
+            w->materials = NULL;
         }
         if (w->meshMaterial != NULL) {
             MemFree(w->meshMaterial);
@@ -349,6 +370,19 @@ void TuningResetWheels(ModelSlot *slot)
     }
     slot->tuning.wheelSet = 0;
     slot->tuning.wheelDiaValid = false;
+}
+
+static bool ApplyWheelSet(ModelSlot *slot, int set)
+{
+    Model *base = WheelSetBase(set - 1);
+    if (base == NULL) return false;
+    TuningState *t = &slot->tuning;
+    float kdia = WheelMeshDiameter(&base->meshes[0]);
+    for (int k = 0; k < slot->wheelCount; k++) {
+        float s = (kdia > 1e-6f && t->wheelDia[k] > 1e-6f) ? t->wheelDia[k] / kdia : 1.0f;
+        if (!BakeWheel(base, s, slot->tint, &slot->wheelM[k])) return false;
+    }
+    return true;
 }
 
 void TuningCycleWheels(ModelSlot *slot)
@@ -374,18 +408,20 @@ void TuningCycleWheels(ModelSlot *slot)
         return;
     }
 
-    Model *base = WheelSetBase(t->wheelSet - 1);
-    if (base == NULL) {
+    if (!ApplyWheelSet(slot, t->wheelSet)) {
         t->wheelSet = 0;
         memcpy(slot->wheelM, slot->wheelOrig, sizeof(Model) * slot->wheelCount);
-        return;
     }
-    float kdia = WheelMeshDiameter(&base->meshes[0]);
-    for (int k = 0; k < slot->wheelCount; k++) {
-        float s = (kdia > 1e-6f && t->wheelDia[k] > 1e-6f) ? t->wheelDia[k] / kdia : 1.0f;
-        if (!BakeWheel(base, s, &slot->wheelM[k])) {
-            TuningResetWheels(slot);
-            return;
-        }
-    }
+}
+
+void TuningRebakeWheels(ModelSlot *slot)
+{
+    if (!slot->loaded || !slot->hasWheels || slot->wheelCount <= 0) return;
+    TuningState *t = &slot->tuning;
+    if (t->wheelSet == 0 || !slot->wheelOrigSaved) return;
+    int set = t->wheelSet;
+    FreeBakedWheels(slot);
+    memcpy(slot->wheelM, slot->wheelOrig, sizeof(Model) * slot->wheelCount);
+    t->wheelSet = 0;
+    if (ApplyWheelSet(slot, set)) t->wheelSet = set;
 }
