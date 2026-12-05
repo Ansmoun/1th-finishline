@@ -66,9 +66,13 @@ por el primer `|` para record (`pista|coche`); un `carId` nunca contiene
 
 Todo el acceso pasa por `Save*` (nunca por leer el archivo directamente):
 dinero (`SaveGetMoney`/`SaveAddMoney`/`SaveSetMoney`), opciones enteras,
-remapeo de acciones, records por pista+coche, color por coche y dictámenes
+remapeo de acciones, records por pista+coche, color por coche, tuning
+visual por coche (`SaveSetCarTuning`/`SaveGetCarTuning`: spoiler, color
+del alerón y set de llantas bajo `[car:<id>]`; el parser es
+find-or-create y tolera saves viejos sin las claves nuevas) y dictámenes
 del visor. `Economy_Add()` es la única vía de entrada de dinero en el
-juego y termina en `SaveAddMoney`.
+juego y termina en `SaveAddMoney`. El garaje persiste tinte (C) y tuning
+(T/Y/U) en el acto; al cargar un coche, `LoadSlotModel` restaura ambos.
 
 ## 2. Economía (`src/economy.c`, `include/economy.h`)
 
