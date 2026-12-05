@@ -614,6 +614,15 @@ def main():
     # se acerca al lecho principal, adopta su cota con rampa suave; los dos
     # lechos comparten corredor y desaparece el escalon que se veia como
     # "corte" de carretera. Rampa adaptativa: W = dz/12% (35..160 m).
+    # (tras main_pr = profiles[0]; ver bloque mas abajo)
+    best_d2 = np.full((HM_DIM, HM_DIM), 1e18, dtype=np.float32)
+    best_z = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
+    main_d2 = np.full((HM_DIM, HM_DIM), 1e18, dtype=np.float32)
+    main_z = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
+    node_x = wx0 + (np.arange(HM_DIM) + 0.5) * HM_PX
+    node_y = wy0 + (np.arange(HM_DIM) + 0.5) * HM_PX
+    main_pr = profiles[0]
+
     mx = np.asarray([p[0] for p in main_pr['pts']], dtype=np.float64)
     my = np.asarray([p[1] for p in main_pr['pts']], dtype=np.float64)
     mz = np.asarray(main_pr['z'], dtype=np.float64)
@@ -650,14 +659,6 @@ def main():
     dump_path = os.environ.get("JPN_DUMP_PROFILES")
     if dump_path:
         json.dump(profiles, open(dump_path, "w"), default=float)
-
-    best_d2 = np.full((HM_DIM, HM_DIM), 1e18, dtype=np.float32)
-    best_z = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
-    main_d2 = np.full((HM_DIM, HM_DIM), 1e18, dtype=np.float32)
-    main_z = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
-    node_x = wx0 + (np.arange(HM_DIM) + 0.5) * HM_PX
-    node_y = wy0 + (np.arange(HM_DIM) + 0.5) * HM_PX
-    main_pr = profiles[0]
 
     def carve(pr, td2, tz):
         bed = max(pr["half"], 6.0) if pr["cls"] == "main" else pr["half"] + 2.0
