@@ -37,6 +37,7 @@ const char *VinylDir(void);
 bool        VinylEnsureBase(VinylState *v, Model *m);
 void        VinylBake(VinylState *v, Model *m);
 void        VinylCycle(VinylState *v, Model *m);
+void        VinylRestore(VinylState *v, Model *m, const char *carId);
 void        VinylUnload(VinylState *v);
 void        VinylHandleInput(VinylState *v, Model *m);
 

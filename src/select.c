@@ -192,6 +192,18 @@ static void PersistTuning(const ModelSlot *sl, const char *carId)
                      sl->tuning.wheelSet);
 }
 
+static void PersistVinyl(const ModelSlot *sl, const char *carId)
+{
+    if (!sl || !carId) return;
+    const VinylState *v = &sl->vinyl;
+    if (v->decal < 0) {
+        SaveSetCarVinyl(carId, "", 0.0f, 0.0f, 0.0f, 0, 0);
+        return;
+    }
+    SaveSetCarVinyl(carId, v->name, v->x, v->y, v->scale,
+                    v->rotSteps, v->flipH ? 1 : 0);
+}
+
 void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, float dt)
 {
     s_showYaw += dt * 0.6f;
@@ -204,6 +216,7 @@ void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, floa
     }
     if (v && v->editMode) {
         VinylHandleInput(v, &sl->model);
+        PersistVinyl(sl, ModelPathOf(*curSlot));
     } else {
         if (IsMenuLeftPressed())  ModelCycleBack(slots, curSlot);
         if (IsMenuRightPressed()) ModelCycle(slots, curSlot);

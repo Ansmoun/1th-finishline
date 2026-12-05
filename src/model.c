@@ -413,6 +413,7 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
         TuningResetWheels(slot);
         ModelSplitWheels(slot);
         TuningRestore(slot, g_modelPaths[i]);
+        VinylRestore(&slot->vinyl, &slot->model, g_modelPaths[i]);
         return true;
     }
     snprintf(g_status, sizeof(g_status), "no encontrado: %s", g_modelPaths[i]);

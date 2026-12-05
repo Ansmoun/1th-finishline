@@ -46,6 +46,8 @@ int main(void) {
     SaveSetCarColor("cosmo/coupe.glb", 3);
     SaveSetCarTuning("cosmo/coupe.glb", 2, 1, 5);
     SaveSetCarTuning("nuevo/coche.glb", 1, 3, 8);
+    SaveSetCarVinyl("cosmo/coupe.glb", "llama.png", 0.5f, 0.25f, 0.8f, 1, 1);
+    SaveSetCarVinyl("nuevo/coche.glb", "", 0.0f, 0.0f, 0.0f, 0, 0);   /* no-op */
     SaveSetVerdict("cosmo/coupe.glb", 1, "mustang dorado");
     SavePersist();
 
@@ -69,6 +71,15 @@ int main(void) {
         Check("recarga: tuning de segundo coche", sp == 1 && sc == 3 && ws == 8);
         SaveGetCarTuning("inexistente.glb", &sp, &sc, &ws);
         Check("tuning de coche inexistente a 0", sp == 0 && sc == 0 && ws == 0);
+        char vn[64];
+        float vx = -1, vy = -1, vsc = -1;
+        int vr = -1, vf = -1;
+        Check("recarga: vinilo de coche",
+              SaveGetCarVinyl("cosmo/coupe.glb", vn, sizeof(vn), &vx, &vy, &vsc, &vr, &vf)
+              && strcmp(vn, "llama.png") == 0 && vx == 0.5f && vy == 0.25f
+              && vsc == 0.8f && vr == 1 && vf == 1);
+        Check("vinilo de coche sin entrada: false",
+              !SaveGetCarVinyl("inexistente.glb", vn, sizeof(vn), &vx, &vy, &vsc, &vr, &vf));
     }
     Check("recarga: dictamen", SaveGetVerdict("cosmo/coupe.glb") == 1);
     Check("recarga: nota dictamen", strcmp(SaveGetVerdictNote("cosmo/coupe.glb"), "mustang dorado") == 0);

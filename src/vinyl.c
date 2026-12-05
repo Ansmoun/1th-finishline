@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "vinyl.h"
+#include "save.h"
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -206,6 +207,28 @@ void VinylCycle(VinylState *v, Model *m)
     v->decal++;
     if (v->decal >= s_count) v->decal = -1;
     VinylBake(v, m);
+}
+
+void VinylRestore(VinylState *v, Model *m, const char *carId)
+{
+    if (!carId || v->decal >= 0) return;
+    char png[VINYL_MAX_NAME];
+    float x, y, sc;
+    int rot, flip;
+    if (!SaveGetCarVinyl(carId, png, sizeof(png), &x, &y, &sc, &rot, &flip)) return;
+    if (s_count <= 0 && !VinylScan()) return;
+    int idx = -1;
+    for (int i = 0; i < s_count; i++) {
+        if (strcmp(s_files[i], png) == 0) { idx = i; break; }
+    }
+    if (idx < 0) return;
+    v->decal = idx;
+    v->x = x;
+    v->y = y;
+    v->scale = (sc > 0.01f) ? sc : 0.35f;
+    v->rotSteps = rot & 3;
+    v->flipH = (flip != 0);
+    if (VinylEnsureBase(v, m)) VinylBake(v, m);
 }
 
 void VinylUnload(VinylState *v)

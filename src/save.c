@@ -26,12 +26,18 @@ typedef struct {
     float best;
 } SaveRecord;
 
+#define SAVE_CAR_VINYL_MAX 64
+
 typedef struct {
     char carId[SAVE_CAR_ID_MAX];
     int colorIdx;
     int spoiler;
     int spoilerCol;
     int wheels;
+    char vinyl[SAVE_CAR_VINYL_MAX];
+    float vx, vy, vsc;
+    int vrot;
+    int vflip;
 } SaveCar;
 
 typedef struct {
@@ -246,6 +252,37 @@ void SaveGetCarTuning(const char *carId, int *spoiler, int *spoilerCol, int *whe
     if (wheelSet) *wheelSet = c ? c->wheels : 0;
 }
 
+void SaveSetCarVinyl(const char *carId, const char *png, float x, float y,
+                     float scale, int rotSteps, int flipH) {
+    if (!carId || !carId[0]) return;
+    const char *name = (png && png[0]) ? png : "";
+    if (!name[0] && !FindCar(carId)) return;   /* borrar sin entrada: no-op */
+    SaveCar *c = CarFindOrCreate(carId);
+    if (strcmp(c->vinyl, name) == 0 && c->vx == x && c->vy == y && c->vsc == scale
+        && c->vrot == rotSteps && c->vflip == flipH)
+        return;
+    snprintf(c->vinyl, sizeof(c->vinyl), "%s", name);
+    c->vx = x;
+    c->vy = y;
+    c->vsc = scale;
+    c->vrot = rotSteps;
+    c->vflip = flipH;
+    s_dirty = true;
+}
+
+bool SaveGetCarVinyl(const char *carId, char *png, int pngMax, float *x, float *y,
+                     float *scale, int *rotSteps, int *flipH) {
+    SaveCar *c = carId ? FindCar(carId) : NULL;
+    if (!c || !c->vinyl[0]) return false;
+    if (png && pngMax > 0) snprintf(png, (size_t)pngMax, "%s", c->vinyl);
+    if (x) *x = c->vx;
+    if (y) *y = c->vy;
+    if (scale) *scale = c->vsc;
+    if (rotSteps) *rotSteps = c->vrot;
+    if (flipH) *flipH = c->vflip;
+    return true;
+}
+
 static SaveVerdict *FindVerdict(const char *clave) {
     for (int i = 0; i < s_verdictCount; i++) {
         if (strcmp(s_verdicts[i].clave, clave) == 0) return &s_verdicts[i];
@@ -327,6 +364,12 @@ static void SetLineValue(char *section, char *key, char *value) {
         else if (strcmp(key, "spoiler") == 0)   c->spoiler = atoi(value);
         else if (strcmp(key, "tuncolor") == 0)  c->spoilerCol = atoi(value);
         else if (strcmp(key, "wheels") == 0)    c->wheels = atoi(value);
+        else if (strcmp(key, "vinyl") == 0)     snprintf(c->vinyl, sizeof(c->vinyl), "%.*s", (int)sizeof(c->vinyl) - 1, value);
+        else if (strcmp(key, "vx") == 0)        c->vx = (float)atof(value);
+        else if (strcmp(key, "vy") == 0)        c->vy = (float)atof(value);
+        else if (strcmp(key, "vsc") == 0)       c->vsc = (float)atof(value);
+        else if (strcmp(key, "vrot") == 0)      c->vrot = atoi(value);
+        else if (strcmp(key, "vflip") == 0)     c->vflip = atoi(value);
     } else if (strncmp(section, "record:", 7) == 0) {
         if (strcmp(key, "best") == 0) {
             char sep[128];
@@ -424,6 +467,10 @@ static void WriteIni(const char *path) {
         fprintf(f, "\n[car:%s]\ncolor=%d\nspoiler=%d\ntuncolor=%d\nwheels=%d\n",
                 s_cars[i].carId, s_cars[i].colorIdx, s_cars[i].spoiler,
                 s_cars[i].spoilerCol, s_cars[i].wheels);
+        if (s_cars[i].vinyl[0])
+            fprintf(f, "vinyl=%s\nvx=%.4f\nvy=%.4f\nvsc=%.4f\nvrot=%d\nvflip=%d\n",
+                    s_cars[i].vinyl, s_cars[i].vx, s_cars[i].vy, s_cars[i].vsc,
+                    s_cars[i].vrot, s_cars[i].vflip);
     }
 
     for (int i = 0; i < s_recordCount; i++) {
