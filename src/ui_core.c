@@ -13,14 +13,15 @@ static void UIFontEnsure(void)
     if (s_fontTried) return;
     s_fontTried = true;
     static const int codepoints[] = {
-        0x00BF, 0x00A1, 0x00B0,
+        0x00BF, 0x00A1, 0x00B0, 0x00A9,
         0x00C1, 0x00C9, 0x00CD, 0x00D1, 0x00D3, 0x00DA, 0x00DC,
         0x00E1, 0x00E9, 0x00ED, 0x00F1, 0x00F3, 0x00FA, 0x00FC,
+        0x2014,
     };
-    int cps[128 + 17];
+    int cps[128 + 19];
     for (int i = 0; i < 95; i++) cps[i] = 32 + i;
-    for (int i = 0; i < 17; i++) cps[95 + i] = codepoints[i];
-    s_font = LoadFontEx("assets/fonts/Rajdhani-Bold.ttf", 64, cps, 95 + 17);
+    for (int i = 0; i < 19; i++) cps[95 + i] = codepoints[i];
+    s_font = LoadFontEx("assets/fonts/Rajdhani-Bold.ttf", 64, cps, 95 + 19);
     if (s_font.texture.id != 0) {
         SetTextureFilter(s_font.texture, TEXTURE_FILTER_BILINEAR);
         s_fontOk = true;
