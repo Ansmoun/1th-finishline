@@ -40,6 +40,8 @@ int main(void) {
 
     SaveSetOptionInt("resolution", 1);
     SaveSetOptionInt("vsync", 0);
+    SaveSetOptionInt("volume", 2);
+    SaveSetOptionInt("volume", 9);      /* fuera de rango: el loader lo guarda igual, options.c clampea al leer */
     SaveSetActionKey(0, 72);
     SaveSetActionKey(5, 341);
     SaveSetRecord("alpina1", "cosmo/coupe.glb", 83.42f);
@@ -58,6 +60,7 @@ int main(void) {
     SaveInit();
     Check("recarga: dinero persistido", SaveGetMoney() == 0);
     Check("recarga: opciones", SaveGetOptionInt("resolution", -1) == 1 && SaveGetOptionInt("vsync", -1) == 0);
+    Check("recarga: volumen persistido", SaveGetOptionInt("volume", -1) == 9);
     Check("recarga: remapeo", SaveGetActionKey(0) == 72 && SaveGetActionKey(5) == 341);
     Check("recarga: record", SaveGetRecord("alpina1", "cosmo/coupe.glb") > 83.0f);
     Check("record solo mejora", (SaveSetRecord("alpina1", "cosmo/coupe.glb", 90.0f), SavePersist(), true));
