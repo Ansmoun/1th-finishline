@@ -59,6 +59,10 @@ pesados)". Fuentes comprobadas contra la página del propio autor/agregador
    respaldan y restauran con memcpy (NUNCA Unload de buffers compartidos con
    el padre); solo los meshes horneados (copias independientes) pasan por
    UnloadMesh. Liberación en `ModelUnloadAll` vía `TuningResetWheels`.
+   NOTA post-auditoría: los sets de tractor son MUY anchos — el ancho X
+   horneado se limita al de la rueda original (tope +15%) para que el
+   neumático no atraviese la carrocería; verificado <=1.00x en los 14 coches.
+   Catálogo visual por set en `docs/verificacion/tuning/catalogo/`.
 4. Verificación con harness (`build/wheeltest`, fuera del repo): ciclo 0→8→0
    sin crash, capturas por set, dif de píxeles entre sets ≠ 0 (cambios
    localizados en la zona de ruedas) y restauración byte-idéntica al set 0

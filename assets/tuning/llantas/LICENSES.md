@@ -17,6 +17,7 @@ sin coches ni otros assets del pack).
 - **Geometria verificada:** 8/8 cargan en raylib 6.5-dev; 1 malla c/u,
   332-428 tris, 2 materiales, pivote en el origen, eje del axle = X
   (plano de la rueda Y-Z) — misma convencion que `ModelDrawWheels`, no
-  hace falta rotacion, solo escala horneada + pivote original del coche.
+  hace falta rotacion, solo escala horneada (diametro Y-Z + ancho X
+  limitado al de la rueda original) + pivote original del coche.
 - **Integracion:** `TuningCycleWheels` en src/tuning.c (tecla U en el
   garaje; 0 = originales, 1-8 = estos sets).
