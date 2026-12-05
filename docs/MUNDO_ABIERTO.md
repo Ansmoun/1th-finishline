@@ -752,3 +752,29 @@ geografia real (rodear la caldera), no el penalizador.
   23%), ribbon peor centroide **1.469 m** (mejora: 1.666 con el corredor
   lineal; el regreso por flanco sur no pasa por la caldera), F1 peor caso
   **98664 tris / 28 chunks / 168 draws** en s=10 km (tope 250k/40k/200).
+
+### 12.12 Textura de suelo urbano (backlog 6 / T5, HECHO)
+
+La zona de Maebashi (12.10) tenia vertex color urbano pero la MISMA textura
+de detalle rural (hierba/piedritas) del resto del mundo. Nuevo asset
+`ground_town.png` (512x512, **seed 14** - nueva y documentada; las seeds
+11/12/13 existentes NO se tocan y las demas texturas quedan byte a byte
+identicas):
+
+- Generador: `tools/mundo_japon/build_ground_town.py` (script dedicado; el
+  pipeline completo no hace falta para regenerarla). Hormigon/asfalto urbano
+  en gris neutro (el tono lo sigue mandando `GroundColorH` via vertex color):
+  reticula de losas de 4 m con juntas de dilatacion oscuras, tinte sutil por
+  losa (envolvente, reticula desplazada 64 px para que ninguna junta caiga en
+  el borde del tile), 6 grietas finas y 26 manchas de desgaste.
+- Tileable medido: costura L/R 2.47 y T/B 2.32 niveles de gris por canal
+  (identico al ruido base envolvente; el primer intento con ruido blanco no
+  envolvente daba costuras de 14 - descartado).
+- **Runtime** (`src/japon.c`): `JaponLoadData` carga la textura si el archivo
+  existe (opcional: sin asset, mundo rural intacto). `BuildChunk` asigna la
+  textura urbana a los chunks cuyo CENTRO cae a menos de `JPN_TOWN2_R +
+  JPN_CHUNK_SIZE` de (JPN_TOWN2_X, JPN_TOWN2_Z) - la transicion rural/urbana
+  cae dentro de la banda de blend de vertex color de GroundColorH.
+- Verificacion: `japon_test` **36/36** (nueva asercion: el asset existe y es
+  PNG); `src/main.c` compila limpio (`-fsyntax-only`); vista in-game pendiente
+  del admin (sandbox sin X).

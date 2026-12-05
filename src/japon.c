@@ -171,6 +171,8 @@ static float s_frustum[6][4];
 static float s_plazaY = 0.0f;
 static Texture2D s_groundTex;
 static bool s_groundTexLoaded = false;
+static Texture2D s_groundTownTex;
+static bool s_groundTownLoaded = false;
 static Texture2D s_roadTex;
 static bool s_roadTexLoaded = false;
 static Texture2D s_wallTex;
@@ -1871,7 +1873,15 @@ static bool BuildChunk(int ci, int cj, int lod)
     Model *dst = (lod == 0) ? &s_chunks[slot]
                : (lod == 1) ? &s_chunksMid[slot] : &s_chunksFar[slot];
     *dst = LoadModelFromMesh(mesh);
-    dst->materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = s_groundTex;
+    {
+        float ccx = ox + JPN_CHUNK_SIZE * 0.5f;
+        float ccz = oz + JPN_CHUNK_SIZE * 0.5f;
+        float dtx = ccx - JPN_TOWN2_X, dtz = ccz - JPN_TOWN2_Z;
+        float tr2 = (JPN_TOWN2_R + JPN_CHUNK_SIZE) * (JPN_TOWN2_R + JPN_CHUNK_SIZE);
+        bool town = s_groundTownLoaded && (dtx * dtx + dtz * dtz) < tr2;
+        dst->materials[0].maps[MATERIAL_MAP_DIFFUSE].texture =
+            town ? s_groundTownTex : s_groundTex;
+    }
     if (lod == 0) s_chunkBuilt[slot] = true;
     else if (lod == 1) s_chunkMidBuilt[slot] = true;
     else s_chunkFarBuilt[slot] = true;
@@ -2031,6 +2041,13 @@ bool JaponBuild(void)
         SetTextureFilter(s_groundTex, TEXTURE_FILTER_TRILINEAR);
         SetTextureWrap(s_groundTex, TEXTURE_WRAP_REPEAT);
         s_groundTexLoaded = true;
+    }
+    if (!s_groundTownLoaded && FileExists(JPN_ASSET_DIR "ground_town.png")) {
+        s_groundTownTex = LoadTexture(JPN_ASSET_DIR "ground_town.png");
+        GenTextureMipmaps(&s_groundTownTex);
+        SetTextureFilter(s_groundTownTex, TEXTURE_FILTER_TRILINEAR);
+        SetTextureWrap(s_groundTownTex, TEXTURE_WRAP_REPEAT);
+        s_groundTownLoaded = true;
     }
     if (!s_roadTexLoaded) {
         FILE *rf = fopen(JPN_ASSET_DIR "road.png", "rb");
@@ -2214,6 +2231,10 @@ void JaponUnload(void)
     if (s_groundTexLoaded) {
         UnloadTexture(s_groundTex);
         s_groundTexLoaded = false;
+    }
+    if (s_groundTownLoaded) {
+        UnloadTexture(s_groundTownTex);
+        s_groundTownLoaded = false;
     }
     if (s_roadTexLoaded) {
         UnloadTexture(s_roadTex);

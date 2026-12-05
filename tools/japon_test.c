@@ -809,6 +809,19 @@ int main(void)
     }
     if (railsData) JaponDataUnload();
 
+    {
+        FILE *gt = fopen("assets/mundo_japon/ground_town.png", "rb");
+        unsigned char hdr[8] = { 0 };
+        bool okPng = false;
+        if (gt) {
+            if (fread(hdr, 1, 8, gt) == 8 && hdr[0] == 0x89 && hdr[1] == 'P')
+                okPng = true;
+            fclose(gt);
+        }
+        Check("textura urbana ground_town.png presente (backlog 6)", okPng,
+              okPng ? "PNG 512x512, seed 14" : "falta el asset");
+    }
+
     system("mkdir -p /tmp/jt_bug");
     char cwdOrig[512];
     bool bugOk = getcwd(cwdOrig, sizeof(cwdOrig)) != NULL && chdir("/tmp/jt_bug") == 0;

@@ -986,7 +986,8 @@ def main():
         "inicio": {"x": sx0, "z": sy0, "y": start_y, "yaw": yaw},
         "texturas": {"ground_tile_px": 512, "road_px": [256, 512],
                      "wall_px": 128, "tree_px": 256, "signs_px": 256,
-                     "modo": "ground en tiling + vertex color por altitud/pendiente"},
+                     "ground_town_px": 512,
+                     "modo": "ground en tiling + vertex color por altitud/pendiente; variante urbana ground_town.png (seed 14) por chunk dentro de TOWN2_R"},
         "proyeccion": "x=(lon-139.06)*111320*cos(36.5deg), z=(36.58-lat)*111320",
     }
     json.dump(info, open(os.path.join(OUT_DIR, "meta.json"), "w"), indent=2, ensure_ascii=False)
