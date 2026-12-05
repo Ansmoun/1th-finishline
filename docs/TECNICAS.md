@@ -817,3 +817,31 @@ se cargan los `.joe` byte-exactos con texturas originales (wrap REPEAT).
 - El muestreo nativo (v=0 = fila superior del PNG, verificado con carsnap3)
   coincide con el del camino GLB; `uvflip.txt` sigue aplicando igual por si
   algun coche lo necesita (F7 para el veredicto en maquina real).
+
+#### 2d. Ruta del conversor oficial VDrift (ae86, 2026-12-05)
+
+El plan A (2c) dejo al ae86 con carroceria lisa: el loader nativo dedup por
+`(vi,ti)` ignora el indice de normal y recalcula normales suavizadas, cuando
+los coches VDrift son flat-shaded. Se abandona para el ae86 y se adopta la
+cadena oficial, que preserva el trio `(vi,ni,ti)` y las normales del archivo
+(aristas duras intactas):
+
+1. `tools/vdconvert/build.sh` compila headless (stubs GL no-ops via
+   `gen_stubs.py`) el conversor de `VDrift/vdrift` `tools/modelconvert`
+   (GPL v3, semantica de `model_joe03.cpp`: dedup por trio, normales del
+   archivo, NeedsNormalSwap).
+2. `vdconv <parte>.joe <parte>.obj` por cada parte (body/glass/interior/rin).
+3. `python3 tools/cars/joe2glb.py <dir_obj> <datos_TL2> <body.png_horneado>
+   assets/cars/ae86.glb` ensambla el GLB: transformada `(x, z, -y)`, rin
+   crudo para la izquierda y espejado para la derecha (segun el `.car`),
+   escala del rin a la medida del neumatico (0.185x0.5776), ruedas como
+   nodos con translation del `.car`, `glass.png` original con alphaMode
+   BLEND y doubleSided, interior/rin con sus PNG originales, body con el
+   albedo horneado del plan A (mismo uvremap del texel (0,1)).
+
+Estado: solo ae86 (`manifest.txt` y `smoked.png` eliminados de
+`assets/cars/vd/ae86/`; los `.joe` se conservan como fuente). El juego
+renderiza el GLB (mismo camino que evo9/brz: vinilos, tint, tuning wheels,
+ModelSplitWheels). Pendiente de veredicto del admin: extender a los otros 4
+coches y las pasadas emisivas de luces brake/reverse (hoy solo los overlays
+sutiles ya horneados en body.png).
