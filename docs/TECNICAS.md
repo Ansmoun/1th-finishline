@@ -779,3 +779,41 @@ abierto en CI o sandbox: `timeout 60 env 1TH_AUTOPLAY=1 ./build/1th-finishline`
 Caso de uso que lo justifica: el segfault del admin al elegir coche
 (2026-12-05) reproducido en el 1er intento con este harness y localizado
 con gdb en `HmNode <- BuildChunk(lod 1) <- JaponDraw`.
+
+#### 2c. Loader nativo VDrift .joe (plan A, 2026-12-05)
+
+Decision del admin: para los 5 coches VDrift se abandona la conversion GLB y
+se cargan los `.joe` byte-exactos con texturas originales (wrap REPEAT).
+
+- **Empaquetado**: `tools/cars/pack_vd_cars.py` genera `assets/cars/vd/<id>/`
+  con `body.joe/glass.joe/interior.joe/oem_wheel.joe` (copiados byte a byte
+  del SVN), `body.png` horneado (albedo = rgb*a + paint*(1-a), overlays
+  brake/reverse), `interior.png/oem_wheel.png`, `smoked.png` (vidrio
+  ahumado 4x4) y `manifest.txt`. Datos fuente: `tools/cars/fetch_vd_cars.py`
+  (cache efimera en /tmp; re-ejecutar si muere la sesion).
+- **Manifest**: lineas `part=<joe>|<tex>|role=<role>[|wheelscale=w,d]
+  [|mirror=yes][|uvremap=fu,fv:tu,tv]` y `wheelpos=<key>=<x>,<y>,<z>`
+  (coords sim del .car). El separador interno del uvremap es `:` porque `|`
+  separa campos. El uvremap existe porque el body de TL2 colapsa el 80% de
+  sus verts en el uv (0,1); el packer detecta el uv dominante (>30%) y
+  apunta al texel de pintura mas cercano en el albedo horneado.
+- **Loader** `src/model_vd.c`: parsea JOE v3 (magic 844121161; caras 18 B:
+  vi/ni/ti 3xi16, las normales del archivo se IGNORAN y se recalculan por
+  acumulacion de caras como hacia build_glb), dedup por (vi,ti) con tabla
+  hash, transformada `(x, z, -y)`, rin escalado a la medida del neumatico
+  (malla en cubeta unitaria, eje en X) y espejado para el lado izquierdo
+  con winding invertido, ruedas trasladadas a las wheelpos. Produce
+  `Mesh`/`Model` raylib estandar: car.c, vinilos, tuning y
+  ModelSplitWheels no cambian. `model.c` cae al loader nativo solo si
+  existe `assets/cars/vd/<id>/manifest.txt` junto al GLB pedido; si no, GLB.
+- **Verificacion** (sandbox, raylib por software): car_audit/vdsnap sobre
+  los 5: 7 mallas, 4 materiales, 4 ruedas detectadas, dimensiones 4.1-4.8 m,
+  geometria identica al camino GLB (dif media 0.3-2.8) y pinturas correctas
+  contra los thumbs oficiales de VDrift (docs/verificacion/cars_vd/).
+- **Limitacion del sandbox**: el renderer por software (RLSW) guarda el PNG
+  con canales R y B intercambiados (verificado: fondo 120,120,130 sale como
+  130,120,120). Al leer capturas del sandbox, aplicar swap R/B. En maquina
+  real no aplica.
+- El muestreo nativo (v=0 = fila superior del PNG, verificado con carsnap3)
+  coincide con el del camino GLB; `uvflip.txt` sigue aplicando igual por si
+  algun coche lo necesita (F7 para el veredicto en maquina real).

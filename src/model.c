@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "model.h"
+#include "model_vd.h"
 #include "save.h"
 #include "raymath.h"
 #include "rlgl.h"
@@ -270,6 +271,11 @@ static bool TryLoadModel(const char *rel, Model *out);
    DecompressData() de raylib (sinfl) hace OOB ante streams truncados. */
 static Model LoadModelAuto(const char *path)
 {
+    /* Plan A (backlog B3): los coches con datos VDrift nativos empaquetados
+       en assets/cars/vd/<id>/ se cargan directo de los .joe (UV intactas,
+       wrap REPEAT); el resto sigue por GLB. */
+    Model m = { 0 };
+    if (ModelVdTryLoad(path, &m)) return m;
     return VrmLoadModel(path);
 }
 

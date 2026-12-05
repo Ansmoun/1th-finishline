@@ -153,7 +153,7 @@ def uv_remap_instruction(verts, texpath, paint):
     tu, tv = gx / (w - 1), 1.0 - gy / (h - 1)
     print(f'  uv colapsado {uvc} ({100.0 * share / len(verts):.0f}% verts)'
           f' -> ({tu:.4f},{tv:.4f})')
-    return f'uvremap={uvc[0]:.7f},{uvc[1]:.7f}|{tu:.7f},{tv:.7f}'
+    return f'uvremap={uvc[0]:.7f},{uvc[1]:.7f}:{tu:.7f},{tv:.7f}'
 
 
 def wheel_positions(cardir, code):
