@@ -139,7 +139,9 @@ def main():
     sample_z15, ntiles = fetch_z15(bbox)
     print("z15: %d tiles descargados/cacheados" % ntiles)
 
-    profs = json.load(open(os.path.join(DATA_DIR, "profiles_dump_corredor.json")))
+    prof_path = os.environ.get(
+        "JPN_PROFILES", os.path.join(DATA_DIR, "profiles_dump_corredor.json"))
+    profs = json.load(open(prof_path))
     pts_all = []
     rad_all = []
     for pr in profs:
@@ -201,7 +203,8 @@ def main():
     with open("/tmp/fine_pts.bin", "wb") as f:
         f.write(struct.pack("<I", npts))
         f.write(inter.tobytes())
-    subprocess.run(["/tmp/base_dump", "/tmp/fine_pts.bin", "/tmp/fine_base.bin"],
+    base_dump = os.environ.get("JPN_BASE_DUMP", "/tmp/base_dump")
+    subprocess.run([base_dump, "/tmp/fine_pts.bin", "/tmp/fine_base.bin"],
                    check=True)
     base = np.fromfile("/tmp/fine_base.bin", dtype="<f4").astype(np.float64)
     print("base C: alt %0.1f-%0.1f m" % (base.min(), base.max()))

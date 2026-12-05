@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Extrae la touge de Haruna (榛名山, Akina de Initial D) como circuito cerrado.
 
-A diferencia de Akagi (donde el "lago" es el final de la bajada), en Haruna la
-carretera de la orilla NO forma un ciclo drivable completo en OSM (verificado:
-el componente de la orilla tiene cicmatica 4 pero todos ciclos triviales de
-manzana), asi que el circuito se disena como Akagi 9b.7: tres patas.
+Por defecto el circuito es PUNTO A PUNTO (formato clasico touge, como el
+descenso de Initial D): subida sur -> lago -> bajada NE, sin cierre. Medido
+(12.15): cerrar el bucle por el llano de Shibukawa a Takasaki infla el bbox
+hasta una ventana de 27.1 km y atraviesa la llanura urbana; con
+JPN_HAR_LOOP=1 se genera la variante cerrada de todos modos. Ademas, la
+carretera de la orilla del lago NO forma un ciclo drivable completo en OSM
+(verificado: cicmatica 4 pero todos ciclos triviales de manzana).
 
   main_chain   pie sur (Takasaki, ~350 m, R33 高崎東吾妻線) -> orilla oeste del
                lago (榛名湖, 1082 m)   [Dijkstra limpio]
@@ -197,8 +200,14 @@ def main():
     add_used(leg1)
     leg2 = dijkstra(B, C, True)
     add_used(leg2)
-    leg3 = dijkstra(C, A, True)
+    leg3 = dijkstra(C, D, True)
     add_used(leg3)
+    if os.environ.get("JPN_HAR_LOOP"):
+        # variante circuito cerrado: el retorno por el llano de Shibukawa a
+        # Takasaki cruza la llanura urbana y dispara el bbox (window medida
+        # 27.1 km, 106x106 chunks, build ~30 min). Solo con JPN_HAR_LOOP=1.
+        leg3 = leg3[:1] + dijkstra(D, A, True)
+        add_used(leg3)
 
     def km(chain):
         return sum(math.hypot((b[0] - a[0]) * MLON, (b[1] - a[1]) * MLAT)

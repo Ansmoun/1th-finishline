@@ -881,3 +881,40 @@ el lecho es UNO (calzada bidireccional).
   compilar el cutout (para diagnosticar en la GPU del admin sin recompilar).
 - Sin cambios visuales esperados en GPU sana (mismo shader); verificado en
   el test de datos con y sin la variable: **japon_test 37/37** en ambos.
+
+#### 12.15.1 Dry-run completo del build de Haruna (HECHO - validacion)
+
+- **Segundo error de diseno medido y corregido**: la primera cadena cerraba el
+  bucle por el llano (Shibukawa -> Takasaki): el retorno atraviesa la llanura
+  urbana y el bbox disparo la ventana a **27136 m** (16 tiles, 106x106
+  chunks, 36517 carreteras talladas, Maebashi dentro). Ademas el bbox de la
+  ventana incluia SIEMPRE las bounds de las celdas de ciudad (Maebashi).
+  Correcciones: `extract_haruna.py` ahora genera por defecto punto a punto
+  (subida 12.9 + lago 0.8 + bajada NE 19.6 = **33.4 km**, formato clasico
+  touge; variante cerrada con `JPN_HAR_LOOP=1`) y `build_japon.py` acepta
+  **`JPN_CITY_OUT=1`** para excluir las celdas de ciudad del bbox (Akagi
+  intacto por defecto). `build_fine.py` acepta **`JPN_PROFILES`** y
+  **`JPN_BASE_DUMP`** (antes usaba nombres fijos: el dump de AKAGI y un
+  base_dump compilado contra el heightmap de Akagi - la capa fina salia
+  invalida para otro mundo; ahora reproducible para cualquier ventana).
+- **Dry-run valido** (assets en /tmp, NO en el repo): ventana **13824 m**
+  (4 tiles de 6912, 54x54 chunks, 3102 carreteras talladas, 0 edificios -los
+  de 榛名湖 no se han descargado de Overpass todavia-), ruta 4169 pts /
+  **33.3 km** (376 -> 254 m, pico 1174 m), capa fina regenerada con
+  base_dump propio: voids 54, delta max 8.16 m, **corredor 0.0000 m**
+  (tautologia bit-exacta), pendiente del delta 0.78 m/m.
+- **Test de datos contra el mundo Haruna (arbol sombra con el japon_meta.h
+  generado): 33/37**. Los 4 fallos son guardas especificas de Akagi
+  (longitud 44-49 km, cierre del bucle, paso de caldera 1380-1520 m,
+  ground_town.png). Invariantes reales VERDES: tautologia 0.00 m,
+  **pendiente fisica max 14.7%** (mejor que Akagi 18.7%), ribbon peor
+  centroide **0.830 m** (bins 12/67), F1 peor caso **62504 tris / 144
+  draws**, multi-tile == monolitico 0.0023 m, LRU/mips/overview OK,
+  guardarrail OK, respawn OK.
+- Senales del mundo Haruna: **8** con los umbrales de 12.14 (R<80/130/50).
+  Pocos radios cerrados: los umbrales son correctos, la R33 es una via
+  rapida; si el admin quiere mas senales ahi, re-calibrar por mundo.
+- Pendiente para el build real (decision del admin): descargar edificios
+  Overpass de la ventana Haruna (patron fetch_maebashi), decidir
+  single-world (reemplazo de Akagi) vs multi-world en el engine, y mover el
+  test de datos a constantes por mundo (japon_meta.h ya trae todo).
