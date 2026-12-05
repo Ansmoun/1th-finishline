@@ -522,3 +522,22 @@ Orden sugerido de futuras sesiones: Haruna (la mas pedida, y valida como 秋名)
 Usui (historica), Myogi, Mikuni. Cada ventana usa el pipeline tal cual
 (`JPN_MIN_WINDOW` + `JPN_CHAIN` desde una cadena Dijkstra como
 `extract_corredor.py`, reutilizable).
+
+### 12.5 Decoracion a escala prefectura (T5, HECHO - numeros)
+
+- **Senales del corredor** (estimacion con los umbrales de `BuildSigns` sobre
+  `roads.bin` nuevo): 291 chevrons (|turn|>1/38, cada 14 m) + 157 flechas
+  (|turn|>1/85, cada 60 m) + 1 espejo = **449 / 512 de tope**. El corredor
+  nuevo cabe; si se anade otra touge al mismo mundo, subir el tope o espaciar
+  a 18 m.
+- **Re-presupuesto F1 con el mundo grande**: peor caso 103336 tris / 28 chunks
+  / 168 draws (s=10 km, cima), por debajo de 250k / 40k / 200. La ventana
+  crecio 14848 -> 20736 m (58x58 -> 81x81 chunks) y el peor caso subio solo
+  68k -> 103k tris (mas terreno visible en la caldera, menos edificios OSM).
+- **Bandas de arboles**: el corredor cubre 116-1814 m, el mismo rango que la
+  build legacy (119-1813), las densidades 0.22/0.72/0.30 por altitud no se
+  tocan. Fraccion de la ruta por banda (<680, 680-1000, 1000-1150, 1150-1410,
+  >1410): 0.02 / 0.10 / 0.09 / 0.44 / 0.35 - la mitad superior del corredor
+  cae en zonas desnuda/roca, coherente con la caldera.
+- Variante de ground tile urbano (Maebashi/Takasaki) queda para la ventana
+  semi-urbana del backlog (no hay ciudad en el corredor actual).
