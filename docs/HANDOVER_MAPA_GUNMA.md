@@ -52,10 +52,11 @@ seguir; nunca pierdas más de 20 min de trabajo sin push).
   (p. ej. `tools/mundo_japon/README.md`) van atrasados respecto al código:
   no los creas a ellos, crea al código. Si los arreglas, mejor.
 
-## 2. Estado actual (rama `vibe/akagi-graphics-0c76de`, PR #11)
+## 2. Estado actual (todo ya consolidado en `main`)
 
-- Ventana única de **6912 × 6912 m** (27×27 chunks de 256 m), grilla de **8 m**,
-  `HM_DIM 864`, origen geográfico `LON0 139.06, LAT1 36.58` (Akagi/Ogo, Maebashi).
+- Ventana única de **14848 × 14848 m** (58×58 chunks de 256 m), grilla de **8 m**,
+  `HM_DIM 1856`, origen geográfico de la build gunma16: lon 139.0775, lat 36.5614
+  (Akagi/Ogo, Maebashi). La ventana la calcula el pipeline del bbox de la ruta
 - Trazada real: 前橋赤城線 (prefectural 4), cadena de ~15.0 km del pie de Ogo
   (594 m) a la cima (1433 m), 1936 muestras a 8 m, muro/guardarrail desde s=488 m.
 - Lecho malla/física: **0.00 m de desvío** (tautología exacta, §6 del pipeline).
@@ -125,7 +126,9 @@ El mundo del juego usa x=este, z=sur(=y local). Todas las funciones
 
 Orden exacto de ejecución; cada paso tiene funciones nombradas en el archivo:
 
-1. **Ventana**: `WIN_SIZE=6912`, `wx0=cx-WIN_SIZE/2`, `wy0=cy-WIN_SIZE/2`,
+1. **Ventana**: se calcula del bbox de la ruta + margen (build actual
+   14848 m; los defaults del código, 6912 m, NO son la build),
+   `wx0=cx-WIN_SIZE/2`, `wy0=cy-WIN_SIZE/2`,
    grilla `HM_PX=8`, nodos en `wx0+(i+0.5)*8` (convención COMPARTIDA con el C:
    jamás la cambies de un lado sin el otro).
 2. **DEM**: carga `mosaic.npy`, bilinear a la grilla. Alturas reales
@@ -150,7 +153,7 @@ Orden exacto de ejecución; cada paso tiene funciones nombradas en el archivo:
    de la heightmap YA FINALIZADA con la misma interpolación triangular del C y
    NO se re-acotan. Re-clamp divergía 3 m. Resultado: 0.00 m de desvío.
 8. **Salidas** (`assets/mundo_japon/`):
-   - `heightmap.u16`: 864², cuantización lineal u16 entre `JPN_HMIN/JPN_HMAX`.
+   - `heightmap.u16`: 1856² (build gunma16), cuantización lineal u16 entre `JPN_HMIN/JPN_HMAX`.
    - `roads.bin`: u32 count; por muestra `x,z,y,s` float32 + u8 wall
      (`s >= wall_s`, muro desde 488 m del pie).
    - `buildings.bin`: u32 count; por edificio u32 npts, base f32, h f32, npts×(x,y) f32.
@@ -278,9 +281,9 @@ Si terminas la cola principal, ataca esto en orden (cada uno con commit+push):
    implementarlo como mip extra solo de la ventana cercana al jugador.
 2. **Streaming de chunks en hilo** (§8 del doc): si la generación de un chunk
    bloquea > 0.5 s con el mundo grande.
-3. **READMEs desactualizados**: `tools/mundo_japon/README.md` dice 832²/6656 m
-   y el código genera 864²/6912 m; sincronizar (el código es la fuente de
-   verdad).
+3. **READMEs desactualizados**: RESUELTO (2026-12-04): `tools/mundo_japon/README.md`
+   ya está sincronizado (1856²/14848 m). Si regeneras assets con otra ventana,
+   actualiza también ese README y `meta.json` seguirá siendo la verdad.
 4. **Contingencia del shader cutout**: si el admin reporta follaje o señales
    invisibles en su GPU, revertir a shader default + textura opaca (2 líneas).
 5. **Guardarrail/parapeto en vías secundarias** del corredor expandido (hoy
