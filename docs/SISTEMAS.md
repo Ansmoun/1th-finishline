@@ -169,3 +169,24 @@ tras `AudioSysInit`.
   en el propio menú.
 - Resto de opciones previas: msaa, vsync, distancia de dibujado.
 
+
+## 5. Creditos de assets en pantalla (`src/credits.c`)
+
+Obligacion de licencia (22 VRM de VRoid Hub exigen credito obligatorio)
+convertida en feature: menu EXTRAS tecla **C** abre un overlay
+scrollable (arriba/abajo con repeticion, SHIFT rapido, C/ESC cierra).
+
+- Datos: `assets/data/creditos.txt` (1 linea = 1 credito; lineas
+  `== SECCION` en dorado), generado por `tools/gen_creditos.py` desde
+  `docs/personajes/vroid_hub/CREDITS.md` + `assets/cars/LICENSES.md` +
+  `assets/tuning/llantas/LICENSES.md`. NO editar el txt a mano:
+  regenerar (`python3 tools/gen_creditos.py`); el CI falla si el txt
+  commiteado difiere del regenerado.
+- Carga tolerante: archivo ausente o vacio -> aviso en pantalla, el
+  juego sigue (mismo criterio que frases.txt).
+- Limites: 256 lineas x 224 chars (truncado seguro), fuera de rango
+  devuelve NULL. La fuente actual no tiene glifos CJK: los titulos
+  japoneses se ven como '?', los nombres canonicos viven en CREDITS.md.
+- Los 2 VRM sin ficha verificada (Alan, sin-metadatos) NO estan en el
+  txt: no se inventa atribucion (ver
+  `docs/personajes/INVENTARIO_21.md`, trazabilidad).
