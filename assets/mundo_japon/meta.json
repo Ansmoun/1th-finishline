@@ -21,7 +21,7 @@
     ]
   },
   "celdas_ciudad": {
-    "edificios_osm": 8671
+    "edificios_osm": 9745
   },
   "origen_lonlat": [
     138.9854775448128,
@@ -34,11 +34,11 @@
     "cota_cima_m": 579.618729072523,
     "pendiente_media": -2.4766407697000424e-06
   },
-  "carreteras_talladas": 26190,
+  "carreteras_talladas": 26668,
   "edificios": {
-    "osm": 8679,
+    "osm": 9753,
     "procedurales": 0,
-    "total": 8679
+    "total": 9753
   },
   "muro_desde_m": 479.7324447615553,
   "tiles": {

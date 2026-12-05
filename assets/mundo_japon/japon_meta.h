@@ -17,8 +17,8 @@
 #define JPN_TOWN_X 4908.46f
 #define JPN_TOWN_Z 9629.65f
 #define JPN_TOWN_R 820.00f
-#define JPN_TOWN2_X 479.09f
-#define JPN_TOWN2_Z 20714.73f
+#define JPN_TOWN2_X -1181.66f
+#define JPN_TOWN2_Z 19055.95f
 #define JPN_TOWN2_R 1600.00f
 #define JPN_CHUNK_N 86
 #define JPN_HASH_DIM 689

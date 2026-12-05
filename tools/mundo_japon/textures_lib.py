@@ -98,7 +98,7 @@ def make_road(asphalt_path, w=256, h=512, seed=12):
     rng2 = np.random.default_rng(seed + 100)
     dash_w = tile_noise(h, rng2, [(8, 1.0)])[:, :w]
     center = (np.abs(uu - 0.5) < 0.014) & \
-             (((vv * 1.0) % 1.0) < 0.45) & (dash_w > 0.10)
+             (((vv * 1.0) % 1.0) < 0.45) & (dash_w > -0.45)
     edge = ((np.abs(uu - 0.075) < 0.011) | (np.abs(uu - 0.925) < 0.011)) & \
            (rng2.random((h, w)) > 0.06)
     road[center] = (212.0, 200.0, 150.0)
