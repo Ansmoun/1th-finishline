@@ -253,9 +253,42 @@ todas: importa que cada una quede mergeable (compila, test verde, pusheada).
 - **T6 (30 min) — Instrumentación de perf**: contadores ms/frame por sistema
   (height query, chunk build, draw) expuestos en el HUD debug, para que el
   admin pueda reportar números reales. Hecho = build compila + doc de cómo leerlos.
-- **T7 (resto) — Pulido**: lo que el admin reporte de la build de esta noche
+- **T7 (45 min) — Minimapa debug + marcador de bugs (pedido explícito del
+  admin)**: overlay 2D (DrawTextureRec sobre el heightmap bajado a resolución,
+  ej. 864→216 px) con la ruta en un color y el jugador en otro, fijo al norte
+  o rotado según heading. Tecla (ej. F9) que marca la posición actual como
+  bug: append a `bug_report.txt` con mundo x/z, cota, s de ruta más cercana
+  (via el hash CSR ya existente), distancia a carretera, chunk (tx,tz) y
+  timestamp. Tecla (ej. F10) que vuelca la lista por consola. Objetivo: que
+  el admin diga "bug en s≈7.2 km, horquilla norte" y se pueda localizar el
+  punto exacto en el pipeline y en el editor. Hecho = compila + teclas
+  documentadas en el HUD debug.
+- **T8 (resto) — Pulido**: lo que el admin reporte de la build de esta noche
   (tonos de GroundColor, densidad de árboles, tamaño de señales) y cierre de
   docs. Si no hay feedback, ordena/limpia, mejora previews, amplía tests.
+
+## 9b. Backlog adicional (pendientes conocidos, por prioridad)
+
+Si terminas la cola principal, ataca esto en orden (cada uno con commit+push):
+
+1. **Heightmap de 4 m** (criterio ALFA 0.25 m @99%: hoy 98.2%): duplica los
+   tris cercanos — decidir con medición de perf; si multi-tile ya existe,
+   implementarlo como mip extra solo de la ventana cercana al jugador.
+2. **Streaming de chunks en hilo** (§8 del doc): si la generación de un chunk
+   bloquea > 0.5 s con el mundo grande.
+3. **READMEs desactualizados**: `tools/mundo_japon/README.md` dice 832²/6656 m
+   y el código genera 864²/6912 m; sincronizar (el código es la fuente de
+   verdad).
+4. **Contingencia del shader cutout**: si el admin reporta follaje o señales
+   invisibles en su GPU, revertir a shader default + textura opaca (2 líneas).
+5. **Guardarrail/parapeto en vías secundarias** del corredor expandido (hoy
+   solo la cadena principal tiene muro, desde s=488 m).
+6. **Zona semi-urbana de Gunma**: el admin fue explícito en que el mundo no es
+   solo Akagi. Cuando exista multi-tile, ventana urbana (Maebashi centro:
+   retícula de manzanas + edificios OSM reales) conectada por carretera al
+   corredor de montaña.
+7. **Conexión touge-ciudad y bucle de regreso** (§8 del doc): la región actual
+   es punto a punto; el mundo completo necesita rutas con retorno.
 
 ## 10. Cosas que NO debes hacer
 
