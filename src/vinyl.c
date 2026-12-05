@@ -2,6 +2,7 @@
 #include "vinyl.h"
 #include "save.h"
 #include <dirent.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -122,6 +123,15 @@ static Image *VinylDecalImg(int i, int rotSteps, bool flipH)
             s_imgs[i] = LoadImage(s_paths[i]);
             s_loaded[i] = true;
             if (s_imgs[i].data == NULL) return NULL;
+            int mx = s_imgs[i].width > s_imgs[i].height
+                         ? s_imgs[i].width : s_imgs[i].height;
+            if (mx > 1024) {
+                float k = 1024.0f / (float)mx;
+                ImageResize(&s_imgs[i],
+                            (int)((float)s_imgs[i].width * k),
+                            (int)((float)s_imgs[i].height * k));
+            }
+            if (s_imgs[i].width < 1 || s_imgs[i].height < 1) return NULL;
         }
         Image v = ImageCopy(s_imgs[i]);
         if (flipH) ImageFlipHorizontal(&v);
@@ -233,17 +243,25 @@ void VinylBake(VinylState *v, Model *m)
     v->canvas = ImageCopy(v->base);
     v->hasCanvas = true;
 
-    float aspect = (d->height > 0) ? (float)d->height / (float)d->width : 0.5f;
+    float aspect = ((d->height > 0) && (d->width > 0))
+                       ? (float)d->height / (float)d->width : 0.5f;
     float dw = v->scale * (float)v->canvas.width;
     float dh = dw * aspect;
     float dx0 = v->x * (float)v->canvas.width - 0.5f * dw;
     float dy0 = v->y * (float)v->canvas.height - 0.5f * dh;
-    /* ImageDrawImagePro no recorta rects fuera del canvas: recortamos a mano */
+    /* ImageDrawImagePro no recorta rects fuera del canvas: recortamos a mano.
+       Guardas: un rect degenerado (<1 px entero o no finito) hace que raylib
+       pida dimensiones basura (>2GB) y muere con SIGFPE en el resize. */
+    if (!isfinite(dw) || !isfinite(dh) || !isfinite(dx0) || !isfinite(dy0)
+        || dw < 1.0f || dh < 1.0f) {
+        fprintf(stderr, "VINYL: rect degenerado (dw=%.2f dh=%.2f), bake saltado\n", dw, dh);
+        return;
+    }
     float cx0 = (dx0 < 0.0f) ? 0.0f : dx0;
     float cy0 = (dy0 < 0.0f) ? 0.0f : dy0;
     float cx1 = dx0 + dw; if (cx1 > (float)v->canvas.width) cx1 = (float)v->canvas.width;
     float cy1 = dy0 + dh; if (cy1 > (float)v->canvas.height) cy1 = (float)v->canvas.height;
-    if (cx1 > cx0 && cy1 > cy0) {
+    if ((int)cx1 > (int)cx0 && (int)cy1 > (int)cy0) {
         float u0 = (cx0 - dx0) / dw, v0 = (cy0 - dy0) / dh;
         float u1 = (cx1 - dx0) / dw, v1 = (cy1 - dy0) / dh;
         ImageDrawImagePro(&v->canvas, *d,

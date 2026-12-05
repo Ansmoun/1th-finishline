@@ -209,6 +209,7 @@ void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, floa
     s_showYaw += dt * 0.6f;
     ModelSlot *sl = (*curSlot >= 0) ? &slots[*curSlot] : NULL;
     VinylState *v = (sl && sl->loaded) ? &sl->vinyl : NULL;
+    if (v && v->editMode) s_showYaw -= dt * 0.6f; /* coche quieto en modo vinilo */
 
     if (IsKeyPressed(KEY_F7)) ModelToggleUvFlipV();
     if (IsKeyPressed(KEY_V) && v) {
