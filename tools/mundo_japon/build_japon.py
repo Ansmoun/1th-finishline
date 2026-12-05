@@ -29,6 +29,7 @@ ROAD_HALF = 4.0
 SHOULDER = 9.0
 CARVE_HALF = ROAD_HALF + SHOULDER
 GRADE_MAX = 0.12
+PROFILE_STEP = 6.0
 TOWN_R = 820.0
 WALL_TOWN_DIST = 460.0
 
@@ -544,7 +545,6 @@ def main():
         filled[filled < -32760] = med
     hnat = blur_f(filled, 1.6)
 
-    PROFILE_STEP = 6.0
     profiles = []
 
     rp = resample(main_pts_w, PROFILE_STEP)
