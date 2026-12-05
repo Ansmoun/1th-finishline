@@ -12,12 +12,19 @@ Diagnostico 2026-12-04 (medido con git count-objects / rev-list):
 
 ## Reglas para no volver a engordar
 
-1. **Los VRM NO entran al git.** El lote del administrador (~215 MB 7z,
-   ~50 modelos) va a GitHub **Releases** (hasta 2 GB por archivo, no
-   descargable en clone ni cuenta en el pack) o a itch.io. El repo guarda
-   solo: links + fichas de licencia (docs/personajes/vroid_hub/) y un
-   script loader que apunta a una carpeta local `assets/chars/vrm/`
-   (ignorada por git).
+1. **Los VRM viven en main (decision del administrador, 2026-12-04).**
+   El lote (~50 modelos, 7-13 MB c/u, ~215 MB) vive en
+   `assets/chars/vrm/` dentro del repo: los clones incrementales solo
+   bajan lo que falta y el sandbox de ALFA los accede via git. Reglas
+   estrictas que hacen esto viable:
+   - **Un .vrm = un commit, jamas se re-versiona.** Re-exportar un
+     modelo crea un archivo nuevo (o va fuera de git); reescribir el
+     mismo path deja la version vieja en el historial PARA SIEMPRE.
+   - Subida por lotes pequenos (4-8 modelos por push) por la conexion
+     del administrador; cada lote completado no se re-envia.
+   - Un clone fresco crece ~215 MB de una vez; para conexiones malas el
+     rescate es `tools/descargar_repo.sh` (archivo por archivo,
+     reanudable via raw.githubusercontent.com).
 2. **GLB: un activo vigente = una copia en historial.** Evitar
    re-conversiones que reescriban el mismo path con Megabytes de
    diferencia; si hace falta iterar un modelo, iterarlo fuera de git y
