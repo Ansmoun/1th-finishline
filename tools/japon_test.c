@@ -358,7 +358,7 @@ int main(void)
             int ci = (int)((rs[i].x - JPN_WIN_X0) / JPN_CHUNK_SIZE);
             int cj = (int)((rs[i].z - JPN_WIN_Z0) / JPN_CHUNK_SIZE);
             if (ci < 0 || cj < 0 || ci >= JPN_CHUNK_N || cj >= JPN_CHUNK_N) continue;
-            railTris[cj * JPN_CHUNK_N + ci] += 120;
+            railTris[cj * JPN_CHUNK_N + ci] += 128;
         }
 
         const float sTargets[5] = { 600.0f, 3500.0f, 7000.0f, 11000.0f, 14500.0f };
@@ -419,10 +419,10 @@ int main(void)
                     if (!vis) continue;
                     visChunks++;
                     int lod = (d2 > lod2D2) ? 2 : ((d2 > lod1D2) ? 1 : 0);
-                    int ct = (lod == 0) ? 2048 + 300 : ((lod == 1) ? 512 : 128);
+                    int ct = (lod == 0) ? 2048 + 2100 : ((lod == 1) ? 512 + 600 : 128 + 300);
                     ct += ribbonTris[slot] + railTris[slot] + bldChunkTris[slot];
                     tris += ct;
-                    draws += 1 + 3;
+                    draws += 1 + 5;
                 }
             }
             if (tris > worstTris) { worstTris = tris; worstChunks = visChunks; worstDraws = draws; }

@@ -316,3 +316,69 @@ auto-distancia 24+1.5*dz m; interpolacion triangular identica en ambos
 lados; lecho plano de 17 m (diagonal de grilla) y sin re-clamp de cotas
 (el double-clamp divergia 3 m del terreno); suavizado del lecho contra el
 ruido de grilla en curvas.
+
+## 10. Paquete grafico del corredor (esta sesion)
+
+Feedback del administrador tras jugar gunma15: "se ve muerto, texturas
+feas, casas en medio de la nada". Cambios, todos medidos:
+
+**Edificios procedurales eliminados.** Los 2400 edificios generados a lo
+largo de carreteras de pueblo (colocados por el pipeline sin fuente real)
+desaparecen; quedan 591 edificios OSM del nucleo de Ogo. Efecto colateral
+positivo: el heightmap ya no allana 2400 pads artificiales en laderas
+(el heightmap cambia solo en esos pads; roads.bin queda identico byte a
+byte y el desvio lecho/fisica sigue en 0.00 m).
+
+**Suelo: tiling + vertex color en lugar de una foto gigante.** El ground
+anterior era una textura de 3072 px para 14.8 km (4.8 m/px: "solo un
+verde"). Ahora: textura tileable 512x512 de detalle (ruido multi-octava
+envolvente, piedritas, matas) repetida cada 16 m (7 cm/px efectivos) y
+vertex color por chunk con bandas de altitud (hierba < 680-1000 m,
+bosque 1000-1150, roca desnuda > 1150, roca por pendiente > 0.42,
+tierra seca cerca del pueblo, hombro de tierra a < 13 m de la via via
+RoadQuery). Con mipmaps trilineales y wrap REPEAT. ground.png: 8.7 MB -> 0.4 MB.
+
+**Carretera nítida.** road.png 256x512 (8 m x 10 m por tile, 32-51 px/m:
+10x mas resolucion que la generada en C 64x128) con asfalto multi-octava,
+huellas de rodada, linea central discontinua desgastada y lineas de borde.
+El ribbon la usa con v = s/10 sin cambiar geometria.
+
+**Barrera visual continua.** Donde hay guardarrail (muro) ahora hay
+ademas un parapeto solido de 0.85 m con textura de hormigon (wall.png,
+128x128, juntas de encofrado) — ya no se ve el vacio entre postes.
+Los postes/vigas muestrean un parche gris del atlas.
+
+**Arboles billboard estilo PS1.** Por chunk (LOD 0): 120 intentos con
+densidad por altitud (22% valle, 72% 620-1180 m = faldas densas, 30%
+1180-1480 m, 0% cima), exclusion de pueblo, carretera (>9 m) y pendiente
+(>0.55). Cada arbol: tronco caja 3D con parche de corteza del atlas +
+2 quads cruzados con copa (tree.png 256x256, alpha binario 0/255 con
+shader propio de alpha-test `discard < 0.5` — sin bloqueo de profundidad
+en pixeles transparentes). ~16 tris/arbol.
+
+**Bordillos rojo-blanco (縁石).** Curvatura por segunda diferencia
+finita (ventana +-32 m): donde el radio < ~116 m se emite bordillo en el
+borde EXTERIOR de la curva (lado opuesto al centro de curvatura),
+tramos de 2 m alternando rojo/blanco por vertex color, con canto
+exterior de 12 cm.
+
+**Senales de trazada.** En la carga se analizan las curvas de la ruta:
+chevron boards amarillos cada 14 m en radios < 38 m, senal azul de
+flecha en maximos locales de curvatura (R < 85 m) y espejo convexo en
+horquillas (R < 26 m), siempre en el lado exterior mirando al trafico
+entrante. Atlas signs.png 256x256 (espejo con aro naranja, 2 flechas
+ azul, chevron, parche gris) con el mismo shader de alpha-test.
+Tope 512 senales; bucket por chunk como los edificios.
+
+**Presupuesto F1 re-estimado con el test** (constantes honestas: arbol
+16 tris, bordillo, senal, parapeto): peor caso **68.324 tris, 162 draws**
+en las 5 posiciones — sigue lejos del tope de 250k. japon_test 22/22.
+
+Verificado en sandbox: test de datos 22/22, texturas inspeccionadas,
+build sin warnings. Pendiente en maquina del admin: vista en vivo
+(el sandbox no tiene servidor X), ms/frame, y ajuste fino de tonos si
+las bandas de color se sienten fuertes.
+
+Arquitectura pendiente para "toda Gunma": multi-tile con indice espacial
+y piramide de mips por tile (ver seccion 8) — prerequisito acordado con
+el administrador antes de expandir el corredor a Ogo -> cima -> Onuma.

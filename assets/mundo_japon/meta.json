@@ -37,8 +37,8 @@
   "carreteras_talladas": 4149,
   "edificios": {
     "osm": 591,
-    "procedurales": 2400,
-    "total": 2991
+    "procedurales": 0,
+    "total": 591
   },
   "muro_desde_m": 487.7822955367919,
   "inicio": {
@@ -47,9 +47,16 @@
     "y": 594.2427698183634,
     "yaw": -2.655034604246644
   },
-  "textura": {
-    "dim": 3072,
-    "px_m": 4.833333333333333
+  "texturas": {
+    "ground_tile_px": 512,
+    "road_px": [
+      256,
+      512
+    ],
+    "wall_px": 128,
+    "tree_px": 256,
+    "signs_px": 256,
+    "modo": "ground en tiling + vertex color por altitud/pendiente"
   },
   "proyeccion": "x=(lon-139.06)*111320*cos(36.5deg), z=(36.58-lat)*111320"
 }
