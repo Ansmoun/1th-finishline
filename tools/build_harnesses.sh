@@ -39,7 +39,8 @@ build() {
         -I"$RAYLIB_DIR/src" -Iinclude -Itools/chars \
         "$src" $SRCS "$LIB" \
         -o "build/$name" \
-        $SYS_LIBS
+        $SYS_LIBS \
+        ${RAYLIB_EXTRA_LIBS:-}
 }
 
 # tests de logica (CI tambien los corre)
