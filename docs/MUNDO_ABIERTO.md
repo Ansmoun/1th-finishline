@@ -778,3 +778,35 @@ identicas):
 - Verificacion: `japon_test` **36/36** (nueva asercion: el asset existe y es
   PNG); `src/main.c` compila limpio (`-fsyntax-only`); vista in-game pendiente
   del admin (sandbox sin X).
+
+### 12.13 Fusion topologica de corredores (12.2 pendiente, HECHO)
+
+El escalon de la caldera (subida/bajada entretejidas a 9-19 m con dz 3-8 m
+que se filtraban por el gaussiano del tallado) esta RESUELTO por la via que
+12.2 senalaba como correcta: donde dos pases de la ruta comparten corredor,
+el lecho es UNO (calzada bidireccional).
+
+- `fuse_shared_corridor()` en `build_japon.py` (tras el clamp_grade final del
+  perfil principal): para cada muestra, si existe un pase ANTERIOR (s-gap >
+  300 m) a <24 m en planta con |dz| > 0.5 m, la muestra adopta la cota del
+  pase anterior (interp del vecino, objetivo suavizado ma5). Tramos de >= 8
+  muestras sostenidas; 13 tramos detectados (s=15.5-20.3 km, cara norte de la
+  caldera + junturas de Onuma), 547 muestras fusionadas, dz max eliminado
+  12.46 m.
+- **Rampa adaptativa**: el primer intento con blend fijo de 60 m dejaba
+  pendientes de transicion al 34% (dz hasta 13.4 m en 60 m). v2: longitud de
+  rampa E = ceil(dzmax / (12% x 6 m)) + 4 (tope 40 muestras = 240 m) y
+  limitador de grado (0.72 m por muestra de 6 m = 12%) fwd/bwd en las zonas
+  tocadas. Aprendizaje: el limitador no toca el tramo interior (ya cumple 12%
+  al seguir el lecho del otro pase); solo muerde en las rampas.
+- **Numeros medidos (antes -> despues)**: pendiente fisica max **22.6% ->
+  18.7%** (la mejor de la historia del proyecto; el escalon residual de
+  16.5% en s=14.2 km es la subida junto a la caldera, no la bajada), ribbon
+  peor centroide **1.469 -> 0.794 m** (casi la mitad), bins malos de ribbon
+  28/93 (tasa 30.1%, dentro de la guarda del 35%), tautologia 0.00 m intacta,
+  F1 peor caso 98664 tris / 28 chunks / 168 draws (sin cambio).
+- Guardas del test re-apretadas con lo medido: pendiente **20%** (antes 23%),
+  ribbon **1.0 m** (antes 1.8 m). `japon_test` **36/36**.
+- Regenerados: roads.bin, 16 tiles, overview, rails.bin, fine.bin
+  (corredor 0.0000 m), preview.png, meta.json, japon_meta.h. Texturas y
+  planta de la ruta sin cambios (la fusion solo mueve COTAS).
