@@ -27,6 +27,7 @@ SOURCES=$(find src -maxdepth 1 -name '*.c' | sort)
 gcc -Wall -Wextra -std=c99 -O2 \
     -I"$RAYLIB_DIR/src" \
     -Iinclude \
+    -Itools/chars \
     ${RAYLIB_EXTRA_CFLAGS:-} \
     $SOURCES \
     "$RAYLIB_LIB" \
