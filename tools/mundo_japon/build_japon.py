@@ -845,6 +845,58 @@ def main():
             break
     if wall_s is None:
         wall_s = sarr[-1]
+
+    # --- rejilla espacial de TODAS las vias (bug backlog #1): en los cruces
+    # las vallas de una via cortan la otra y trancan el paso. Se usa para
+    # suprimir valla (visual + colision) a menos de RAIL_CLEAR_R de cualquier
+    # OTRA via (perfil distinto).
+    RAIL_CLEAR_R = 13.0
+    RAIL_CELL = 16.0
+    _gx, _gy, _gro = [], [], []
+    for _k, _pr in enumerate(profiles):
+        _pp = _pr["pts"]
+        if len(_pp) < 2:
+            continue
+        _px = np.array([p[0] for p in _pp], dtype=np.float64)
+        _py = np.array([p[1] for p in _pp], dtype=np.float64)
+        _gx.append(_px)
+        _gy.append(_py)
+        _gro.append(np.full(len(_px), _k, dtype=np.int32))
+        _seg = np.hypot(np.diff(_px), np.diff(_py))
+        for _i in np.nonzero(_seg > 4.0)[0]:
+            _m = max(2, int(_seg[_i] / 4.0))
+            _t = np.arange(1, _m) / _m
+            _gx.append(_px[_i] + (_px[_i + 1] - _px[_i]) * _t)
+            _gy.append(_py[_i] + (_py[_i + 1] - _py[_i]) * _t)
+            _gro.append(np.full(len(_t), _k, dtype=np.int32))
+    gpx = np.concatenate(_gx)
+    gpy = np.concatenate(_gy)
+    gro = np.concatenate(_gro)
+    gkey = ((np.floor(gpx / RAIL_CELL).astype(np.int64) + 2048) << 13) | \
+           (np.floor(gpy / RAIL_CELL).astype(np.int64) + 2048)
+    gorder = np.argsort(gkey)
+    gkey_s = gkey[gorder]
+
+    def near_other_road(x, y, road_id):
+        kx = int(math.floor(x / RAIL_CELL)) + 2048
+        kz = int(math.floor(y / RAIL_CELL)) + 2048
+        r2 = RAIL_CLEAR_R * RAIL_CLEAR_R
+        for dkx in (-1, 0, 1):
+            for dkz in (-1, 0, 1):
+                k = ((kx + dkx) << 13) | (kz + dkz)
+                lo = np.searchsorted(gkey_s, k, 'left')
+                hi = np.searchsorted(gkey_s, k, 'right')
+                if hi <= lo:
+                    continue
+                idx = gorder[lo:hi]
+                sel = gro[idx] != road_id
+                if not sel.any():
+                    continue
+                dx = gpx[idx[sel]] - x
+                dy = gpy[idx[sel]] - y
+                if float((dx * dx + dy * dy).min()) < r2:
+                    return True
+        return False
     back = route[max(0, len(route) - 9)]
     gdx, gdz = back[0] - plaza_cx, back[1] - plaza_cy
     gln = math.hypot(gdx, gdz) or 1.0
@@ -857,7 +909,8 @@ def main():
             f.write(np.float32(ryy[i]).tobytes())
             f.write(np.float32(rz[i]).tobytes())
             f.write(np.float32(sarr[i]).tobytes())
-            wall = 1 if sarr[i] >= wall_s else 0
+            wall = 1 if sarr[i] >= wall_s and \
+                not near_other_road(route[i][0], route[i][1], 0) else 0
             f.write(bytes([wall]))
 
     def bh_rail(x, y):
@@ -868,7 +921,9 @@ def main():
         return bh_at(x, y)
 
     rails_roads = []
-    for pr in profiles[1:]:
+    for pr_idx, pr in enumerate(profiles):
+        if pr_idx == 0:
+            continue
         if pr["cls"] in TOWN_CLASSES:
             continue
         pts = pr["pts"]
@@ -902,6 +957,9 @@ def main():
                     mask[j] |= (1 << b)
                 else:
                     mask[j] &= ~(1 << b)
+        for j in range(n):
+            if mask[j] and near_other_road(pts[j][0], pts[j][1], pr_idx):
+                mask[j] = 0
         if any(mask):
             rails_roads.append((half, pts, zs, mask))
     with open(os.path.join(OUT_DIR, "rails.bin"), "wb") as f:
@@ -933,78 +991,15 @@ def main():
                 f.write(np.float32(x).tobytes())
                 f.write(np.float32(y).tobytes())
 
-    grng = np.random.default_rng(11)
-    ground = np.zeros((512, 512, 3), dtype=np.float32)
-    gn = tile_noise(512, grng, [(8, 20.0), (32, 16.0), (128, 12.0)])
-    gn += (grng.random((512, 512)) - 0.5) * 26.0
-    ground[:, :, 0] = 176.0 + gn * 0.9
-    ground[:, :, 1] = 184.0 + gn
-    ground[:, :, 2] = 152.0 + gn * 0.85
-    for _ in range(900):
-        gx = int(grng.integers(0, 512))
-        gyy = int(grng.integers(0, 512))
-        gr = int(grng.integers(1, 3))
-        gv = float(grng.uniform(-30.0, 34.0))
-        for dy in range(-gr, gr + 1):
-            for dx in range(-gr, gr + 1):
-                ground[(gyy + dy) % 512, (gx + dx) % 512] += \
-                    gv * (1.0 - 0.25 * (abs(dy) + abs(dx)))
-    ground = np.clip(ground, 0, 255).astype(np.uint8)
-    Image.fromarray(ground).save(os.path.join(OUT_DIR, "ground.png"), optimize=True)
-
-    rrng = np.random.default_rng(12)
-    RW, RH = 256, 512
-    rv = 78.0 + (rrng.random((RH, RW)) - 0.5) * 24.0
-    rv = rv + tile_noise(512, rrng, [(32, 10.0), (128, 8.0)])[:, :RW]
-    uu = np.linspace(0.0, 1.0, RW)[None, :]
-    vv = np.linspace(0.0, 1.0, RH)[:, None]
-    rv = rv - (np.exp(-((uu - 0.28) / 0.075) ** 2) +
-               np.exp(-((uu - 0.72) / 0.075) ** 2)) * 9.0
-    road = np.zeros((RH, RW, 3), dtype=np.float32)
-    road[:, :, 0] = rv
-    road[:, :, 1] = rv
-    road[:, :, 2] = rv + 2.0
-    wear = rrng.random((RH, RW))
-    center = (uu > 0.488) & (uu < 0.512) & (vv < 0.44) & (wear > 0.30)
-    edge = (((uu > 0.055) & (uu < 0.082)) |
-            ((uu > 0.918) & (uu < 0.945))) & (wear > 0.35)
-    road[center] = (208.0, 204.0, 182.0)
-    road[edge] = (198.0, 196.0, 190.0)
-    Image.fromarray(np.clip(road, 0, 255).astype(np.uint8)).save(
-        os.path.join(OUT_DIR, "road.png"), optimize=True)
-
-    wrng = np.random.default_rng(13)
-    wn = tile_noise(128, wrng, [(8, 14.0), (32, 9.0)])
-    wn += (wrng.random((128, 128)) - 0.5) * 16.0
-    wall = np.zeros((128, 128, 3), dtype=np.float32)
-    wv = 158.0 + wn
-    wv[[0, 1, 64, 65], :] -= 22.0
-    wall[:, :, 0] = wv
-    wall[:, :, 1] = wv
-    wall[:, :, 2] = wv - 4.0
-    wall[118:, :10] = (196.0, 196.0, 200.0)
-    Image.fromarray(np.clip(wall, 0, 255).astype(np.uint8)).save(
-        os.path.join(OUT_DIR, "wall.png"), optimize=True)
-
-    tree = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
-    tdr = ImageDraw.Draw(tree)
-    for _ in range(150):
-        cx = rng.uniform(58, 122) + rng.uniform(-46, 46)
-        cy = rng.uniform(52, 128) + rng.uniform(-50, 50)
-        r = rng.uniform(13, 30)
-        light = max(0.0, min(1.0, 1.2 - cy / 170.0))
-        col = (int(34 + 44 * light), int(64 + 56 * light), int(28 + 30 * light), 255)
-        tdr.ellipse([cx - r, cy - r * 0.9, cx + r, cy + r * 0.9], fill=col)
-    tarr = np.asarray(tree).copy()
-    tarr[:, :, 3] = np.where(tarr[:, :, 3] > 140, 255, 0)
-    for k in range(200, 256):
-        basev = 88 - (k - 200) // 4
-        streak = 14 if (k % 5) < 2 else 0
-        tarr[k, 232:, 0] = basev + streak
-        tarr[k, 232:, 1] = basev * 0.72 + streak * 0.6
-        tarr[k, 232:, 2] = basev * 0.5
-        tarr[k, 232:, 3] = 255
-    Image.fromarray(tarr).save(os.path.join(OUT_DIR, "tree.png"), optimize=True)
+    import textures_lib
+    textures_lib.make_ground().save(
+        os.path.join(OUT_DIR, "ground.png"), optimize=True)
+    textures_lib.make_road(os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "..",
+        "assets", "_incoming", "polyhaven", "asphalt_02_diff_1k.jpg")
+    ).save(os.path.join(OUT_DIR, "road.png"), optimize=True)
+    textures_lib.make_tree().save(
+        os.path.join(OUT_DIR, "tree.png"), optimize=True)
 
     signs = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
     sdr = ImageDraw.Draw(signs)

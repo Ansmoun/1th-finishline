@@ -1702,8 +1702,8 @@ static bool BuildSecRailsChunk(int ci, int cj, Model *out)
                 float y1 = JapHeightRaw(bx, bz);
                 float p0 = (float)(i - s0) * 3.0f;
                 float p1 = p0 + 3.0f;
-                int w0 = MB_VertUV(&mb, ax, y0, az, p0, 0.10f, WHITE);
-                int w1 = MB_VertUV(&mb, bx, y1, bz, p1, 0.10f, WHITE);
+                int w0 = MB_VertUV(&mb, ax, y0, az, p0, 0.0f, WHITE);
+                int w1 = MB_VertUV(&mb, bx, y1, bz, p1, 0.0f, WHITE);
                 int w2 = MB_VertUV(&mb, bx, y1 + 0.85f, bz, p1, 1.0f, WHITE);
                 int w3 = MB_VertUV(&mb, ax, y0 + 0.85f, az, p0, 1.0f, WHITE);
                 if (side < 0) {
@@ -1749,13 +1749,38 @@ static void BuildChunkExtras(int slot)
     s_extrasBuilt[slot] = true;
 }
 
+static float GNoise2(float x, float z)
+{
+    int ix = (int)floorf(x), iz = (int)floorf(z);
+    float fx = x - (float)ix, fz = z - (float)iz;
+    fx = fx * fx * (3.0f - 2.0f * fx);
+    fz = fz * fz * (3.0f - 2.0f * fz);
+    unsigned int h00 = (unsigned int)ix * 374761393u +
+                       (unsigned int)iz * 668265263u;
+    unsigned int h10 = (unsigned int)(ix + 1) * 374761393u +
+                       (unsigned int)iz * 668265263u;
+    unsigned int h01 = (unsigned int)ix * 374761393u +
+                       (unsigned int)(iz + 1) * 668265263u;
+    unsigned int h11 = (unsigned int)(ix + 1) * 374761393u +
+                       (unsigned int)(iz + 1) * 668265263u;
+    h00 ^= h00 >> 13; h00 *= 1274126177u; h00 ^= h00 >> 16;
+    h10 ^= h10 >> 13; h10 *= 1274126177u; h10 ^= h10 >> 16;
+    h01 ^= h01 >> 13; h01 *= 1274126177u; h01 ^= h01 >> 16;
+    h11 ^= h11 >> 13; h11 *= 1274126177u; h11 ^= h11 >> 16;
+    float a = (float)(h00 & 0xFFFFu) / 65535.0f;
+    float b = (float)(h10 & 0xFFFFu) / 65535.0f;
+    float c = (float)(h01 & 0xFFFFu) / 65535.0f;
+    float d = (float)(h11 & 0xFFFFu) / 65535.0f;
+    return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
+}
+
 static Color GroundColorH(float x, float z, float h, float slope)
 {
     float t1 = GClamp01((h - 680.0f) / 320.0f);
     t1 = t1 * t1 * (3.0f - 2.0f * t1);
     float t2 = GClamp01((h - 1150.0f) / 260.0f);
     t2 = t2 * t2 * (3.0f - 2.0f * t2);
-    float tr = GClamp01((slope - 0.42f) / 0.30f);
+    float tr = GClamp01((slope - 0.38f) / 0.26f);
     tr = tr * tr * (3.0f - 2.0f * tr);
     float ddx = x - JPN_TOWN_X, ddz = z - JPN_TOWN_Z;
     float dtw = GClamp01(1.0f - (sqrtf(ddx * ddx + ddz * ddz) -
@@ -1777,18 +1802,30 @@ static Color GroundColorH(float x, float z, float h, float slope)
     cr += (70.0f - cr) * t1;
     cg += (110.0f - cg) * t1;
     cb += (60.0f - cb) * t1;
-    cr += (172.0f - cr) * t2;
-    cg += (158.0f - cg) * t2;
-    cb += (134.0f - cb) * t2;
-    cr += (150.0f - cr) * tr;
-    cg += (138.0f - cg) * tr;
-    cb += (118.0f - cb) * tr;
+    cr += (148.0f - cr) * t2;
+    cg += (144.0f - cg) * t2;
+    cb += (138.0f - cb) * t2;
+    cr += (126.0f - cr) * tr;
+    cg += (124.0f - cg) * tr;
+    cb += (120.0f - cb) * tr;
     cr += (154.0f - cr) * dtw;
     cg += (142.0f - cg) * dtw;
     cb += (104.0f - cb) * dtw;
     cr += (142.0f - cr) * sh;
     cg += (122.0f - cg) * sh;
     cb += (94.0f - cb) * sh;
+    float n1 = GNoise2(x * 0.011f, z * 0.011f);
+    float n2 = GNoise2(x * 0.052f + 37.0f, z * 0.052f - 11.0f);
+    float frond = GClamp01((n1 - 0.58f) * 4.5f) * (1.0f - t2) * (1.0f - tr);
+    cr *= 1.0f - 0.20f * frond;
+    cg *= 1.0f - 0.10f * frond;
+    cb *= 1.0f - 0.06f * frond;
+    float rk = (n2 - 0.5f) * 22.0f;
+    cr += rk * (0.35f * tr + 0.65f * t2);
+    cg += rk * (0.35f * tr + 0.65f * t2);
+    cb += rk * (0.30f * tr + 0.65f * t2);
+    cr += (n2 - 0.5f) * 9.0f * (1.0f - tr) * (1.0f - t2);
+    cg += (n2 - 0.5f) * 13.0f * (1.0f - tr) * (1.0f - t2);
     Color f = FogColor(x, z);
     Color outc;
     outc.r = (unsigned char)(cr * f.r / 255.0f);
