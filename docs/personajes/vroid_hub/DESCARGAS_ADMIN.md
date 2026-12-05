@@ -43,9 +43,13 @@ Estados: VERIFICADA (ficha leida) / PENDIENTE.
 
 Ninguno: los 27 modelos (3 fichas originales + 24 links) fueron verificados contra
 sus fichas publicas del hub el 2026-12-05 (sesion ALFA; web_fetch, reintentos ante
-fallos puntuales de red). Resumen: 6 con credito NO requerido (Rarr Ura, Moegi, Kaori,
-AC6 allmind, Fred, y ninguna mas), 21 con credito OBLIGATORIO; 2 NG-comercial OK solo
-en juego no-comercial (politica vigente); unico VRM 1.0 = oops "oops" (link 10).
+fallos puntuales de red). Resumen: 5 con credito NO requerido (Fred, Rarr Ura,
+Moegi, Kaori, AC6 allmind), 22 con credito OBLIGATORIO (plantilla de creditos
+en CREDITS.md del mismo directorio); 8 NG-comercial OK solo en juego
+no-comercial (politica vigente); unico VRM 1.0 = oops "oops" (link 10). Nota
+de compatibilidad: el loader del juego (tools/chars/vrm_loader.h + src/model.c)
+no lee la version VRM (peel gzip + glTF core), asi que un VRM 1.0 carga igual
+que un 0.0; el shading MToon cae a PBR en ambos.
 
 Historico: la lista original de 24 links quedo vacia (todos verificados y
 movidos a la tabla "Verificadas").
