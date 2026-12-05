@@ -254,6 +254,7 @@ def fuse_shared_corridor(px, py, zs, sres, match_r=24.0, s_gap=300.0,
         return zs
     out = Z.copy()
     n_merged = 0
+    lo_all, hi_all = n, 0
     for a, b in runs:
         # objetivo suavizado a lo largo del tramo (ma5) + relleno de huecos
         seg = target[a:b + 1].copy()
@@ -262,18 +263,41 @@ def fuse_shared_corridor(px, py, zs, sres, match_r=24.0, s_gap=300.0,
                 seg[q] = seg[q - 1] if q > 0 else Z[a]
         k = 5
         seg = np.asarray(moving_avg(list(seg), k))
-        lo, hi = max(0, a - blend), min(n, b + blend + 1)
+        dzmax = float(np.max(np.abs(seg - Z[a:b + 1])))
+        # rampa adaptativa: longitud para salvar dzmax a GRADE_MAX
+        E = int(min(40, math.ceil(dzmax / (GRADE_MAX * PROFILE_STEP)) + 4))
+        lo, hi = max(0, a - E), min(n, b + E + 1)
+        lo_all, hi_all = min(lo_all, lo), max(hi_all, hi)
         for q in range(lo, hi):
             if q < a:
-                w = 1.0 - (a - q) / float(blend)
+                w = 1.0 - (a - q) / float(max(1, E))
             elif q > b:
-                w = 1.0 - (q - b) / float(blend)
+                w = 1.0 - (q - b) / float(max(1, E))
             else:
                 w = 1.0
             w = w * w * (3.0 - 2.0 * w)
             tq = seg[min(max(q - a, 0), len(seg) - 1)]
             out[q] = (1.0 - w) * Z[q] + w * tq
             n_merged += 1
+        print('  tramo s=%.0f-%.0f m: dzmax %.1f m, rampa %d muestras'
+              % (S[a], S[b], dzmax, E))
+    # limitador de grado en las zonas tocadas: |dz| por muestra <= GRADE_MAX
+    lim = GRADE_MAX * PROFILE_STEP
+    for _ in range(2):
+        for q in range(max(1, lo_all), hi_all):
+            d = out[q] - out[q - 1]
+            if d > lim:
+                out[q] = out[q - 1] + lim
+            elif d < -lim:
+                out[q] = out[q - 1] - lim
+        for q in range(min(n - 2, hi_all - 2), lo_all - 2, -1):
+            if q < 0:
+                break
+            d = out[q] - out[q + 1]
+            if d > lim:
+                out[q] = out[q + 1] + lim
+            elif d < -lim:
+                out[q] = out[q + 1] - lim
     print('fusion corredores: %d tramos, %d muestras, dz max eliminado %.2f m'
           % (len(runs), n_merged,
              float(np.max(np.abs(out[have] - Z[have]))) if n_merged else 0.0))
