@@ -717,3 +717,38 @@ conectado por carretera real al corredor de Akagi.
   overview.u16, tiles.bin, preview.png, meta.json y japon_meta.h.
 - `japon_test` **35/35**. README de `tools/mundo_japon/` actualizado a
   multi-tile (backlog 9b.3).
+
+### 12.11 Bucle de regreso Ogo -> cima -> Onuma -> Ogo (backlog 9b.7, HECHO)
+
+La ruta deja de ser punto a punto: es un **circuito cerrado de 46.4 km**. El
+regreso (Onuma -> pie de Ogo, **26.9 km**) es Dijkstra sobre el grafo OSM
+prefectural (`tools/mundo_japon/extract_bucle.py`, nuevo) con penalizacion de
+**120 m por arista** cuyo extremo este a <60 m de las cadenas ya usadas
+(subida+bajada): no es exclusion dura, si la geografia no deja alternativa se
+permite con coste. Sin penalizacion el Dijkstra retrace el corredor (13.8 km,
+p50 de distancia al corredor 1 m); con 120-400 m el regreso se va por el
+flanco sur y oeste (27-28 km, p50 > celda vecina) - la longitud la dicta la
+geografia real (rodear la caldera), no el penalizador.
+
+- **Cadena**: `corredor_chain.json` gana `return_chain` (1626 pts) y
+  `build_japon.py` concatena N segmentos (`main_chain` + `onuma_chain` +
+  `return_chain`, orden de conduccion). Sin cambios de runtime: el motor ya
+  soporta una polilinlea larga (progreso/onRoad/respawn a lo largo de todo el
+  bucle). El anillo de meta-llegada queda en el cierre del bucle (pie).
+- **Ruta**: 5819 pts, **46375.6 m**, pie 579.73 m -> final 579.62 m (el bucle
+  cierra a 0.11 m de cota), muro desde s=479.7 m. Ventana SIN cambios
+  (22016 m, 86x86 chunks, 16 tiles) - el regreso cabe en la ventana actual.
+- **Regenerados**: roads.bin, tiles (16), overview, buildings.bin (8679,
+  sin cambio de conteo), rails.bin (155 vias / 14258 pts / 2552 bits),
+  fine.bin (strip 46.4 km: 11595x49 nodos, 2.2 MB, delta max 9.29 m,
+  corredor 0.0000 m), preview.png, meta.json, japon_meta.h. Texturas
+  identicas byte a byte (seeds fijas).
+- **japon_test 35/35**: longitud 44-49 km, cierre del bucle en el pie
+  (560-600 m), sTargets F1 reespaciados (600/10k/20k/30k/45k). La guarda de
+  ribbon pasa de conteo absoluto a **tasa** (<=35% de bins malos; mismo
+  regimen efectivo: 13/40=32.5% antes, 28/93=30.1% ahora) porque el numero de
+  bins escala con la longitud de ruta.
+- **Numeros medidos**: tautologia 0.00 m, pendiente fisica max 22.6% (guarda
+  23%), ribbon peor centroide **1.469 m** (mejora: 1.666 con el corredor
+  lineal; el regreso por flanco sur no pasa por la caldera), F1 peor caso
+  **98664 tris / 28 chunks / 168 draws** en s=10 km (tope 250k/40k/200).

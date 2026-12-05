@@ -240,12 +240,18 @@ def main():
     chain_path = os.environ.get("JPN_CHAIN")
     if chain_path:
         cor = json.load(open(chain_path))
-        main_ll = cor["main_chain"] + cor["onuma_chain"][1:]
-        n_main_chain = len(cor["main_chain"])
+        if "chains" in cor:
+            segs = cor["chains"]
+        else:
+            segs = [cor["main_chain"], cor["onuma_chain"]]
+            if "return_chain" in cor:
+                segs.append(cor["return_chain"])
+        main_ll = list(segs[0])
+        for sgi in segs[1:]:
+            main_ll = main_ll + sgi[1:]
     else:
         line = json.load(open(os.path.join(DATA_DIR, "akagi_line.json")))
         main_ll = line["main_chain"][::-1]
-        n_main_chain = len(main_ll)
     main_pts = [lonlat_to_local(lo, la) for lo, la in main_ll]
 
     roads = []

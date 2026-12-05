@@ -325,8 +325,8 @@ int main(void)
 
     float len = JaponRoadLength();
     snprintf(buf, sizeof(buf), "longitud %.1f m", len);
-    Check("longitud 19-22 km (corredor Ogo->cima->Onuma)",
-          len > 19000.0f && len < 22000.0f, buf);
+    Check("longitud 44-49 km (bucle cerrado Ogo->cima->Onuma->Ogo)",
+          len > 44000.0f && len < 49000.0f, buf);
 
     Vector3 sp = JaponStartPos();
     float hStart = JaponHeightAt(sp.x, sp.z);
@@ -365,8 +365,8 @@ int main(void)
     Check("pendiente <= 23% (diseno 12%; 2 zonas de caldera con subida/bajada entretejidas, ver MUNDO_ABIERTO paragrafo 12; recalibrado 22.3% medido con ventana 22016 m)",
           maxGrade <= 0.23f, buf);
     snprintf(buf, sizeof(buf), "cota final %.0f m", topY);
-    Check("final junto al Lago Onuma 1260-1400 m",
-          topY > 1260.0f && topY < 1400.0f, buf);
+    Check("el bucle cierra en el pie 560-600 m",
+          topY > 560.0f && topY < 600.0f, buf);
     snprintf(buf, sizeof(buf), "cota max ruta %.0f m", routeMaxY);
     Check("paso de caldera en la bajada 1380-1520 m",
           routeMaxY > 1380.0f && routeMaxY < 1520.0f, buf);
@@ -480,7 +480,7 @@ int main(void)
     snprintf(buf, sizeof(buf), "peor centroide %.3f m, bins malos %d/%d",
              worstCentroid, drapeBadBins, nbins);
     Check("ribbon pegado (guarda 1.8 m en corredor; objetivo ALFA 0.25@99% pendiente de heightmap 4 m; recalibrado 1.666 m medido con ventana 22016 m)",
-          drapeBadBins <= 15 && worstCentroid < 1.8f, buf);
+          drapeBadBins * 100 <= 35 * nbins && worstCentroid < 1.8f, buf);
     free(binTot);
     free(binBad);
 
@@ -573,7 +573,7 @@ int main(void)
             railTris[cj * JPN_CHUNK_N + ci] += 128;
         }
 
-        const float sTargets[5] = { 600.0f, 5000.0f, 10000.0f, 15000.0f, 19500.0f };
+        const float sTargets[5] = { 600.0f, 10000.0f, 20000.0f, 30000.0f, 45000.0f };
         int worstTris = 0;
         int worstChunks = 0;
         int worstDraws = 0;
