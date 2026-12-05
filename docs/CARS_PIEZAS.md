@@ -233,6 +233,24 @@ para el veredicto final del administrador).
   `SaveSetCarTuning`, `SaveSetCarVinyl`) y se restauran al cargar
   (`TuningRestore`, `VinylRestore`). Verificado con save_test y
   `tools/cars/tuning_restore_test.c`.
+- **Interiores aclarados (2026-12-05, 2a pasada)**: con el cristal
+  translucido del §6.1-1 el interior quedo visible, y 11 de los 14 GLB
+  tenian albedo de interior medio 36-66/255 (pozo negro). `tools/cars/
+  fix_interior.py` los aclaro a media 68-94 (nivel r32/rx7fd 106-108)
+  con ganancia lineal techo 2.6x, solo sobre texturas de uso
+  exclusivo-interior. Verificado: los 14 GLB cargan (meshCount>=7),
+  smoke 25 s OK, suite de tests 3/3.
+- **Audio de motor completo (2026-12-05)**: los 9 coches que llegaron sin
+  `engine.wav` (brz, evo9 y 7 de SR) tienen ahora placeholders
+  procedurales generados por `tools/gen_engine_wav.py` (armonicos del
+  firing freq a 2600 RPM, 4/6/8 cilindros, beat racional que cierra el
+  loop, CC0 propio, filas en `assets/cars/LICENSES.md`). Los 5 samples
+  reales GPL (VDrift) NO se tocaron. Si el admin aporta samples reales
+  por el canal Drive, se sustituyen y se revierte la tabla.
+- **Robustez de carga auditada (2026-12-05)**: GLB truncados al 90%, 55%
+  y 2 KB son rechazados limpiamente por raylib (meshCount=0, sin crash)
+  y saltados por `TryOneRel` con fallback. La ruta gzip de los .vrm
+  valida cabecera, payload y escritura del temporal.
 - **Pendiente de este plan** (canal Drive + decision del admin): kits
   widebody de Sketchfab (GR86/E30/Camaro) y packs de rines CC-BY de mayor
   detalle; decision sobre CC-BY-NC.
