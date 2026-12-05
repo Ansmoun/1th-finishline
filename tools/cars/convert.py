@@ -422,7 +422,7 @@ def conv_sr_cardir(cardir, code, name):
 
     # wheel/brake positions + tire radius from carsim .car (sim coords: x=right, y=fwd, z=up)
     carfile = None
-    for root, dirs, files in os.walk('/tmp/sr/data/carsim'):
+    for root, dirs, files in os.walk(os.path.join(SR_DATA_REF, 'carsim')):
         for f in files:
             if f == code + '.car':
                 carfile = os.path.join(root, f)
@@ -583,8 +583,19 @@ def conv_sr_cardir(cardir, code, name):
                 glass = role == 'glass'
             fmap = wheel_map if is_wheelish else body_map
             ush = UV_SHIFT.get(code, (0.0, 0.0)) if not is_wheelish else (0.0, 0.0)
+            body_buf = None
+            if role == 'body' and tex:
+                body_buf = body_albedo_texbuf(tex)
             verts = [(fmap(p), (u + ush[0], v + ush[1]))
                      for p, (u, v) in zip(s['pos'], s['uv'])]
+            if role == 'body' and body_buf is not None:
+                import numpy as _np
+                _im = Image.open(body_buf).convert('RGB')
+                _arr = _np.asarray(_im)
+                _cols, _counts = _np.unique(_arr.reshape(-1, 3), axis=0,
+                                            return_counts=True)
+                _target = tuple(int(c) for c in _cols[_counts.argmax()])
+                verts = remap_collapsed_uv(verts, body_buf, _target)
             ymin = min(ymin, min(p[0][1] for p in verts))
             pi = len(parts)
             nm = (fn + ' ' + s['name']).lower()
@@ -598,10 +609,8 @@ def conv_sr_cardir(cardir, code, name):
             if glass:
                 part['ds'] = True
                 part['texbuf'] = smoked_texbuf()
-            if role == 'body' and tex:
-                buf = body_albedo_texbuf(tex)
-                if buf is not None:
-                    part['texbuf'] = buf
+            if role == 'body' and body_buf is not None:
+                part['texbuf'] = body_buf
             if role == 'interior' and tex:
                 # interior visible: doble cara (desde fuera se ven caras traseras
                 # por los cristales) y aclarado al hornear (la textura de SR es
@@ -612,8 +621,8 @@ def conv_sr_cardir(cardir, code, name):
 
     # no wheel mesh in this car? borrow ES's
     if not wheel_parts:
-        s = parse_ogre_full('/tmp/sr/data/cars/ES/ES_wheel.mesh')[0]
-        tex = tex_for('wheel', 'wheel') or '/tmp/sr/data/cars/ES/textures/ES_wheel.png'
+        s = parse_ogre_full(os.path.join(SR_DATA_REF, 'cars/ES/ES_wheel.mesh'))[0]
+        tex = tex_for('wheel', 'wheel') or os.path.join(SR_DATA_REF, 'cars/ES/textures/ES_wheel.png')
         verts = [(wheel_map(p), uv) for p, uv in zip(s['pos'], s['uv'])]
         pi = len(parts)
         wheel_parts.append((pi, None))
@@ -658,6 +667,7 @@ def conv_sr_cardir(cardir, code, name):
     print(f'  rot_fix={rot_fix} wheels: {[n["name"] for n in node_defs if n["name"].startswith("wheel_")]} wr={wr} wy={wy if "wy" in dir() else "?"}')
     return build_glb(parts, node_defs, name)
 
+SR_DATA_REF = os.environ.get('SR_DATA_REF', '/tmp/sr/data')
 VD_TL2_REF = os.environ.get('VD_TL2_REF', '/tmp/vd-data/cars/TL2')
 
 VD_PAINT = {
@@ -716,13 +726,13 @@ def bake_paint_albedo(path, paint):
     buf.seek(0)
     return buf
 
-def vd_remap_collapsed_uv(verts, texbuf, paint=(205, 45, 45)):
-    """Los .joe de VDrift marcan las caras sin textura con ti=0 -> uv (0,1);
-    en VDrift con carpaint ese texel es pintura solida, pero aqui cae en el
-    pixel opaco de la esquina del decal body00.png y el cuerpo sale negro.
-    Detecta el uv exacto dominante (>30% de los verts) y lo remapea a un
-    punto del albedo horneado que sea pintura pura (vecindario 3x3 uniforme),
-    con la orientacion uv->PIL del juego (v=1 = fila superior)."""
+def remap_collapsed_uv(verts, texbuf, target_rgb):
+    """Los cuerpos sin UVs reales (caras sin textura de VDrift -> uv (0,1);
+    mallas carpaint de SR -> uv (0,0)) colapsan todo el cuerpo en UN texel
+    que aqui cae en un pixel oscuro del albedo. Detecta el uv exacto
+    dominante (>30% de los verts) y lo remapea al punto del albedo horneado
+    mas cercano a target_rgb (vecindario 3x3), con la orientacion uv->PIL
+    del juego (v=1 = fila superior)."""
     from collections import Counter
     cnt = Counter(uv for _, uv in verts)
     if not cnt:
@@ -743,7 +753,7 @@ def vd_remap_collapsed_uv(verts, texbuf, paint=(205, 45, 45)):
             for dx in (-1, 0, 1):
                 for dy in (-1, 0, 1):
                     p = px[gx + dx, gy + dy]
-                    d = max(d, abs(p[0] - paint[0]) + abs(p[1] - paint[1]) + abs(p[2] - paint[2]))
+                    d = max(d, abs(p[0] - target_rgb[0]) + abs(p[1] - target_rgb[1]) + abs(p[2] - target_rgb[2]))
             if d < best_d:
                 best_d = d
                 best = (gx, gy)
@@ -752,7 +762,7 @@ def vd_remap_collapsed_uv(verts, texbuf, paint=(205, 45, 45)):
     gx, gy = best
     tu, tv = gx / (w - 1), 1.0 - gy / (h - 1)
     out = [((p, (tu, tv)) if uv == uvc else (p, uv)) for p, uv in verts]
-    print(f'  remap uv colapsado {uvc} ({100.0*share/len(verts):.0f}% verts) -> ({tu:.3f},{tv:.3f})')
+    print(f'  remap uv colapsado {uvc} ({100.0*share/len(verts):.0f}% verts) -> ({tu:.3f},{tv:.3f}) pintura~{target_rgb}')
     return out
 
 def conv_vdrift_cardir(cardir, code, name):
@@ -850,7 +860,7 @@ def conv_vdrift_cardir(cardir, code, name):
         for s in ms:
             verts = [(body_map_vd(p), uv) for p, uv in s['verts']]
             if role == 'body' and texbuf is not None:
-                verts = vd_remap_collapsed_uv(verts, texbuf, paint)
+                verts = remap_collapsed_uv(verts, texbuf, paint)
             if role == 'wheel':
                 # scale rim mesh to tire size: mesh fits unit cube, axle along X
                 if s['verts']:
