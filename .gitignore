@@ -10,4 +10,5 @@ __pycache__/
 
 docs/verificacion/
 vinilos/
-*.png
+/v[0-9]*_*.png
+/t[0-9]*_*.png
