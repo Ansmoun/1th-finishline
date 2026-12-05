@@ -34,12 +34,16 @@ jobs:
       - name: Tests (save, economia, mundo, tuning)
         run: |
           SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
-          for t in save_test economy_test world_test tuning_restore_test; do
+          for t in save_test economy_test world_test; do
             gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude \
               tools/$t.c $SRCS /tmp/raylib/src/libraylib.a \
               -o build/$t -lGL -lm -lpthread -ldl -lrt -lX11
             ./build/$t
           done
+          gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude \
+            tools/cars/tuning_restore_test.c $SRCS /tmp/raylib/src/libraylib.a \
+            -o build/tuning_restore_test -lGL -lm -lpthread -ldl -lrt -lX11
+          ./build/tuning_restore_test
 
       - name: Auditoria de coches (14 GLB cargan con meshes)
         run: |
