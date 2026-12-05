@@ -167,7 +167,7 @@ static bool TryOneRel(const char *rel, Model *out)
         char full[PATH_MAX + 64];
         snprintf(full, sizeof(full), "%s/%s", exeDir, rel);
         if (FileExists(full)) {
-            *out = LoadModel(full);
+            *out = LoadModelAuto(full);
             if (out->meshCount > 0) {
                 TraceLog(LOG_WARNING, "Modelo cargado: %s", full);
                 return true;
@@ -178,7 +178,7 @@ static bool TryOneRel(const char *rel, Model *out)
         }
         snprintf(full, sizeof(full), "%s/../%s", exeDir, rel);
         if (FileExists(full)) {
-            *out = LoadModel(full);
+            *out = LoadModelAuto(full);
             if (out->meshCount > 0) {
                 TraceLog(LOG_WARNING, "Modelo cargado: %s", full);
                 return true;
@@ -189,7 +189,7 @@ static bool TryOneRel(const char *rel, Model *out)
         }
     }
     if (FileExists(rel)) {
-        *out = LoadModel(rel);
+        *out = LoadModelAuto(rel);
         if (out->meshCount > 0) {
             TraceLog(LOG_WARNING, "Modelo cargado: %s", rel);
             return true;
@@ -202,6 +202,40 @@ static bool TryOneRel(const char *rel, Model *out)
 }
 
 static bool TryLoadModel(const char *rel, Model *out);
+
+/* Carga de modelos con deteccion gzip (punto 0 de ALFA-PENDIENTES): los
+   .vrm de assets/characters/ llegan envueltos en gzip (firma 1f 8b, VRoid
+   Hub entrega el flujo comprimido). Si los primeros bytes son 1f 8b se
+   descomprime con DecompressData() de raylib y se carga el GLB resultante
+   con LoadModelFromMemory; si no, carga normal por ruta. */
+static Model LoadModelAuto(const char *path)
+{
+    int size = 0;
+    unsigned char *data = (unsigned char *)LoadFileData(path, &size);
+    if (data == 0 || size <= 0) {
+        if (data != 0) MemFree(data);
+        Model empty = { 0 };
+        return empty;
+    }
+    if (size >= 2 && data[0] == 0x1f && data[1] == 0x8b) {
+        int decSize = 0;
+        unsigned char *dec = (unsigned char *)DecompressData(data, size, &decSize);
+        MemFree(data);
+        if (dec == 0 || decSize <= 0) {
+            if (dec != 0) MemFree(dec);
+            TraceLog(LOG_ERROR, "Modelo gzip ilegible: %s", path);
+            Model empty = { 0 };
+            return empty;
+        }
+        TraceLog(LOG_INFO, "Modelo gzip descomprimido (%d -> %d bytes): %s",
+                 size, decSize, path);
+        Model m = LoadModelFromMemory(".glb", dec, decSize);
+        MemFree(dec);
+        return m;
+    }
+    MemFree(data);
+    return LoadModel(path);
+}
 
 bool ModelTryLoadRel(const char *rel, Model *out)
 {
