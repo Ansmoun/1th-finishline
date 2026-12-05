@@ -975,16 +975,23 @@ bool JaponLoadData(void)
 {
     if (s_dataLoaded) return true;
     char path[256];
-    snprintf(path, sizeof(path), JPN_ASSET_DIR "heightmap.u16");
-    FILE *f = fopen(path, "rb");
-    if (!f) return false;
-    size_t n = (size_t)JPN_HM_DIM * JPN_HM_DIM;
-    s_hm = (unsigned short *)malloc(n * sizeof(unsigned short));
-    if (!s_hm || fread(s_hm, sizeof(unsigned short), n, f) != n) {
+    snprintf(path, sizeof(path), JPN_ASSET_DIR "tiles.bin");
+    FILE *tf = fopen(path, "rb");
+    if (tf) {
+        fclose(tf);
+        if (!JaponLoadWorld(JPN_ASSET_DIR)) return false;
+    } else {
+        snprintf(path, sizeof(path), JPN_ASSET_DIR "heightmap.u16");
+        FILE *f = fopen(path, "rb");
+        if (!f) return false;
+        size_t n = (size_t)JPN_HM_DIM * JPN_HM_DIM;
+        s_hm = (unsigned short *)malloc(n * sizeof(unsigned short));
+        if (!s_hm || fread(s_hm, sizeof(unsigned short), n, f) != n) {
+            fclose(f);
+            return false;
+        }
         fclose(f);
-        return false;
     }
-    fclose(f);
 
     snprintf(path, sizeof(path), JPN_ASSET_DIR "roads.bin");
     f = fopen(path, "rb");
@@ -1103,6 +1110,7 @@ bool JaponLoadData(void)
 void JaponDataUnload(void)
 {
     if (!s_dataLoaded) return;
+    JaponWorldUnload();
     free(s_hm);
     s_hm = NULL;
     free(s_routeP);

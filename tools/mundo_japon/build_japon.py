@@ -233,8 +233,13 @@ def main():
         v = a * (1 - ty) + b * ty
         return None if v <= -32760 else float(v)
 
-    line = json.load(open(os.path.join(DATA_DIR, "akagi_line.json")))
-    main_ll = line["main_chain"][::-1]
+    chain_path = os.environ.get("JPN_CHAIN")
+    if chain_path:
+        cor = json.load(open(chain_path))
+        main_ll = cor["main_chain"] + cor["onuma_chain"][1:]
+    else:
+        line = json.load(open(os.path.join(DATA_DIR, "akagi_line.json")))
+        main_ll = line["main_chain"][::-1]
     main_pts = [lonlat_to_local(lo, la) for lo, la in main_ll]
 
     roads = []
@@ -251,8 +256,8 @@ def main():
         if len(pts) >= 2:
             roads.append({"id": el["id"], "cls": cls, "pts": pts})
 
-    for f in ("town_raw.osm", "town2.osm"):
-        root = ET.parse(os.path.join(DATA_DIR, f)).getroot()
+    for f in sorted(glob.glob(os.path.join(DATA_DIR, "town*.osm"))):
+        root = ET.parse(f).getroot()
         nodes = {}
         for el in root:
             if el.tag == "node":
@@ -315,8 +320,9 @@ def main():
             city_bounds = True
     print('DEBUG celdas ciudad: %d nodos, %d edificios' % (len(city_nodes), len(city_blds_raw)))
     MARGIN = 160.0
+    min_win = float(os.environ.get("JPN_MIN_WINDOW", 9216.0))
     side = int(math.ceil(max(bx1 - bx0 + 2 * MARGIN,
-                             by1 - by0 + 2 * MARGIN, 9216.0) / 256.0)) * 256
+                             by1 - by0 + 2 * MARGIN, min_win) / 256.0)) * 256
     WIN_SIZE = float(side)
     HM_DIM = side // 8
     cx = (bx0 + bx1) / 2
@@ -592,7 +598,8 @@ def main():
     tw = tw * tw * (3.0 - 2.0 * tw)
     hmap = hmap * (1.0 - tw * 0.85) + low * (tw * 0.85)
 
-    root = ET.parse(os.path.join(DATA_DIR, "town_raw.osm")).getroot()
+    town_files = sorted(glob.glob(os.path.join(DATA_DIR, "town*.osm")))
+    root = ET.parse(town_files[0]).getroot() if town_files else ET.Element("osm")
     nodes = {}
     for el in root:
         if el.tag == "node":
@@ -661,7 +668,8 @@ def main():
     hmin = float(hmap.min())
     hmax = float(hmap.max())
     u16 = np.round((hmap - hmin) / (hmax - hmin) * 65535.0).astype("<u2")
-    u16.tofile(os.path.join(OUT_DIR, "heightmap.u16"))
+    if not os.environ.get("JPN_NO_MONO"):
+        u16.tofile(os.path.join(OUT_DIR, "heightmap.u16"))
     hbmap = hmin + u16.astype(np.float32) / 65535.0 * (hmax - hmin)
     tiles = write_tiles(u16, hmap, wx0, wy0, WIN_SIZE, hmin, hmax, OUT_DIR)
     write_overview(u16, HM_DIM, wx0, wy0, WIN_SIZE, HM_PX, hmin, hmax, OUT_DIR)
