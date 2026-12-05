@@ -241,9 +241,11 @@ def main():
     if chain_path:
         cor = json.load(open(chain_path))
         main_ll = cor["main_chain"] + cor["onuma_chain"][1:]
+        n_main_chain = len(cor["main_chain"])
     else:
         line = json.load(open(os.path.join(DATA_DIR, "akagi_line.json")))
         main_ll = line["main_chain"][::-1]
+        n_main_chain = len(main_ll)
     main_pts = [lonlat_to_local(lo, la) for lo, la in main_ll]
 
     roads = []
@@ -458,12 +460,12 @@ def main():
         over = mag > 60.0
         if over.any():
             disp[over] *= (60.0 / mag[over])[:, None]
-    disp[:, 0] = moving_avg(list(disp[:, 0]), 15)
-    disp[:, 1] = moving_avg(list(disp[:, 1]), 15)
+        disp[:, 0] = moving_avg(list(disp[:, 0]), 21)
+        disp[:, 1] = moving_avg(list(disp[:, 1]), 21)
     px = list(P[:, 0] + disp[:, 0])
     py = list(P[:, 1] + disp[:, 1])
     rp = list(zip(px, py))
-    print('perfil principal: %d pts, %.1f km tras auto-distancia (suavizado ma15)'
+    print('perfil principal: %d pts, %.1f km tras auto-distancia (suavizado ma21 por iteracion)'
           % (len(rp), sum(math.hypot(rp[i+1][0]-rp[i][0], rp[i+1][1]-rp[i][1])
                           for i in range(len(rp)-1)) / 1000))
     zs = [dem_at(x, y) or 500.0 for x, y in rp]
