@@ -51,6 +51,20 @@ int main(void)
     Frame();
     TakeScreenshot("d3_rama_mira.png");
 
+    /* retrato animado: idle.anim re-renderiza por frame; capturo 3 tiempos
+       y comparo por diferencia de pixeles (si anima, t0 != t1 != t2) */
+    PortraitsSetAnimated(true);
+    DialogJump(st, "inicio");
+    Frame();
+    TakeScreenshot("d4_anim_t0.png");
+    for (int i = 0; i < 30; i++) PortraitsUpdate(1.0f / 30.0f);
+    Frame();
+    TakeScreenshot("d5_anim_t1.png");
+    for (int i = 0; i < 30; i++) PortraitsUpdate(1.0f / 30.0f);
+    Frame();
+    TakeScreenshot("d6_anim_t2.png");
+    PortraitsSetAnimated(false);
+
     PortraitsUnloadAll();
     CloseWindow();
     printf("dialog_snap OK: rama acepta=%s\n",

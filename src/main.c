@@ -4,6 +4,7 @@
 #include "input.h"
 #include "menu.h"
 #include "dialog_ui.h"
+#include "portrait.h"
 #include "options.h"
 #include "select.h"
 #include "hud.h"
@@ -34,6 +35,8 @@ typedef struct {
 
 static LapState s_lap;
 static const char *s_recordCar = "?";
+static bool s_introPending = false;
+static bool s_introDone = false;
 
 static void LapReset(void)
 {
@@ -74,6 +77,7 @@ static void LapUpdate(Car *car, float dt)
                     s_lap.laps++;
                     SaveSetRecord(TrackName(TrackCurrent()), s_recordCar, s_lap.last);
                     Economy_OnLapComplete(s_lap.last, 1);
+                    if (!s_introDone) s_introPending = true;
                 }
                 s_lap.cur = 0.0f;
                 memset(s_lap.cp, 0, sizeof(s_lap.cp));
@@ -323,8 +327,18 @@ int main(void) {
             ResetRace(&car, &cc, curSlot);
             restart = false;
         } else if (state == GAME_STATE_GAMEPLAY && prevState != GAME_STATE_GAMEPLAY
-                   && prevState != GAME_STATE_PAUSE) {
+                   && prevState != GAME_STATE_PAUSE && prevState != GAME_STATE_DIALOG) {
             ResetRace(&car, &cc, curSlot);
+        }
+
+        PortraitsSetAnimated(state == GAME_STATE_DIALOG);
+        if (state == GAME_STATE_DIALOG) PortraitsUpdate(dt);
+        if (s_introPending && state == GAME_STATE_GAMEPLAY) {
+            s_introPending = false;
+            s_introDone = true;
+            DialogUiSetReturnState(GAME_STATE_GAMEPLAY);
+            DialogUiLoad("assets/dialogos/intro.txt");
+            state = GAME_STATE_DIALOG;
         }
 
         BeginDrawing();

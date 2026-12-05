@@ -19,6 +19,12 @@
 static DialogState s_dlg;
 static bool s_loaded = false;
 static char s_sceneRel[160] = "";
+static GameState s_returnState = GAME_STATE_EXTRAS;
+
+void DialogUiSetReturnState(GameState st)
+{
+    s_returnState = st;
+}
 
 static const char *ResolveScene(const char *rel)
 {
@@ -70,11 +76,11 @@ void UpdateDialogState(GameState *state, float dt)
     if (!s_loaded) DialogUiLoad("assets/dialogos/intro.txt");
     if (!s_loaded) {
         if (IsKeyPressed(KEY_ESCAPE) || IsMenuConfirmPressed())
-            *state = GAME_STATE_EXTRAS;
+            *state = s_returnState;
         return;
     }
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
-        *state = GAME_STATE_EXTRAS;
+        *state = s_returnState;
         return;
     }
     const DialogNode *n = DialogCurrent(&s_dlg);
@@ -97,7 +103,7 @@ void UpdateDialogState(GameState *state, float dt)
         DialogAdvance(&s_dlg);
         if (s_dlg.finished) {
             s_loaded = false;
-            *state = GAME_STATE_EXTRAS;
+            *state = s_returnState;
         }
     }
 }

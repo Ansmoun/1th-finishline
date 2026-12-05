@@ -3,6 +3,7 @@
    re-render si se necesita otra pose. Ver include/portrait.h. */
 #include "portrait.h"
 #include "model.h"
+#include "anim_vrm.h"
 #include "rlgl.h"
 #include "raymath.h"
 #include <stdio.h>
@@ -14,10 +15,21 @@ typedef struct {
     char vrmName[96];
     RenderTexture tex;
     bool valid;
+    Model model;
+    bool modelValid;
+    BoundingBox bb;
+    VrmPlayer player;
+    ModelAnimation anim;
+    bool animValid;
+    float clock;
 } PortraitEntry;
 
 static PortraitEntry s_cache[PORTRAIT_CACHE_MAX];
 static int s_count = 0;
+static VrmClip s_idle;
+static bool s_idleTried = false;
+static bool s_idleLoaded = false;
+static bool s_animated = false;
 
 static PortraitEntry *PortraitFind(const char *vrmName)
 {
@@ -26,35 +38,21 @@ static PortraitEntry *PortraitFind(const char *vrmName)
     return NULL;
 }
 
-bool LoadPortraitVrm(const char *vrmName, RenderTexture *out)
+static const char *PortraitPathOf(const char *vrmName, char *rel, size_t n)
 {
-    PortraitEntry *e = PortraitFind(vrmName);
-    if (e != NULL) {
-        *out = e->tex;
-        return e->valid;
-    }
-    if (s_count >= PORTRAIT_CACHE_MAX) return false;
-    e = &s_cache[s_count++];
-    snprintf(e->vrmName, sizeof(e->vrmName), "%s", vrmName);
-    e->valid = false;
-    e->tex = LoadRenderTexture(256, 256);
-
-    char rel[160];
     if (strchr(vrmName, '.') != NULL)
-        snprintf(rel, sizeof(rel), "assets/characters/%s", vrmName);
+        snprintf(rel, n, "assets/characters/%s", vrmName);
     else
-        snprintf(rel, sizeof(rel), "assets/characters/%s.vrm", vrmName);
-    Model m;
-    memset(&m, 0, sizeof(m));
-    if (!ModelTryLoadRel(rel, &m) || m.meshCount == 0) {
-        *out = e->tex;
-        return false;
-    }
-    BoundingBox bb = GetModelBoundingBox(m);
-    float h = bb.max.y - bb.min.y;
+        snprintf(rel, n, "assets/characters/%s.vrm", vrmName);
+    return rel;
+}
+
+static void PortraitRender(PortraitEntry *e)
+{
+    float h = e->bb.max.y - e->bb.min.y;
     if (h <= 0.001f) h = 1.0f;
     /* primer plano: cabeza y torso (mitad superior) */
-    float headY = bb.max.y - 0.18f * h;
+    float headY = e->bb.max.y - 0.18f * h;
     float dist = 1.15f * h;
     Camera3D cam = { { 0.0f, headY, dist }, { 0.0f, headY - 0.04f * h, 0.0f },
                      { 0, 1, 0 }, 30.0f, 0 };
@@ -62,20 +60,93 @@ bool LoadPortraitVrm(const char *vrmName, RenderTexture *out)
     BeginTextureMode(e->tex);
     ClearBackground((Color){ 22, 22, 28, 255 });
     BeginMode3D(cam);
-    DrawPlane((Vector3){ 0, bb.min.y, 0 }, (Vector2){ 8, 8 },
+    DrawPlane((Vector3){ 0, e->bb.min.y, 0 }, (Vector2){ 8, 8 },
               (Color){ 30, 30, 38, 255 });
-    DrawModel(m, (Vector3){ 0, 0, 0 }, 1.0f, WHITE);
+    DrawModel(e->model, (Vector3){ 0, 0, 0 }, 1.0f, WHITE);
     EndMode3D();
     EndTextureMode();
-    UnloadModel(m);
+}
+
+static void PortraitTryAnimate(PortraitEntry *e)
+{
+    if (!s_idleLoaded || e->animValid || !e->modelValid) return;
+    memset(&e->player, 0, sizeof(e->player));
+    int mapped = VrmPlayerBind(&e->player, &s_idle, &e->model, NULL);
+    if (mapped <= 0) return;
+    e->animValid = VrmPlayerBuildAnim(&e->player, &e->model, &e->anim);
+    e->clock = 0.0f;
+}
+
+bool LoadPortraitVrm(const char *vrmName, RenderTexture *out)
+{
+    if (!s_idleTried) {
+        s_idleTried = true;
+        if (FileExists("assets/animations/idle.anim"))
+            s_idleLoaded = VrmClipLoad("assets/animations/idle.anim", &s_idle);
+    }
+    PortraitEntry *e = PortraitFind(vrmName);
+    if (e != NULL) {
+        if (s_animated) PortraitTryAnimate(e);
+        *out = e->tex;
+        return e->valid;
+    }
+    if (s_count >= PORTRAIT_CACHE_MAX) return false;
+    e = &s_cache[s_count++];
+    memset(e, 0, sizeof(*e));
+    snprintf(e->vrmName, sizeof(e->vrmName), "%s", vrmName);
+    e->tex = LoadRenderTexture(256, 256);
+
+    char rel[160];
+    PortraitPathOf(vrmName, rel, sizeof(rel));
+    if (!ModelTryLoadRel(rel, &e->model) || e->model.meshCount == 0) {
+        memset(&e->model, 0, sizeof(e->model));
+        *out = e->tex;
+        return false;
+    }
+    e->modelValid = true;
+    e->bb = GetModelBoundingBox(e->model);
+    PortraitRender(e);
+    if (s_animated) PortraitTryAnimate(e);
     e->valid = true;
     *out = e->tex;
     return true;
 }
 
+void PortraitsSetAnimated(bool animated)
+{
+    s_animated = animated;
+}
+
+void PortraitsUpdate(float dt)
+{
+    if (!s_animated || !s_idleLoaded) return;
+    for (int i = 0; i < s_count; i++) {
+        PortraitEntry *e = &s_cache[i];
+        if (!e->valid || !e->animValid || !e->modelValid) continue;
+        e->clock += dt * (float)s_idle.fps;
+        if (e->clock >= (float)s_idle.frameCount) e->clock = 0.0f;
+        UpdateModelAnimation(e->model, e->anim, e->clock);
+        PortraitRender(e);
+    }
+}
+
 void PortraitsUnloadAll(void)
 {
-    for (int i = 0; i < s_count; i++)
+    for (int i = 0; i < s_count; i++) {
         if (s_cache[i].valid) UnloadRenderTexture(s_cache[i].tex);
+        if (s_cache[i].animValid) {
+            VrmModelAnimUnload(&s_cache[i].anim);
+            s_cache[i].animValid = false;
+        }
+        if (s_cache[i].modelValid) {
+            UnloadModel(s_cache[i].model);
+            s_cache[i].modelValid = false;
+        }
+    }
     s_count = 0;
+    if (s_idleLoaded) {
+        VrmClipUnload(&s_idle);
+        s_idleLoaded = false;
+    }
+    s_idleTried = false;
 }
