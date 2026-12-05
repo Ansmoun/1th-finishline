@@ -1,0 +1,66 @@
+CREDITOS DE ASSETS — 1th-finishline
+(generado por tools/gen_creditos.py; editar las fuentes, no este archivo)
+
+== PERSONAJES VRM (crédito obligatorio, VRoid Hub)
+Modelo "bovine "free to use1"" © Opinion — VRoid Hub
+Modelo "Autumn - Casual Outfit" © NorthrnPoakr — VRoid Hub
+Modelo "Ellis - Casual Outfit" © NorthrnPoakr — VRoid Hub
+Modelo "[Verdania] Sierra" © NorthrnPoakr — VRoid Hub
+Modelo "[Verdania] Zane" © NorthrnPoakr — VRoid Hub
+Modelo "Aimee Vexx - Casual Outfit 2" © NorthrnPoakr — VRoid Hub
+Modelo "Amy Kou (Pre-War, Classic)" © NorthrnPoakr — VRoid Hub
+Modelo "Raikoura Tosha" © NorthrnPoakr — VRoid Hub
+Modelo "Boy" © GratiaXJuan — VRoid Hub
+Modelo "地雷系Serika ([chaos;child] 尾上世莉架10th)" © Trialcohol — VRoid Hub
+Modelo "snake "withlegs"" © Opinion — VRoid Hub
+Modelo "oops "oops"" © Opinion — VRoid Hub
+Modelo "siesta "siesta"" © GHILOUFI — VRoid Hub
+Modelo "[Free] Character 6 + VRoid File" © Dahlia — VRoid Hub
+Modelo "prollyunfinished "ghostly"" © Opinion — VRoid Hub
+Modelo "Naoko "Vibrant"" © Opinion — VRoid Hub
+Modelo "Tsukimoto Naoko" © Opinion — VRoid Hub
+Modelo "231311" © Robin_27 — VRoid Hub
+Modelo "Tsukimoto Rei" © Opinion — VRoid Hub
+Modelo "Male Free Model "Red"" © hannahciel25 — VRoid Hub
+Modelo "Male Free Model "Yellow"" © hannahciel25 — VRoid Hub
+Modelo "Male Free Model "Orange"" © hannahciel25 — VRoid Hub
+Modelo "Fred - Free to use character!" © Swampazzo — VRoid Hub (sin credito requerido)
+Modelo "Rarr Ura 宇良らう" © kana~ — VRoid Hub (sin credito requerido)
+Modelo "翠 "Moegi"" © kana~ — VRoid Hub (sin credito requerido)
+Modelo "Kaori" © Shito — VRoid Hub (sin credito requerido)
+Modelo "AC6 allmind" © rookie_arai — VRoid Hub (sin credito requerido)
+
+== COCHES
+Coche evo9.glb © VeTi (CC-BY-SA) — Stunt Rally
+Coche brz.glb © Socksthecat (CC-BY 4.0) — Stunt Rally
+Coche sr_xz.glb © Neubi (CC0) — Stunt Rally
+Coche sr_mo.glb © aleksandr.yatsenco (CC-BY 4.0) — Stunt Rally
+Coche sr_sz.glb © cobe571 (CC-BY) — Stunt Rally
+Coche sr_hr.glb © thiagohenrinrique (CC-BY) — Stunt Rally
+Coche sr_s8.glb © lubomircenovsky (CC-BY-SA 3.0) — Stunt Rally
+Coche sr_fn.glb © Neubi (CC-BY-SA) — Stunt Rally
+Coche sr_lk4.glb © clarabox (CC0) — Stunt Rally
+Coche ae86.glb (Toyota Levin AE86) © Dick Maurer — VDrift (GPL v3)
+Coche s2000.glb (Honda S2000) © Chris Guirl — VDrift (GPL v3)
+Coche e30m3.glb (BMW E30 M3) © FlashG — VDrift (GPL v3)
+Coche r32.glb (Nissan Skyline R32) © Zachary — VDrift (GPL v3)
+Coche rx7fd.glb (Mazda RX-7 FD) © Cougar / Dick Maurer — VDrift (GPL v3)
+Motor audio/ae86_engine.wav (GPL v3)
+Motor audio/s2000_engine.wav (GPL v3)
+Motor audio/e30m3_engine.wav (GPL v3)
+Motor audio/r32_engine.wav (GPL v3)
+Motor audio/rx7fd_engine.wav (GPL v3)
+Motor audio/brz_engine.wav (CC0 (propio))
+Motor audio/evo9_engine.wav (CC0 (propio))
+Motor audio/sr_fn_engine.wav (CC0 (propio))
+Motor audio/sr_hr_engine.wav (CC0 (propio))
+Motor audio/sr_lk4_engine.wav (CC0 (propio))
+Motor audio/sr_mo_engine.wav (CC0 (propio))
+Motor audio/sr_s8_engine.wav (CC0 (propio))
+Motor audio/sr_sz_engine.wav (CC0 (propio))
+Motor audio/sr_xz_engine.wav (CC0 (propio))
+
+== LLANTAS DE TUNING
+Llantas wheel-1..8 de Kenney Car Kit v3.1 © Kenney — CC0 1.0
+(kenney.nl / opengameart.org/content/car-kit; atribucion no exigida)
+

@@ -2,6 +2,7 @@
 #include "input.h"
 #include "track.h"
 #include "ui_core.h"
+#include "credits.h"
 #include "raylib.h"
 #include <math.h>
 #include <string.h>
@@ -187,18 +188,79 @@ void DrawPauseState(void) {
     UIDrawFooter("[ENTER] Seleccionar    [ESC] Continuar");
 }
 
+static bool s_creditsOpen = false;
+static int s_creditsTop = 0;
+static float s_creditsRepeat = 0.0f;
+
+#define CREDITS_VISIBLE 18
+
 void UpdateExtrasState(GameState *state) {
-    if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) *state = GAME_STATE_MENU;
-    if (IsMenuConfirmPressed()) *state = GAME_STATE_DIALOG;
+    if (!s_creditsOpen) {
+        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) *state = GAME_STATE_MENU;
+        if (IsKeyPressed(KEY_C)) {
+            if (CreditsCount() <= 0) CreditsLoad("assets/data/creditos.txt");
+            s_creditsOpen = true;
+            s_creditsTop = 0;
+        }
+        if (IsMenuConfirmPressed()) *state = GAME_STATE_DIALOG;
+        return;
+    }
+    if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_C)) {
+        s_creditsOpen = false;
+        return;
+    }
+    int max = CreditsCount() - CREDITS_VISIBLE;
+    if (max < 0) max = 0;
+    float dt = GetFrameTime();
+    s_creditsRepeat -= dt;
+    int dir = 0;
+    if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_PAGE_DOWN)) dir = 1;
+    else if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_PAGE_UP)) dir = -1;
+    else if (IsKeyDown(KEY_DOWN) && s_creditsRepeat <= 0.0f) { dir = 1; s_creditsRepeat = 0.06f; }
+    else if (IsKeyDown(KEY_UP) && s_creditsRepeat <= 0.0f) { dir = -1; s_creditsRepeat = 0.06f; }
+    if (dir != 0) {
+        s_creditsTop += dir * (IsKeyDown(KEY_LEFT_SHIFT) ? 8 : 1);
+        if (s_creditsTop < 0) s_creditsTop = 0;
+        if (s_creditsTop > max) s_creditsTop = max;
+    }
 }
 
 void DrawExtrasState(void) {
     float s = UIGetScale();
+    if (s_creditsOpen) {
+        int sw = GetScreenWidth();
+        int sh = GetScreenHeight();
+        DrawRectangle(0, 0, sw, sh, (Color){ 8, 8, 12, 245 });
+        UIText("CREDITOS DE ASSETS",
+               sw/2 - UIMeasureText("CREDITOS DE ASSETS", (int)(26*s))/2,
+               (int)(20*s), (int)(26*s), GOLD);
+        int y = (int)(66*s);
+        int lineH = (int)(21*s);
+        int n = CreditsCount();
+        if (n <= 0) {
+            UIText("creditos no disponibles (assets/data/creditos.txt)",
+                   sw/2 - UIMeasureText("creditos no disponibles", (int)(14*s))/2,
+                   sh/2, (int)(14*s), GRAY);
+        } else {
+            for (int k = 0; k < CREDITS_VISIBLE; k++) {
+                int idx = s_creditsTop + k;
+                if (idx >= n) break;
+                const char *txt = CreditsLine(idx);
+                if (!txt) break;
+                bool hdr = CreditsLineIsHeader(idx);
+                int fs = (int)((hdr ? 16.0f : 14.0f) * s);
+                UIText(txt, (int)(24*s), y, fs, hdr ? GOLD : LIGHTGRAY);
+                y += lineH + (hdr ? (int)(8*s) : 0);
+            }
+        }
+        UIDrawFooter("[ARRIBA/ABAJO] scroll   [SHIFT] rapido   [C/ESC] Volver");
+        return;
+    }
     UIDrawOptionsBackground();
     UIDrawTitle("EXTRAS", "Estadisticas, codigos y mas", 28, 14);
     UIText("HISTORIA (PROTO) - [ENTER]", 100, (int)(180*s), (int)(22*s), GOLD);
     UIText("ESTADISTICAS (proximamente)", 100, (int)(240*s), (int)(22*s), LIGHTGRAY);
     UIText("INGRESAR CODIGO (proximamente)", 100, (int)(300*s), (int)(22*s), LIGHTGRAY);
-    UIText("CREDITOS (proximamente)", 100, (int)(360*s), (int)(22*s), LIGHTGRAY);
+    UIText("CREDITOS DE ASSETS - [C]", 100, (int)(360*s), (int)(22*s), LIGHTGRAY);
     UIDrawFooter("[ESC] Volver");
 }
