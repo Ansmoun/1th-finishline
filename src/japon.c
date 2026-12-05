@@ -58,6 +58,48 @@ typedef struct {
 static unsigned short *s_hm = NULL;
 static bool s_dataLoaded = false;
 
+/* ---- capa multi-tile (T1): grilla regular de tiles con apron de 1 nodo,
+ * LRU de slots residentes y overview global de fallback. El formato lo
+ * escribe tools/mundo_japon/build_japon.py:write_tiles/write_overview.
+ * Convencion de nodos COMPARTIDA con el pipeline: el nodo real (i,j) de un
+ * tile esta en mundo (x0+(i+0.5)*px, z0+(j+0.5)*px) y en el archivo en
+ * (i+1,j+1) por el apron; el apron duplica el nodo del vecino que cae fuera
+ * (x0-px/2 y x0+dim*px+px/2) para que el stencil de 4 nodos nunca cruce tile.
+ * Cuantizacion GLOBAL hmin/hmax: los tiles son intercambiables. ---- */
+#define JPN_TILE_APRON 1
+#define JPN_TILE_SLOTS 8
+
+typedef struct {
+    int tx, tz;
+    float x0, z0;
+    float hmin, hmax;
+    int dim;
+    int slot;
+} JpnTileDef;
+
+typedef struct {
+    int defIdx;
+    unsigned short *full;
+    unsigned short *mip1;
+    unsigned short *mip2;
+    int m1Side, m2Side;
+    long long lastUse;
+} JpnTileSlot;
+
+static JpnTileDef *s_tiles = NULL;
+static int s_tileN = 0;
+static int s_tileGridN = 0;
+static float s_worldX0 = 0.0f, s_worldZ0 = 0.0f, s_worldSize = 0.0f;
+static float s_tileSize = 0.0f;
+static unsigned short *s_overview = NULL;
+static int s_ovDim = 0;
+static float s_ovPx = 64.0f;
+static float s_wHmin = 0.0f, s_wHmax = 1.0f;
+static JpnTileSlot s_tileSlots[JPN_TILE_SLOTS];
+static long long s_hmClock = 0;
+static bool s_multi = false;
+static char s_worldDir[192] = {0};
+
 static Vector2 *s_routeP = NULL;
 static float *s_routeY = NULL;
 static float *s_routeS = NULL;
@@ -132,9 +174,14 @@ static float HmNode(int ix, int iz)
     return HmDecode(s_hm[iz * JPN_HM_DIM + ix]);
 }
 
+static float JapHeightRaw(float x, float z);
+static float JapHeightMulti(float x, float z);
+static float WOverviewHeight(float x, float z);
+
 static float JapHeightRaw(float x, float z)
 {
-    if (!s_dataLoaded) return 0.0f;
+    if (!s_dataLoaded && !s_multi) return 0.0f;
+    if (s_multi) return JapHeightMulti(x, z);
     float fx = (x - JPN_WIN_X0) / JPN_HM_PX - 0.5f;
     float fz = (z - JPN_WIN_Z0) / JPN_HM_PX - 0.5f;
     if (fx < 0.0f) fx = 0.0f;
@@ -153,6 +200,318 @@ static float JapHeightRaw(float x, float z)
         return h00 + (h10 - h00) * tx + (h01 - h00) * tz;
     }
     return h11 + (h01 - h11) * (1.0f - tx) + (h10 - h11) * (1.0f - tz);
+}
+
+/* ---- multi-tile: implementacion ---- */
+
+static float WDecode(const JpnTileDef *t, unsigned short v)
+{
+    return t->hmin + ((float)v / 65535.0f) * (t->hmax - t->hmin);
+}
+
+static float WNode(const unsigned short *arr, int side, int ix, int iz,
+                   const JpnTileDef *t)
+{
+    if (ix < 0) ix = 0;
+    if (iz < 0) iz = 0;
+    if (ix > side - 1) ix = side - 1;
+    if (iz > side - 1) iz = side - 1;
+    return WDecode(t, arr[iz * side + ix]);
+}
+
+static unsigned short *WDownsample(const unsigned short *src, int side)
+{
+    int ds = side / 2;
+    unsigned short *out = (unsigned short *)malloc(sizeof(unsigned short) * (size_t)(ds * ds));
+    if (!out) return NULL;
+    for (int z = 0; z < ds; z++) {
+        for (int x = 0; x < ds; x++) {
+            unsigned int acc = (unsigned int)src[(z * 2) * side + x * 2]
+                             + src[(z * 2) * side + x * 2 + 1]
+                             + src[(z * 2 + 1) * side + x * 2]
+                             + src[(z * 2 + 1) * side + x * 2 + 1];
+            out[z * ds + x] = (unsigned short)(acc / 4u);
+        }
+    }
+    return out;
+}
+
+static int WTileIdx(float x, float z)
+{
+    int tx = (int)((x - s_worldX0) / s_tileSize);
+    int tz = (int)((z - s_worldZ0) / s_tileSize);
+    if (tx < 0) tx = 0;
+    if (tz < 0) tz = 0;
+    if (tx >= s_tileGridN) tx = s_tileGridN - 1;
+    if (tz >= s_tileGridN) tz = s_tileGridN - 1;
+    return tz * s_tileGridN + tx;
+}
+
+static int WLoadTile(int defIdx)
+{
+    JpnTileDef *t = &s_tiles[defIdx];
+    if (t->slot >= 0) {
+        s_tileSlots[t->slot].lastUse = ++s_hmClock;
+        return t->slot;
+    }
+    int victim = 0;
+    for (int k = 1; k < JPN_TILE_SLOTS; k++) {
+        if (s_tileSlots[k].lastUse < s_tileSlots[victim].lastUse) victim = k;
+    }
+    JpnTileSlot *s = &s_tileSlots[victim];
+    if (s->full) {
+        s_tiles[s->defIdx].slot = -1;
+        free(s->full);
+        free(s->mip1);
+        free(s->mip2);
+        s->full = s->mip1 = s->mip2 = NULL;
+    }
+    int side = t->dim + 2 * JPN_TILE_APRON;
+    unsigned short *full = (unsigned short *)malloc(sizeof(unsigned short) * (size_t)side * side);
+    if (!full) return -1;
+    char path[256];
+    snprintf(path, sizeof(path), "%s/tiles/tile_%d_%d.u16", s_worldDir, t->tx, t->tz);
+    FILE *f = fopen(path, "rb");
+    if (!f || fread(full, sizeof(unsigned short), (size_t)side * side, f) != (size_t)side * side) {
+        if (f) fclose(f);
+        free(full);
+        return -1;
+    }
+    fclose(f);
+    s->full = full;
+    int dim = t->dim;
+    unsigned short *inner = (unsigned short *)malloc(sizeof(unsigned short) * (size_t)dim * dim);
+    if (inner) {
+        for (int z = 0; z < dim; z++) {
+            for (int x = 0; x < dim; x++) {
+                inner[z * dim + x] = full[(z + JPN_TILE_APRON) * side + (x + JPN_TILE_APRON)];
+            }
+        }
+        s->m1Side = dim / 2;
+        s->mip1 = WDownsample(inner, dim);
+        s->m2Side = s->m1Side / 2;
+        s->mip2 = (s->mip1 && s->m2Side >= 1) ? WDownsample(s->mip1, s->m1Side) : NULL;
+        free(inner);
+    }
+    s->defIdx = defIdx;
+    s->lastUse = ++s_hmClock;
+    t->slot = victim;
+    return victim;
+}
+
+void JaponEnsureTiles(float x, float z, float radius)
+{
+    if (!s_multi) return;
+    int r = (int)(radius / s_tileSize) + 1;
+    int ctx = (int)((x - s_worldX0) / s_tileSize);
+    int ctz = (int)((z - s_worldZ0) / s_tileSize);
+    if (ctx < 0) ctx = 0;
+    if (ctz < 0) ctz = 0;
+    if (ctx >= s_tileGridN) ctx = s_tileGridN - 1;
+    if (ctz >= s_tileGridN) ctz = s_tileGridN - 1;
+    for (int tz = ctz - r; tz <= ctz + r; tz++) {
+        for (int tx = ctx - r; tx <= ctx + r; tx++) {
+            if (tx < 0 || tz < 0 || tx >= s_tileGridN || tz >= s_tileGridN) continue;
+            WLoadTile(tz * s_tileGridN + tx);
+        }
+    }
+}
+
+static float WOverviewHeight(float x, float z)
+{
+    JpnTileDef ov;
+    ov.hmin = s_wHmin;
+    ov.hmax = s_wHmax;
+    float fx = (x - s_worldX0) / s_ovPx - 0.5f;
+    float fz = (z - s_worldZ0) / s_ovPx - 0.5f;
+    if (fx < 0.0f) fx = 0.0f;
+    if (fz < 0.0f) fz = 0.0f;
+    if (fx > (float)s_ovDim - 1.001f) fx = (float)s_ovDim - 1.001f;
+    if (fz > (float)s_ovDim - 1.001f) fz = (float)s_ovDim - 1.001f;
+    int ix = (int)fx, iz = (int)fz;
+    float tx = fx - ix, tz = fz - iz;
+    float h00 = WDecode(&ov, s_overview[iz * s_ovDim + ix]);
+    float h10 = WDecode(&ov, s_overview[iz * s_ovDim + ix + 1]);
+    float h01 = WDecode(&ov, s_overview[(iz + 1) * s_ovDim + ix]);
+    float h11 = WDecode(&ov, s_overview[(iz + 1) * s_ovDim + ix + 1]);
+    if (tx + tz <= 1.0f) return h00 + (h10 - h00) * tx + (h01 - h00) * tz;
+    return h11 + (h01 - h11) * (1.0f - tx) + (h10 - h11) * (1.0f - tz);
+}
+
+static float WHeightResident(int slot, float x, float z)
+{
+    const JpnTileDef *t = &s_tiles[s_tileSlots[slot].defIdx];
+    int side = t->dim + 2 * JPN_TILE_APRON;
+    float fx = (x - t->x0) / JPN_HM_PX + 0.5f;
+    float fz = (z - t->z0) / JPN_HM_PX + 0.5f;
+    if (fx < 0.0f) fx = 0.0f;
+    if (fz < 0.0f) fz = 0.0f;
+    if (fx > (float)(side - 1) - 0.001f) fx = (float)(side - 1) - 0.001f;
+    if (fz > (float)(side - 1) - 0.001f) fz = (float)(side - 1) - 0.001f;
+    int ix = (int)fx, iz = (int)fz;
+    float tx = fx - ix, tz = fz - iz;
+    const unsigned short *arr = s_tileSlots[slot].full;
+    float h00 = WNode(arr, side, ix, iz, t);
+    float h10 = WNode(arr, side, ix + 1, iz, t);
+    float h01 = WNode(arr, side, ix, iz + 1, t);
+    float h11 = WNode(arr, side, ix + 1, iz + 1, t);
+    if (tx + tz <= 1.0f) return h00 + (h10 - h00) * tx + (h01 - h00) * tz;
+    return h11 + (h01 - h11) * (1.0f - tx) + (h10 - h11) * (1.0f - tz);
+}
+
+static float JapHeightMulti(float x, float z)
+{
+    int defIdx = WTileIdx(x, z);
+    int slot = WLoadTile(defIdx);
+    if (slot >= 0) return WHeightResident(slot, x, z);
+    return WOverviewHeight(x, z);
+}
+
+float JaponHeightFar(float x, float z)
+{
+    if (!s_multi || !s_overview) return JapHeightRaw(x, z);
+    int defIdx = WTileIdx(x, z);
+    const JpnTileDef *t = &s_tiles[defIdx];
+    if (t->slot >= 0 && s_tileSlots[t->slot].mip2) {
+        int side = s_tileSlots[t->slot].m2Side;
+        float fx = (x - t->x0) / (JPN_HM_PX * 4.0f) - 0.5f;
+        float fz = (z - t->z0) / (JPN_HM_PX * 4.0f) - 0.5f;
+        if (fx < 0.0f) fx = 0.0f;
+        if (fz < 0.0f) fz = 0.0f;
+        if (fx > (float)(side - 1) - 0.001f) fx = (float)(side - 1) - 0.001f;
+        if (fz > (float)(side - 1) - 0.001f) fz = (float)(side - 1) - 0.001f;
+        int ix = (int)fx, iz = (int)fz;
+        float tx = fx - ix, tz = fz - iz;
+        const unsigned short *m2 = s_tileSlots[t->slot].mip2;
+        float h00 = WNode(m2, side, ix, iz, t);
+        float h10 = WNode(m2, side, ix + 1, iz, t);
+        float h01 = WNode(m2, side, ix, iz + 1, t);
+        float h11 = WNode(m2, side, ix + 1, iz + 1, t);
+        if (tx + tz <= 1.0f) return h00 + (h10 - h00) * tx + (h01 - h00) * tz;
+        return h11 + (h01 - h11) * (1.0f - tx) + (h10 - h11) * (1.0f - tz);
+    }
+    return WOverviewHeight(x, z);
+}
+
+int JaponWorldTileCount(void)
+{
+    return s_tileN;
+}
+
+int JaponWorldResidentCount(void)
+{
+    int n = 0;
+    for (int k = 0; k < JPN_TILE_SLOTS; k++) {
+        if (s_tileSlots[k].full) n++;
+    }
+    return n;
+}
+
+bool JaponLoadWorld(const char *dir)
+{
+    snprintf(s_worldDir, sizeof(s_worldDir), "%s", dir);
+    char path[256];
+    snprintf(path, sizeof(path), "%s/tiles.bin", dir);
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    unsigned int hdr[5];
+    if (fread(hdr, 4, 5, f) != 5 || hdr[0] == 0 || hdr[0] > 4096u) {
+        fclose(f);
+        return false;
+    }
+    s_tileN = (int)hdr[0];
+    s_tileSize = (float)hdr[1];
+    int tdim = (int)hdr[2];
+    s_ovPx = (float)hdr[3];
+    s_ovDim = (int)hdr[4];
+    s_tiles = (JpnTileDef *)calloc((size_t)s_tileN, sizeof(JpnTileDef));
+    if (!s_tiles) {
+        fclose(f);
+        return false;
+    }
+    int maxTx = 0, maxTz = 0;
+    for (int i = 0; i < s_tileN; i++) {
+        int rec[2];
+        float orig[2];
+        if (fread(rec, 4, 2, f) != 2 || fread(orig, 4, 2, f) != 2) {
+            fclose(f);
+            return false;
+        }
+        s_tiles[i].tx = rec[0];
+        s_tiles[i].tz = rec[1];
+        s_tiles[i].x0 = orig[0];
+        s_tiles[i].z0 = orig[1];
+        s_tiles[i].dim = tdim;
+        s_tiles[i].slot = -1;
+        if (rec[0] > maxTx) maxTx = rec[0];
+        if (rec[1] > maxTz) maxTz = rec[1];
+    }
+    float orig[4];
+    if (fread(orig, 4, 4, f) != 4) {
+        fclose(f);
+        return false;
+    }
+    fclose(f);
+    s_worldX0 = orig[0];
+    s_worldZ0 = orig[1];
+    s_wHmin = orig[2];
+    s_wHmax = orig[3];
+    for (int i = 0; i < s_tileN; i++) {
+        s_tiles[i].hmin = s_wHmin;
+        s_tiles[i].hmax = s_wHmax;
+    }
+    s_tileGridN = (maxTx > maxTz ? maxTx : maxTz) + 1;
+    if (s_tileN != s_tileGridN * s_tileGridN) {
+        free(s_tiles);
+        s_tiles = NULL;
+        return false;
+    }
+    s_worldSize = s_tileSize * (float)s_tileGridN;
+    snprintf(path, sizeof(path), "%s/overview.u16", dir);
+    f = fopen(path, "rb");
+    if (!f || (size_t)s_ovDim * s_ovDim > 1u << 26) {
+        if (f) fclose(f);
+        return false;
+    }
+    s_overview = (unsigned short *)malloc(sizeof(unsigned short) * (size_t)s_ovDim * s_ovDim);
+    if (!s_overview || fread(s_overview, sizeof(unsigned short),
+                             (size_t)s_ovDim * s_ovDim, f) != (size_t)s_ovDim * s_ovDim) {
+        fclose(f);
+        free(s_overview);
+        s_overview = NULL;
+        return false;
+    }
+    fclose(f);
+    for (int k = 0; k < JPN_TILE_SLOTS; k++) {
+        s_tileSlots[k].defIdx = -1;
+        s_tileSlots[k].full = NULL;
+        s_tileSlots[k].mip1 = NULL;
+        s_tileSlots[k].mip2 = NULL;
+        s_tileSlots[k].lastUse = 0;
+    }
+    s_hmClock = 0;
+    s_multi = true;
+    return true;
+}
+
+void JaponWorldUnload(void)
+{
+    if (!s_multi) return;
+    for (int k = 0; k < JPN_TILE_SLOTS; k++) {
+        free(s_tileSlots[k].full);
+        free(s_tileSlots[k].mip1);
+        free(s_tileSlots[k].mip2);
+        s_tileSlots[k].full = s_tileSlots[k].mip1 = s_tileSlots[k].mip2 = NULL;
+        s_tileSlots[k].defIdx = -1;
+    }
+    free(s_tiles);
+    s_tiles = NULL;
+    free(s_overview);
+    s_overview = NULL;
+    s_tileN = 0;
+    s_tileGridN = 0;
+    s_worldDir[0] = 0;
+    s_multi = false;
 }
 
 static int HashIdx(float x, float z)
