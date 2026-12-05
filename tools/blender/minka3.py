@@ -402,6 +402,26 @@ def build_mats(house):
     return mats
 
 
+def merge_by_material(objs, tag):
+    groups = {}
+    for o in objs:
+        mname = o.data.materials[0].name if o.data.materials else "none"
+        groups.setdefault(mname, []).append(o)
+    merged = []
+    for mname, grp in sorted(groups.items()):
+        if len(grp) == 1:
+            merged.append(grp[0])
+            continue
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in grp:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = grp[0]
+        bpy.ops.object.join()
+        grp[0].name = "%s_%s" % (tag, mname)
+        merged.append(grp[0])
+    return merged
+
+
 def uv_and_bake(ob, name, size=512):
     mat = ob.data.materials[0].copy()
     ob.data.materials[0] = mat
@@ -577,6 +597,7 @@ def build_noka(ring, outdir, tag):
     dx = (min(xs) + max(xs)) / 2 - cx + 0.4
     objs.append(box("door", dx - 0.5, dx + 0.5, fy + 0.02, fy + 0.08,
                     0.55, 2.0, mats["wood"]))
+    objs = merge_by_material(objs, tag)
     for o in objs:
         uv_and_bake(o, o.name)
     export(objs, os.path.join(outdir, tag + ".glb"))
@@ -641,6 +662,7 @@ def build_kaya(ring, outdir, tag):
     dx = cx + 0.3
     objs.append(box("door", dx - 0.45, dx + 0.45, fy + 0.02, fy + 0.08,
                     0.55, 1.95, mats["wood"]))
+    objs = merge_by_material(objs, tag)
     for o in objs:
         uv_and_bake(o, o.name)
     export(objs, os.path.join(outdir, tag + ".glb"))
@@ -695,6 +717,7 @@ def build_machiya(ring, outdir, tag):
     for o in list(bpy.data.objects):
         if o.name.startswith("gable"):
             objs.append(o)
+    objs = merge_by_material(objs, tag)
     for o in objs:
         uv_and_bake(o, o.name)
     export(objs, os.path.join(outdir, tag + ".glb"))

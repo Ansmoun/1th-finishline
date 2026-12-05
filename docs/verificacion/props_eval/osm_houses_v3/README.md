@@ -6,8 +6,10 @@ construidas con Blender 5.0.1 como módulo `bpy` (headless, sin X server) y
 Responde al feedback del admin sobre v2: "muy genéricos, no hay texturas,
 techos buggeados".
 
-Regla vigente: **solo capturas PNG en el repo**; los GLB quedan en /tmp hasta
-aprobación (`/tmp/minka3/{noka,kaya,machiya}.glb`).
+**APROBADOS por el admin y subidos**: `assets/decor/houses/{noka,kaya,machiya}.glb`.
+Optimización de entrega: piezas fusionadas por material (1 malla + 1 textura
+por material) → 5.9 MB → **1.1 MB total** (kaya 274 KB, noka 402 KB,
+machiya 472 KB), misma geometría y tris.
 
 ## Las 3 casas (composiciones y estilos distintos)
 
