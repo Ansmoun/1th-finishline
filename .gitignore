@@ -8,3 +8,4 @@ assets/*.zip
 assets/oldZ.glb
 __pycache__/
 
+docs/verificacion/

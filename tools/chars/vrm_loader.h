@@ -11,11 +11,37 @@
 
 #include "raylib.h"
 #include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 static bool VrmIsGzip(const unsigned char *data, int size)
 {
     return (size >= 2 && data[0] == 0x1f && data[1] == 0x8b);
+}
+
+/* Devuelve el offset del stream DEFLATE dentro de un bloque gzip y resta 8
+   del trailer en *outSize. DecompressData() de raylib es deflate crudo/zlib,
+   no entiende el envoltorio gzip, asi que hay que pelarlo a mano.
+   Formato RFC 1952: 10 bytes fijos + campos opcionales segun FLG. */
+static bool VrmGzipPayload(const unsigned char *data, int size, int *outOff,
+                           int *outSize)
+{
+    if (size < 18 || !VrmIsGzip(data, size) || data[2] != 8) return false;
+    int flg = data[3];
+    int off = 10;
+    if (flg & 0x04) { /* FEXTRA */
+        if (off + 2 > size) return false;
+        int xlen = data[off] | (data[off + 1] << 8);
+        off += 2 + xlen;
+    }
+    if (flg & 0x08) { /* FNAME */ while (off < size && data[off++] != 0) {} }
+    if (flg & 0x10) { /* FCOMMENT */ while (off < size && data[off++] != 0) {} }
+    if (flg & 0x02) off += 2; /* FHCRC */
+    if (off >= size) return false;
+    *outOff = off;
+    *outSize = size - off - 8;
+    return *outSize > 0;
 }
 
 /* Lee el archivo y descomprime si hace falta. Devuelve true si hay datos
@@ -31,8 +57,14 @@ static bool VrmReadFileData(const char *path, unsigned char **outData,
         return false;
     }
     if (VrmIsGzip(data, size)) {
+        int gzOff = 0, gzSize = 0;
+        if (!VrmGzipPayload(data, size, &gzOff, &gzSize)) {
+            MemFree(data);
+            TraceLog(LOG_ERROR, "VRM: bloque gzip ilegible: %s", path);
+            return false;
+        }
         int decSize = 0;
-        unsigned char *dec = (unsigned char *)DecompressData(data, size, &decSize);
+        unsigned char *dec = (unsigned char *)DecompressData(data + gzOff, gzSize, &decSize);
         MemFree(data);
         if (dec == 0 || decSize <= 0) {
             if (dec != 0) MemFree(dec);
@@ -50,23 +82,59 @@ static bool VrmReadFileData(const char *path, unsigned char **outData,
     return true;
 }
 
-/* Carga un .vrm (gzip o GLB plano) como Model de raylib. */
+/* Carga un .vrm (gzip o GLB plano) como Model de raylib.
+   Nota: LoadModelFromMemory ya no existe en raylib master, asi que si hubo
+   gzip escribimos el GLB descomprimido a un temporal /tmp y cargamos por
+   ruta; si el archivo ya es GLB plano, carga directa. */
 static Model VrmLoadModel(const char *path)
 {
     Model m = { 0 };
-    unsigned char *data = 0;
-    int size = 0;
-    bool wasGzip = false;
-    if (!VrmReadFileData(path, &data, &size, &wasGzip)) {
+    int hdrSize = 0;
+    unsigned char *hdr = (unsigned char *)LoadFileData(path, &hdrSize);
+    if (hdr == 0 || hdrSize < 2) {
+        if (hdr != 0) MemFree(hdr);
         TraceLog(LOG_ERROR, "VRM: no se pudo leer: %s", path);
         return m;
     }
-    if (!VrmIsGzip((const unsigned char *)data, size) &&
-        !(size >= 4 && memcmp(data, "glTF", 4) == 0)) {
-        TraceLog(LOG_WARNING, "VRM: el archivo no parece GLB ni gzip: %s", path);
+    bool gz = VrmIsGzip(hdr, hdrSize);
+    MemFree(hdr);
+    if (!gz) {
+        if (hdrSize >= 4) {
+            unsigned char sig[4] = { 0 };
+            int s2 = 0;
+            unsigned char *d = (unsigned char *)LoadFileData(path, &s2);
+            if (d != 0) {
+                memcpy(sig, d, (size_t)(s2 >= 4 ? 4 : s2));
+                MemFree(d);
+            }
+            if (memcmp(sig, "glTF", 4) != 0)
+                TraceLog(LOG_WARNING, "VRM: el archivo no parece GLB ni gzip: %s", path);
+        }
+        return LoadModel(path);
     }
-    m = LoadModelFromMemory(".glb", data, size);
+    int size = 0;
+    unsigned char *data = 0;
+    if (!VrmReadFileData(path, &data, &size, &gz) || data == 0) {
+        TraceLog(LOG_ERROR, "VRM: fallo al descomprimir: %s", path);
+        return m;
+    }
+    char tmpl[1024];
+    snprintf(tmpl, sizeof(tmpl), "/tmp/1th_vrm_%s.glb", GetFileName(path));
+    FILE *f = fopen(tmpl, "wb");
+    if (f == 0) {
+        TraceLog(LOG_ERROR, "VRM: no se pudo crear temporal: %s", tmpl);
+        MemFree(data);
+        return m;
+    }
+    size_t w = fwrite(data, 1, (size_t)size, f);
+    fclose(f);
     MemFree(data);
+    if (w != (size_t)size) {
+        TraceLog(LOG_ERROR, "VRM: escritura incompleta del temporal %s", tmpl);
+        return m;
+    }
+    m = LoadModel(tmpl);
+    unlink(tmpl);
     return m;
 }
 

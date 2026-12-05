@@ -156,6 +156,8 @@ static float ModelMaxDim(const Model *m) {
     return fmaxf(dx, fmaxf(dy, dz));
 }
 
+static Model LoadModelAuto(const char *path);
+
 static bool TryOneRel(const char *rel, Model *out)
 {
     char exeDir[PATH_MAX];
@@ -203,11 +205,35 @@ static bool TryOneRel(const char *rel, Model *out)
 
 static bool TryLoadModel(const char *rel, Model *out);
 
+/* Salta el envoltorio gzip (RFC 1952) y devuelve el stream DEFLATE puro:
+   DecompressData() de raylib es deflate crudo/zlib, no entiende gzip. */
+static bool GzipPayload(const unsigned char *data, int size, int *outOff,
+                        int *outSize)
+{
+    if (size < 18 || data[0] != 0x1f || data[1] != 0x8b || data[2] != 8)
+        return false;
+    int flg = data[3];
+    int off = 10;
+    if (flg & 0x04) {
+        if (off + 2 > size) return false;
+        int xlen = data[off] | (data[off + 1] << 8);
+        off += 2 + xlen;
+    }
+    if (flg & 0x08) { while (off < size && data[off++] != 0) {} }
+    if (flg & 0x10) { while (off < size && data[off++] != 0) {} }
+    if (flg & 0x02) off += 2;
+    if (off >= size) return false;
+    *outOff = off;
+    *outSize = size - off - 8;
+    return *outSize > 0;
+}
+
 /* Carga de modelos con deteccion gzip (punto 0 de ALFA-PENDIENTES): los
    .vrm de assets/characters/ llegan envueltos en gzip (firma 1f 8b, VRoid
    Hub entrega el flujo comprimido). Si los primeros bytes son 1f 8b se
-   descomprime con DecompressData() de raylib y se carga el GLB resultante
-   con LoadModelFromMemory; si no, carga normal por ruta. */
+   descomprime con DecompressData() de raylib, se escribe el GLB a un
+   temporal y se carga por ruta (LoadModelFromMemory ya no existe en
+   raylib master); si no es gzip, carga normal por ruta. */
 static Model LoadModelAuto(const char *path)
 {
     int size = 0;
@@ -218,8 +244,11 @@ static Model LoadModelAuto(const char *path)
         return empty;
     }
     if (size >= 2 && data[0] == 0x1f && data[1] == 0x8b) {
+        int gzOff = 0, gzSize = 0;
         int decSize = 0;
-        unsigned char *dec = (unsigned char *)DecompressData(data, size, &decSize);
+        unsigned char *dec = 0;
+        if (GzipPayload(data, size, &gzOff, &gzSize))
+            dec = (unsigned char *)DecompressData(data + gzOff, gzSize, &decSize);
         MemFree(data);
         if (dec == 0 || decSize <= 0) {
             if (dec != 0) MemFree(dec);
@@ -229,8 +258,26 @@ static Model LoadModelAuto(const char *path)
         }
         TraceLog(LOG_INFO, "Modelo gzip descomprimido (%d -> %d bytes): %s",
                  size, decSize, path);
-        Model m = LoadModelFromMemory(".glb", dec, decSize);
+        char tmpl[PATH_MAX];
+        snprintf(tmpl, sizeof(tmpl), "/tmp/1th_vrm_%s.glb", GetFileName(path));
+        FILE *f = fopen(tmpl, "wb");
+        if (f == 0) {
+            MemFree(dec);
+            TraceLog(LOG_ERROR, "Modelo gzip: no se pudo crear temporal: %s", tmpl);
+            Model empty = { 0 };
+            return empty;
+        }
+        size_t w = fwrite(dec, 1, (size_t)decSize, f);
+        fclose(f);
         MemFree(dec);
+        if (w != (size_t)decSize) {
+            unlink(tmpl);
+            TraceLog(LOG_ERROR, "Modelo gzip: escritura incompleta del temporal");
+            Model empty = { 0 };
+            return empty;
+        }
+        Model m = LoadModel(tmpl);
+        unlink(tmpl);
         return m;
     }
     MemFree(data);

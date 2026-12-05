@@ -1,5 +1,5 @@
 /* vrm_viewer — visor de personajes VRM (M1 de ALFA-PENDIENTES).
-   Estilo car_viewer/carsnap: lista de assets/characters/*.vrm, camara
+   Estilo car_viewer/carsnap: lista de los .vrm de assets/characters, camara
    orbital, suelo/grid, vistas fijas y capturas PNG.
 
    Modos:
@@ -140,15 +140,9 @@ static Camera3D CamaraVista(int vista)
     return cam;
 }
 
-static void CorregirShot(const char *path)
-{
-    Image shot = LoadImage(path);
-    if (shot.data != 0) {
-        ImageFlipVertical(&shot);
-        ExportImage(shot, path);
-        UnloadImage(shot);
-    }
-}
+/* NOTA: sin correccion flip-Y. Con GL real (Xorg+llvmpipe en sandbox, o la
+   GPU del admin) TakeScreenshot sale derecho; el flip era un parche del
+   renderer RLSW de sesiones sin GLX (ver docs/TECNICAS.md). */
 
 static const char *NombreVista(int v)
 {
@@ -164,7 +158,6 @@ static const char *NombreVista(int v)
 static void SnapVista(const char *dir, const char *name, int vista)
 {
     Camera3D cam = CamaraVista(vista);
-    Vector3 ctr = CentroBB();
     BeginDrawing();
     ClearBackground((Color){ 72, 82, 96, 255 });
     BeginMode3D(cam);
@@ -179,7 +172,6 @@ static void SnapVista(const char *dir, const char *name, int vista)
     char path[1024];
     snprintf(path, sizeof(path), "%s/%s_%s.png", dir, name, NombreVista(vista));
     TakeScreenshot(path);
-    CorregirShot(path);
 }
 
 /* --- UI inferior --------------------------------------------------------- */
@@ -219,7 +211,7 @@ static void DibujarBarra(void)
 static void Snap4Vistas(const char *dir)
 {
     mkdir(dir, 0755);
-    const char *base = GetFileFileName(g_items[g_actual].ruta);
+    const char *base = GetFileName(g_items[g_actual].ruta);
     char name[192];
     snprintf(name, sizeof(name), "%s", base);
     for (int v = 1; v <= 4; v++) SnapVista(dir, name, v);

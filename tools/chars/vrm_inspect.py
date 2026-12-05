@@ -62,7 +62,11 @@ def inspect(path):
     nodes = js.get("nodes", [])
     skins = js.get("skins", [])
     bones = len(skins[0].get("joints", [])) if skins else 0
-    morphs = sum(len(m.get("targets", [])) for m in meshes)
+    # morph targets viven en primitives[].targets; nombres en mesh.extras.targetNames
+    morphs = 0
+    for m in meshes:
+        for p in m.get("primitives", []):
+            morphs = max(morphs, len(p.get("targets", [])))
     bs = (js.get("extensions") or {}).get("VRM", {}).get(
         "blendShapeMaster", {}).get("blendShapeGroups", [])
     springs = js.get("extensions", {}).get("VRM", {}).get(
@@ -106,7 +110,7 @@ def main():
         except Exception as e:
             rows.append({"file": os.path.basename(p), "error": str(e)})
     hdr = ["file", "title", "author", "meshes", "verts", "tris", "bones",
-           "morphs", "bs", "springs", "gzip", "size_mb"]
+           "morphs", "blendshapes", "spring_bones", "gzip", "size_mb"]
     print("\t".join(hdr))
     for r in rows:
         if "error" in r:
