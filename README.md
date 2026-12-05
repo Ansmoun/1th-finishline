@@ -100,6 +100,26 @@ git fetch origin && git checkout main && git pull origin main
 ./build.sh && ./build/1th-finishline
 ```
 
+### Instalar raylib desde cero
+
+```sh
+git clone --depth 1 https://github.com/raysan5/raylib
+cd raylib/src && make PLATFORM=PLATFORM_DESKTOP
+```
+
+`build.sh` busca la libreria en `$RAYLIB_BASE` (por defecto
+`/home/ansmoun/Descargas/raylib`); apuntalo al clon:
+
+```sh
+cd ../.. && RAYLIB_BASE=$PWD/raylib ./build.sh
+```
+
+Sin display (servidor/contenedor): compila raylib con
+`make PLATFORM=PLATFORM_MEMORY` y usa
+`RAYLIB_PLATFORM=PLATFORM_MEMORY ./build.sh`; en ese modo el enlace no pide
+`-lGL` ni `-lX11` y la verificacion es numerica (build 0 warnings + tests +
+smoke 25 s con timeout, exit 124 = sin crash).
+
 ### Visor de modelos
 
 El visor `tools/car_viewer.c` sigue disponible para evaluar carpetas de
