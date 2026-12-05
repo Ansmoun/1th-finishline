@@ -484,6 +484,10 @@ def main():
                          "half": ROAD_CLASSES.get(r["cls"], {"half": 3.0})["half"],
                          "shoulder": SHOULDER})
 
+    dump_path = os.environ.get("JPN_DUMP_PROFILES")
+    if dump_path:
+        json.dump(profiles, open(dump_path, "w"), default=float)
+
     best_d2 = np.full((HM_DIM, HM_DIM), 1e18, dtype=np.float32)
     best_z = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
     main_d2 = np.full((HM_DIM, HM_DIM), 1e18, dtype=np.float32)
