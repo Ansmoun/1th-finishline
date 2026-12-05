@@ -226,3 +226,166 @@ void TuningUnload(TuningState *t)
     }
     t->dimsValid = false;
 }
+
+/* --- M5: llantas reemplazables (Kenney Car Kit, CC0) -------------------
+   Cada set Kenney se carga UNA vez (cache estatico, nunca se libera) y por
+   rueda del coche se hornea una copia escalada a medida del mesh: pivote en
+   origen, eje del axle = X y plano Y-Z, igual que la convencion de
+   ModelDrawWheels. Los sub-Modelos originales comparten buffers del padre
+   (nunca UnloadModel/UnloadMesh sobre ellos): se respaldan tal cual y se
+   restauran con memcpy; solo los meshes horneados (copias independientes)
+   se liberan con UnloadMesh. */
+
+static const char *kWheelPaths[TUNING_WHEELSET_COUNT] = {
+    "assets/tuning/llantas/wheel-dark.glb",
+    "assets/tuning/llantas/wheel-default.glb",
+    "assets/tuning/llantas/wheel-racing.glb",
+    "assets/tuning/llantas/wheel-tractor-back.glb",
+    "assets/tuning/llantas/wheel-tractor-dark-back.glb",
+    "assets/tuning/llantas/wheel-tractor-dark-front.glb",
+    "assets/tuning/llantas/wheel-tractor-front.glb",
+    "assets/tuning/llantas/wheel-truck.glb",
+};
+static const char *kWheelNames[TUNING_WHEELSET_COUNT] = {
+    "deportiva", "clasica", "racing", "tractor A",
+    "tractor B", "tractor C", "tractor D", "camion",
+};
+static Model g_wheelCache[TUNING_WHEELSET_COUNT];
+static bool  g_wheelTried[TUNING_WHEELSET_COUNT];
+
+const char *TuningWheelName(int v)
+{
+    if (v <= 0) return "originales";
+    if (v > TUNING_WHEELSET_COUNT) return "?";
+    return kWheelNames[v - 1];
+}
+
+static Model *WheelSetBase(int idx)
+{
+    if (idx < 0 || idx >= TUNING_WHEELSET_COUNT) return NULL;
+    if (!g_wheelTried[idx]) {
+        g_wheelTried[idx] = true;
+        Model m;
+        if (ModelLoadRel(kWheelPaths[idx], &m) && m.meshCount > 0)
+            g_wheelCache[idx] = m;
+        else
+            memset(&g_wheelCache[idx], 0, sizeof(Model));
+    }
+    return (g_wheelCache[idx].meshCount > 0) ? &g_wheelCache[idx] : NULL;
+}
+
+static float WheelMeshDiameter(const Mesh *m)
+{
+    BoundingBox bb = GetMeshBoundingBox(*m);
+    float dy = bb.max.y - bb.min.y;
+    float dz = bb.max.z - bb.min.z;
+    return fmaxf(dy, dz);
+}
+
+static bool BakeWheel(const Model *base, float scale, Model *out)
+{
+    if (base->meshCount <= 0 || base->meshes == NULL) return false;
+    Mesh src = base->meshes[0];
+    Mesh dst = src;
+    int vc = src.vertexCount;
+    if (vc <= 0 || src.vertices == NULL) return false;
+
+    memset(&dst, 0, sizeof(Mesh));
+    dst.vertexCount = src.vertexCount;
+    dst.triangleCount = src.triangleCount;
+    dst.vertices = (float *)MemAlloc(vc * 3 * sizeof(float));
+    memcpy(dst.vertices, src.vertices, vc * 3 * sizeof(float));
+    for (int i = 0; i < vc * 3; i++) dst.vertices[i] *= scale;
+    if (src.texcoords != NULL) {
+        dst.texcoords = (float *)MemAlloc(vc * 2 * sizeof(float));
+        memcpy(dst.texcoords, src.texcoords, vc * 2 * sizeof(float));
+    }
+    if (src.normals != NULL) {
+        dst.normals = (float *)MemAlloc(vc * 3 * sizeof(float));
+        memcpy(dst.normals, src.normals, vc * 3 * sizeof(float));
+    }
+    if (src.indices != NULL) {
+        dst.indices = (unsigned short *)MemAlloc(src.triangleCount * 3 * sizeof(unsigned short));
+        memcpy(dst.indices, src.indices, src.triangleCount * 3 * sizeof(unsigned short));
+    }
+    UploadMesh(&dst, false);
+
+    memset(out, 0, sizeof(Model));
+    out->meshCount = 1;
+    out->meshes = (Mesh *)MemAlloc(sizeof(Mesh));
+    out->meshes[0] = dst;
+    out->materialCount = base->materialCount;
+    out->materials = base->materials;
+    out->meshMaterial = (int *)MemAlloc(sizeof(int));
+    out->meshMaterial[0] = base->meshMaterial[0];
+    out->transform = MatrixIdentity();
+    return true;
+}
+
+static void FreeBakedWheels(ModelSlot *slot)
+{
+    for (int k = 0; k < slot->wheelCount; k++) {
+        Model *w = &slot->wheelM[k];
+        if (w->meshes != NULL) {
+            UnloadMesh(w->meshes[0]);
+            MemFree(w->meshes);
+            w->meshes = NULL;
+        }
+        if (w->meshMaterial != NULL) {
+            MemFree(w->meshMaterial);
+            w->meshMaterial = NULL;
+        }
+        memset(w, 0, sizeof(Model));
+    }
+}
+
+void TuningResetWheels(ModelSlot *slot)
+{
+    if (slot->tuning.wheelSet != 0) FreeBakedWheels(slot);
+    if (slot->wheelOrigSaved) {
+        memcpy(slot->wheelM, slot->wheelOrig, sizeof(Model) * slot->wheelCount);
+        memset(slot->wheelOrig, 0, sizeof(Model) * slot->wheelCount);
+        slot->wheelOrigSaved = false;
+    }
+    slot->tuning.wheelSet = 0;
+    slot->tuning.wheelDiaValid = false;
+}
+
+void TuningCycleWheels(ModelSlot *slot)
+{
+    if (!slot->loaded || !slot->hasWheels || slot->wheelCount <= 0) return;
+    TuningState *t = &slot->tuning;
+
+    if (!t->wheelDiaValid) {
+        for (int k = 0; k < slot->wheelCount; k++)
+            t->wheelDia[k] = WheelMeshDiameter(&slot->wheelM[k].meshes[0]);
+        t->wheelDiaValid = true;
+    }
+    if (!slot->wheelOrigSaved) {
+        memcpy(slot->wheelOrig, slot->wheelM, sizeof(Model) * slot->wheelCount);
+        slot->wheelOrigSaved = true;
+    }
+
+    if (t->wheelSet != 0) FreeBakedWheels(slot);
+    t->wheelSet = (t->wheelSet + 1) % (TUNING_WHEELSET_COUNT + 1);
+
+    if (t->wheelSet == 0) {
+        memcpy(slot->wheelM, slot->wheelOrig, sizeof(Model) * slot->wheelCount);
+        return;
+    }
+
+    Model *base = WheelSetBase(t->wheelSet - 1);
+    if (base == NULL) {
+        t->wheelSet = 0;
+        memcpy(slot->wheelM, slot->wheelOrig, sizeof(Model) * slot->wheelCount);
+        return;
+    }
+    float kdia = WheelMeshDiameter(&base->meshes[0]);
+    for (int k = 0; k < slot->wheelCount; k++) {
+        float s = (kdia > 1e-6f && t->wheelDia[k] > 1e-6f) ? t->wheelDia[k] / kdia : 1.0f;
+        if (!BakeWheel(base, s, &slot->wheelM[k])) {
+            TuningResetWheels(slot);
+            return;
+        }
+    }
+}

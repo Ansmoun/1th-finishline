@@ -46,15 +46,20 @@ pesados)". Fuentes comprobadas contra la página del propio autor/agregador
   llantas de mayor detalle. Buscar filtro "Downloadable + CC0" +
   "wheel/rim/tire".
 
-## Plan de integración propuesto (pendiente de aprobar con el admin)
+## Integración (COMPLETADA, 2026-12-05)
 
-1. Descargar Car Kit (Kenney) y extraer las 8 llantas GLB → canal Drive o
-   directo (peso trivial).
-2. Auditor con `tools/cars/check_glb.py` + carga en `car_audit.c` (las
-   llantas Kenney tienen pivote central; verificar escala vs ruedas VDrift
-   y normalizar en conversión).
-3. Alta como opciones de rueda en el sistema de tuning (M3 unidad 2),
-   reutilizando `ModelDrawWheels` (firma `slot, offset, steer, spin`;
-   pivote correcto T(-ctr)→rot→T(ctr), PRIMORDIAL #7).
-4. CC0: sin obligación de crédito; aun así añadir fila de procedencia en
-   `assets/cars/LICENSES.md` (trazabilidad, política del repo).
+1. Car Kit 3.1 descargado vía python3 urllib (canal directo, peso trivial);
+   CC0 verificado dos veces (página OGA + License.txt interno).
+2. Las 8 llantas GLB en `assets/tuning/llantas/` (+ `Textures/colormap.png`,
+   12 KB, referenciado por los GLB) y procedencia en su `LICENSES.md`.
+3. `TuningCycleWheels` en src/tuning.c (tecla U en el garaje; 0 = originales,
+   1-8 = sets Kenney): cache estático de los 8 GLB cargados una vez, escala
+   horneada en los vértices al diámetro original medido por rueda, pivote
+   `wheelCtr[k]`/`wheelFront[k]` intactos; los sub-Modelos originales se
+   respaldan y restauran con memcpy (NUNCA Unload de buffers compartidos con
+   el padre); solo los meshes horneados (copias independientes) pasan por
+   UnloadMesh. Liberación en `ModelUnloadAll` vía `TuningResetWheels`.
+4. Verificación con harness (`build/wheeltest`, fuera del repo): ciclo 0→8→0
+   sin crash, capturas por set, dif de píxeles entre sets ≠ 0 (cambios
+   localizados en la zona de ruedas) y restauración byte-idéntica al set 0
+   (md5 igual). Build 0 warnings, smoke del juego 25 s sin crash.

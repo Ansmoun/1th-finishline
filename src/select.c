@@ -204,6 +204,7 @@ void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, floa
     if (IsKeyPressed(KEY_C) && sl && sl->loaded) ModelCycleTint(slots, *curSlot);
     if (IsKeyPressed(KEY_T) && sl && sl->loaded) TuningCycleSpoiler(sl);
     if (IsKeyPressed(KEY_Y) && sl && sl->loaded) TuningCycleSpoilerColor(sl);
+    if (IsKeyPressed(KEY_U) && sl && sl->loaded) TuningCycleWheels(sl);
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
         if (v && v->editMode) {
             v->editMode = false;
@@ -294,19 +295,21 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
         UIText("R: rotar 90   F: reflejar   ESC: salir",
                px + (int)(14*s), dy, (int)(12*s), GRAY);
     } else {
-        UIText("V: vinilos (PNG propios)   T: aleron   Y: color",
-               sw/2 - UIMeasureText("V: vinilos (PNG propios)   T: aleron   Y: color",
+        UIText("V: vinilos (PNG propios)   T: aleron   Y: color   U: llantas",
+               sw/2 - UIMeasureText("V: vinilos (PNG propios)   T: aleron   Y: color   U: llantas",
                                     (int)(14*s))/2,
                sh - (int)(88*s), (int)(14*s), Fade(SKYBLUE, 0.9f));
     }
 
     if (curSlot >= 0 && slots[curSlot].loaded) {
         const TuningState *tu = &slots[curSlot].tuning;
-        UIText(TextFormat("aleron: %s (%s)", TuningSpoilerName(tu->spoiler),
-                          TuningSpoilerColorName(tu->colorIdx)),
-               sw/2 - UIMeasureText(TextFormat("aleron: %s (%s)",
+        UIText(TextFormat("aleron: %s (%s)   llantas: %s", TuningSpoilerName(tu->spoiler),
+                          TuningSpoilerColorName(tu->colorIdx),
+                          TuningWheelName(tu->wheelSet)),
+               sw/2 - UIMeasureText(TextFormat("aleron: %s (%s)   llantas: %s",
                                    TuningSpoilerName(tu->spoiler),
-                                   TuningSpoilerColorName(tu->colorIdx)),
+                                   TuningSpoilerColorName(tu->colorIdx),
+                                   TuningWheelName(tu->wheelSet)),
                                    (int)(14*s))/2,
                sh - (int)(66*s), (int)(14*s), Fade(GOLD, 0.9f));
     }

@@ -13,6 +13,7 @@
 
 /* Piezas visuales parametricas (implementacion en src/tuning.c). */
 #define TUNING_SPOILER_COUNT 3   /* variantes ademas de oem (0) */
+#define TUNING_WHEELSET_COUNT 8  /* llantas Kenney CC0 (0 = originales) */
 
 typedef struct {
     int   spoiler;        /* 0 = oem (sin pieza), 1..TUNING_SPOILER_COUNT */
@@ -22,6 +23,9 @@ typedef struct {
     bool  dimsValid;
     Vector3 bmin, bmax;   /* bbox del modelo en espacio del GLB */
     float len, wid, hgt;  /* dimensiones totales */
+    int   wheelSet;       /* 0 = originales, 1..TUNING_WHEELSET_COUNT */
+    bool  wheelDiaValid;
+    float wheelDia[CAR_MAX_WHEEL_MESHES];
 } TuningState;
 
 void        TuningInit(TuningState *t);
@@ -40,6 +44,8 @@ typedef struct {
     Color tint;
     char  tintName[MODEL_TINT_MAX_NAME];
     Model  wheelM[CAR_MAX_WHEEL_MESHES];
+    Model  wheelOrig[CAR_MAX_WHEEL_MESHES]; /* copia de los sub-Modelos originales */
+    bool   wheelOrigSaved;
     Vector3 wheelCtr[CAR_MAX_WHEEL_MESHES];
     bool   wheelFront[CAR_MAX_WHEEL_MESHES];
     int    wheelCount;
@@ -52,7 +58,11 @@ typedef struct {
 
 void TuningCycleSpoiler(ModelSlot *slot);
 void TuningCycleSpoilerColor(ModelSlot *slot);
+void TuningCycleWheels(ModelSlot *slot);
+void TuningResetWheels(ModelSlot *slot);
 void TuningDraw(const ModelSlot *slot);
+const char *TuningWheelName(int v);
+bool ModelLoadRel(const char *rel, Model *out);
 
 void ModelInitSlots(ModelSlot *slots);
 bool ModelLoadPreferred(ModelSlot *slots, int *curSlot);

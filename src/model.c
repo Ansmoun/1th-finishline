@@ -387,6 +387,11 @@ static bool TryLoadModel(const char *rel, Model *out)
     return TryOneRel(rel, out);
 }
 
+bool ModelLoadRel(const char *rel, Model *out)
+{
+    return TryLoadModel(rel, out);
+}
+
 static bool LoadSlotModel(int i, ModelSlot *slot) {
     slot->attempted = true;
     slot->loaded = false;
@@ -404,6 +409,7 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
         slot->loaded = true;
         if (slot->tint.r != 255 || slot->tint.g != 255 || slot->tint.b != 255)
             ApplyTint(slot, slot->tint, slot->tintName);
+        TuningResetWheels(slot);
         ModelSplitWheels(slot);
         return true;
     }
@@ -500,6 +506,7 @@ void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt) {
 void ModelUnloadAll(ModelSlot *slots) {
     for (int i = 0; i < MODEL_COUNT; i++) {
         if (!slots[i].loaded) continue;
+        TuningResetWheels(&slots[i]);
         for (int k = 0; k < slots[i].wheelCount; k++) {
             MemFree(slots[i].wheelM[k].meshes);
             MemFree(slots[i].wheelM[k].meshMaterial);
