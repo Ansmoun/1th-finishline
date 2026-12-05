@@ -82,8 +82,7 @@ static void FillEngine(float rpm, float vol)
                 + 0.07f * sinf(4.0f * p + 2.6f)
                 + 0.05f * n;
         s *= vol;
-        if (s > 1.0f) s = 1.0f;
-        if (s < -1.0f) s = -1.0f;
+        s = tanhf(s);
         s_bufEngine[i] = (short)(s * 32000.0f);
     }
 }
@@ -97,8 +96,7 @@ static void FillNoise(float skid, float rumble, float whoosh)
         s_lpWhoosh += 0.75f * (n - s_lpWhoosh);
         float whooshBand = (n - s_lpWhoosh) * 0.5f;
         float s = s_lpSkid * 0.7f * skid + s_lpRumble * 1.4f * rumble + whooshBand * 0.5f * whoosh;
-        if (s > 1.0f) s = 1.0f;
-        if (s < -1.0f) s = -1.0f;
+        s = tanhf(s);
         s_bufNoise[i] = (short)(s * 32000.0f);
     }
 }
