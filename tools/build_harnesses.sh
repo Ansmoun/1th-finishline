@@ -1,0 +1,50 @@
+#!/bin/sh
+# Compila los harnesses de verificacion (antes se hacian "a mano",
+# deuda #3 del reporte 2026-12-05). Uso: tools/build_harnesses.sh
+set -eu
+
+RAYLIB_BASE="${RAYLIB_BASE:-/home/ansmoun/Descargas/raylib}"
+if [ -f "$RAYLIB_BASE/src/raylib.h" ]; then
+    RAYLIB_DIR="$RAYLIB_BASE"
+else
+    FOUND=$(find "$RAYLIB_BASE" -maxdepth 3 -name raylib.h -path '*/src/*' 2>/dev/null | head -n1 || true)
+    if [ -z "$FOUND" ]; then
+        echo "Error: no se encontro raylib.h bajo $RAYLIB_BASE" >&2
+        exit 1
+    fi
+    RAYLIB_DIR=$(dirname "$(dirname "$FOUND")")
+fi
+
+SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
+LIB="$RAYLIB_DIR/src/libraylib.a"
+if [ ! -f "$LIB" ]; then
+    echo "Compilando raylib en $RAYLIB_DIR/src ..."
+    ( cd "$RAYLIB_DIR/src" && make PLATFORM=PLATFORM_DESKTOP -j"$(nproc)" )
+fi
+
+mkdir -p build
+build() {
+    name=$1
+    src=$2
+    echo "== $name"
+    gcc -Wall -Wextra -std=c99 -O2 \
+        -I"$RAYLIB_DIR/src" -Iinclude \
+        "$src" $SRCS "$LIB" \
+        -o "build/$name" \
+        -lGL -lm -lpthread -ldl -lrt -lX11
+}
+
+# tests de logica (CI tambien los corre)
+build save_test tools/save_test.c
+build economy_test tools/economy_test.c
+build world_test tools/world_test.c
+
+# harnesses de render/verificacion
+build wheeltest tools/cars/wheeltest.c
+build vinyl_snap tools/cars/vinyl_snap.c
+build tuning_restore_test tools/cars/tuning_restore_test.c
+build car_audit tools/cars/car_audit.c
+build carsnap3 tools/cars/carsnap3.c
+build anim_debug tools/chars/anim_debug.c
+
+echo "Harnesses en build/"
