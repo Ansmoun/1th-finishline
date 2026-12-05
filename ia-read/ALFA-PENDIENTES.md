@@ -184,12 +184,21 @@ redistribución/modificación) antes de cualquier redistribución.
 8. Los VRM comparten buffers/materiales del padre si se usan sub-Modelos —
    nunca `UnloadModel` de las partes.
 
-## 3. Deudas técnicas abiertas (pequeñas, de esta sesión)
+## 3. Deudas técnicas abiertas (actualizado 2026-12-05 noche, ALFA)
 
-- `tools/chars/vrm_inspect.py` sin commitear (ver punto 0).
-- El descompresor gzip en el loader de modelos (punto 0 / M1).
-- Cruce de licencias VRM contra `DESCARGAS_ADMIN.md`.
+RESUELTAS desde el listado original:
+- `tools/chars/vrm_inspect.py`: COMMITTEADO.
+- Descompresor gzip en el loader de modelos: HECHO (punto 0 / M1).
+- Cruce de licencias VRM contra `DESCARGAS_ADMIN.md`: HECHO, 27/27
+  verificadas contra las fichas del hub (ver reporte del dia).
+
+SIGUEN ABIERTAS (decision del admin):
 - 2 modelos "Male Free Model" de Hannah son casi duplicados — candidato a
   descarte si el admin quiere adelgazar.
 - Serika10th (31.9 MB, 83 meshes) — decidir con el admin si entra o se deja
   fuera por peso/complejidad.
+- Kits widebody Sketchfab (GR86/E30/Camaro) y samples reales de motor:
+  pendientes del canal Drive.
+- Repintado de atlas r32/rx7fd y veredicto visual de llantas/interiores/
+  preview: requieren ojo humano (presupuesto del analizador visual
+  agotado a nivel de sesion; toda la verificacion del dia fue numerica).
