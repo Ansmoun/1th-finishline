@@ -101,19 +101,24 @@ int main(void)
         UnloadImageColors(c2);
         UnloadImage(img2);
 
-        if (bad == 0 && diffpx == 0)
+        if (bad == 0 && diffpx == 0) {
             printf("%s: OK ruedas=%d ciclo 0-8-0 exacto\n", ModelPathOf(i), before);
-        else
+            totalOk++;
+        } else {
             printf("%s: PROBLEMA ruedas=%d bad=%d diffpx=%d\n", ModelPathOf(i), before, bad, diffpx);
-        totalOk++;
+            totalFail++;
+        }
         TuningResetWheels(sl);
     }
-    (void)totalFail;
-    printf("RESUMEN: ok=%d sinRuedas=%d de %d coches\n", totalOk, totalNoWheels, MODEL_COUNT);
+    printf("RESUMEN: ok=%d problemas=%d sinRuedas=%d de %d coches\n", totalOk, totalFail, totalNoWheels, MODEL_COUNT);
     TuningResetWheels(slots);
     ModelUnloadAll(slots);
     CloseWindow();
     free(slots);
-    printf("OK\n");
-    return 0;
+    if (totalOk == MODEL_COUNT && totalFail == 0 && totalNoWheels == 0) {
+        printf("OK\n");
+        return 0;
+    }
+    printf("FALLO\n");
+    return 1;
 }

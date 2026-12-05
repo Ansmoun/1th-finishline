@@ -49,6 +49,14 @@ jobs:
             -o build/car_audit -lGL -lm -lpthread -ldl -lrt -lX11
           ./build/car_audit assets/cars/*.glb
 
+      - name: Regresion de llantas (14 coches x 8 sets Kenney)
+        run: |
+          SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
+          gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude \
+            tools/cars/wheeltest.c $SRCS /tmp/raylib/src/libraylib.a \
+            -o build/wheeltest -lGL -lm -lpthread -ldl -lrt -lX11
+          ./build/wheeltest
+
       - name: Smoke 25 s (Xvfb, software GL)
         run: |
           set +e
