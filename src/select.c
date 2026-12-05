@@ -355,8 +355,8 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
         UIText("R: rotar 90   F: reflejar   ESC: salir",
                px + (int)(14*s), dy, (int)(12*s), GRAY);
     } else {
-        UIText("V: vinilos (PNG propios)   T: aleron   Y: color   U: llantas",
-               sw/2 - UIMeasureText("V: vinilos (PNG propios)   T: aleron   Y: color   U: llantas",
+        UIText("C: tinte   V: vinilos (PNG propios)   T/Y: aleron+color   U: llantas",
+               sw/2 - UIMeasureText("C: tinte   V: vinilos (PNG propios)   T/Y: aleron+color   U: llantas",
                                     (int)(14*s))/2,
                sh - (int)(88*s), (int)(14*s), Fade(SKYBLUE, 0.9f));
     }
