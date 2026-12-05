@@ -14,7 +14,7 @@ Antes de escribir una sola línea de código, haz esto en orden:
 
 1. Lee `ia-read/PRIMORDIAL.md` completo, empezando por §0 (contrato de parada
    y obediencia): es tu contrato de trabajo (limitaciones del sandbox, cómo
-   instalar raylib y compilar, reglas de sesión de 8 horas, licencias,
+   instalar raylib y compilar, reglas de sesión de 7 horas 20 minutos, licencias,
    cuándo parar). Lee también `ia-read/POSTMORTEM-2026-12-04.md`: describe el
    fallo que NUNCA se repite. Nada de lo que haya en documentos viejos
    invalida PRIMORDIAL.
@@ -33,20 +33,31 @@ Antes de escribir una sola línea de código, haz esto en orden:
 5. Revisa `docs/ai-skills/`: si hay una skill pertinente a tu tarea, léela
    ANTES de improvisar (DIRECCION §7).
 6. Lee `README.md` y los documentos que tu tarea te remita
-   (ej. `docs/TECNICAS.md`). Si tu tarea implica Wine, instaladores
-   Windows, GL/X11 en sandbox o capturas de pantalla, lee además
-   `ia-read/SANDBOX.md`.
+   (ej. `docs/TECNICAS.md`). El entorno es SOLO raylib por software
+   (`PLATFORM_MEMORY`, PRIMORDIAL §1). Las secciones de `ia-read/SANDBOX.md`
+   sobre Wine, Windows, GL/X11 y capturas son HISTÓRICO: solo se leen y
+   reactivan si el administrador lo ordena explícitamente.
 7. En PASIVA: crea tu rama de trabajo y tu PR en draft. En ACTIVA: trabaja
    desde main actualizado y entrega por objetivos verificados. Arranca por
    tu tarea P0.
 
+**Sesiones de continuación (doc delta).** Si el administrador te dice que
+continúas una línea de trabajo que ya tiene handover vigente (ej.
+`ia-read/ALFA-PENDIENTES.md`, `docs/HANDOVER_MAPA_GUNMA.md`), NO releas la
+pila completa de arriba: lee PRIMORDIAL §0 (contrato de parada), DIRECCION
+§6 (régimen de push a main), el POSTMORTEM y TU HANDOVER, y continúa desde
+ahí. El handover es tu doc delta: contiene lo nuevo desde la última sesión.
+La pila completa de arriba es para un arranque en frío (rol nuevo o primera
+sesión); releerla entera en cada continuación quema contexto que la sesión
+necesita para trabajar.
+
 Reglas que no se negocian (están en PRIMORDIAL, se repiten porque duelen):
 
 - **Las condiciones de parada son una lista CERRADA de tres** (PRIMORDIAL
-  §0.1): 8 horas cumplidas, agotamiento del analizador visual, u orden directa
+  §0.1): 7 horas con 20 minutos cumplidas, agotamiento del analizador visual, u orden directa
   tuya en esta conversación. NADA MÁS es motivo de parada: terminar tareas
   activa el modo auditoría/pulido (#2.11), no una parada.
-- Tu sesión dura 8 horas: corta por bloque horario, nunca dejes trabajo sin
+- Tu sesión dura 7 horas con 20 minutos: corta por bloque horario, nunca dejes trabajo sin
   commit + push (el sandbox es efímero y se pierde todo).
 - Si el analizador visual llega a su límite: commit, push, reporte y cierre
   de sesión INMEDIATOS.
@@ -76,7 +87,7 @@ en tu PR y seguir; el administrador la revisará por la mañana. Solo
 notificarás por issue `coord-` cuando algo bloquea de verdad — y aun así
 NO te detienes a esperar: saltas a la siguiente tarea no dependiente.
 La única razón legítima para detener tu sesión es la regla de agotamiento
-de PRIMORDIAL #2.4 o haber cumplido tus 8 horas.
+de PRIMORDIAL #2.4 o haber cumplido tus 7 horas con 20 minutos.
 
 Empieza ahora. No me preguntes qué hacer: tu documento de tareas lo define.
 

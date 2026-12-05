@@ -303,8 +303,9 @@ Si terminas la cola principal, ataca esto en orden (cada uno con commit+push):
    actualiza también ese README y `meta.json` seguirá siendo la verdad.
 4. **Contingencia del shader cutout**: si el admin reporta follaje o señales
    invisibles en su GPU, revertir a shader default + textura opaca (2 líneas).
-5. **Guardarrail/parapeto en vías secundarias** del corredor expandido (hoy
-   solo la cadena principal tiene muro, desde s=488 m).
+5. **Guardarrail/parapeto en vías secundarias** del corredor expandido:
+   RESUELTO (2026-12-05, BRAVO): `rails.bin` + parapeto visual y colision en
+   `SecWallHit`; ver `docs/MUNDO_ABIERTO.md` §12.9.
 6. **Zona semi-urbana de Gunma**: el admin fue explícito en que el mundo no es
    solo Akagi. Cuando exista multi-tile, ventana urbana (Maebashi centro:
    retícula de manzanas + edificios OSM reales) conectada por carretera al

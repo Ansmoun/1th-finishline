@@ -2,8 +2,12 @@
 
 Este documento fija la **dirección final del juego** y las **políticas de
 trabajo** decididas por el administrador. Ningún documento viejo (hojas de
-ruta, informes, PRIMORDIAL) puede interpretarse en contra de lo que se dice
-aquí. Última actualización: 2026-12-04.
+ruta, informes) puede interpretarse en contra de lo que se dice aquí.
+Orden de mando único (2026-12-05): **órdenes del administrador en
+conversación directa > DIRECCION (este documento) > PRIMORDIAL > handovers
+vigentes > documentos de rol > cualquier otro doc**; ante un choque manda
+el de mayor rango, y nadie puede "enmendar" a uno de rango superior.
+Última actualización: 2026-12-05.
 
 ## 1. Identidad del producto (lo que define al juego)
 
@@ -249,7 +253,10 @@ Consecuencias para los agentes:
     Nunca force-push: si main avanza, integra con merge.
 - Esto anula la lectura contraria de PRIMORDIAL #2.7 para los agentes:
   la regla correcta es "en pasiva NO sin orden explícita; en activa SÍ con
-  verificación".
+  verificación". **Este §6 es la ÚNICA fuente del régimen de push a main**
+  (2026-12-05): ningún handover ni documento de rol lo enmienda por su
+  cuenta; solo una orden explícita del administrador dada en conversación
+  lo modifica, y solo para la sesión en que se da.
 
 ## 7. Agent Skills (conocimiento empaquetado para IAs, 2026-12-04)
 

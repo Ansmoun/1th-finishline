@@ -1,4 +1,4 @@
-# BRAVO — Mundo abierto + sistemas (8 h)
+# BRAVO — Mundo abierto + sistemas (histórico; jornada de entonces: 8 h)
 
 > **ROLES HISTÓRICO (2026-12-04).** BRAVO como rol ya no existe: los roles
 > vigentes son **ALFA y BETA** (`ia-read/DIRECCION.md` §3). El alcance de
@@ -8,7 +8,7 @@
 
 Rama: `vibe/bravo-world-<slug>`. PR: draft nuevo desde `main`/`vibe/touge-assets`.
 Lee PRIMORDIAL.md primero (§0 ANTES que nada, y el POSTMORTEM-2026-12-04).
-Tienes 8 horas: corta por bloque horario, pushea todo.
+Tienes 7 horas con 20 minutos: corta por bloque horario, pushea todo.
 
 ## Misión
 

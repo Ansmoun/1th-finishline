@@ -33,3 +33,11 @@ propio Stunt Rally; se copia aquí la fuente original por objeto.
 - box.glb, cone-flat.glb y cone_kenney.glb provienen de la decoracion Kenney
   ya presente en el repo (sesion previa); cone.glb es el cono SR que sustituye
   al Kenney previo con el mismo nombre.
+
+## houses/ — Casas japonesas v3
+
+| Archivo | Origen | Autor | Licencia | Fuente |
+|---------|--------|-------|----------|--------|
+| noka.glb | Generado proceduralmente con `tools/blender/minka3.py` (Blender/bpy, huella OSM real, texturas horneadas) | BRAVO (IA de este repo) | Licencia del proyecto (GPL) | tools/blender/minka3.py |
+| kaya.glb | Generado proceduralmente con `tools/blender/minka3.py` | BRAVO (IA de este repo) | Licencia del proyecto (GPL) | tools/blender/minka3.py |
+| machiya.glb | Generado proceduralmente con `tools/blender/minka3.py` | BRAVO (IA de este repo) | Licencia del proyecto (GPL) | tools/blender/minka3.py |

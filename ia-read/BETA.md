@@ -9,7 +9,7 @@
 
 Rama: `vibe/beta-<slug>`. PR: draft nuevo desde `main`.
 Lee PRIMORDIAL.md (§0 antes que nada), DIRECCION.md y el POSTMORTEM.
-Tienes 8 horas: corta por bloque horario, pushea todo a TU rama.
+Tienes 7 horas con 20 minutos: corta por bloque horario, pushea todo a TU rama.
 
 ## Misión
 

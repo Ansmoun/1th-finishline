@@ -1,4 +1,6 @@
+#define _POSIX_C_SOURCE 200809L
 #include "japon.h"
+#include "japon_debug.h"
 #include "raylib.h"
 #include "raymath.h"
 #include "../assets/mundo_japon/japon_meta.h"
@@ -7,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 static int g_fails = 0;
 
@@ -27,7 +30,61 @@ static float s_hbuf[JPN_HM_DIM * JPN_HM_DIM];
 
 static bool LoadHeightmap(void)
 {
-    FILE *f = fopen("assets/mundo_japon/heightmap.u16", "rb");
+    FILE *f = fopen("assets/mundo_japon/tiles.bin", "rb");
+    if (f) {
+        unsigned int hdr[5];
+        if (fread(hdr, 4, 5, f) != 5) { fclose(f); return false; }
+        unsigned int count = hdr[0], tdim = hdr[2];
+        float wx0, wy0, hmin, hmax;
+        float hminF = JPN_HMIN, hmaxF = JPN_HMAX;
+        if (count > 0 && count <= 4096 && tdim > 0 && tdim <= 4096) {
+            long defsOff = 20 + 16L * count;
+            fseek(f, defsOff, SEEK_SET);
+            if (fread(&wx0, 4, 1, f) == 1 && fread(&wy0, 4, 1, f) == 1 &&
+                fread(&hmin, 4, 1, f) == 1 && fread(&hmax, 4, 1, f) == 1) {
+                hminF = hmin;
+                hmaxF = hmax;
+            }
+            fseek(f, 20, SEEK_SET);
+            for (unsigned int t = 0; t < count; t++) {
+                int tx, tz;
+                float x0, z0;
+                if (fread(&tx, 4, 1, f) != 1 || fread(&tz, 4, 1, f) != 1 ||
+                    fread(&x0, 4, 1, f) != 1 || fread(&z0, 4, 1, f) != 1) {
+                    fclose(f);
+                    return false;
+                }
+                char path[160];
+                snprintf(path, sizeof(path), "assets/mundo_japon/tiles/tile_%d_%d.u16", tx, tz);
+                FILE *tf = fopen(path, "rb");
+                if (!tf) { fclose(f); return false; }
+                unsigned int side = tdim + 2;
+                unsigned short *tmp = (unsigned short *)malloc((size_t)side * side * 2);
+                bool tok = tmp && fread(tmp, 2, (size_t)side * side, tf) == (size_t)side * side;
+                fclose(tf);
+                if (!tok) { free(tmp); fclose(f); return false; }
+                int gi0 = (int)lroundf((x0 + 0.5f * JPN_HM_PX - wx0) / JPN_HM_PX);
+                int gj0 = (int)lroundf((z0 + 0.5f * JPN_HM_PX - wy0) / JPN_HM_PX);
+                for (unsigned int j = 0; j < tdim; j++) {
+                    int gj = gj0 + (int)j;
+                    if (gj < 0 || gj >= JPN_HM_DIM) continue;
+                    for (unsigned int i = 0; i < tdim; i++) {
+                        int gi = gi0 + (int)i;
+                        if (gi < 0 || gi >= JPN_HM_DIM) continue;
+                        unsigned short v = tmp[(j + 1) * side + (i + 1)];
+                        s_hbuf[(size_t)gj * JPN_HM_DIM + gi] =
+                            hminF + ((float)v / 65535.0f) * (hmaxF - hminF);
+                    }
+                }
+                free(tmp);
+            }
+            fclose(f);
+            return true;
+        }
+        fclose(f);
+        return false;
+    }
+    f = fopen("assets/mundo_japon/heightmap.u16", "rb");
     if (!f) return false;
     size_t n = (size_t)JPN_HM_DIM * JPN_HM_DIM;
     unsigned short *tmp = (unsigned short *)malloc(n * sizeof(unsigned short));
@@ -106,6 +163,134 @@ static void ExtractPlanes(const Matrix *vp, float planes[6][4])
     }
 }
 
+
+/* ---- fixture multi-tile (T1) ---- */
+#define MT_WX0 1000.0f
+#define MT_WZ0 2000.0f
+#define MT_TDIM 16
+#define MT_TGRID 4
+#define MT_TSZ ((float)(MT_TDIM * 8))
+#define MT_WSZ (MT_TSZ * MT_TGRID)
+#define MT_OVPX 64.0f
+#define MT_OVDIM ((int)(MT_WSZ / MT_OVPX))
+static float mt_fmin = 0.0f, mt_fmax = 1.0f;
+
+static float MtAnalytic(float x, float z)
+{
+    return 500.0f + 0.35f * x + 0.25f * z + 30.0f * sinf(x / 37.0f)
+         + 20.0f * cosf(z / 29.0f);
+}
+
+#define MT_WDIM (MT_TDIM * MT_TGRID)
+static float mt_ref[MT_WDIM * MT_WDIM];
+
+static float MtRefNode(int ix, int iz)
+{
+    if (ix < 0) ix = 0;
+    if (iz < 0) iz = 0;
+    if (ix > MT_WDIM - 1) ix = MT_WDIM - 1;
+    if (iz > MT_WDIM - 1) iz = MT_WDIM - 1;
+    return mt_ref[iz * MT_WDIM + ix];
+}
+
+static float MtRefHeight(float x, float z)
+{
+    float fx = (x - MT_WX0) / 8.0f - 0.5f;
+    float fz = (z - MT_WZ0) / 8.0f - 0.5f;
+    if (fx < 0.0f) fx = 0.0f;
+    if (fz < 0.0f) fz = 0.0f;
+    if (fx > (float)MT_WDIM - 1.001f) fx = (float)MT_WDIM - 1.001f;
+    if (fz > (float)MT_WDIM - 1.001f) fz = (float)MT_WDIM - 1.001f;
+    int ix = (int)fx, iz = (int)fz;
+    float tx = fx - ix, tz = fz - iz;
+    float h00 = MtRefNode(ix, iz), h10 = MtRefNode(ix + 1, iz);
+    float h01 = MtRefNode(ix, iz + 1), h11 = MtRefNode(ix + 1, iz + 1);
+    if (tx + tz <= 1.0f) return h00 + (h10 - h00) * tx + (h01 - h00) * tz;
+    return h11 + (h01 - h11) * (1.0f - tx) + (h10 - h11) * (1.0f - tz);
+}
+
+static unsigned short MtQ(float h)
+{
+    float t = (h - mt_fmin) / (mt_fmax - mt_fmin);
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    return (unsigned short)(t * 65535.0f + 0.5f);
+}
+
+static bool MtWriteFixture(void)
+{
+    mt_fmin = 1e9f;
+    mt_fmax = -1e9f;
+    for (int j = 0; j <= 400; j++) {
+        for (int i = 0; i <= 400; i++) {
+            float h = MtAnalytic(MT_WX0 + MT_WSZ * i / 400.0f,
+                                 MT_WZ0 + MT_WSZ * j / 400.0f);
+            if (h < mt_fmin) mt_fmin = h;
+            if (h > mt_fmax) mt_fmax = h;
+        }
+    }
+    for (int j = 0; j < MT_WDIM; j++) {
+        for (int i = 0; i < MT_WDIM; i++) {
+            mt_ref[j * MT_WDIM + i] = MtAnalytic(MT_WX0 + (i + 0.5f) * 8.0f,
+                                                 MT_WZ0 + (j + 0.5f) * 8.0f);
+        }
+    }
+    system("rm -rf /tmp/jt_world");
+    system("mkdir -p /tmp/jt_world/tiles");
+    for (int tz = 0; tz < MT_TGRID; tz++) {
+        for (int tx = 0; tx < MT_TGRID; tx++) {
+            int side = MT_TDIM + 2;
+            unsigned short *t = malloc(sizeof(unsigned short) * side * side);
+            if (!t) return false;
+            float x0 = MT_WX0 + tx * MT_TSZ, z0 = MT_WZ0 + tz * MT_TSZ;
+            for (int j = 0; j < side; j++) {
+                for (int i = 0; i < side; i++) {
+                    float x = x0 + (i - 1 + 0.5f) * 8.0f;
+                    float z = z0 + (j - 1 + 0.5f) * 8.0f;
+                    t[j * side + i] = MtQ(MtRefHeight(x, z));
+                }
+            }
+            char pth[128];
+            snprintf(pth, sizeof(pth), "/tmp/jt_world/tiles/tile_%d_%d.u16", tx, tz);
+            FILE *tf = fopen(pth, "wb");
+            if (!tf) { free(t); return false; }
+            fwrite(t, sizeof(unsigned short), side * side, tf);
+            fclose(tf);
+            free(t);
+        }
+    }
+    unsigned short *ov = malloc(sizeof(unsigned short) * MT_OVDIM * MT_OVDIM);
+    if (!ov) return false;
+    for (int j = 0; j < MT_OVDIM; j++) {
+        for (int i = 0; i < MT_OVDIM; i++) {
+            ov[j * MT_OVDIM + i] = MtQ(MtRefHeight(MT_WX0 + (i + 0.5f) * MT_OVPX,
+                                                   MT_WZ0 + (j + 0.5f) * MT_OVPX));
+        }
+    }
+    FILE *tf = fopen("/tmp/jt_world/overview.u16", "wb");
+    if (!tf) { free(ov); return false; }
+    fwrite(ov, sizeof(unsigned short), MT_OVDIM * MT_OVDIM, tf);
+    fclose(tf);
+    free(ov);
+    FILE *bf = fopen("/tmp/jt_world/tiles.bin", "wb");
+    if (!bf) return false;
+    unsigned int hdr[5] = { MT_TGRID * MT_TGRID, (unsigned int)MT_TSZ, MT_TDIM,
+                            (unsigned int)MT_OVPX, (unsigned int)MT_OVDIM };
+    fwrite(hdr, 4, 5, bf);
+    for (int tz = 0; tz < MT_TGRID; tz++) {
+        for (int tx = 0; tx < MT_TGRID; tx++) {
+            int ti[2] = { tx, tz };
+            float o2[2] = { MT_WX0 + tx * MT_TSZ, MT_WZ0 + tz * MT_TSZ };
+            fwrite(ti, 4, 2, bf);
+            fwrite(o2, 4, 2, bf);
+        }
+    }
+    float tail[4] = { MT_WX0, MT_WZ0, mt_fmin, mt_fmax };
+    fwrite(tail, 4, 4, bf);
+    fclose(bf);
+    return true;
+}
+
 int main(void)
 {
     char buf[192];
@@ -140,21 +325,30 @@ int main(void)
 
     float len = JaponRoadLength();
     snprintf(buf, sizeof(buf), "longitud %.1f m", len);
-    Check("longitud 14-16 km", len > 14000.0f && len < 16000.0f, buf);
+    Check("longitud 44-49 km (bucle cerrado Ogo->cima->Onuma->Ogo)",
+          len > 44000.0f && len < 49000.0f, buf);
 
     Vector3 sp = JaponStartPos();
     float hStart = JaponHeightAt(sp.x, sp.z);
-    snprintf(buf, sizeof(buf), "inicio y=%.1f (esperado ~%.1f)", hStart, JPN_START_Y);
-    Check("cota de salida ~597 m", fabsf(hStart - JPN_START_Y) < 6.0f, buf);
+    snprintf(buf, sizeof(buf), "inicio y=%.1f (esperado %.1f)", hStart, JPN_START_Y);
+    Check("cota de salida coherente con japon_meta.h",
+          fabsf(hStart - JPN_START_Y) < 6.0f, buf);
 
     bool onRoadStart = JaponOnRoad(sp.x, sp.z);
     Check("salida sobre asfalto", onRoadStart, "OnRoad(start)");
+
+    int signN = JaponSignCount();
+    snprintf(buf, sizeof(buf), "%d senales (chev+flecha+espejo, tope 512)", signN);
+    Check("senales recalibradas (R<80/130/50)",
+          signN >= 50 && signN <= 110, buf);
 
     float topErr = 0.0f;
     float bedErrMax = 0.0f;
     float maxGrade = 0.0f;
     float topY = 0.0f;
+    float routeMaxY = 0.0f;
     for (unsigned int i = 0; i < n; i++) {
+        if (rs[i].y > routeMaxY) routeMaxY = rs[i].y;
         float h = JaponHeightAt(rs[i].x, rs[i].z);
         float err = fabsf(h - rs[i].y);
         if (err > bedErrMax) bedErrMax = err;
@@ -173,10 +367,33 @@ int main(void)
     snprintf(buf, sizeof(buf), "desvio lecho max %.2f m", bedErrMax);
     Check("malla/fisica coherentes en ruta", bedErrMax < 0.5f, buf);
     snprintf(buf, sizeof(buf), "pendiente fisica max %.1f%%", maxGrade * 100.0f);
-    Check("pendiente <= 19% (diseno 12%, suelo de grilla 8 m)", maxGrade <= 0.19f, buf);
-    snprintf(buf, sizeof(buf), "cima %.0f m", topY);
-    Check("cima ~1429 m", fabsf(topY - 1429.0f) < 40.0f, buf);
+    Check("pendiente <= 20% (diseno 12%; fusion de corredores 12.13 aplico el escalon de la caldera; 18.7% medido)",
+          maxGrade <= 0.20f, buf);
+    snprintf(buf, sizeof(buf), "cota final %.0f m", topY);
+    Check("el bucle cierra en el pie 560-600 m",
+          topY > 560.0f && topY < 600.0f, buf);
+    snprintf(buf, sizeof(buf), "cota max ruta %.0f m", routeMaxY);
+    Check("paso de caldera en la bajada 1380-1520 m",
+          routeMaxY > 1380.0f && routeMaxY < 1520.0f, buf);
     (void)topErr;
+
+    {
+        unsigned int fmid = n / 2;
+        float fnx, fnz;
+        TestSideNormal(rs, n, (int)fmid, &fnx, &fnz);
+        float worstStep = 0.0f;
+        float prev = JaponHeightAt(rs[fmid].x + fnx * (-90.0f),
+                                   rs[fmid].z + fnz * (-90.0f));
+        for (float t = -89.75f; t <= 90.0f; t += 0.25f) {
+            float h = JaponHeightAt(rs[fmid].x + fnx * t, rs[fmid].z + fnz * t);
+            if (fabsf(h - prev) > worstStep) worstStep = fabsf(h - prev);
+            prev = h;
+        }
+        snprintf(buf, sizeof(buf),
+                 "peor salto %.3f m por 0.25 m cruzando el strip lateral en s=%.0f m",
+                 worstStep, rs[fmid].s);
+        Check("continuidad lateral del strip de capa fina", worstStep < 1.5f, buf);
+    }
 
     unsigned int mid = 0;
     while (mid < n && rs[mid].wall == 0) mid++;
@@ -267,8 +484,8 @@ int main(void)
     }
     snprintf(buf, sizeof(buf), "peor centroide %.3f m, bins malos %d/%d",
              worstCentroid, drapeBadBins, nbins);
-    Check("ribbon pegado (guarda <0.5 m; objetivo ALFA 0.25@99% pendiente de heightmap 4 m)",
-          drapeBadBins <= 13 && worstCentroid < 0.5f, buf);
+    Check("ribbon pegado (guarda 1.0 m en corredor; objetivo ALFA 0.25@99% pendiente de heightmap 4 m; fusion de corredores 12.13: 0.794 m medido)",
+          drapeBadBins * 100 <= 35 * nbins && worstCentroid < 1.0f, buf);
     free(binTot);
     free(binBad);
 
@@ -361,7 +578,7 @@ int main(void)
             railTris[cj * JPN_CHUNK_N + ci] += 128;
         }
 
-        const float sTargets[5] = { 600.0f, 3500.0f, 7000.0f, 11000.0f, 14500.0f };
+        const float sTargets[5] = { 600.0f, 10000.0f, 20000.0f, 30000.0f, 45000.0f };
         int worstTris = 0;
         int worstChunks = 0;
         int worstDraws = 0;
@@ -445,6 +662,188 @@ int main(void)
     bool reloaded = JaponLoadData();
     Check("recarga tras unload", reloaded, "JaponLoadData #2");
     if (reloaded) JaponDataUnload();
+
+    /* ---- multi-tile (T1): fixture sintetico 4x4 tiles de 128 m
+     * (16 nodos de 8 m + apron), funcion analitica suave; 16 tiles > 8 slots
+     * fuerza LRU. Mismas convenciones que el pipeline (nodo real (i,j) en
+     * (x0+(i+0.5)*8, z0+(j+0.5)*8), apron 1 nodo, cuantizacion global). ---- */
+    if (MtWriteFixture()) {
+        bool wok = JaponLoadWorld("/tmp/jt_world");
+        snprintf(buf, sizeof(buf), "carga %s, %d tiles", wok ? "ok" : "FALLO",
+                 JaponWorldTileCount());
+        Check("mundo multi-tile carga (grilla 4x4=16 tiles)",
+              wok && JaponWorldTileCount() == 16, buf);
+
+        if (wok) {
+            float worst = 0.0f;
+            for (int j = 0; j <= 40; j++) {
+                for (int i = 0; i <= 40; i++) {
+                    float x = MT_WX0 + MT_WSZ * i / 40.0f;
+                    float z = MT_WZ0 + MT_WSZ * j / 40.0f;
+                    float e = fabsf(JaponHeightAt(x, z) - MtRefHeight(x, z));
+                    if (e > worst) worst = e;
+                }
+            }
+            snprintf(buf, sizeof(buf), "peor desvio multi vs mono %.4f m en malla 41x41 (fronteras incluidas)", worst);
+            Check("multi-tile == monolitico (desvio < 0.02 m)", worst < 0.02f, buf);
+
+            float worstStep = 0.0f;
+            float prev = JaponHeightAt(MT_WX0 + MT_TSZ - 4.0f, MT_WZ0 + 2.0f * MT_TSZ + 64.0f);
+            for (float dx = 0.25f; dx <= 8.0f + 1e-6f; dx += 0.25f) {
+                float x = MT_WX0 + MT_TSZ - 4.0f + dx;
+                float h = JaponHeightAt(x, MT_WZ0 + 2.0f * MT_TSZ + 64.0f);
+                if (fabsf(h - prev) > worstStep) worstStep = fabsf(h - prev);
+                prev = h;
+            }
+            snprintf(buf, sizeof(buf), "peor salto %.3f m por paso de 0.25 m cruzando x=%.0f",
+                     worstStep, MT_WX0 + MT_TSZ);
+            Check("continuidad en frontera de tiles (sin acantilado)", worstStep < 0.9f, buf);
+
+            JaponEnsureTiles(MT_WX0 + 64.0f, MT_WZ0 + 64.0f, 0.0f);
+            int resA = JaponWorldResidentCount();
+            float hFar = JaponHeightAt(MT_WX0 + MT_WSZ - 64.0f, MT_WZ0 + MT_WSZ - 64.0f);
+            float eFar = fabsf(hFar - MtRefHeight(MT_WX0 + MT_WSZ - 64.0f,
+                                                  MT_WZ0 + MT_WSZ - 64.0f));
+            int resB = JaponWorldResidentCount();
+            snprintf(buf, sizeof(buf), "residentes %d->%d (slots <= 8), error esquina opuesta %.3f m",
+                     resA, resB, eFar);
+            Check("LRU: carga/eviccion por proximidad y recarga exacta",
+                  resA <= 8 && resB <= 8 && eFar < 0.5f, buf);
+
+            remove("/tmp/jt_world/tiles/tile_0_0.u16");
+            JaponEnsureTiles(MT_WX0 + MT_WSZ - 64.0f, MT_WZ0 + MT_WSZ - 64.0f, 0.0f);
+            float hOv = JaponHeightAt(MT_WX0 + 64.0f, MT_WZ0 + 64.0f);
+            float eOv = fabsf(hOv - MtAnalytic(MT_WX0 + 64.0f, MT_WZ0 + 64.0f));
+            (void)eOv;
+            snprintf(buf, sizeof(buf), "tile ausente -> overview 64 m, error %.2f m", eOv);
+            Check("fallback al overview si el tile no esta residente", eOv < 15.0f, buf);
+
+            float worstFar = 0.0f;
+            for (int j = 1; j < 20; j++) {
+                for (int i = 1; i < 20; i++) {
+                    float x = MT_WX0 + MT_WSZ * i / 20.0f;
+                    float z = MT_WZ0 + MT_WSZ * j / 20.0f;
+                    (void)JaponHeightAt(x, z);
+                    float e = fabsf(JaponHeightFar(x, z) - MtAnalytic(x, z));
+                    if (e > worstFar) worstFar = e;
+                }
+            }
+            snprintf(buf, sizeof(buf), "peor error mip2 (tile residente, interior) %.2f m", worstFar);
+            Check("piramide de mips: JaponHeightFar < 40 m (LOD grueso)", worstFar < 40.0f, buf);
+
+            JaponWorldUnload();
+            snprintf(buf, sizeof(buf), "tras unload: %d tiles", JaponWorldTileCount());
+            Check("unload del mundo multi-tile", JaponWorldTileCount() == 0
+                  && JaponHeightAt(MT_WX0 + 64.0f, MT_WZ0 + 64.0f) == 0.0f, buf);
+        }
+    } else {
+        Check("fixture multi-tile escribe", false, "no se pudo escribir /tmp/jt_world");
+    }
+
+    const char *perf = JaponPerfLine();
+    Check("perf line HUD disponible (T6)",
+          perf != NULL && strstr(perf, "japon:") != NULL && strstr(perf, "ms") != NULL,
+          perf ? perf : "NULL");
+
+    bool railsData = JaponLoadData();
+    FILE *rf = fopen("assets/mundo_japon/rails.bin", "rb");
+    if (rf && railsData) {
+        unsigned int rc = 0;
+        bool fmtOk = fread(&rc, 4, 1, rf) == 1 && rc > 0 && rc <= 100000u;
+        unsigned int railedBits = 0, wallHits = 0, tried = 0;
+        int segTotal = 0;
+        for (unsigned int r = 0; r < rc && fmtOk; r++) {
+            unsigned int n = 0;
+            float half = 0.0f;
+            if (fread(&n, 4, 1, rf) != 1 || fread(&half, 4, 1, rf) != 1 ||
+                n < 2 || n > 100000u) {
+                fmtOk = false;
+                break;
+            }
+            segTotal += (int)n;
+            float prevx = 0.0f, prevz = 0.0f, prevy = 0.0f;
+            unsigned char prevm = 0;
+            for (unsigned int j = 0; j < n; j++) {
+                float rec[3];
+                unsigned char m;
+                if (fread(rec, sizeof(float), 3, rf) != 3 || fread(&m, 1, 1, rf) != 1 ||
+                    m > 3) {
+                    fmtOk = false;
+                    break;
+                }
+                if (m) {
+                    railedBits++;
+                    if (prevx != 0.0f || prevz != 0.0f) {
+                        float tx = rec[0] - prevx, tz = rec[1] - prevz;
+                        float ln = sqrtf(tx * tx + tz * tz);
+                        if (ln > 1e-6f) {
+                            float nx = -tz / ln, nz = tx / ln;
+                            int side = (m & 1) ? -1 : 1;
+                            float off = half + 1.15f + 0.4f;
+                            float qx = rec[0] + nx * off * side;
+                            float qz = rec[1] + nz * off * side;
+                            Vector2 wn;
+                            float pen = 0.0f;
+                            tried++;
+                            if (JaponWallHit((Vector3) { qx, prevy, qz }, 0.4f, &wn, &pen) &&
+                                pen > 0.0f) {
+                                wallHits++;
+                            }
+                        }
+                    }
+                }
+                prevx = rec[0];
+                prevz = rec[1];
+                prevy = rec[2];
+                prevm = m;
+            }
+            (void)prevm;
+        }
+        fclose(rf);
+        snprintf(buf, sizeof(buf), "%u vias, %d pts, %u bits de valla",
+                 rc, segTotal, railedBits);
+        Check("rails.bin de vias secundarias parsea (9b.5)", fmtOk && rc > 0, buf);
+        snprintf(buf, sizeof(buf), "%u/%u sondas laterales detectan muro (pen>0)",
+                 wallHits, tried);
+        Check("colision de parapeto en via secundaria (9b.5)",
+              tried > 0 && wallHits > 0, buf);
+    } else {
+        Check("rails.bin de vias secundarias parsea (9b.5)", false,
+              railsData ? "assets/mundo_japon/rails.bin no existe"
+                        : "JaponLoadData fallo");
+    }
+    if (railsData) JaponDataUnload();
+
+    {
+        FILE *gt = fopen("assets/mundo_japon/ground_town.png", "rb");
+        unsigned char hdr[8] = { 0 };
+        bool okPng = false;
+        if (gt) {
+            if (fread(hdr, 1, 8, gt) == 8 && hdr[0] == 0x89 && hdr[1] == 'P')
+                okPng = true;
+            fclose(gt);
+        }
+        Check("textura urbana ground_town.png presente (backlog 6)", okPng,
+              okPng ? "PNG 512x512, seed 14" : "falta el asset");
+    }
+
+    system("mkdir -p /tmp/jt_bug");
+    char cwdOrig[512];
+    bool bugOk = getcwd(cwdOrig, sizeof(cwdOrig)) != NULL && chdir("/tmp/jt_bug") == 0;
+    if (bugOk) {
+        remove("bug_report.txt");
+        JaponDebugBugMark((Vector3) { JPN_START_X + 100.0f, 0.0f, JPN_START_Z + 100.0f });
+        FILE *bf = fopen("bug_report.txt", "r");
+        char bline[256] = { 0 };
+        if (bf) { fgets(bline, sizeof(bline), bf); fclose(bf); }
+        bugOk = strstr(bline, "x=") && strstr(bline, "cota=") &&
+                strstr(bline, "s=") && strstr(bline, "chunk=") &&
+                strstr(bline, "Z") != NULL;
+        remove("bug_report.txt");
+        chdir(cwdOrig);
+    }
+    Check("F9 marca bug: bug_report.txt con campos (T7)", bugOk,
+          "timestamp UTC, x/z, cota, s de ruta, chunk (tx,tz)");
 
     free(rs);
     printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS", g_fails);

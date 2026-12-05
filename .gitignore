@@ -14,3 +14,4 @@ vinilos/
 /t[0-9]*_*.png
 /d[0-9]*_*.png
 /s[0-9]*_*.png
+assets/mundo_japon/heightmap.u16
