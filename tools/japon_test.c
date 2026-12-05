@@ -337,6 +337,11 @@ int main(void)
     bool onRoadStart = JaponOnRoad(sp.x, sp.z);
     Check("salida sobre asfalto", onRoadStart, "OnRoad(start)");
 
+    int signN = JaponSignCount();
+    snprintf(buf, sizeof(buf), "%d senales (chev+flecha+espejo, tope 512)", signN);
+    Check("senales recalibradas (R<80/130/50)",
+          signN >= 50 && signN <= 110, buf);
+
     float topErr = 0.0f;
     float bedErrMax = 0.0f;
     float maxGrade = 0.0f;

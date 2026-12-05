@@ -363,10 +363,11 @@ tramos de 2 m alternando rojo/blanco por vertex color, con canto
 exterior de 12 cm.
 
 **Senales de trazada.** En la carga se analizan las curvas de la ruta:
-chevron boards amarillos cada 14 m en radios < 38 m, senal azul de
-flecha en maximos locales de curvatura (R < 85 m) y espejo convexo en
-horquillas (R < 26 m), siempre en el lado exterior mirando al trafico
-entrante. Atlas signs.png 256x256 (espejo con aro naranja, 2 flechas
+chevron boards amarillos cada 14 m en radios < 80 m, senal azul de
+flecha en maximos locales de curvatura (R < 130 m) y espejo convexo en
+horquillas (R < 50 m), siempre en el lado exterior mirando al trafico
+entrante. Umbrales recalibrados (12.14): con los originales (38/85/26)
+la ruta multi-tile no genera NINGUN chevron (radio minimo 43.7 m). Atlas signs.png 256x256 (espejo con aro naranja, 2 flechas
  azul, chevron, parche gris) con el mismo shader de alpha-test.
 Tope 512 senales; bucket por chunk como los edificios.
 
@@ -527,9 +528,9 @@ Usui (historica), Myogi, Mikuni. Cada ventana usa el pipeline tal cual
 
 - **Senales del corredor** (estimacion con los umbrales de `BuildSigns` sobre
   `roads.bin` nuevo): 291 chevrons (|turn|>1/38, cada 14 m) + 157 flechas
-  (|turn|>1/85, cada 60 m) + 1 espejo = **449 / 512 de tope**. El corredor
-  nuevo cabe; si se anade otra touge al mismo mundo, subir el tope o espaciar
-  a 18 m.
+  (|turn|>1/85, cada 60 m) + 1 espejo = **449 / 512 de tope**. CORREGIDO en
+  12.14: esa estimacion era erronea; con esos umbrales el runtime genera 0
+  chevrons y 16 senales en total (radio minimo de la ruta 43.7 m > 38 m).
 - **Re-presupuesto F1 con el mundo grande**: peor caso 103336 tris / 28 chunks
   / 168 draws (s=10 km, cima), por debajo de 250k / 40k / 200. La ventana
   crecio 14848 -> 20736 m (58x58 -> 81x81 chunks) y el peor caso subio solo
@@ -810,3 +811,24 @@ el lecho es UNO (calzada bidireccional).
 - Regenerados: roads.bin, 16 tiles, overview, rails.bin, fine.bin
   (corredor 0.0000 m), preview.png, meta.json, japon_meta.h. Texturas y
   planta de la ruta sin cambios (la fusion solo mueve COTAS).
+
+### 12.14 Recalibracion de senales (HECHO)
+
+- **Problema detectado**: la seccion 10/12.5 estimaba 449 senales, pero
+  replicando el algoritmo exacto de `BuildSigns` en Python sobre
+  `roads.bin` (5819 pts, paso 7.97 m) el maximo |turn| de la ruta es
+  **0.0229 rad/m = radio minimo 43.7 m**, mayor que el umbral de chevron
+  1/38 (R<38 m): el runtime generaba **0 chevrons, 0 espejos y solo 16
+  flechas** en todo el circuito de 46.4 km. La estimacion de 12.5 contaba
+  muestras con una formula de curvatura distinta (R = ds/dang de segmentos
+  de 8 m) a la del runtime (heading +-4 muestras / ds), de ahi el error.
+- **Umbrales nuevos en `BuildSigns`** (`src/japon.c`): chevron
+  1/38 -> **1/80** (R<80 m, cada 14 m), flecha 1/85 -> **1/130** (R<130 m,
+  maximos locales cada 60 m), espejo 1/26 -> **1/50** (R<50 m).
+- **Recuento medido** (replica Python exacta + verificacion runtime con el
+  nuevo accessor `JaponSignCount()`): **17 chevrons + 52 flechas + 2
+  espejos = 71 / 512 de tope** (antes 16). Margen amplio para futuras
+  touges en el mismo mundo sin subir el tope.
+- `tools/japon_test.c`: asercion nueva via `JaponSignCount()` (50..110
+  senales). **japon_test 37/37**. No regeneracion de assets: las senales se
+  construyen en runtime.

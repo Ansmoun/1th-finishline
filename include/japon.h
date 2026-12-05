@@ -25,6 +25,7 @@ float   JaponProgressAt(float x, float z, float *distOut);
 void    JaponProgressReset(void);
 float   JaponRoadLength(void);
 int     JaponTriangleCount(void);
+int     JaponSignCount(void);
 void    JaponSetListener(Vector3 pos);
 void    JaponSetDrawDistance(float d);
 float   JaponGetDrawDistance(void);

@@ -1006,7 +1006,7 @@ static void BuildSigns(void)
     s_signN = 0;
     float lastS = -1e9f;
     for (int i = 4; i + 4 < N; i++) {
-        if (fabsf(turn[i]) < 1.0f / 38.0f) continue;
+        if (fabsf(turn[i]) < 1.0f / 80.0f) continue;
         if (s_routeS[i] - lastS < 14.0f) continue;
         lastS = s_routeS[i];
         PushSign(i, 1, cap);
@@ -1014,11 +1014,11 @@ static void BuildSigns(void)
     float lastA = -1e9f;
     for (int i = 5; i + 5 < N; i++) {
         float at = fabsf(turn[i]);
-        if (at < 1.0f / 85.0f) continue;
+        if (at < 1.0f / 130.0f) continue;
         if (at < fabsf(turn[i - 1]) || at < fabsf(turn[i + 1])) continue;
         if (s_routeS[i] - lastA < 60.0f) continue;
         lastA = s_routeS[i];
-        PushSign(i, (at > 1.0f / 26.0f) ? 2 : 0, cap);
+        PushSign(i, (at > 1.0f / 50.0f) ? 2 : 0, cap);
     }
     free(turn);
     turn = NULL;
@@ -2479,6 +2479,11 @@ void JaponProgressReset(void)
 float JaponRoadLength(void)
 {
     return s_routeLen;
+}
+
+int JaponSignCount(void)
+{
+    return s_signN;
 }
 
 int JaponTriangleCount(void)
