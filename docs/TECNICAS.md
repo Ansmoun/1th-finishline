@@ -651,3 +651,38 @@ cota de salida, salida sobre asfalto, desvio lecho < 2.5 m, pendiente
 punto de ruta sobre asfalto, progreso monotono y pegado, pendiente fisica
 < 1.2, unload/recarga seguros. TODO OK tras el pipeline
 `python3 tools/mundo_japon/build_japon.py`.
+
+## 9. Audio de motor procedural y vinilos sobre albedo (2026-12-05)
+
+### 1. engine.wav procedural con loop que cierra (tools/gen_engine_wav.py)
+
+El juego reproduce el wav en loop continuo a pitch variable
+(0.45x-3.2x, WAV_BASE_RPM=2600 en src/audio_sys.c), asi que el sample
+debe empalmar consigo mismo: un beat con periodo no racional respecto
+al buffer produce un salto audible en cada vuelta.
+
+- Cada cilindrada es una suma de armonicos del firing frequency
+  (RPM/60 * cil/2) con envolvente AM para V8 (f0/2).
+- FIX de loop: el periodo del tono se estira con ratio (P+1)/P, de modo
+  que P*ciclos = BUFFER exacto y la fase sea identica al inicio y al
+  final (salto <= 4% medido con LoadWave + cruce por muestras).
+- Ruido (textura) con crossfade de 8 ms entre cola y cabeza.
+- Regeneracion: `python3 tools/gen_engine_wav.py [nombres...]`
+  (idempotente; solo regenera lo pedido). Los 5 samples reales GPL de
+  VDrift NO se regeneran jamas.
+
+### 2. Vinilos: eleccion del canvas y regla de textura plana
+
+El decal se hornea en CPU sobre el albedo del bodyMat. Elegir la malla
+base por "mas vertices" falla en exports con nombres invertidos
+(sr_hr: el shell visible es HR_glass; la malla mayor es el interior con
+textura blanca plana).
+
+- REGLA: el canvas es la malla con textura NO plana de mas vertices.
+  Textura plana = <=8 px o todos los bytes iguales (`TexIsFlat` en
+  src/vinyl.c).
+- La miniatura del panel usa `VinylGetTexture` (copia <=256 px, GPU
+  una vez, cache estatica).
+- Verificacion numerica 14/14: px magenta visibles post-bake,
+  restauracion byte-exacta al quitar el decal
+  (tools/cars/vinyl_snap.c).
