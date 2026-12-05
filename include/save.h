@@ -28,6 +28,17 @@ float SaveGetBestRecordForTrack(const char *track);
 void SaveSetCarColor(const char *carId, int colorIdx);
 int  SaveGetCarColor(const char *carId);
 
+/* Tuning visual por coche (aleron, color del aleron, llantas). */
+void SaveSetCarTuning(const char *carId, int spoiler, int spoilerCol, int wheelSet);
+void SaveGetCarTuning(const char *carId, int *spoiler, int *spoilerCol, int *wheelSet);
+
+/* Vinilo por coche (nombre del PNG en la carpeta de vinilos + transform).
+   png = "" borra. El getter devuelve false si no hay vinilo guardado. */
+void SaveSetCarVinyl(const char *carId, const char *png, float x, float y,
+                     float scale, int rotSteps, int flipH);
+bool SaveGetCarVinyl(const char *carId, char *png, int pngMax, float *x, float *y,
+                     float *scale, int *rotSteps, int *flipH);
+
 void SaveSetVerdict(const char *clave, int verdict, const char *note);
 int  SaveGetVerdict(const char *clave);
 const char *SaveGetVerdictNote(const char *clave);

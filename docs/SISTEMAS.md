@@ -21,7 +21,7 @@ ver=1
 amount=12345
 
 [options]
-<clave>=<valor entero>        (p.ej. msaa=2, vsync=1, volume=8)
+<clave>=<valor entero>        (p.ej. msaa=2, vsync=1, volume=4)
 
 [input]
 accelerate=<glKeyCode>
@@ -66,9 +66,13 @@ por el primer `|` para record (`pista|coche`); un `carId` nunca contiene
 
 Todo el acceso pasa por `Save*` (nunca por leer el archivo directamente):
 dinero (`SaveGetMoney`/`SaveAddMoney`/`SaveSetMoney`), opciones enteras,
-remapeo de acciones, records por pista+coche, color por coche y dictámenes
+remapeo de acciones, records por pista+coche, color por coche, tuning
+visual por coche (`SaveSetCarTuning`/`SaveGetCarTuning`: spoiler, color
+del alerón y set de llantas bajo `[car:<id>]`; el parser es
+find-or-create y tolera saves viejos sin las claves nuevas) y dictámenes
 del visor. `Economy_Add()` es la única vía de entrada de dinero en el
-juego y termina en `SaveAddMoney`.
+juego y termina en `SaveAddMoney`. El garaje persiste tinte (C) y tuning
+(T/Y/U) en el acto; al cargar un coche, `LoadSlotModel` restaura ambos.
 
 ## 2. Economía (`src/economy.c`, `include/economy.h`)
 
@@ -88,3 +92,101 @@ pendiente se consulta con `Economy_DriftPending`.
 El HUD muestra el dinero en solo lectura (`DrawMoneyHud`); no hay gasto
 todavía (vinilos/garaje pagarán con `Economy_Add` negativo cuando
 existan).
+
+## 3. Tuning visual (`src/tuning.c`, `include/model.h`)
+
+Piezas estéticas por coche, todas paramétricas o CC0, sin comprar (aún no
+hay gasto en economía). Cada `ModelSlot` lleva un `TuningState`.
+
+### 3.1 Alerones paramétricos
+
+Generados en C desde la bbox del GLB ( Builder/BuilderBox ): variantes
+`TUNING_SPOILER_COUNT` = 3 además de "oem" (sin pieza): ducktail, GT y
+biplano. Sockets genéricos para coches stock (frente = -Z, cola = +Z);
+el dibujo (`TuningDraw`) se inserta dentro del mismo transform que el
+cuerpo (traslación `ox,oy,oz` del slot). 4 colores (carbono, blanco,
+rojo, negro). Teclas en el garaje (`src/select.c`): **T** cicla variante,
+**Y** cicla color.
+
+### 3.2 Llantas reemplazables (Kenney Car Kit, CC0)
+
+8 sets en `assets/tuning/llantas/` (GLB sueltos, 27-37 KB c/u +
+`Textures/colormap.png`); procedencia y verificación de licencia en su
+`LICENSES.md`. Tecla **U** en el garaje: `TuningCycleWheels` cicla
+0 = originales, 1-8 = sets Kenney; el estado se muestra en la línea
+"llantas:" del garaje.
+
+Reglas de implementación (respetan PRIMORDIAL #7 y #8):
+
+- Los GLB Kenney se cargan UNA vez a un cache estático
+  (`WheelSetBase`, vía `ModelTryLoadRel`); nunca se liberan.
+- El mesh de cada rueda se HORNEA por coche: copia independiente de
+  arrays, escalada al diámetro original medido del sub-Modelo antes del
+  primer swap (`wheelDia`), subida con `UploadMesh`. El transform lo
+  sobrescribe `ModelDrawWheels` cada frame, así que la escala no puede
+  ir en transform.
+- Los sub-Modelos originales comparten buffers/materiales del padre:
+  se respaldan (`wheelOrig`) y restauran con `memcpy`; JAMÁS
+  `UnloadModel`/`UnloadMesh` sobre ellos.
+- Los materiales del cache son compartidos: cada rueda horneada clona
+  en profundidad `materials`+`maps` para poder aplicar el tinte del
+  coche (mismo criterio que `ApplyTint`: solo materiales con textura
+  albedo). El tinte se re-aplica con `TuningRebakeWheels` al cambiar el
+  color con **C**.
+- Liberación: solo los meshes/materiales horneados; `TuningResetWheels`
+  los descarta y restaura los originales. Se llama desde
+  `ModelUnloadAll` y de forma defensiva en `LoadSlotModel`.
+
+Verificación: harness fuera del repo cicla 0→8→0 en los 14 coches sin
+crash, con restauración byte-idéntica al set 0 (md5); capturas de
+muestra en `docs/verificacion/tuning/`.
+
+### 3.3 Modo vinilo en el garaje (`src/vinyl.c`, `src/select.c`)
+
+Edición de decals sobre el albedo del coche (bake CPU + `UpdateTexture`;
+detalles del pipeline y patologías en `docs/CARS_PIEZAS.md` §6.1).
+
+- Teclas de edición: flechas mueven el decal, **S/A** escala, **R** rota
+  (pasos de 90°), **F** refleja horizontalmente.
+- Miniatura: el panel MODO VINILO dibuja el decal seleccionado con
+  `VinylGetTexture` (copia reescalada a ≤256 px subida a GPU una vez y
+  cacheada) y `DrawTexturePro` preservando el aspecto.
+- Gating de input: con `v->editMode` activo (`vinylEditing`), las teclas
+  **C/T/Y/U** de tinte/alerón/llantas se ignoran; el foco es exclusivo
+  del decal y no se cambia de coche sin querer.
+- Persistencia: por coche en `save.ini`, dentro de `[car:<carId>]`
+  (claves `vinyl`, `vx`, `vy`, `vsc`, `vrot`, `vflip`; `SaveSetCarVinyl`).
+
+## 4. Opciones (`src/options.c`)
+
+Menú de opciones del juego; cada opción persiste como entero en
+`[options]` vía `SaveSetOptionInt` y se restaura en `OptionsApplyPersisted`
+tras `AudioSysInit`.
+
+- **Volumen** (`OPT_VOLUME`): 5 niveles 0/25/50/75/100 %
+  (`kVolumeLevels` → `SetMasterVolume`). Persistida como `volume=N`
+  con N en 0..4 (`VOLUME_N`), por defecto el máximo. Ciclo con izq/der
+  en el propio menú.
+- Resto de opciones previas: msaa, vsync, distancia de dibujado.
+
+
+## 5. Creditos de assets en pantalla (`src/credits.c`)
+
+Obligacion de licencia (22 VRM de VRoid Hub exigen credito obligatorio)
+convertida en feature: menu EXTRAS tecla **C** abre un overlay
+scrollable (arriba/abajo con repeticion, SHIFT rapido, C/ESC cierra).
+
+- Datos: `assets/data/creditos.txt` (1 linea = 1 credito; lineas
+  `== SECCION` en dorado), generado por `tools/gen_creditos.py` desde
+  `docs/personajes/vroid_hub/CREDITS.md` + `assets/cars/LICENSES.md` +
+  `assets/tuning/llantas/LICENSES.md`. NO editar el txt a mano:
+  regenerar (`python3 tools/gen_creditos.py`); el CI falla si el txt
+  commiteado difiere del regenerado.
+- Carga tolerante: archivo ausente o vacio -> aviso en pantalla, el
+  juego sigue (mismo criterio que frases.txt).
+- Limites: 256 lineas x 224 chars (truncado seguro), fuera de rango
+  devuelve NULL. La fuente actual no tiene glifos CJK: los titulos
+  japoneses se ven como '?', los nombres canonicos viven en CREDITS.md.
+- Los 2 VRM sin ficha verificada (Alan, sin-metadatos) NO estan en el
+  txt: no se inventa atribucion (ver
+  `docs/personajes/INVENTARIO_21.md`, trazabilidad).

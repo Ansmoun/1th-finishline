@@ -1,0 +1,22 @@
+# uvflip.txt — flag de flip V de UVs POR COCHE (decision admin 2026-12-05).
+# Formato: id=0|1   (id = nombre del GLB sin extension; # = comentario)
+#   0 = sin flip (convencion correcta de glTF/VDrift, ver docs/TECNICAS.md 3)
+#   1 = la textura se muestrea con V invertida (v = 1 - v)
+# Como fijar el valor de un coche: miralo en el garaje, pulsa F7 (override
+# manual en caliente) y anota aqui el valor con el que se ve BIEN en tu
+# maquina. Al cambiar de coche vuelve el valor de esta tabla.
+# Coche ausente de la tabla o archivo ausente = 0.
+ae86=0
+evo9=0
+brz=0
+s2000=0
+e30m3=0
+r32=0
+rx7fd=0
+sr_xz=0
+sr_mo=0
+sr_sz=0
+sr_hr=0
+sr_s8=0
+sr_fn=0
+sr_lk4=0

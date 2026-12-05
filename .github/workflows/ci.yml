@@ -31,15 +31,48 @@ jobs:
           sleep 2
           echo "DISPLAY=:99" >> "$GITHUB_ENV"
 
-      - name: Tests (save, economia, mundo)
+      - name: Tests (save, economia, mundo, tuning)
         run: |
           SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
           for t in save_test economy_test world_test; do
-            gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude \
+            gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude -Itools/chars \
               tools/$t.c $SRCS /tmp/raylib/src/libraylib.a \
               -o build/$t -lGL -lm -lpthread -ldl -lrt -lX11
             ./build/$t
           done
+          gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude -Itools/chars \
+            tools/cars/tuning_restore_test.c $SRCS /tmp/raylib/src/libraylib.a \
+            -o build/tuning_restore_test -lGL -lm -lpthread -ldl -lrt -lX11
+          ./build/tuning_restore_test
+
+      - name: Auditoria de coches (14 GLB cargan con meshes)
+        run: |
+          SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
+          gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude -Itools/chars \
+            tools/cars/car_audit.c $SRCS /tmp/raylib/src/libraylib.a \
+            -o build/car_audit -lGL -lm -lpthread -ldl -lrt -lX11
+          ./build/car_audit assets/cars/*.glb
+
+      - name: Regresion de llantas (14 coches x 8 sets Kenney)
+        run: |
+          SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
+          gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude -Itools/chars \
+            tools/cars/wheeltest.c $SRCS /tmp/raylib/src/libraylib.a \
+            -o build/wheeltest -lGL -lm -lpthread -ldl -lrt -lX11
+          ./build/wheeltest
+
+      - name: Regresion de vinilos (bake en los 14 coches)
+        run: |
+          SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
+          gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude -Itools/chars \
+            tools/cars/vinyl_snap.c $SRCS /tmp/raylib/src/libraylib.a \
+            -o build/vinyl_snap -lGL -lm -lpthread -ldl -lrt -lX11
+          ./build/vinyl_snap
+
+      - name: Creditos de assets actualizados (gen_creditos sin diff)
+        run: |
+          python3 tools/gen_creditos.py
+          git diff --exit-code assets/data/creditos.txt
 
       - name: Smoke 25 s (Xvfb, software GL)
         run: |

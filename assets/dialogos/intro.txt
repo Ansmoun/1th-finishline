@@ -1,0 +1,45 @@
+# M4 - escena prototipo de dialogos (formato: ver src/dialog.c)
+# Los retratos mapean hablante -> archivo .vrm de assets/characters/
+# (assets de main SIN modificar; el remapeo fino de personajes es del admin).
+[escena intro]
+
+[retrato rio]
+vrm = 1017081504982463872
+
+[retrato kai]
+vrm = 1483167862239011394
+
+[retrato megumi]
+vrm = 1620000625477528222
+
+[inicio]
+hablante = rio
+texto = Ultima clase del semestre terminada... y ya me esperan en el aparcamiento. Dicen que hay una noche especial en la montana.
+siguiente = kai_aparece
+
+[kai_aparece]
+hablante = kai
+texto = Oye! Tu ese es el que apura el cambio de marcha en las bajadas, no? Me han hablado de ti. Kai.
+siguiente = reto
+
+[reto]
+hablante = kai
+texto = Esta noche corren los de la ciudad contra los de aqui. Nos falta un piloto en la segunda manga. Te apuntas?
+opcion = Vamos. Cuenta conmigo -> acepta
+opcion = Solo a mirar -> mira
+
+[acepta]
+hablante = rio
+texto = Vale... pero si rompo la caja de cambios, pagas tu el remolque.
+set = ha_aceptado
+siguiente = megumi
+
+[mira]
+hablante = rio
+texto = Esta vez solo miro. Pero prometo aprender la trazada antes de la proxima.
+siguiente = megumi
+
+[megumi]
+hablante = megumi
+texto = Entonces presentate en el pie de montana a las once. Y no llegues tarde: aqui la puntualidad tambien se puntua.
+siguiente = fin

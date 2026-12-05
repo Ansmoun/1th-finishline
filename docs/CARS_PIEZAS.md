@@ -194,6 +194,25 @@ para el veredicto final del administrador).
    hoy porque el cristal es opaco, pero sera visible cuando se arregle
    el punto 1.
 
+### 6.1b Patologia de nombres en sr_hr (hallazgo 2026-12-05, ALFA)
+
+El export de Stunt Rally de sr_hr invierte los nombres: el SHELL EXTERIOR
+(carroceria + ventanas pintadas, 11979 verts, textura 1024 oscura) esta en
+el nodo "HR_glass", y el nodo "HR_interior" de MAS vertices (15983, textura
+512 blanca PLANA) es el interior, casi invisible desde fuera (129/63319 px
+en probe). Consecuencias ya tratadas:
+
+- `VinylEnsureBase` elegia el interior (mayor malla) y los vinilos de
+  sr_hr eran invisibles -> arreglado en runtime: se salta candidatos con
+  albedo plano de un solo color (src/vinyl.c, verificado 14/14).
+- El fix_interior de este dia aclaro la textura 1024 del material
+  "HR_interior" (media 59->94), que es el habitaculo visible por las
+  ventanas: efecto correcto. La textura del shell (HR_glass, media 59)
+  es la pintura gris oscuro DEL COCHE, no un error.
+- REGLA para trabajo futuro (kits widebody, repintados, donantes): en
+  sr_hr NO fiarse del nombre del nodo; el shell visible se identifica
+  por ser la malla con textura NO plana con mas vertices.
+
 ### 6.2 Que NO esta roto
 
 - Estructura de nodos (body/glass/interior/wheel_fl..rr) intacta en los 7.
@@ -212,3 +231,70 @@ para el veredicto final del administrador).
   decidir por coche: repintar atlas (r32/rx7fd son candidatos viables
   por tener textura con contenido) vs reemplazar el modelo (ae86/s2000
   /e30m3) con donantes Sketchfab descargados por el administrador.
+
+---
+
+## Actualizacion 2026-12-05 (ALFA): que ya esta IMPLEMENTADO de este plan
+
+- **Ruedas giran y giran de direccion**: la limitacion del render cayo.
+  `ModelSplitWheels` (src/model.c) separa las mallas wheel_*/brake_* en
+  sub-Modelos que comparten buffers del padre y `ModelDrawWheels` los dibuja
+  con pivote `T(-ctr) -> RotateX(spin) -> [RotateY(steer) si delantera] ->
+  T(ctr)` en TODOS los 14 coches (4 u 8 mallas de rueda).
+- **Alerones parametricos**: `src/tuning.c` genera oem/ducktail/GT/biplano
+  desde la bbox (4 colores). Teclas T/Y en el garaje.
+- **Rines reemplazables**: 8 sets del Kenney Car Kit (CC0, verificado 2x)
+  en `assets/tuning/llantas/`, tecla U, escala horneada al diametro original
+  con ancho X limitado (los sets de tractor son anchisimos). Detalles y
+  verificacion en `docs/TUNING_PACKS_CANDIDATOS.md` y `docs/SISTEMAS.md` s3.
+- **Persistencia**: tinte (C), aleron/color (T/Y), llantas (U) y vinilo (V)
+  se guardan por coche en `build/save.ini` (`SaveSetCarColor`,
+  `SaveSetCarTuning`, `SaveSetCarVinyl`) y se restauran al cargar
+  (`TuningRestore`, `VinylRestore`). Verificado con save_test y
+  `tools/cars/tuning_restore_test.c`.
+- **Interiores aclarados (2026-12-05, 2a pasada)**: con el cristal
+  translucido del §6.1-1 el interior quedo visible, y 11 de los 14 GLB
+  tenian albedo de interior medio 36-66/255 (pozo negro). `tools/cars/
+  fix_interior.py` los aclaro a media 68-94 (nivel r32/rx7fd 106-108)
+  con ganancia lineal techo 2.6x, solo sobre texturas de uso
+  exclusivo-interior. Verificado: los 14 GLB cargan (meshCount>=7),
+  smoke 25 s OK, suite de tests 3/3.
+- **Audio de motor completo (2026-12-05)**: los 9 coches que llegaron sin
+  `engine.wav` (brz, evo9 y 7 de SR) tienen ahora placeholders
+  procedurales generados por `tools/gen_engine_wav.py` (armonicos del
+  firing freq a 2600 RPM, 4/6/8 cilindros, beat racional que cierra el
+  loop, CC0 propio, filas en `assets/cars/LICENSES.md`). Los 5 samples
+  reales GPL (VDrift) NO se tocaron. Si el admin aporta samples reales
+  por el canal Drive, se sustituyen y se revierte la tabla.
+- **Robustez de carga auditada (2026-12-05)**: GLB truncados al 90%, 55%
+  y 2 KB son rechazados limpiamente por raylib (meshCount=0, sin crash)
+  y saltados por `TryOneRel` con fallback. La ruta gzip de los .vrm
+  valida cabecera, payload y escritura del temporal.
+- **Pendiente de este plan** (canal Drive + decision del admin): kits
+  widebody de Sketchfab (GR86/E30/Camaro) y packs de rines CC-BY de mayor
+  detalle; decision sobre CC-BY-NC.
+
+### 6.2b Diagnostico numerico del "albedo plano" (r32/rx7fd, 2026-12-05 noche)
+
+Analisis UV de la malla body contra el atlas 512x512 (8x8 celdas, media/
+desviacion tipica por celda) para decidir si el repintado del atlas es
+viable o hay que re-UV + repintar:
+
+- **r32**: body 2410 verts; 1505 (62%) caen en la celda (u 0-1/8,
+  v 7/8-1) del atlas: media 81, var 62 (zonas de ventanas/sombras, con
+  contenido). El resto se reparte por todo el atlas (var 40-100 en la
+  mayoria). El atlas r32 SI tiene detalle; la sensacion de "masa lisa"
+  viene de que los paneles grandes comparten una sola celda.
+- **rx7fd**: body 2842 verts; 1489 (53%) caen en la celda (0,0) que es
+  casi NEGRA (media 3/255, var 22) y 900 (32%) en la celda (2,0) con
+  detalle (media 68, var 74). Ademas las 2 filas inferiores del atlas
+  (v 6/8-1, 16 celdas) son un plano gris uniforme (media ~165, var ~4):
+  area muerta de 1/4 del atlas. El body del rx7fd esta pintando la
+  mitad de sus poligonos con una region negra: causa numerica directa
+  de que se vea plano/oscuro.
+- Consecuencia: en rx7fd NO basta repintar el atlas; hay que re-mapear
+  UVs (o re-exportar). En r32 un repintado con detalle extra en la celda
+  densa si podria ayudar. Refuerza la alternativa de reemplazar el
+  modelo por donante (kits Sketchfab en el canal Drive).
+- Script de analisis: tools/cars/uv_atlas_report.py (histograma UV +
+  varianza por celda sobre GLB, sin raylib).

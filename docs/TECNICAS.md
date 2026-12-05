@@ -242,6 +242,13 @@ con **F7**: `src/model.c` ahora lleva un shader propio del coche con uniform
 en caliente y la telemetria (F1) muestra el estado. Si en maquina real el
 coche se ve bien con uvFlipV=0, el caso queda cerrado sin tocar `convert.py`.
 
+**Flag por-coche (2026-12-05, decision del admin):** `assets/cars/uvflip.txt`
+guarda `id=0|1` por coche (id = GLB sin extension). Cada slot lo aplica al
+entrar en escena; F7 sigue como override manual de diagnostico y al cambiar
+de coche vuelve el valor de la tabla. Coche ausente o archivo ausente = 0.
+Flujo para cerrar el veredicto de cada coche: F7 hasta que se vea bien en
+maquina real -> anotar el valor en `uvflip.txt`.
+
 #### 2b. Pregunta abierta original (historica)
 
 Falta encadenar dos flips para cerrar el diagnostico:
@@ -651,3 +658,84 @@ cota de salida, salida sobre asfalto, desvio lecho < 2.5 m, pendiente
 punto de ruta sobre asfalto, progreso monotono y pegado, pendiente fisica
 < 1.2, unload/recarga seguros. TODO OK tras el pipeline
 `python3 tools/mundo_japon/build_japon.py`.
+
+## 9. Audio de motor procedural y vinilos sobre albedo (2026-12-05)
+
+### 1. engine.wav procedural con loop que cierra (tools/gen_engine_wav.py)
+
+El juego reproduce el wav en loop continuo a pitch variable
+(0.45x-3.2x, WAV_BASE_RPM=2600 en src/audio_sys.c), asi que el sample
+debe empalmar consigo mismo: un beat con periodo no racional respecto
+al buffer produce un salto audible en cada vuelta.
+
+- Cada cilindrada es una suma de armonicos del firing frequency
+  (RPM/60 * cil/2) con envolvente AM para V8 (f0/2).
+- FIX de loop: el periodo del tono se estira con ratio (P+1)/P, de modo
+  que P*ciclos = BUFFER exacto y la fase sea identica al inicio y al
+  final (salto <= 4% medido con LoadWave + cruce por muestras).
+- Ruido (textura) con crossfade de 8 ms entre cola y cabeza.
+- Regeneracion: `python3 tools/gen_engine_wav.py [nombres...]`
+  (idempotente; solo regenera lo pedido). Los 5 samples reales GPL de
+  VDrift NO se regeneran jamas.
+
+### 2. Vinilos: eleccion del canvas y regla de textura plana
+
+El decal se hornea en CPU sobre el albedo del bodyMat. Elegir la malla
+base por "mas vertices" falla en exports con nombres invertidos
+(sr_hr: el shell visible es HR_glass; la malla mayor es el interior con
+textura blanca plana).
+
+- REGLA: el canvas es la malla con textura NO plana de mas vertices.
+  Textura plana = <=8 px o todos los bytes iguales (`TexIsFlat` en
+  src/vinyl.c).
+- La miniatura del panel usa `VinylGetTexture` (copia <=256 px, GPU
+  una vez, cache estatica).
+- Verificacion numerica 14/14: px magenta visibles post-bake,
+  restauracion byte-exacta al quitar el decal
+  (tools/cars/vinyl_snap.c).
+
+## 10. Gzip de VRM: DecompressData() de raylib NO es seguro ante streams truncados (2026-12-05)
+
+### 1. El hallazgo (bisect con ASan de un segfault real)
+
+Alimentar `DecompressData()` de raylib con un stream DEFLATE truncado o
+corrupto produce SEGFAULT (SEGV READ en la guard page del buffer de 64MB
+que ella misma aloja). Reproducido con un `.vrm` gzip cortado a 2048 bytes:
+el suite `tools/chars/vrm_truncate_test.c` moria en `sinfl_decompress`
+(`src/external/sinfl.h` de raylib) sin haber impreso nada.
+
+- Causa: sinfl no valida los simbolos que decodifica; con bits agotados o
+  basura, `sinfl_decode` devuelve longitudes/distancias absurdas, los runs
+  de longitudes de codigo desbordan `lens[320]` interno y el bucle de copia
+  de matches escribe/lee mas alla del final del buffer de salida cuando
+  `out` sobrepasa el tope.
+- El corte al 89% cargaba "OK" y el 50% daba rechazo limpio: el fallo no
+  es determinista por porcentaje, depende de donde caiga el corte.
+- No tiene arreglo desde fuera de raylib: la unica defensa es NO pasarle
+  nunca un stream sin verificar.
+
+### 2. La solucion adoptada (vrm_loader.h, inflador propio)
+
+`tools/chars/vrm_loader.h` tiene ahora un inflador DEFLATE propio estilo
+puff.c (zlib license) con TODAS las lecturas/escrituras acotadas:
+
+- Lector de bits con fin de stream explicito (`VrmBitsGet` devuelve -1).
+- Codigos Huffman: se rechaza sobrescrito y (salvo el caso tolerado de un
+  unico codigo en dist) el incompleto; runs 16/17/18 acotados a HLIT+HDIST.
+- Matches: `dist <= producido` y `producido + len <= cap`.
+- El buffer de salida se dimensiona con el ISIZE del trailer gzip y solo
+  se acepta si `producidos == ISIZE` y `CRC32 == trailer`. Un archivo
+  truncado o con un solo bit cambiado NO pasa (CRC32 lo caza).
+- Ademas `VrmGlbLooksValid` rechaza GLB con longitud total declarada mayor
+  que el archivo antes de dejar que cgltf lo toque.
+
+Verificacion (harness temporal + suite): 21/21 VRM reales byte a byte
+identicos a los que produce `DecompressData` (3.8 s para ~350 MB, ~100 MB/s
+con CRC incluido: costo aceptable en Celeron 847); suite de truncado
+(89%, 50%, 2048 bytes, gzip falso, inexistente) = rechazo limpio exit 0;
+bateria de 1 bit volteado = 0 aceptaciones; build 0 warnings; tests y
+smoke 25 s OK.
+
+REGLA: cualquier codigo nuevo que necesite descomprimir gzip de archivos
+no confiables (o truncables) debe usar `VrmGzipDecompress` de
+`vrm_loader.h`, jamas `DecompressData` directo.

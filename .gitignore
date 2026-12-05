@@ -8,4 +8,10 @@ assets/*.zip
 assets/oldZ.glb
 __pycache__/
 
+docs/verificacion/
+vinilos/
+/v[0-9]*_*.png
+/t[0-9]*_*.png
+/d[0-9]*_*.png
+/s[0-9]*_*.png
 assets/mundo_japon/heightmap.u16

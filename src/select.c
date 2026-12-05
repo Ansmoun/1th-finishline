@@ -5,6 +5,7 @@
 #include "parts.h"
 #include "track.h"
 #include "save.h"
+#include "vinyl.h"
 #include "raylib.h"
 #include "rlgl.h"
 #include "raymath.h"
@@ -184,14 +185,71 @@ void DrawTrackSelectState(void)
              sh - (int)(40*s), (int)(15*s), Fade(WHITE, 0.8f));
 }
 
+static void PersistTuning(const ModelSlot *sl, const char *carId)
+{
+    if (!sl || !carId) return;
+    SaveSetCarTuning(carId, sl->tuning.spoiler, sl->tuning.colorIdx,
+                     sl->tuning.wheelSet);
+}
+
+static void PersistVinyl(const ModelSlot *sl, const char *carId)
+{
+    if (!sl || !carId) return;
+    const VinylState *v = &sl->vinyl;
+    if (v->decal < 0) {
+        SaveSetCarVinyl(carId, "", 0.0f, 0.0f, 0.0f, 0, 0);
+        return;
+    }
+    SaveSetCarVinyl(carId, v->name, v->x, v->y, v->scale,
+                    v->rotSteps, v->flipH ? 1 : 0);
+}
+
 void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, float dt)
 {
     s_showYaw += dt * 0.6f;
-    if (IsMenuLeftPressed())  ModelCycleBack(slots, curSlot);
-    if (IsMenuRightPressed()) ModelCycle(slots, curSlot);
-    if (IsKeyPressed(KEY_C))  ModelCycleTint(slots, *curSlot);
-    if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) { *state = GAME_STATE_TRACK_SELECT; return; }
-    if (IsMenuConfirmPressed()) *state = GAME_STATE_GAMEPLAY;
+    ModelSlot *sl = (*curSlot >= 0) ? &slots[*curSlot] : NULL;
+    VinylState *v = (sl && sl->loaded) ? &sl->vinyl : NULL;
+
+    if (IsKeyPressed(KEY_V) && v) {
+        v->editMode = !v->editMode;
+        if (v->editMode && VinylCount() <= 0) VinylScan();
+    }
+    if (v && v->editMode) {
+        VinylHandleInput(v, &sl->model);
+        PersistVinyl(sl, ModelPathOf(*curSlot));
+    } else {
+        if (IsMenuLeftPressed())  ModelCycleBack(slots, curSlot);
+        if (IsMenuRightPressed()) ModelCycle(slots, curSlot);
+    }
+    /* en modo vinilo las teclas de tuning no aplican: el foco es el decal
+       (flechas mueven, S/A escala, R rota, F refleja) y C/T/Y/U podrían
+       cambiar el coche sin que el jugador lo note */
+    bool vinylEditing = (v && v->editMode);
+    if (IsKeyPressed(KEY_C) && sl && sl->loaded && !vinylEditing) {
+        ModelCycleTint(slots, *curSlot);
+        TuningRebakeWheels(sl);
+    }
+    if (IsKeyPressed(KEY_T) && sl && sl->loaded && !vinylEditing) {
+        TuningCycleSpoiler(sl);
+        PersistTuning(sl, ModelPathOf(*curSlot));
+    }
+    if (IsKeyPressed(KEY_Y) && sl && sl->loaded && !vinylEditing) {
+        TuningCycleSpoilerColor(sl);
+        PersistTuning(sl, ModelPathOf(*curSlot));
+    }
+    if (IsKeyPressed(KEY_U) && sl && sl->loaded && !vinylEditing) {
+        TuningCycleWheels(sl);
+        PersistTuning(sl, ModelPathOf(*curSlot));
+    }
+    if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
+        if (v && v->editMode) {
+            v->editMode = false;
+            return;
+        }
+        *state = GAME_STATE_TRACK_SELECT;
+        return;
+    }
+    if (IsMenuConfirmPressed() && !(v && v->editMode)) *state = GAME_STATE_GAMEPLAY;
 }
 
 void DrawCarSelectScene(const ModelSlot *slots, int curSlot)
@@ -208,6 +266,7 @@ void DrawCarSelectScene(const ModelSlot *slots, int curSlot)
         rlScalef(sl->scale, sl->scale, sl->scale);
         ModelDrawBody(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, WHITE);
         ModelDrawWheels((ModelSlot *)sl, (Vector3){ sl->ox, sl->oy, sl->oz }, 0.0f, 0.0f);
+        TuningDraw(sl);
         rlPopMatrix();
     } else {
         DrawCube((Vector3){ 0, 0.55f, 0 }, 1.8f, 0.7f, 4.0f, GRAY);
@@ -244,6 +303,76 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
                  sw/2 - UIMeasureText(TextFormat("tinte: %s   (C para cambiar)", slots[curSlot].tintName),
                                     (int)(16*s))/2,
                  sh - (int)(112*s), (int)(16*s), SKYBLUE);
+
+    if (curSlot >= 0 && slots[curSlot].loaded && slots[curSlot].vinyl.editMode) {
+        const VinylState *v = &slots[curSlot].vinyl;
+        int px = (int)(40*s), py = (int)(90*s);
+        int pw = (int)(330*s), ph = (int)(170*s);
+        DrawRectangle(px, py, pw, ph, Fade(BLACK, 0.55f));
+        DrawRectangleLinesEx((Rectangle){ (float)px, (float)py, (float)pw, (float)ph },
+                             1.5f, Fade(SKYBLUE, 0.9f));
+        int dy = py + (int)(16*s);
+        UIText("MODO VINILO", px + (int)(14*s), dy, (int)(17*s), SKYBLUE);
+        /* miniatura del decal seleccionado (o el primero si es -1) */
+        int pvIdx = (v->decal >= 0) ? v->decal : (VinylCount() > 0 ? 0 : -1);
+        if (pvIdx >= 0) {
+            Texture2D pv = VinylGetTexture(pvIdx);
+            if (pv.id != 0) {
+                int box = (int)(64*s);
+                int bx = px + pw - box - (int)(12*s);
+                int by = py + (int)(12*s);
+                DrawRectangle(bx - 2, by - 2, box + 4, box + 4, Fade(BLACK, 0.7f));
+                DrawRectangleLinesEx((Rectangle){ (float)bx - 2, (float)by - 2,
+                                      (float)box + 4, (float)box + 4 }, 1.0f,
+                                      Fade(SKYBLUE, 0.7f));
+                float k = (pv.width > pv.height)
+                              ? (float)box / (float)pv.width
+                              : (float)box / (float)pv.height;
+                int dw = (int)(pv.width * k), dh = (int)(pv.height * k);
+                DrawTexturePro(pv,
+                               (Rectangle){ 0, 0, (float)pv.width, (float)pv.height },
+                               (Rectangle){ (float)(bx + (box - dw)/2),
+                                            (float)(by + (box - dh)/2),
+                                            (float)dw, (float)dh },
+                               (Vector2){ 0, 0 }, 0.0f, WHITE);
+            }
+        }
+        dy += (int)(28*s);
+        UIText(TextFormat("decal: %s", v->name), px + (int)(14*s), dy, (int)(14*s), RAYWHITE);
+        dy += (int)(22*s);
+        UIText(TextFormat("pos %.2f,%.2f  esc %.2f  rot %d  flip %s",
+                          v->x, v->y, v->scale, v->rotSteps * 90,
+                          v->flipH ? "si" : "no"),
+               px + (int)(14*s), dy, (int)(13*s), LIGHTGRAY);
+        dy += (int)(22*s);
+        if (VinylCount() <= 0)
+            UIText("sin PNGs: ponlos en vinilos/ o VINYL_DIR",
+                   px + (int)(14*s), dy, (int)(12*s), ORANGE);
+        else
+            UIText("V: decal   flechas: mover   S/A: escala",
+                   px + (int)(14*s), dy, (int)(12*s), GRAY);
+        dy += (int)(20*s);
+        UIText("R: rotar 90   F: reflejar   ESC: salir",
+               px + (int)(14*s), dy, (int)(12*s), GRAY);
+    } else {
+        UIText("C: tinte   V: vinilos (PNG propios)   T/Y: aleron+color   U: llantas",
+               sw/2 - UIMeasureText("C: tinte   V: vinilos (PNG propios)   T/Y: aleron+color   U: llantas",
+                                    (int)(14*s))/2,
+               sh - (int)(88*s), (int)(14*s), Fade(SKYBLUE, 0.9f));
+    }
+
+    if (curSlot >= 0 && slots[curSlot].loaded) {
+        const TuningState *tu = &slots[curSlot].tuning;
+        UIText(TextFormat("aleron: %s (%s)   llantas: %s", TuningSpoilerName(tu->spoiler),
+                          TuningSpoilerColorName(tu->colorIdx),
+                          TuningWheelName(tu->wheelSet)),
+               sw/2 - UIMeasureText(TextFormat("aleron: %s (%s)   llantas: %s",
+                                   TuningSpoilerName(tu->spoiler),
+                                   TuningSpoilerColorName(tu->colorIdx),
+                                   TuningWheelName(tu->wheelSet)),
+                                   (int)(14*s))/2,
+               sh - (int)(66*s), (int)(14*s), Fade(GOLD, 0.9f));
+    }
 
     if (curSlot >= 0 && PartsBuildFor(curSlot)) {
         int px = sw - (int)(430*s), py = (int)(90*s);
