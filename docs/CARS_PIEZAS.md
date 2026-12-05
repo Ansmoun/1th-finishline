@@ -194,6 +194,25 @@ para el veredicto final del administrador).
    hoy porque el cristal es opaco, pero sera visible cuando se arregle
    el punto 1.
 
+### 6.1b Patologia de nombres en sr_hr (hallazgo 2026-12-05, ALFA)
+
+El export de Stunt Rally de sr_hr invierte los nombres: el SHELL EXTERIOR
+(carroceria + ventanas pintadas, 11979 verts, textura 1024 oscura) esta en
+el nodo "HR_glass", y el nodo "HR_interior" de MAS vertices (15983, textura
+512 blanca PLANA) es el interior, casi invisible desde fuera (129/63319 px
+en probe). Consecuencias ya tratadas:
+
+- `VinylEnsureBase` elegia el interior (mayor malla) y los vinilos de
+  sr_hr eran invisibles -> arreglado en runtime: se salta candidatos con
+  albedo plano de un solo color (src/vinyl.c, verificado 14/14).
+- El fix_interior de este dia aclaro la textura 1024 del material
+  "HR_interior" (media 59->94), que es el habitaculo visible por las
+  ventanas: efecto correcto. La textura del shell (HR_glass, media 59)
+  es la pintura gris oscuro DEL COCHE, no un error.
+- REGLA para trabajo futuro (kits widebody, repintados, donantes): en
+  sr_hr NO fiarse del nombre del nodo; el shell visible se identifica
+  por ser la malla con textura NO plana con mas vertices.
+
 ### 6.2 Que NO esta roto
 
 - Estructura de nodos (body/glass/interior/wheel_fl..rr) intacta en los 7.
