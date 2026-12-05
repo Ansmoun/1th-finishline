@@ -296,5 +296,5 @@ viable o hay que re-UV + repintar:
   UVs (o re-exportar). En r32 un repintado con detalle extra en la celda
   densa si podria ayudar. Refuerza la alternativa de reemplazar el
   modelo por donante (kits Sketchfab en el canal Drive).
-- Script de analisis: inline en el reporte de sesion (histograma UV +
-  varianza por celda, ~50 lineas python sobre GLB sin raylib).
+- Script de analisis: tools/cars/uv_atlas_report.py (histograma UV +
+  varianza por celda sobre GLB, sin raylib).
