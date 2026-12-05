@@ -61,6 +61,14 @@ jobs:
             -o build/wheeltest -lGL -lm -lpthread -ldl -lrt -lX11
           ./build/wheeltest
 
+      - name: Regresion de vinilos (bake en los 14 coches)
+        run: |
+          SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
+          gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude \
+            tools/cars/vinyl_snap.c $SRCS /tmp/raylib/src/libraylib.a \
+            -o build/vinyl_snap -lGL -lm -lpthread -ldl -lrt -lX11
+          ./build/vinyl_snap
+
       - name: Smoke 25 s (Xvfb, software GL)
         run: |
           set +e
