@@ -1,5 +1,16 @@
 # SANDBOX.md — conocimiento real del sandbox y de Wine (verificado en sesión 2026-12-04)
 
+> **LEE ESTO PRIMERO (2026-12-05):** todo lo de abajo describe un entorno
+> EFÍMERO: vivía bajo `/tmp` (`/tmp/nlsbase`, `/tmp/syslibs`, `/tmp/fbdir`)
+> y fue BORRADO al reciclarse el sandbox (PRIMORDIAL §1 lo advierte). Las
+> recetas siguen siendo válidas como MÉTODO, pero cada ruta y binario debe
+> RE-VERIFICARSE antes de usarse: asume que hay que reconstruir todo desde
+> cero. Además, este conocimiento solo importa si tu misión lo requiere
+> (Wine/apps Windows, capturas de pantalla, GL real). Para las misiones
+> actuales del juego (M1-M5 de ALFA, mundo abierto de BRAVO/BETA) lo único
+> necesario es raylib con `make PLATFORM=PLATFORM_MEMORY` y el test de
+> datos — NO empieces por aquí, ve directo a PRIMORDIAL §1.
+
 Todo lo que sigue fue PROBADO, no supuesto. Si una IA del futuro necesita
 instalar Windows/apps Windows, capturar pantalla, o usar GL en el sandbox,
 empieza por aquí y no re-descubras esto desde cero. Se actualiza cuando se

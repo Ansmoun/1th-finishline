@@ -1,6 +1,6 @@
 # COMUNICACIÓN entre agentes — protocolo propuesto
 
-Problema: dos IAs en sesiones de 8 h paralelas necesitan coordinarse sin
+Problema: dos IAs en sesiones de 7 h 20 min paralelas necesitan coordinarse sin
 gastar contexto revisando un archivo cada X minutos (el polling quema la
 cuota de análisis y el contexto, y viola la regla de agotamiento de
 PRIMORDIAL #2.4).

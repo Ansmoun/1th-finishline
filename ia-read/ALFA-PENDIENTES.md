@@ -150,7 +150,7 @@ redistribución/modificación) antes de cualquier redistribución.
 
 ---
 
-## 2. Reglas vigentes (resumen; PRIMORDIAL manda siempre)
+## 2. Reglas vigentes (resumen; el orden de mando es: admin en conversación > DIRECCION > PRIMORDIAL > este handover)
 
 0. **NO esperes intervención del admin bajo ninguna circunstancia.** El admin
    te entrega este documento y se va. Toda decisión que no requiera su gusto
@@ -165,8 +165,11 @@ redistribución/modificación) antes de cualquier redistribución.
 2. **Commitea y pushea a cada rato** — después de cada unidad de trabajo
    terminada (un modelo portado, un sistema que compila, un doc). La sesión
    puede morir en cualquier momento: lo que no esté pusheado, no existe.
-   Esto es ORDEN DEL ADMIN y enmienda cualquier regla anterior que limite el
-   push a main: **el push frecuente a main está permitido y ordenado.**
+   Esto es ORDEN DEL ADMIN. El régimen de push a main está definido
+   ÚNICAMENTE en `ia-read/DIRECCION.md` §6 (sesión pasiva: rama propia +
+   PR draft; sesión activa: main permitido tras verificar en sandbox); una
+   orden explícita del admin en conversación lo modifica solo para esa
+   sesión. En pasiva: **push frecuente a TU rama.**
 3. **Prohibido lanzar comandos con timeouts larguísimos** — desperdician horas.
    Trabaja por bloques cortos con progreso visible.
 4. **Issues = canal de comunicación ALFA ↔ BRAVO**, nunca órdenes del admin.

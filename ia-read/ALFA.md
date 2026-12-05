@@ -1,8 +1,15 @@
-# ALFA — Extracción e integración de assets (8 h)
+# ALFA — Extracción e integración de assets (7 h 20 min)
 
 Rama: `vibe/alfa-assets-<slug>`. PR: draft nuevo desde `main`/`vibe/touge-assets`.
 Lee PRIMORDIAL.md primero (§0 ANTES que nada, y el POSTMORTEM-2026-12-04).
-Tienes 8 horas: corta por bloque horario, pushea todo.
+Tienes 7 horas con 20 minutos: corta por bloque horario, pushea todo.
+
+> **ESTADO 2026-12-05:** las tareas P0 de este documento (1-4: diagnóstico
+> UV F7, escala+cámara, regeneración de los 5 coches VDrift, fixes SR) ya
+> están COMPLETADAS — ver `ia-read/reportes/2026-12-04-ALFA.md`. No las
+> re-trabajes. Tu cola vigente es `ia-read/ALFA-PENDIENTES.md` (misiones
+> M1-M5); este documento queda como referencia de fuentes, convenciones y
+> criterios de aceptación.
 
 ## Misión
 
