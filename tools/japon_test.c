@@ -1,4 +1,6 @@
+#define _POSIX_C_SOURCE 200809L
 #include "japon.h"
+#include "japon_debug.h"
 #include "raylib.h"
 #include "raymath.h"
 #include "../assets/mundo_japon/japon_meta.h"
@@ -7,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 static int g_fails = 0;
 
@@ -713,6 +716,29 @@ int main(void)
     } else {
         Check("fixture multi-tile escribe", false, "no se pudo escribir /tmp/jt_world");
     }
+
+    const char *perf = JaponPerfLine();
+    Check("perf line HUD disponible (T6)",
+          perf != NULL && strstr(perf, "japon:") != NULL && strstr(perf, "ms") != NULL,
+          perf ? perf : "NULL");
+
+    system("mkdir -p /tmp/jt_bug");
+    char cwdOrig[512];
+    bool bugOk = getcwd(cwdOrig, sizeof(cwdOrig)) != NULL && chdir("/tmp/jt_bug") == 0;
+    if (bugOk) {
+        remove("bug_report.txt");
+        JaponDebugBugMark((Vector3) { JPN_START_X + 100.0f, 0.0f, JPN_START_Z + 100.0f });
+        FILE *bf = fopen("bug_report.txt", "r");
+        char bline[256] = { 0 };
+        if (bf) { fgets(bline, sizeof(bline), bf); fclose(bf); }
+        bugOk = strstr(bline, "x=") && strstr(bline, "cota=") &&
+                strstr(bline, "s=") && strstr(bline, "chunk=") &&
+                strstr(bline, "Z") != NULL;
+        remove("bug_report.txt");
+        chdir(cwdOrig);
+    }
+    Check("F9 marca bug: bug_report.txt con campos (T7)", bugOk,
+          "timestamp UTC, x/z, cota, s de ruta, chunk (tx,tz)");
 
     free(rs);
     printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS", g_fails);
