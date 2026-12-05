@@ -193,6 +193,12 @@ RESUELTAS desde el listado original:
   verificadas contra las fichas del hub (ver reporte del dia).
 
 SIGUEN ABIERTAS (decision del admin):
+- **URGENTE (cumplimiento)**: 2 de los 21 VRM integrados (Alan,
+  3930719021866106395.vrm, y el archivo sin metadatos
+  7844655845838998885.vrm) NO tienen ficha verificada en
+  DESCARGAS_ADMIN.md. El admin debe aportar el link del hub de cada uno
+  (o decidir excluirlos del plantel). Trazabilidad completa y confianza
+  del resto en docs/personajes/INVENTARIO_21.md.
 - 2 modelos "Male Free Model" de Hannah son casi duplicados — candidato a
   descarte si el admin quiere adelgazar.
 - Serika10th (31.9 MB, 83 meshes) — decidir con el admin si entra o se deja
