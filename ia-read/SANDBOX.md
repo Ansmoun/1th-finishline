@@ -1,20 +1,34 @@
-# SANDBOX.md — conocimiento real del sandbox y de Wine (verificado en sesión 2026-12-04)
+# SANDBOX.md — entorno del sandbox (receta vigente + histórico de Wine)
 
-> **LEE ESTO PRIMERO (2026-12-05):** todo lo de abajo describe un entorno
-> EFÍMERO: vivía bajo `/tmp` (`/tmp/nlsbase`, `/tmp/syslibs`, `/tmp/fbdir`)
-> y fue BORRADO al reciclarse el sandbox (PRIMORDIAL §1 lo advierte). Las
-> recetas siguen siendo válidas como MÉTODO, pero cada ruta y binario debe
-> RE-VERIFICARSE antes de usarse: asume que hay que reconstruir todo desde
-> cero. Además, este conocimiento solo importa si tu misión lo requiere
-> (Wine/apps Windows, capturas de pantalla, GL real). Para las misiones
-> actuales del juego (M1-M5 de ALFA, mundo abierto de BRAVO/BETA) lo único
-> necesario es raylib con `make PLATFORM=PLATFORM_MEMORY` y el test de
-> datos — NO empieces por aquí, ve directo a PRIMORDIAL §1.
+**DECISIÓN DEL ADMINISTRADOR (2026-12-05): el entorno de trabajo es
+ÚNICAMENTE la instalación de raylib por software.** No hay X, no hay GPU,
+no hay Wine: no se reconstruye NADA de eso por iniciativa propia.
 
-Todo lo que sigue fue PROBADO, no supuesto. Si una IA del futuro necesita
-instalar Windows/apps Windows, capturar pantalla, o usar GL en el sandbox,
-empieza por aquí y no re-descubras esto desde cero. Se actualiza cuando se
-aprenda algo nuevo (añadir fecha).
+Entorno vigente completo (todo lo que necesitas):
+
+1. `git clone --depth 1 https://github.com/raysan5/raylib`
+2. `cd raylib/src && make PLATFORM=PLATFORM_MEMORY` → `libraylib.a`
+   (sin X, sin GPU, sin headers X11: es lo único que compila y basta).
+   Exporta `RAYLIB_BASE` apuntando al clon.
+3. `./build.sh` + los tests de datos (`japon_test`, `save_test`,
+   `economy_test`, `world_test`). La verificación en sandbox es
+   NUMÉRICA: no hay renders.
+
+Todo lo relacionado con **Wine, apps Windows, VRoid, Xorg/Xvfb, capturas
+de pantalla e input sintético (§§2-7) es HISTÓRICO: NO se aplica
+automáticamente y NO se reconstruye por iniciativa propia** (decisión del
+administrador 2026-12-05). Solo se reactiva si el administrador lo ordena
+EXPLÍCITAMENTE en la conversación — y asumiendo que todo bajo `/tmp`
+(`/tmp/nlsbase`, `/tmp/syslibs`, `/tmp/fbdir`) fue borrado al reciclarse
+el sandbox: habría que reconstruirlo desde cero usando esas recetas como
+método, no como estado.
+
+Siguen VIGENTES (no dependen de Wine ni de X): §1 (red y apt sin root),
+§8 (VRM: decisión del administrador y licencias) y §9 (blending de
+transparencias en GLB, aplica a GPU real).
+
+Todo lo de abajo fue PROBADO, no supuesto. Se actualiza cuando se aprenda
+algo nuevo (añadir fecha).
 
 ---
 
@@ -45,7 +59,11 @@ de -dev apuntan a versiones runtime que no extrajiste. Si `ldd` o make
 dicen "No rule to make target ...so", crea el symlink a mano:
 `ln -sf /usr/lib/x86_64-linux-gnu/liblzma.so.5 /tmp/syslibs/.../liblzma.so`.
 
-## 2. Wine: dónde vive y cómo se usa (verificado)
+## 2. Wine: dónde vive y cómo se usa (verificado) — HISTÓRICO
+
+> **HISTÓRICO, NO APLICABLE AUTOMÁTICAMENTE (admin 2026-12-05):** solo si
+> el administrador lo ordena explícitamente. Las rutas bajo `/tmp` ya no
+> existen; habría que reconstruir todo desde cero.
 
 - Wine (10.x wow64) ya está extraído en `/tmp/nlsbase/usr/lib/` con symlink
   `/tmp/lib/wine -> /tmp/nlsbase/usr/lib`. Binario: `/tmp/lib/wine/wine64`.
@@ -76,7 +94,11 @@ cd /tmp/nlsbase/usr/lib/x86_64-linux-gnu/wine/x86_64-windows
 setsid nohup /tmp/lib/wine/wine64 /ruta/app.exe > log 2>&1 < /dev/null &
 ```
 
-## 3. GL / gráficos: la cadena completa que FUNCIONA (verificado)
+## 3. GL / gráficos: la cadena completa que FUNCIONA (verificado) — HISTÓRICO
+
+> **HISTÓRICO, NO APLICABLE AUTOMÁTICAMENTE (admin 2026-12-05):** cadena
+> para Wine/Unity, irrelevante con raylib `PLATFORM_MEMORY` (no hay
+> contexto GL en sandbox y no se necesita).
 
 Problema central: **el Xvfb de Debian NO trae GLX** (22 extensiones, sin
 GLX; `glxinfo`: "couldn't find RGB GLX visual"). Sin GLX, wine no puede
@@ -111,7 +133,11 @@ Con esto Unity/D3D11 bajo wine SÍ inicializa gráficos. Confirmado con
 VRoid Studio 2.13.0: splash renderizado, app a ~370% CPU (llvmpipe
 renderiza continuo: CPU alta ≠ carga, es su idle).
 
-## 4. Capturas de pantalla en sandbox (2 métodos)
+## 4. Capturas de pantalla en sandbox (2 métodos) — HISTÓRICO
+
+> **HISTÓRICO, NO APLICABLE AUTOMÁTICAMENTE (admin 2026-12-05):** ambos
+> métodos requieren X, que el sandbox actual no tiene y no se instala.
+> La verificación vigente es el test de datos.
 
 - **Xvfb con `-fbdir /tmp/fbdir`**: el framebuffer queda en
   `/tmp/fbdir/Xvfb_screen0`; se lee con PIL:
@@ -123,7 +149,10 @@ renderiza continuo: CPU alta ≠ carga, es su idle).
 - Copiar los PNG a `/workspace/.shots/` si se quiere usar el analizador
   visual (solo lee rutas del workspace).
 
-## 5. Input sintético (verificado, con límites)
+## 5. Input sintético (verificado, con límites) — HISTÓRICO
+
+> **HISTÓRICO, NO APLICABLE AUTOMÁTICAMENTE (admin 2026-12-05):** requiere
+> X (xdotool sobre Xorg), que no existe en el sandbox vigente.
 
 - `xdotool` (paquete `xdotool` + `libxdo3`) funciona para `mousemove`/`click`/
   `key` sobre Xorg. **PERO**: Unity ignora los eventos sintéticos XTest
@@ -138,7 +167,11 @@ renderiza continuo: CPU alta ≠ carga, es su idle).
 - Alternativa no probada: `wine explorer /desktop=shell,1280x800` como
   WM propio de wine.
 
-## 6. innoextract moderno (instaladores Inno Setup 6.4+)
+## 6. innoextract moderno (instaladores Inno Setup 6.4+) — HISTÓRICO
+
+> **HISTÓRICO, NO APLICABLE AUTOMÁTICAMENTE (admin 2026-12-05):** solo
+> sirve para extraer instaladores Windows (VRoid), caso que no se
+> retoma sin orden explícita del administrador.
 
 - El innoextract de trixie (1.9) NO lee instaladores Inno 6.4+ ("Unexpected
   setup loader revision: 2"). 
@@ -156,7 +189,11 @@ renderiza continuo: CPU alta ≠ carga, es su idle).
   nada de Windows: `innoextract -d /tmp/vroid_extracted vroid_installer.exe`.
 - Las apps extraídas de Inno (Unity) corren directo: `app/VRoidStudio.exe`.
 
-## 7. VRoid Studio en sandbox: estado exacto al corte
+## 7. VRoid Studio en sandbox: estado exacto al corte — HISTÓRICO
+
+> **HISTÓRICO, NO APLICABLE AUTOMÁTICAMENTE (admin 2026-12-05):**
+> dependía de Wine + Xorg (§§2-3). Se conserva solo como registro de
+> hasta dónde se llegó.
 
 FUNCIONA hasta: splash renderizado, inicialización completa (19/19 en
 Player.log), Player.log accesible en
@@ -193,8 +230,10 @@ start`, `RoGetActivationFactory DispatcherQueue`, fixme Common-Controls,
   → Pipeline de licencias: el administrador pasa LINKS; la IA lee cada
   página con web_fetch y vuelca las condiciones exactas al inventario.
 - Los VRM llegan vía el repo (el administrador los sube) y se verifican en
-  sandbox con el pipeline ya usado: análisis de metadatos (JSON/¿licencia?)
-  + renders headless (Unity/bpy) + capturas §4.
+  sandbox con el pipeline vigente: análisis de metadatos (JSON/¿licencia?)
+  + carga con el loader propio (`tools/chars/vrm_loader.h`, gzip inflado en
+  runtime, verificado con tests de datos). Los renders headless Unity/bpy
+  de las §§2-7 son histórico.
 - Inventario actual de personajes en `ia-read/personajes/` y
   `docs/ASSETS_INVESTIGACION.md`.
 

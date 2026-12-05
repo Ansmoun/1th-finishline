@@ -33,9 +33,10 @@ Antes de escribir una sola línea de código, haz esto en orden:
 5. Revisa `docs/ai-skills/`: si hay una skill pertinente a tu tarea, léela
    ANTES de improvisar (DIRECCION §7).
 6. Lee `README.md` y los documentos que tu tarea te remita
-   (ej. `docs/TECNICAS.md`). Si tu tarea implica Wine, instaladores
-   Windows, GL/X11 en sandbox o capturas de pantalla, lee además
-   `ia-read/SANDBOX.md`.
+   (ej. `docs/TECNICAS.md`). El entorno es SOLO raylib por software
+   (`PLATFORM_MEMORY`, PRIMORDIAL §1). Las secciones de `ia-read/SANDBOX.md`
+   sobre Wine, Windows, GL/X11 y capturas son HISTÓRICO: solo se leen y
+   reactivan si el administrador lo ordena explícitamente.
 7. En PASIVA: crea tu rama de trabajo y tu PR en draft. En ACTIVA: trabaja
    desde main actualizado y entrega por objetivos verificados. Arranca por
    tu tarea P0.
