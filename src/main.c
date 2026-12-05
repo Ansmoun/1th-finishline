@@ -314,6 +314,31 @@ int main(void) {
 
         GameState prevState = state;
 
+        /* 1TH_AUTOPLAY: reproue sin input la transicion menu->mundo abierto
+           (LOGO->MENU->pistas->coche con ciclos->GAMEPLAY). Para harnesses
+           headless; no afecta el juego normal. */
+        if (getenv("1TH_AUTOPLAY")) {
+            static float autoT = 0.0f;
+            autoT += dt;
+            if (state == GAME_STATE_LOGO && autoT > 3.5f) {
+                state = GAME_STATE_MENU;
+            } else if (state == GAME_STATE_MENU && autoT > 4.5f) {
+                state = GAME_STATE_TRACK_SELECT;
+            } else if (state == GAME_STATE_TRACK_SELECT && autoT > 5.5f) {
+                TrackSelect(3);
+                state = GAME_STATE_CAR_SELECT;
+            } else if (state == GAME_STATE_CAR_SELECT && autoT > 6.0f && autoT < 9.0f) {
+                static float cycT = 0.0f;
+                cycT += dt;
+                if (cycT > 0.7f) {
+                    cycT = 0.0f;
+                    ModelCycle(slots, &curSlot);
+                }
+            } else if (state == GAME_STATE_CAR_SELECT && autoT > 9.0f) {
+                state = GAME_STATE_GAMEPLAY;
+            }
+        }
+
         switch (state) {
             case GAME_STATE_LOGO:     UpdateLogoState(&state, dt); break;
             case GAME_STATE_MENU:     UpdateMenuState(&state); break;

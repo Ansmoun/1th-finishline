@@ -1831,6 +1831,13 @@ static bool BuildChunk(int ci, int cj, int lod)
                 float sA = JapHeightRaw(x + 4.0f, z) - JapHeightRaw(x - 4.0f, z);
                 float sB = JapHeightRaw(x, z + 4.0f) - JapHeightRaw(x, z - 4.0f);
                 slope = sqrtf(sA * sA + sB * sB) / 8.0f;
+            } else if (s_multi) {
+                y = JapHeightBase(x, z);
+                float sA = JapHeightBase(x + 2.0f * JPN_HM_PX, z)
+                         - JapHeightBase(x - 2.0f * JPN_HM_PX, z);
+                float sB = JapHeightBase(x, z + 2.0f * JPN_HM_PX)
+                         - JapHeightBase(x, z - 2.0f * JPN_HM_PX);
+                slope = sqrtf(sA * sA + sB * sB) / 16.0f;
             } else {
                 y = HmNode(gx, gz);
                 float sA = HmNode(gx + 2, gz) - HmNode(gx - 2, gz);

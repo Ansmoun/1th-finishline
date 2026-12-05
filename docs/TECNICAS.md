@@ -739,3 +739,43 @@ smoke 25 s OK.
 REGLA: cualquier codigo nuevo que necesite descomprimir gzip de archivos
 no confiables (o truncables) debe usar `VrmGzipDecompress` de
 `vrm_loader.h`, jamas `DecompressData` directo.
+
+## 11. Repro headless del juego completo: Xvfb sin root + 1TH_AUTOPLAY (2026-12-05)
+
+### Xvfb instalable sin root (verificado en sandbox)
+
+`tools/xvfb_setup.py` (mismo mecanismo de `blender_setup.py`): .debs de
+Debian trixie por urllib + `dpkg-deb -x` a `/tmp/xlibs`, con resolucion
+RECURSIVA de Depends contra el indice Packages (raices: xvfb,
+x11-xserver-utils, xdotool, gdb, xfonts-base, xkb-data). Nunca extraer
+libc6/libgcc-s1/libstdc++6.
+
+Dos obstaculos y sus soluciones:
+1. Xvfb compila el keymap con `/usr/bin/xkbcomp` (ruta hardcode) y el
+   mensaje real se pierde ("Failed to activate virtual core keyboard: 2").
+   LD_PRELOAD con hooks de system/popen/posix_spawn NO alcanza (glibc
+   moderna usa rutas internas). Solucion robusta: `unshare -Ur --mount`
+   (user namespaces funcionan en el sandbox) + tmpfs sobre /usr/bin y
+   /usr/share + staging de xkbcomp/sh/xkb/fonts en las rutas esperadas.
+2. `/tmp/.X11-unix` debe existir y ser escribible antes de lanzar Xvfb
+   (no-root no puede crearlo: mkdir + chmod 1777).
+
+Ambiente de ejecucion del juego: `DISPLAY=:99 LD_LIBRARY_PATH=/tmp/gllib:
+/tmp/syslibs/usr/lib/x86_64-linux-gnu:/tmp/xlibs/usr/lib/x86_64-linux-gnu:
+/tmp/xlibs/usr/lib`. El raylib del sandbox es PLATFORM_MEMORY ("No OS"):
+no hay teclado via X, por eso el harness de abajo. gdb instalado via
+mismo script (LD_LIBRARY_PATH al invocar gdb).
+
+### Harness 1TH_AUTOPLAY (en el juego, opt-in por env)
+
+`src/main.c`: con `1TH_AUTOPLAY` seteada, la secuencia
+LOGO->MENU->TRACK_SELECT(JAPON idx 3)->CAR_SELECT(con ModelCycle cada
+0.7 s = navegacion de coches, carga GLB+wav)->GAMEPLAY se ejecuta sola,
+sin input. Es la transicion real del juego (mismos estados), corre bajo
+PLATFORM_MEMORY y permite reproducir crashes de la entrada al mundo
+abierto en CI o sandbox: `timeout 60 env 1TH_AUTOPLAY=1 ./build/1th-finishline`
+(exit 124 = vivo OK, 139 = crash reproducido; core con ulimit -c unlimited).
+
+Caso de uso que lo justifica: el segfault del admin al elegir coche
+(2026-12-05) reproducido en el 1er intento con este harness y localizado
+con gdb en `HmNode <- BuildChunk(lod 1) <- JaponDraw`.
