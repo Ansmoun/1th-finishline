@@ -25,15 +25,21 @@ codigo y `meta.json`, no este README.
 
 ## Salidas
 
-- `heightmap.u16`: 1856x1856, 8 m/px, ventana real de 14848x14848 m (58x58
-  chunks de 256 m), u16 lineal entre `JPN_HMIN` y `JPN_HMAX`. NOTA: la
+- `tiles/tile_{tx}_{tz}.u16` (multi-tile, MUNDO_ABIERTO §11): tiles de 6912 m
+  (864 nodos de 8 m + apron de 1 nodo), cuantizacion u16 GLOBAL entre
+  `JPN_HMIN/JPN_HMAX`. Build actual: 16 tiles (4x4) para la ventana de
+  22016 m (86x86 chunks) que incluye el corredor Akagi + Maebashi. La
   ventana NO es fija — `build_japon.py` la calcula del bbox de la ruta
-  (defaults del codigo: 6912 m; build actual gunma16: 14848 m).
+  (defaults del codigo: 6912 m).
+- `tiles.bin`: indice binario de tiles (n, lado, dim, px overview, por tile
+  tx/tz/origen, origen mundo + hmin/hmax) y `overview.u16`: malla global de
+  fallback a 64 m. `heightmap.u16` monolitico fue retirado (T3).
 - `roads.bin`: ruta principal remuestreada a 8 m (x, z, y, s float32 + flag
   de guardarrail u8).
-- `buildings.bin`: huellas de edificios OSM del nucleo de Ogo (591), base y
-  altura float32. Los edificios procedurales fueron eliminados (paquete
-  grafico, docs/MUNDO_ABIERTO.md §10).
+- `buildings.bin`: huellas de edificios OSM (8679 en la build actual:
+  8671 de Maebashi + 8 del nucleo de Ogo), base y altura float32. Los
+  edificios procedurales fueron eliminados (paquete grafico,
+  docs/MUNDO_ABIERTO.md §10).
 - `ground.png`: textura de suelo 512² TILEABLE (ruido por repeat + blur
   circular); el color por altitud/pendiente se aplica en runtime como vertex
   color (`GroundColor` en src/japon.c), no en la textura.

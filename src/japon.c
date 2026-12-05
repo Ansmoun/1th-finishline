@@ -1199,7 +1199,7 @@ bool JaponLoadData(void)
     s_blds = (BldDef *)malloc(sizeof(BldDef) * (size_t)(s_bldN > 0 ? s_bldN : 1));
     for (int i = 0; i < s_bldN; i++) {
         unsigned int m = 0;
-        if (fread(&m, 4, 1, f) != 1 || m < 3 || m > 64u) {
+        if (fread(&m, 4, 1, f) != 1 || m < 3 || m > 256u) {
             fclose(f);
             return false;
         }

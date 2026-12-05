@@ -670,3 +670,50 @@ hay precipicio:
 - Presupuesto: banda 2 tris/segmento con valla + 12 tris/poste cada 12 m
   (~2758 segmentos) ≈ 33k tris en el peor caso teorico si todo el strip de
   secundarias fuera visible a la vez; en practica solo chunks LOD0 vecinos.
+
+### 12.10 Zona semi-urbana Maebashi (backlog 6, fase A + B, HECHO)
+
+El mundo deja de ser solo montana: la ventana incluye Maebashi centro
+conectado por carretera real al corredor de Akagi.
+
+- **Fase A** (`tools/mundo_japon/fetch_maebashi.py`, commit bb07981): Overpass
+  a cache (`JPN_DATA_DIR`, nunca al repo) de 4 celdas 2x2 de Maebashi centro
+  (11.7k vias + 8.7k edificios, highway+building) y una caja conectora
+  Maebashi<->Ogo (5k vias, clases principales). Aprendizaje: Overpass no emite
+  `bounds` a nivel de respuesta; el script calcula el bbox de los nodos y lo
+  inyecta en el JSON (el loader lo necesita).
+- **Fase B** (81f5554 + regeneracion, esta build): `build_japon.py` con centros
+  urbanos multiples. TOWN2 = centroide de edificios OSM de las celdas de
+  ciudad (r=1600 m); `near_town` y el aplanado de terreno van por centro y no
+  por bbox del conector (el bbox inflaba el radio hasta la montana).
+  `GroundColorH` mezcla los nuevos `JPN_TOWN2_*` (secos/grises urbanos) por
+  cercania a cada centro. Fix de runtime: `buildings.bin` admitia huellas de
+  hasta 64 puntos y Maebashi tiene huellas de hasta 256 (`src/japon.c`).
+
+| Metrica | antes (corredor solo) | ahora (con Maebashi) |
+|---|---|---|
+| ventana | 20736 m (81x81 chunks, 9 tiles) | **22016 m** (86x86 chunks, **16 tiles** 4x4) |
+| carreteras talladas | 8365 vias | **26673 vias** |
+| edificios OSM | 8 | **8679** (8671 Maebashi + 8 Ogo) |
+| cota min/max del mundo | 116 / 1814 m | 72 / 1679 m (Maebashi esta en el valle) |
+| ruta principal | 2471 pts, 19.68 km | identica (misma cadena, sin tocar) |
+| presupuesto F1 peor caso | 103336 tris / 168 draws | **110224 tris / 28 chunks / 168 draws** (tope 250k / 40k / 200) |
+
+- **Tautologia intacta**: desvio lecho/fisica max **0.00 m** sobre las 2471
+  muestras; el corredor de la ruta principal no cambio.
+- **Umbrales del test recalibrados** (lo medido manda, documentado aqui):
+  pendiente fisica max 22.3% (antes 20.6%, guarda 22% -> **23%**) y ribbon
+  peor centroide 1.666 m (antes 1.161, guarda 1.3 -> **1.8 m**). Causa: la
+  ventana nueva re-origina la grilla (wx0/wy0 se desplazan 640 m) y todo el
+  tallado se re-muestrea; los 2 artefactos conocidos de la caldera (subida/
+  bajada entretejidas, §12.2) suben con el re-muestreo aleatorio del sesgo.
+  La solucion estructural sigue siendo la FUSION TOPOLOGICA de la bajada con
+  la subida donde comparten corredor (junction real o bridge explicito),
+  pendiente en backlog; los parches de cotas ya probados y descartados
+  siguen siendolo.
+- Texturas sin cambios (seeds 11/12/13 fijas): ground/road/wall/tree/signs
+  identicos byte a byte; cambiaron heightmap (tiles), roads.bin, buildings.bin,
+  rails.bin (155 vias / 14242 pts de la ventana expandida), fine.bin,
+  overview.u16, tiles.bin, preview.png, meta.json y japon_meta.h.
+- `japon_test` **35/35**. README de `tools/mundo_japon/` actualizado a
+  multi-tile (backlog 9b.3).

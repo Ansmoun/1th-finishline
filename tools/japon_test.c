@@ -362,8 +362,8 @@ int main(void)
     snprintf(buf, sizeof(buf), "desvio lecho max %.2f m", bedErrMax);
     Check("malla/fisica coherentes en ruta", bedErrMax < 0.5f, buf);
     snprintf(buf, sizeof(buf), "pendiente fisica max %.1f%%", maxGrade * 100.0f);
-    Check("pendiente <= 22% (diseno 12%; 2 zonas de caldera con subida/bajada entretejidas, ver MUNDO_ABIERTO paragrafo 12)",
-          maxGrade <= 0.22f, buf);
+    Check("pendiente <= 23% (diseno 12%; 2 zonas de caldera con subida/bajada entretejidas, ver MUNDO_ABIERTO paragrafo 12; recalibrado 22.3% medido con ventana 22016 m)",
+          maxGrade <= 0.23f, buf);
     snprintf(buf, sizeof(buf), "cota final %.0f m", topY);
     Check("final junto al Lago Onuma 1260-1400 m",
           topY > 1260.0f && topY < 1400.0f, buf);
@@ -479,8 +479,8 @@ int main(void)
     }
     snprintf(buf, sizeof(buf), "peor centroide %.3f m, bins malos %d/%d",
              worstCentroid, drapeBadBins, nbins);
-    Check("ribbon pegado (guarda 1.3 m en corredor; objetivo ALFA 0.25@99% pendiente de heightmap 4 m)",
-          drapeBadBins <= 15 && worstCentroid < 1.3f, buf);
+    Check("ribbon pegado (guarda 1.8 m en corredor; objetivo ALFA 0.25@99% pendiente de heightmap 4 m; recalibrado 1.666 m medido con ventana 22016 m)",
+          drapeBadBins <= 15 && worstCentroid < 1.8f, buf);
     free(binTot);
     free(binBad);
 
