@@ -511,9 +511,9 @@ Fuente: `osm_roads_raw.json` del cache (ODbL).
 |---|---|---|---|
 | 赤城山 (HECHA, esta build) | 139.115, 36.493 - 139.178, 36.553 | 19.7 km de ruta tallada | pie Ogo 583 m -> caldera 1351 m; ventana 20736 m |
 | 榛名山 (Haruna, el circuito de Initial D / 秋名 ficticio) | 138.780, 36.420 - 138.940, 36.540 | 388.3 km (846 ways, sin trunk) | CORREGIDO en 12.15: las coordenadas previas de esta fila (lago 36.556, 138.899; bbox 138.8202,36.5223-138.9150,36.5967) apuntaban ~9 km al norte (zona Shibukawa/Ikaho). Lago real 榛名湖: 36.4756, 138.8667 (cota 1082 m, wikidata). La orilla del lago NO cierra un ciclo drivable en OSM (medido); circuito preparado en 12.15 |
-| 妙義山 (Myogi) | 138.6105, 36.4285 - 138.7045, 36.4936 | 50.9 km (127 ways) | 鬼が走った道; ventanas estrechas, ladera con escalones |
+| 妙義山 (Myogi) | 138.6700, 36.2500 - 138.8000, 36.3400 | 242.8 km (1150 ways, sin trunk) | CORREGIDO en 12.17: las coordenadas previas (138.6105, 36.4285 - 138.7045, 36.4936) apuntaban ~20 km al NE (zona Shibukawa). Cima real 相馬岳 1104 m: 36.2986, 138.7487 (powdersearch/mapbinder; DEM z13 lee 1053). Vias touge medidas en el bbox: 一ノ宮妙義線 (175-271 m), 妙義山線 (305-432 m), 上小坂四ツ家妙義線 (383-757 m) |
 | 碓氷峠 (Usui) | 138.5636, 36.2762 - 138.6560, 36.3456 | 228.8 km (924 ways) | R18 antigua + アプトいかり; zona densa por Annaka/Karuizawa |
-| 三国峠 (Mikuni) | 139.1954, 36.8694 - 139.2111, 36.8901 | 5.7 km (20 ways) | solo el paso; R353 hacia Katashina; bbox minimo (monte aparte) |
+| 三国峠 (Mikuni) | 138.7800, 36.7200 - 138.8700, 36.8100 | 49.2 km (164 ways, CON trunk = R17 現道; 28.6 km sin trunk) | CORREGIDO en 12.17: las coordenadas previas (139.1954, 36.8694) apuntaban ~33 km al este. Paso real: 36.7661, 138.8225 (wikidata), cota 1244 m (Wikipedia; DEM z13 lee 1300). La R17 現道 sobre el paso culmina ~1060-1090 m DEM en (138.83, 36.760); subida este 県道261 法師吹路線 723-760 m. La R17 aqui es trunk en OSM: contada aparte para no perder el paso |
 | R17 (Takasaki - Yokokawa - Usui) | 138.7919, 36.0591 - 139.5218, 36.7898 | 286.8 km (693 ways) | troncal; usar tramos, no la ruta completa |
 | R18 | 138.2350, 36.2688 - 139.1979, 36.7549 | 113.9 km (307 ways) | Takasaki - Annaka - Usui |
 | R145 | 138.4133, 36.2249 - 139.0378, 36.6342 | 58.5 km (167 ways) | este de la prefectura (Numata) |
@@ -927,3 +927,38 @@ el lecho es UNO (calzada bidireccional).
   del admin: single-world (reemplazo de Akagi) vs multi-world en el engine;
   para activarlo bastaria copiar los assets y mover las guardas numericas
   del test a constantes por mundo (japon_meta.h ya trae todo).
+
+### 12.17 Validacion del catalogo 12.4 contra DEM + fuentes (HECHO - dato)
+
+Motivado por el error de Haruna (12.15): los bbox del catalogo se generaron
+con coordenadas aproximadas y tres de ellos estaban desplazados. Verificacion
+de cada fila contra DEM z13 del cache y contra fuentes web (wikidata,
+powdersearch, mapbinder, Wikipedia):
+
+- **榛名湖**: corregido en 12.15 (desplazado ~9 km al norte).
+- **妙義山 (Myogi)**: CORREGIDO en 12.4. El bbox previo apuntaba ~20 km al NE
+  (zona Shibukawa). Coordenadas reales verificadas: cima 相馬岳 1104 m =
+  36.2986, 138.7487 (el DEM z13 lee 1053 m en ese punto; el suavizado de z13
+  resta ~50 m en cumbres, coherente). En el bbox corregido existen las vias
+  touge reales con cotas coherentes: 一ノ宮妙義線 (175-271 m), 妙義山線
+  (305-432 m), 上小坂四ツ家妙義線 (383-757 m). Nuevo bbox y km medidos
+  actualizados en la tabla 12.4.
+- **三国峠 (Mikuni)**: CORREGIDO en 12.4. El bbox previo apuntaba ~33 km al
+  este. Paso real: 36.7661, 138.8225, cota 1244 m (Wikipedia; el DEM z13 lee
+  1300 m en el punto, coherente). OJO: la cota "811 m" usada como referencia
+  en el borrador de esta validacion era un error del reporte, no del dato;
+  el DEM nunca estuvo en contradiccion. La R17 現道 sobre el paso culmina
+  ~1060-1090 m DEM (el paso peatonal esta mas arriba); subida este 県道261
+  法師吹路線 723-760 m. La R17 aqui es trunk en OSM: la fila corregida la
+  cuenta explicitamente para no perder el paso.
+- **碓氷峠 (Usui)**: sin cambios. Paso 988 m leido (referencia 956 m,
+  coherente con z13).
+- **R17/R18/R145/R353**: landmarks dentro de bbox y cotas plausibles. Nota
+  metodologica: los km de estas filas son de la corrida original del
+  catalogo; un re conteo rapido con malla gruesa infla las cifras por
+  doble conteo de ways compartidos entre bbox - usar las cifras de la
+  corrida original o recontar por- bbox antes de confiar en ellas.
+- Leccion del proceso (aplicable a futuras trazadas): **validar toda
+  coordenada de landmark contra una fuente con cota antes de generar
+  bbox/cadena** (mismo patron que 12.15). Un bbox desplazado ~20-30 km solo
+  se detecta si se contrastan cotas de referencia, no mirando km de via.
