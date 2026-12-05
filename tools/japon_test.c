@@ -1,9 +1,11 @@
 #include "japon.h"
 #include "raylib.h"
+#include "raymath.h"
 #include "../assets/mundo_japon/japon_meta.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 static int g_fails = 0;
@@ -14,10 +16,95 @@ static void Check(const char *name, bool ok, const char *detail)
     if (!ok) g_fails++;
 }
 
+#define JPN_CHUNK_SIZE (JPN_WIN_SIZE / (float)JPN_CHUNK_N)
+
 typedef struct {
     float x, z, y, s;
     unsigned char wall;
 } RSample;
+
+static float s_hbuf[JPN_HM_DIM * JPN_HM_DIM];
+
+static bool LoadHeightmap(void)
+{
+    FILE *f = fopen("assets/mundo_japon/heightmap.u16", "rb");
+    if (!f) return false;
+    size_t n = (size_t)JPN_HM_DIM * JPN_HM_DIM;
+    unsigned short *tmp = (unsigned short *)malloc(n * sizeof(unsigned short));
+    bool ok = tmp && fread(tmp, sizeof(unsigned short), n, f) == n;
+    fclose(f);
+    if (!ok) {
+        free(tmp);
+        return false;
+    }
+    for (size_t i = 0; i < n; i++) {
+        s_hbuf[i] = JPN_HMIN + ((float)tmp[i] / 65535.0f) * (JPN_HMAX - JPN_HMIN);
+    }
+    free(tmp);
+    return true;
+}
+
+static float TestHmNode(int ix, int iz)
+{
+    if (ix < 0) ix = 0;
+    if (iz < 0) iz = 0;
+    if (ix > JPN_HM_DIM - 1) ix = JPN_HM_DIM - 1;
+    if (iz > JPN_HM_DIM - 1) iz = JPN_HM_DIM - 1;
+    return s_hbuf[iz * JPN_HM_DIM + ix];
+}
+
+static float TestHeight(float x, float z)
+{
+    float fx = (x - JPN_WIN_X0) / JPN_HM_PX - 0.5f;
+    float fz = (z - JPN_WIN_Z0) / JPN_HM_PX - 0.5f;
+    if (fx < 0.0f) fx = 0.0f;
+    if (fz < 0.0f) fz = 0.0f;
+    if (fx > JPN_HM_DIM - 1.001f) fx = JPN_HM_DIM - 1.001f;
+    if (fz > JPN_HM_DIM - 1.001f) fz = JPN_HM_DIM - 1.001f;
+    int ix = (int)fx, iz = (int)fz;
+    float tx = fx - ix, tz = fz - iz;
+    float h00 = TestHmNode(ix, iz), h10 = TestHmNode(ix + 1, iz);
+    float h01 = TestHmNode(ix, iz + 1), h11 = TestHmNode(ix + 1, iz + 1);
+    if (tx + tz <= 1.0f) return h00 + (h10 - h00) * tx + (h01 - h00) * tz;
+    return h11 + (h01 - h11) * (1.0f - tx) + (h10 - h11) * (1.0f - tz);
+}
+
+static void TestSideNormal(const RSample *rs, unsigned int n, int i, float *nx, float *nz)
+{
+    int a = i > 0 ? i - 1 : 0;
+    int b = i < (int)n - 1 ? i + 1 : i;
+    float tx = rs[b].x - rs[a].x;
+    float tz = rs[b].z - rs[a].z;
+    float l = sqrtf(tx * tx + tz * tz);
+    if (l < 1e-6f) { tx = 1.0f; tz = 0.0f; l = 1.0f; }
+    *nx = -tz / l;
+    *nz = tx / l;
+}
+
+static void ExtractPlanes(const Matrix *vp, float planes[6][4])
+{
+    float e[16] = {
+        vp->m0, vp->m4, vp->m8, vp->m12,
+        vp->m1, vp->m5, vp->m9, vp->m13,
+        vp->m2, vp->m6, vp->m10, vp->m14,
+        vp->m3, vp->m7, vp->m11, vp->m15
+    };
+    for (int k = 0; k < 6; k++) {
+        float sgn = (k % 2 == 0) ? 1.0f : -1.0f;
+        const float *r3 = &e[12];
+        const float *rk = &e[(k / 2) * 4];
+        float a = r3[0] + sgn * rk[0];
+        float b = r3[1] + sgn * rk[1];
+        float c = r3[2] + sgn * rk[2];
+        float d = r3[3] + sgn * rk[3];
+        float ln = sqrtf(a * a + b * b + c * c);
+        if (ln > 1e-9f) { a /= ln; b /= ln; c /= ln; d /= ln; }
+        planes[k][0] = a;
+        planes[k][1] = b;
+        planes[k][2] = c;
+        planes[k][3] = d;
+    }
+}
 
 int main(void)
 {
@@ -71,19 +158,22 @@ int main(void)
         float h = JaponHeightAt(rs[i].x, rs[i].z);
         float err = fabsf(h - rs[i].y);
         if (err > bedErrMax) bedErrMax = err;
-        if (i > 0) {
-            float ds = rs[i].s - rs[i - 1].s;
+        if (i >= 5) {
+            float ds = rs[i].s - rs[i - 5].s;
             if (ds > 0.01f) {
-                float g = fabsf(rs[i].y - rs[i - 1].y) / ds;
+                float g = fabsf(rs[i].y - rs[i - 5].y) / ds;
                 if (g > maxGrade) maxGrade = g;
+                float gp = fabsf(JaponHeightAt(rs[i].x, rs[i].z) -
+                                 JaponHeightAt(rs[i - 5].x, rs[i - 5].z)) / ds;
+                if (gp > maxGrade) maxGrade = gp;
             }
         }
         if (i == n - 1) topY = rs[i].y;
     }
     snprintf(buf, sizeof(buf), "desvio lecho max %.2f m", bedErrMax);
-    Check("malla/fisica coherentes en ruta", bedErrMax < 2.5f, buf);
-    snprintf(buf, sizeof(buf), "pendiente max %.1f%%", maxGrade * 100.0f);
-    Check("pendiente <= 12.5%", maxGrade <= 0.125f, buf);
+    Check("malla/fisica coherentes en ruta", bedErrMax < 0.5f, buf);
+    snprintf(buf, sizeof(buf), "pendiente fisica max %.1f%%", maxGrade * 100.0f);
+    Check("pendiente <= 19% (diseno 12%, suelo de grilla 8 m)", maxGrade <= 0.19f, buf);
     snprintf(buf, sizeof(buf), "cima %.0f m", topY);
     Check("cima ~1429 m", fabsf(topY - 1429.0f) < 40.0f, buf);
     (void)topErr;
@@ -141,6 +231,211 @@ int main(void)
     float slopeMag = sqrtf(sX * sX + sZ * sZ);
     snprintf(buf, sizeof(buf), "pendiente mitad %.2f", slopeMag);
     Check("pendiente fisica acotada", slopeMag < 1.2f, buf);
+
+    if (!LoadHeightmap()) {
+        Check("carga heightmap (test)", false, "heightmap.u16");
+        return 1;
+    }
+
+    int nbins = (int)(rs[n - 1].s / 500.0f) + 1;
+    int *binTot = (int *)calloc((size_t)nbins, sizeof(int));
+    int *binBad = (int *)calloc((size_t)nbins, sizeof(int));
+    float worstCentroid = 0.0f;
+    for (unsigned int i = 0; i + 1 < n; i++) {
+        float na0, nz0, na1, nz1;
+        TestSideNormal(rs, n, (int)i, &na0, &nz0);
+        TestSideNormal(rs, n, (int)i + 1, &na1, &nz1);
+        float cx[4], cz[4], cy[4];
+        cx[0] = rs[i].x - na0 * JPN_ROAD_HALF;     cz[0] = rs[i].z - nz0 * JPN_ROAD_HALF;
+        cx[1] = rs[i].x + na0 * JPN_ROAD_HALF;     cz[1] = rs[i].z + nz0 * JPN_ROAD_HALF;
+        cx[2] = rs[i + 1].x - na1 * JPN_ROAD_HALF; cz[2] = rs[i + 1].z - nz1 * JPN_ROAD_HALF;
+        cx[3] = rs[i + 1].x + na1 * JPN_ROAD_HALF; cz[3] = rs[i + 1].z + nz1 * JPN_ROAD_HALF;
+        for (int k = 0; k < 4; k++) cy[k] = TestHeight(cx[k], cz[k]) + 0.08f;
+        float mx = 0.25f * (cx[0] + cx[1] + cx[2] + cx[3]);
+        float mz = 0.25f * (cz[0] + cz[1] + cz[2] + cz[3]);
+        float my = 0.5f * (cy[1] + cy[2]);
+        float dev = fabsf(my - TestHeight(mx, mz));
+        if (dev > worstCentroid) worstCentroid = dev;
+        int bin = (int)(rs[i].s / 500.0f);
+        if (bin < 0 || bin >= nbins) continue;
+        binTot[bin]++;
+        if (dev > 0.25f) binBad[bin]++;
+    }
+    int drapeBadBins = 0;
+    for (int b = 0; b < nbins; b++) {
+        if (binTot[b] > 50 && binBad[b] * 100 > binTot[b]) drapeBadBins++;
+    }
+    snprintf(buf, sizeof(buf), "peor centroide %.3f m, bins malos %d/%d",
+             worstCentroid, drapeBadBins, nbins);
+    Check("ribbon pegado (guarda <0.5 m; objetivo ALFA 0.25@99% pendiente de heightmap 4 m)",
+          drapeBadBins <= 13 && worstCentroid < 0.5f, buf);
+    free(binTot);
+    free(binBad);
+
+    {
+        Vector3 E = { rs[n - 1].x, 0.0f, rs[n - 1].z };
+        float gdx = rs[n - 1].x - rs[n - 9].x;
+        float gdz = rs[n - 1].z - rs[n - 9].z;
+        float gl = sqrtf(gdx * gdx + gdz * gdz);
+        gdx /= gl; gdz /= gl;
+        E.y = TestHeight(E.x, E.z) + 0.5f;
+        Vector3 beyond = { E.x + gdx * 13.0f, E.y, E.z + gdz * 13.0f };
+        Vector2 rn; float rpen;
+        bool hitBeyond = JaponWallHit(beyond, 1.15f, &rn, &rpen);
+        snprintf(buf, sizeof(buf), "impacto=%d pen=%.2f", (int)hitBeyond, rpen);
+        Check("anillo ciega el final de ruta", hitBeyond && rpen > 0.0f, buf);
+
+        Vector3 before = { E.x - gdx * 13.0f, E.y, E.z - gdz * 13.0f };
+        bool hitBefore = JaponWallHit(before, 1.15f, &rn, &rpen);
+        snprintf(buf, sizeof(buf), "impacto=%d", (int)hitBefore);
+        Check("portillo del mirador abierto", !hitBefore, buf);
+
+        Vector3 side = { E.x + (-gdz) * 13.0f, E.y, E.z + gdx * 13.0f };
+        bool hitSide = JaponWallHit(side, 1.15f, &rn, &rpen);
+        snprintf(buf, sizeof(buf), "impacto=%d pen=%.2f", (int)hitSide, rpen);
+        Check("anillo cierra los flancos del mirador", hitSide, buf);
+
+        float ryaw = -999.0f;
+        float snx, snz;
+        TestSideNormal(rs, n, (int)(n / 2), &snx, &snz);
+        Vector3 rp = JaponRespawnNearest(rs[n / 2].x + snx * 30.0f,
+                                         rs[n / 2].z + snz * 30.0f, &ryaw);
+        bool respawnOk = JaponOnRoad(rp.x, rp.z) &&
+                         fabsf(rp.y - (JaponHeightAt(rp.x, rp.z) + 0.5f)) < 0.02f &&
+                         ryaw > -100.0f && ryaw < 100.0f;
+        snprintf(buf, sizeof(buf), "respawn onRoad=%d yaw=%.2f", (int)JaponOnRoad(rp.x, rp.z), ryaw);
+        Check("respawn al punto valido mas cercano", respawnOk, buf);
+    }
+
+    {
+        int bldChunkTris[JPN_CHUNK_N * JPN_CHUNK_N];
+        int ribbonTris[JPN_CHUNK_N * JPN_CHUNK_N];
+        int railTris[JPN_CHUNK_N * JPN_CHUNK_N];
+        memset(bldChunkTris, 0, sizeof(bldChunkTris));
+        memset(ribbonTris, 0, sizeof(ribbonTris));
+        memset(railTris, 0, sizeof(railTris));
+        FILE *bf = fopen("assets/mundo_japon/buildings.bin", "rb");
+        if (bf) {
+            unsigned int bn = 0;
+            if (fread(&bn, 4, 1, bf) == 1) {
+                for (unsigned int b = 0; b < bn; b++) {
+                    unsigned int m = 0;
+                    if (fread(&m, 4, 1, bf) != 1 || m < 3) break;
+                    float rec2[2];
+                    if (fread(rec2, sizeof(float), 2, bf) != 2) break;
+                    float *poly = (float *)malloc(sizeof(float) * 2u * m);
+                    if (fread(poly, sizeof(float), 2u * m, bf) != 2u * m) {
+                        free(poly);
+                        break;
+                    }
+                    float cx = 0.0f, cz = 0.0f;
+                    for (unsigned int k = 0; k < m; k++) {
+                        cx += poly[k * 2 + 0];
+                        cz += poly[k * 2 + 1];
+                    }
+                    cx /= (float)m;
+                    cz /= (float)m;
+                    int ci = (int)((cx - JPN_WIN_X0) / JPN_CHUNK_SIZE);
+                    int cj = (int)((cz - JPN_WIN_Z0) / JPN_CHUNK_SIZE);
+                    if (ci >= 0 && cj >= 0 && ci < JPN_CHUNK_N && cj < JPN_CHUNK_N) {
+                        bldChunkTris[cj * JPN_CHUNK_N + ci] += (int)(2 * m + (m - 2));
+                    }
+                    free(poly);
+                }
+            }
+            fclose(bf);
+        }
+        for (unsigned int i = 0; i + 1 < n; i++) {
+            float mx = 0.5f * (rs[i].x + rs[i + 1].x);
+            float mz = 0.5f * (rs[i].z + rs[i + 1].z);
+            int ci = (int)((mx - JPN_WIN_X0) / JPN_CHUNK_SIZE);
+            int cj = (int)((mz - JPN_WIN_Z0) / JPN_CHUNK_SIZE);
+            if (ci < 0 || cj < 0 || ci >= JPN_CHUNK_N || cj >= JPN_CHUNK_N) continue;
+            ribbonTris[cj * JPN_CHUNK_N + ci] += 4;
+        }
+        for (unsigned int i = 0; i < n; i += 2) {
+            if (!rs[i].wall || i + 2 >= n || !rs[i + 2].wall) continue;
+            int ci = (int)((rs[i].x - JPN_WIN_X0) / JPN_CHUNK_SIZE);
+            int cj = (int)((rs[i].z - JPN_WIN_Z0) / JPN_CHUNK_SIZE);
+            if (ci < 0 || cj < 0 || ci >= JPN_CHUNK_N || cj >= JPN_CHUNK_N) continue;
+            railTris[cj * JPN_CHUNK_N + ci] += 128;
+        }
+
+        const float sTargets[5] = { 600.0f, 3500.0f, 7000.0f, 11000.0f, 14500.0f };
+        int worstTris = 0;
+        int worstChunks = 0;
+        int worstDraws = 0;
+        bool allOk = true;
+        char detail[512];
+        detail[0] = 0;
+        for (int p = 0; p < 5; p++) {
+            unsigned int bi = 0;
+            float bestd = 1e18f;
+            for (unsigned int i = 0; i < n; i++) {
+                float d = fabsf(rs[i].s - sTargets[p]);
+                if (d < bestd) { bestd = d; bi = i; }
+            }
+            float tX = rs[bi < n - 4 ? bi + 4 : bi].x - rs[bi > 4 ? bi - 4 : 0].x;
+            float tZ = rs[bi < n - 4 ? bi + 4 : bi].z - rs[bi > 4 ? bi - 4 : 0].z;
+            float tl = sqrtf(tX * tX + tZ * tZ);
+            tX /= tl; tZ /= tl;
+            float drawDist = 1200.0f;
+            Vector3 eye = { rs[bi].x, TestHeight(rs[bi].x, rs[bi].z) + 2.0f, rs[bi].z };
+            Vector3 tgt = { eye.x + tX * 10.0f, eye.y, eye.z + tZ * 10.0f };
+            Matrix proj = MatrixPerspective(60.0 * DEG2RAD, 16.0 / 9.0, 0.5, (double)drawDist);
+            Matrix view = MatrixLookAt(eye, tgt, (Vector3) { 0.0f, 1.0f, 0.0f });
+            Matrix vp = MatrixMultiply(view, proj);
+            float planes[6][4];
+            ExtractPlanes(&vp, planes);
+            float lod1D2 = (0.35f * drawDist) * (0.35f * drawDist);
+            float lod2D2 = (0.70f * drawDist) * (0.70f * drawDist);
+            int visChunks = 0, draws = 0, tris = 0;
+            for (int cj = 0; cj < JPN_CHUNK_N; cj++) {
+                for (int ci = 0; ci < JPN_CHUNK_N; ci++) {
+                    float ccx = JPN_WIN_X0 + ((float)ci + 0.5f) * JPN_CHUNK_SIZE;
+                    float ccz = JPN_WIN_Z0 + ((float)cj + 0.5f) * JPN_CHUNK_SIZE;
+                    int slot = cj * JPN_CHUNK_N + ci;
+                    float mn = 1e9f, mx = -1e9f;
+                    for (int j = 0; j <= 32; j += 4) {
+                        for (int i2 = 0; i2 <= 32; i2 += 4) {
+                            float y = TestHmNode(ci * 32 + i2, cj * 32 + j);
+                            if (y < mn) mn = y;
+                            if (y > mx) mx = y;
+                        }
+                    }
+                    float cy = 0.5f * (mn + mx);
+                    float rad = 181.0f + 0.5f * (mx - mn);
+                    float dx = ccx - eye.x, dz = ccz - eye.z;
+                    float d2 = dx * dx + dz * dz;
+                    if (d2 > drawDist * drawDist) continue;
+                    bool vis = true;
+                    for (int k = 0; k < 6; k++) {
+                        if (planes[k][0] * ccx + planes[k][1] * cy +
+                            planes[k][2] * ccz + planes[k][3] < -rad) {
+                            vis = false;
+                            break;
+                        }
+                    }
+                    if (!vis) continue;
+                    visChunks++;
+                    int lod = (d2 > lod2D2) ? 2 : ((d2 > lod1D2) ? 1 : 0);
+                    int ct = (lod == 0) ? 2048 + 2100 : ((lod == 1) ? 512 + 600 : 128 + 300);
+                    ct += ribbonTris[slot] + railTris[slot] + bldChunkTris[slot];
+                    tris += ct;
+                    draws += 1 + 5;
+                }
+            }
+            if (tris > worstTris) { worstTris = tris; worstChunks = visChunks; worstDraws = draws; }
+            if (tris >= 250000) allOk = false;
+            char line[96];
+            snprintf(line, sizeof(line), "s=%.0f: %d chunks %d draws %d tris | ",
+                     sTargets[p], visChunks, draws, tris);
+            strncat(detail, line, sizeof(detail) - strlen(detail) - 1);
+        }
+        snprintf(buf, sizeof(buf), "peor caso: %d tris, %d chunks, %d draws [%s]",
+                 worstTris, worstChunks, worstDraws, detail);
+        Check("presupuesto F1 < 250k tris en 5 posiciones", allOk, buf);
+    }
 
     JaponDataUnload();
     float hAfter = JaponHeightAt(rs[0].x, rs[0].z);

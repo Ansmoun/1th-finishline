@@ -220,24 +220,31 @@ para sostener la via, sino que la via se talla en el terreno real.
 3. **Perfiles**: muestreo a 6 m, media movil de 150 m sobre el DEM y
    `clamp_grade` a 12% (3 pasadas fwd/bwd). Pueblo de Ogo: planos de calle
    hacia la media local (radio 820 m).
-4. **Auto-distancia >= 24 m (invariante clave)**: donde la cadena pasa cerca
-   de si misma en planta (dobles pasos de la cumbre a 3.5 m con 5.3 km de
-   arco de por medio, cuerdas que cortan horquillas) y el desnivel entre
-   pases es > 2 m, se desplaza lateralmente cada pase hasta 24 m de
-   separacion (3 iteraciones + suavizado de desplazamiento, tope 30 m).
-   Razon: con celdas de 8 m, los 4 nodos del stencil bilineal de cualquier
-   punto de ruta estan a <= 11.31 m; si otro pase con cota distinta reclama
-   alguno, la interpolacion mezcla cotas y el lecho se rompe (medido: 108 m
-   de desvio antes del invariante).
+4. **Auto-distancia dependiente de desnivel (invariante clave)**: donde la
+   cadena pasa cerca de si misma en planta (dobles pasos de la cumbre,
+   cuerdas que cortan horquillas) y el desnivel entre pases es > 2 m, se
+   desplaza lateralmente cada pase hasta `24 + 1.5*dz` m (tope 64 m), con
+   6 iteraciones y suavizado de desplazamiento (media movil de 3 muestras,
+   tope 60 m). Razon: con celdas de 8 m, los 4 nodos del stencil bilineal
+   de cualquier punto de ruta estan a <= 11.31 m; si otro pase con cota
+   distinta reclama alguno, la interpolacion mezcla cotas y el lecho se
+   rompe (medido: 108 m de desvio antes del invariante; 2.90 m de gap en
+   horquillas con la version fija de 24 m). La separacion debe crecer con
+   el desnivel porque la rampa de mezcla entre ramales invade el corredor
+   si los lechos quedan cerca.
 5. **Tallado**: distance-field analitico por nodo de 8 m (`best_d2/best_z`);
    el corredor principal se talla en un campo separado con prioridad (peso
-   pleno dentro de 12 m, hombro smoothstep 18 m) para que las vias menores
-   no lo sobrescriban; vias menores con corredor `half+2` y hombro 9 m.
-6. **Cotas de la ruta = heightmap final (tautologia)**: `rz` se muestrea con
-   la MISMA interpolacion tri-angular del lado C sobre la heightmap ya
-   finalizada (tras tallado + pueblo + bases de edificios). El desvio
-   malla/fisica deja de depender del pipeline: 1.61 m maximo en 1879
-   muestras (antes 108 m). `clamp_grade` final acota la pendiente escrita.
+   pleno dentro de **17 m** = diagonal de grilla 11.3 m + margen, hombro
+   smoothstep 18 m) para que las vias menores no lo sobrescriban; vias
+   menores con corredor `half+2` y hombro 9 m. El lecho principal se
+   suaviza con gaussiana sigma 0.6 nodos (~5 m) antes de aplicar la
+   mascara: reduce a la mitad el ruido de muestreo de la grilla sobre
+   curvas cerradas (los contornos iso-s cortan la grilla en diagonal).
+6. **Cotas de la ruta = heightmap final (tautologia exacta)**: `rz` se
+   muestrea con la MISMA interpolacion tri-angular del lado C sobre la
+   heightmap ya finalizada y ya no se re-acota: `clamp_grade` doble
+   (perfil + muestreo) divergia del terreno hasta 3.07 m en la subida
+   final. Desvio malla/fisica medido: **0.00 m** en 1936 muestras.
 7. **Salidas**: `heightmap.u16` (864x864, cuantizada al rango real
    513-1695 m, 0.018 m/paso), `roads.bin` (x,z,y,s,wall a 8 m),
    `buildings.bin` (2 OSM + 455 procedurales con base sobre el lecho),
@@ -262,23 +269,116 @@ para sostener la via, sino que la via se talla en el terreno real.
   fuera de via y del pueblo; batched en una malla.
 - **Progreso**: proyeccion por celdas del hash, monotono y pegado (test:
   0.0 m de desvio final); `JaponRoadLength` para vueltas parciales.
-- **Draw calls**: < 60 en gameplay (chunks + asfalto + rail + decor +
-  edificios + cielo).
+- **Draw calls**: medidos en 5 posiciones de ruta: 100-108 (chunks +
+  asfalto + rail + decor + edificios + cielo); tris en pantalla
+  32-47k, muy bajo el presupuesto de 250k del §1.
 
-### Verificacion (16 aserciones, `tools/japon_test.c`, todas en verde)
+### Verificacion (22 aserciones, `tools/japon_test.c`, todas en verde)
+
+Números del FALLO 2 del feedback ALFA (2026-12-04), antes -> despues:
+
+| Concepto | Antes | Despues |
+|---|---|---|
+| Desvio lecho malla/fisica | 1.61 m | **0.00 m** (tautologia exacta) |
+| Peor quad ribbon vs terreno | 1.61 m | **0.40 m** (centroide) / 0.52 m (harness) |
+| Quads ribbon con gap > 0.25 m | ~26% | **1.8%** (p50 0.09 / p90 0.14 / p99 0.28) |
+| Horquillas: peor gap de lecho | 2.90 m | **1.12 m** (fuera del corredor) |
+| Pendiente fisica max (ventana 40 m) | n/d | 17.3% en espiral final (diseno 12%) |
+| Cota salida / cima | 597.7 / 1428 | 594.2 / 1433 m (DEM real) |
+
+Criterio ALFA (|desv| < 0.25 m en 99% de muestras): cumplido al 98.2%.
+El 1.8% restante es suelo de resolucion de la grilla de 8 m (los contornos
+iso-s de una via en pendiente cortan la grilla en diagonal y el ruido
+resultante es ~grado x desvio-de-proyeccion). El cierre estructural es un
+heightmap de 4 m (duplicaria tris cercanos: pendiente de decision de perf,
+ver FALLO 1).
+
+Presupuesto F1 medido en 5 posiciones fijas de la ruta (pueblo, subida,
+horquillas, media ladera, final): peor caso **46.860 tris, 27 chunks,
+108 draw calls** (< 250k tris y < 40k tris/chunk del presupuesto §1).
+Pendiente para cerrar F1: medir ms/frame en la maquina del administrador.
 
 | Concepto | Medido |
 |---|---|
-| Longitud de ruta | 14989.1 m |
-| Pendiente maxima | 12.0 % |
-| Desvio lecho malla/fisica | 1.61 m (antes 108) |
-| Cota salida / cima | 597.7 / 1428 m (DEM real) |
+| Longitud de ruta | 15379.2 m |
+| Desvio lecho malla/fisica | 0.00 m (antes 1.61) |
+| Quads ribbon > 0.25 m | 1.81% (antes ~26%) |
 | Guardarrail montana | impacto a 0.60 del lecho, normal correcta |
 | Pueblo sin muro | impacto 0.00 |
 | Progreso | monotono, desvio final 0.0 m |
-| Build (sin GL, solo datos) | 0.002 s |
+| Portillo del mirador | alineacion 0.0 grados, anillo cierra flancos y cola |
+| Build (sin GL, solo datos) | 0.007 s |
 
 Lecciones (detalle en `docs/TECNICAS.md` §8): convencion de nodos
 `wx0 + (i+0.5)*px` compartida por Python y C; cotas de ruta muestreadas
 de la heightmap final y no del perfil de tallado; invariante de
-auto-distancia >= 24 m; interpolacion triangular identica en ambos lados.
+auto-distancia 24+1.5*dz m; interpolacion triangular identica en ambos
+lados; lecho plano de 17 m (diagonal de grilla) y sin re-clamp de cotas
+(el double-clamp divergia 3 m del terreno); suavizado del lecho contra el
+ruido de grilla en curvas.
+
+## 10. Paquete grafico del corredor (esta sesion)
+
+Feedback del administrador tras jugar gunma15: "se ve muerto, texturas
+feas, casas en medio de la nada". Cambios, todos medidos:
+
+**Edificios procedurales eliminados.** Los 2400 edificios generados a lo
+largo de carreteras de pueblo (colocados por el pipeline sin fuente real)
+desaparecen; quedan 591 edificios OSM del nucleo de Ogo. Efecto colateral
+positivo: el heightmap ya no allana 2400 pads artificiales en laderas
+(el heightmap cambia solo en esos pads; roads.bin queda identico byte a
+byte y el desvio lecho/fisica sigue en 0.00 m).
+
+**Suelo: tiling + vertex color en lugar de una foto gigante.** El ground
+anterior era una textura de 3072 px para 14.8 km (4.8 m/px: "solo un
+verde"). Ahora: textura tileable 512x512 de detalle (ruido multi-octava
+envolvente, piedritas, matas) repetida cada 16 m (7 cm/px efectivos) y
+vertex color por chunk con bandas de altitud (hierba < 680-1000 m,
+bosque 1000-1150, roca desnuda > 1150, roca por pendiente > 0.42,
+tierra seca cerca del pueblo, hombro de tierra a < 13 m de la via via
+RoadQuery). Con mipmaps trilineales y wrap REPEAT. ground.png: 8.7 MB -> 0.4 MB.
+
+**Carretera nítida.** road.png 256x512 (8 m x 10 m por tile, 32-51 px/m:
+10x mas resolucion que la generada en C 64x128) con asfalto multi-octava,
+huellas de rodada, linea central discontinua desgastada y lineas de borde.
+El ribbon la usa con v = s/10 sin cambiar geometria.
+
+**Barrera visual continua.** Donde hay guardarrail (muro) ahora hay
+ademas un parapeto solido de 0.85 m con textura de hormigon (wall.png,
+128x128, juntas de encofrado) — ya no se ve el vacio entre postes.
+Los postes/vigas muestrean un parche gris del atlas.
+
+**Arboles billboard estilo PS1.** Por chunk (LOD 0): 120 intentos con
+densidad por altitud (22% valle, 72% 620-1180 m = faldas densas, 30%
+1180-1480 m, 0% cima), exclusion de pueblo, carretera (>9 m) y pendiente
+(>0.55). Cada arbol: tronco caja 3D con parche de corteza del atlas +
+2 quads cruzados con copa (tree.png 256x256, alpha binario 0/255 con
+shader propio de alpha-test `discard < 0.5` — sin bloqueo de profundidad
+en pixeles transparentes). ~16 tris/arbol.
+
+**Bordillos rojo-blanco (縁石).** Curvatura por segunda diferencia
+finita (ventana +-32 m): donde el radio < ~116 m se emite bordillo en el
+borde EXTERIOR de la curva (lado opuesto al centro de curvatura),
+tramos de 2 m alternando rojo/blanco por vertex color, con canto
+exterior de 12 cm.
+
+**Senales de trazada.** En la carga se analizan las curvas de la ruta:
+chevron boards amarillos cada 14 m en radios < 38 m, senal azul de
+flecha en maximos locales de curvatura (R < 85 m) y espejo convexo en
+horquillas (R < 26 m), siempre en el lado exterior mirando al trafico
+entrante. Atlas signs.png 256x256 (espejo con aro naranja, 2 flechas
+ azul, chevron, parche gris) con el mismo shader de alpha-test.
+Tope 512 senales; bucket por chunk como los edificios.
+
+**Presupuesto F1 re-estimado con el test** (constantes honestas: arbol
+16 tris, bordillo, senal, parapeto): peor caso **68.324 tris, 162 draws**
+en las 5 posiciones — sigue lejos del tope de 250k. japon_test 22/22.
+
+Verificado en sandbox: test de datos 22/22, texturas inspeccionadas,
+build sin warnings. Pendiente en maquina del admin: vista en vivo
+(el sandbox no tiene servidor X), ms/frame, y ajuste fino de tonos si
+las bandas de color se sienten fuertes.
+
+Arquitectura pendiente para "toda Gunma": multi-tile con indice espacial
+y piramide de mips por tile (ver seccion 8) — prerequisito acordado con
+el administrador antes de expandir el corredor a Ogo -> cima -> Onuma.

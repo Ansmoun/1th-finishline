@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import glob
 import json
 import math
 import os
@@ -20,7 +21,6 @@ M_PER_DEG_LAT = 111320.0
 WIN_SIZE = 6912.0
 HM_DIM = 864
 HM_PX = 8.0
-TEX_DIM = 2048
 
 ROAD_HALF = 4.0
 SHOULDER = 9.0
@@ -112,6 +112,22 @@ def blur_f(a, sigma):
         out += w * p[i:i + a.shape[0], :]
     return out.astype(np.float32)
 
+def circ_blur(a, r):
+    acc = np.zeros_like(a, dtype=np.float32)
+    for dy in range(-r, r + 1):
+        for dx in range(-r, r + 1):
+            acc += np.roll(np.roll(a, dy, axis=0), dx, axis=1)
+    return acc / float((2 * r + 1) * (2 * r + 1))
+
+def tile_noise(size, rng, octaves):
+    acc = np.zeros((size, size), dtype=np.float32)
+    for cells, amp in octaves:
+        g = (rng.random((cells, cells)) * 255.0).astype(np.uint8)
+        up = np.repeat(np.repeat(g, size // cells, axis=0),
+                       size // cells, axis=1).astype(np.float32)
+        acc += (circ_blur(up, max(1, size // cells // 3)) / 255.0 - 0.5) * 2.0 * amp
+    return acc
+
 def clamp_grade(xs, ys, zs, gmax):
     for _ in range(3):
         for i in range(1, len(xs)):
@@ -197,8 +213,55 @@ def main():
     foot = main_pts[0]
     xs = [p[0] for p in main_pts]
     ys = [p[1] for p in main_pts]
-    cx = (min(xs) + max(xs)) / 2
-    cy = (min(ys) + max(ys)) / 2
+    bx0, bx1 = min(xs), max(xs)
+    by0, by1 = min(ys), max(ys)
+    city_nodes = {}
+    city_blds_raw = []
+    city_bounds = None
+    for cf in sorted(glob.glob(os.path.join(DATA_DIR, "city_cell*.json"))):
+        cel = json.load(open(cf))
+        for el in cel.get("elements", []):
+            if el.get("type") == "node":
+                city_nodes[el["id"]] = (float(el["lon"]), float(el["lat"]))
+        for el in cel.get("elements", []):
+            if el.get("type") != "way":
+                continue
+            tags = el.get("tags", {})
+            wid = el["id"]
+            refs = el.get("nodes", [])
+            if "highway" in tags:
+                cls = tags["highway"]
+                if (cls in ROAD_CLASSES or cls in ("service", "living_street")) \
+                        and wid not in seen:
+                    pts = [lonlat_to_local(*city_nodes[r]) for r in refs if r in city_nodes]
+                    if len(pts) >= 2:
+                        seen.add(wid)
+                        roads.append({"id": wid, "cls": cls, "pts": pts})
+            elif "building" in tags and len(refs) >= 4 and refs[0] == refs[-1]:
+                pts = [city_nodes[r] for r in refs[:-1] if r in city_nodes]
+                if len(pts) >= 3:
+                    try:
+                        lv = float(tags.get("building:levels", 2))
+                    except ValueError:
+                        lv = 2.0
+                    city_blds_raw.append((pts, max(1.0, min(6.0, lv)) * 3.1))
+        cb = cel.get("bounds")
+        if cb:
+            x0, y0 = lonlat_to_local(cb["minlon"], cb["maxlat"])
+            x1, y1 = lonlat_to_local(cb["maxlon"], cb["minlat"])
+            bx0 = min(bx0, x0)
+            bx1 = max(bx1, x1)
+            by0 = min(by0, y0)
+            by1 = max(by1, y1)
+            city_bounds = True
+    print('DEBUG celdas ciudad: %d nodos, %d edificios' % (len(city_nodes), len(city_blds_raw)))
+    MARGIN = 160.0
+    side = int(math.ceil(max(bx1 - bx0 + 2 * MARGIN,
+                             by1 - by0 + 2 * MARGIN, 9216.0) / 256.0)) * 256
+    WIN_SIZE = float(side)
+    HM_DIM = side // 8
+    cx = (bx0 + bx1) / 2
+    cy = (by0 + by1) / 2
     wx0 = cx - WIN_SIZE / 2
     wy0 = cy - WIN_SIZE / 2
 
@@ -302,7 +365,7 @@ def main():
     npr = len(P)
     sres = np.arange(npr) * PROFILE_STEP
     disp = np.zeros((npr, 2))
-    for _ in range(3):
+    for _ in range(6):
         P2 = P + disp
         push = np.zeros((npr, 2))
         for i0 in range(0, npr, 256):
@@ -313,18 +376,20 @@ def main():
             D = np.where(far, D, 1e18)
             j = D.argmin(axis=1)
             dm = D[np.arange(i1 - i0), j]
-            idx = np.where(dm < 24.0)[0]
+            dzp = np.abs(Z[i0:i1, None] - Z[None, :])[np.arange(i1 - i0), j]
+            need = np.minimum(24.0 + 1.5 * dzp, 64.0)
+            idx = np.where(dm < need)[0]
             if len(idx):
                 vec = P2[i0 + idx] - P2[j[idx]]
                 ln = np.maximum(np.sqrt((vec ** 2).sum(-1)), 1e-6)
-                push[i0 + idx] += (((24.0 - dm[idx]) / ln)[:, None] * vec)
+                push[i0 + idx] += (((need[idx] - dm[idx]) / ln)[:, None] * vec)
         disp = disp + push
         mag = np.sqrt((disp ** 2).sum(-1))
-        over = mag > 30.0
+        over = mag > 60.0
         if over.any():
-            disp[over] *= (30.0 / mag[over])[:, None]
-    disp[:, 0] = moving_avg(list(disp[:, 0]), 5)
-    disp[:, 1] = moving_avg(list(disp[:, 1]), 5)
+            disp[over] *= (60.0 / mag[over])[:, None]
+    disp[:, 0] = moving_avg(list(disp[:, 0]), 3)
+    disp[:, 1] = moving_avg(list(disp[:, 1]), 3)
     px = list(P[:, 0] + disp[:, 0])
     py = list(P[:, 1] + disp[:, 1])
     rp = list(zip(px, py))
@@ -359,6 +424,11 @@ def main():
         rpy = (np.asarray([p[1] for p in pr["pts"]], dtype=np.float64) - wy0) / HM_PX - 0.5
         rpz = np.asarray(pr["z"], dtype=np.float64)
         reach = corridor / HM_PX + 1.0
+        is_main = pr is main_pr
+        if is_main:
+            twz = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
+            tws = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
+            tks = np.zeros((HM_DIM, HM_DIM), dtype=np.int32)
         for i in range(len(rpx) - 1):
             ax, ay, az = rpx[i], rpy[i], rpz[i]
             bx, by, bz = rpx[i + 1], rpy[i + 1], rpz[i + 1]
@@ -387,6 +457,46 @@ def main():
             upd = d2 < sub
             sub[upd] = d2[upd]
             updz[upd] = zv[upd]
+            if is_main:
+                wseg = np.exp(-d2 / 18.0)
+                twz[iy0:iy1 + 1, ix0:ix1 + 1] += wseg * zv
+                tws[iy0:iy1 + 1, ix0:ix1 + 1] += wseg
+                tks[iy0:iy1 + 1, ix0:ix1 + 1][upd] = i
+        # mezcla solo entre segmentos lejanos en arco (ramas de una horquilla):
+        # rampa continua en vez de acantilado de 1 celda por cambio de rama
+        # mas cercana; los segmentos contiguos (curvas cerradas) no contaminan
+        if is_main:
+            fwz = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
+            fws = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
+            for i in range(len(rpx) - 1):
+                ax, ay, az = rpx[i], rpy[i], rpz[i]
+                bx, by, bz = rpx[i + 1], rpy[i + 1], rpz[i + 1]
+                ex, ey = bx - ax, by - ay
+                seg2 = ex * ex + ey * ey
+                if seg2 < 1e-12:
+                    continue
+                ix0 = int(max(0, math.floor(min(ax, bx) - reach)))
+                ix1 = int(min(HM_DIM - 1, math.ceil(max(ax, bx) + reach)))
+                iy0 = int(max(0, math.floor(min(ay, by) - reach)))
+                iy1 = int(min(HM_DIM - 1, math.ceil(max(ay, by) + reach)))
+                if ix1 < ix0 or iy1 < iy0:
+                    continue
+                SX, SY = np.meshgrid(node_x[ix0:ix1 + 1], node_y[iy0:iy1 + 1])
+                t = ((SX - (wx0 + ax * HM_PX)) * (ex * HM_PX) +
+                     (SY - (wy0 + ay * HM_PX)) * (ey * HM_PX)) / (seg2 * HM_PX * HM_PX)
+                t = np.clip(t, 0.0, 1.0)
+                pxw = wx0 + (ax + ex * t) * HM_PX
+                pyw = wy0 + (ay + ey * t) * HM_PX
+                d2 = (SX - pxw) ** 2 + (SY - pyw) ** 2
+                zv = az + (bz - az) * t
+                far = np.abs(i - tks[iy0:iy1 + 1, ix0:ix1 + 1]) * PROFILE_STEP > 40.0
+                w2 = np.where(far, np.exp(-d2 / 18.0), 0.0)
+                fwz[iy0:iy1 + 1, ix0:ix1 + 1] += w2 * zv
+                fws[iy0:iy1 + 1, ix0:ix1 + 1] += w2
+            wnear = np.exp(-td2 / 18.0)
+            den = wnear + fws
+            ok = den > 1e-9
+            tz[ok] = ((tz[ok] * wnear[ok] + fwz[ok]) / den[ok]).astype(tz.dtype)
 
     for pr in profiles:
         if pr is main_pr:
@@ -406,12 +516,13 @@ def main():
     hmap = hnat * (1.0 - weight) + best_z * weight
     carve(main_pr, main_d2, main_z)
     dm = np.sqrt(np.maximum(main_d2, 0.0))
-    mbed = 12.0
+    mbed = 17.0
     mcor = mbed + main_pr["shoulder"]
     mu = np.clip((mcor - dm) / main_pr["shoulder"], 0.0, 1.0)
     mw = mu * mu * (3.0 - 2.0 * mu)
     mw[dm <= mbed] = 1.0
-    hmap = hmap * (1.0 - mw) + main_z * mw
+    mzs = blur_f(main_z, 0.6)
+    hmap = hmap * (1.0 - mw) + mzs * mw
 
     low = Image.fromarray(hmap).resize((24, 24), Image.BILINEAR)
     low = np.asarray(low.resize((HM_DIM, HM_DIM), Image.BILINEAR), dtype=np.float32)
@@ -436,85 +547,13 @@ def main():
         pts = [lonlat_to_local(*nodes[r]) for r in nds[:-1] if r in nodes]
         pts = [(x, y) for x, y in pts if in_win(x, y, -1)]
         if len(pts) >= 3:
-            osm_blds.append(pts)
-
-    road_pts = []
-    for pr in profiles:
-        for p in pr["pts"]:
-            road_pts.append((p[0], p[1], pr["half"]))
-
-    def road_dist(x, y):
-        best = 1e9
-        for rx, ry, rh in road_pts:
-            d = math.hypot(x - rx, y - ry) - rh
-            if d < best:
-                best = d
-        return best
+            osm_blds.append({"pts": pts, "h": 6.0})
+    for pts, h in city_blds_raw:
+        pts = [p for p in (lonlat_to_local(lo, la) for lo, la in pts) if in_win(*p, -1)]
+        if len(pts) >= 3:
+            osm_blds.append({"pts": pts, "h": h})
 
     proc_blds = []
-    for pr in profiles:
-        if pr["cls"] not in TOWN_CLASSES:
-            continue
-        rp = pr["pts"]
-        gap = 13 if pr["cls"] != "service" else 22
-        acc = 0
-        i = 0
-        while i < len(rp) - 1:
-            i += max(1, int(round(gap / PROFILE_STEP)))
-            if i >= len(rp):
-                break
-            if acc > 140:
-                break
-            x, y = rp[i]
-            if math.hypot(x - foot[0], y - foot[1]) > TOWN_R:
-                continue
-            ax, ay = rp[max(0, i - 4)]
-            bx, by = rp[min(len(rp) - 1, i + 4)]
-            tx, ty = bx - ax, by - ay
-            ln = math.hypot(tx, ty)
-            if ln < 1e-6:
-                continue
-            tx, ty = tx / ln, ty / ln
-            for side in (-1, 1):
-                if rng.random() > 0.62:
-                    continue
-                off = 11.0 + rng.random() * 5.0
-                cx2 = x + (-ty) * off * side
-                cy2 = y + tx * off * side
-                if road_dist(cx2, cy2) < 6.0:
-                    continue
-                w = 6.5 + rng.random() * 4.5
-                d = 5.5 + rng.random() * 4.0
-                ang = math.atan2(ty, tx)
-                ca, sa = math.cos(ang), math.sin(ang)
-                corners = []
-                ok = True
-                for sx in (-1, 1):
-                    for sy in (-1, 1):
-                        lx = w / 2 * sx
-                        ly = d / 2 * sy
-                        corners.append((cx2 + ca * lx - sa * ly, cy2 + sa * lx + ca * ly))
-                for cxx, cyy in corners:
-                    if not (wx0 + 8 <= cxx <= wx0 + WIN_SIZE - 8 and
-                            wy0 + 8 <= cyy <= wy0 + WIN_SIZE - 8):
-                        ok = False
-                        break
-                if not ok:
-                    continue
-                overlap = False
-                for b in proc_blds:
-                    if math.hypot(b["cx"] - cx2, b["cy"] - cy2) < (b["r"] + max(w, d) * 0.75):
-                        overlap = True
-                        break
-                if overlap:
-                    continue
-                levels = 1 if rng.random() < 0.55 else (2 if rng.random() < 0.85 else 3)
-                proc_blds.append({
-                    "cx": cx2, "cy": cy2, "r": max(w, d),
-                    "poly": corners, "h": levels * (3.0 + rng.random() * 0.6),
-                    "src": "proc",
-                })
-                acc += 1
 
     pad = Image.fromarray(hmap.copy())
     pdd = ImageDraw.Draw(pad)
@@ -527,8 +566,8 @@ def main():
             zs.append(float(hmap[iy, ix]))
         zv = sum(zs) / len(zs)
         pdd.polygon(pts, fill=zv)
-    for pts in osm_blds:
-        pts2 = [((x - wx0) / HM_PX, (y - wy0) / HM_PX) for x, y in pts]
+    for bl in osm_blds:
+        pts2 = [((x - wx0) / HM_PX, (y - wy0) / HM_PX) for x, y in bl["pts"]]
         zs = []
         for px2, py2 in pts2:
             ix = min(HM_DIM - 1, max(0, int(px2)))
@@ -542,16 +581,29 @@ def main():
     for bl in proc_blds:
         pts = [((x - wx0) / HM_PX, (y - wy0) / HM_PX) for x, y in bl["poly"]]
         pmd.polygon(pts, fill=1.0)
-    for pts in osm_blds:
-        pts2 = [((x - wx0) / HM_PX, (y - wy0) / HM_PX) for x, y in pts]
+    for bl in osm_blds:
+        pts2 = [((x - wx0) / HM_PX, (y - wy0) / HM_PX) for x, y in bl["pts"]]
         pmd.polygon(pts2, fill=1.0)
     pw = np.clip(blur_f(np.asarray(pmask, dtype=np.float32), 1.0) * 1.6, 0.0, 1.0)
+    road_w = np.maximum(weight, mw)
+    pw = pw * (1.0 - road_w)
     hmap = hmap * (1.0 - pw) + padarr * pw
+
+    mpts = list(zip([p[0] for p in main_pr["pts"]],
+                    [p[1] for p in main_pr["pts"]],
+                    main_pr["z"]))
+    route3 = resample3(mpts, 8.0)
+    route = [(p[0], p[1]) for p in route3]
+
+    PLAZA_R = 12.0
+    plaza_cx, plaza_cy = route[-1]
+    plaza_z = float(main_pr["z"][-1])
 
     hmin = float(hmap.min())
     hmax = float(hmap.max())
     u16 = np.round((hmap - hmin) / (hmax - hmin) * 65535.0).astype("<u2")
     u16.tofile(os.path.join(OUT_DIR, "heightmap.u16"))
+    hbmap = hmin + u16.astype(np.float32) / 65535.0 * (hmax - hmin)
 
     def bh_at(x, y):
         fx = (x - wx0) / HM_PX - 0.5
@@ -560,23 +612,17 @@ def main():
         if ix < 0 or iy < 0 or ix >= HM_DIM - 1 or iy >= HM_DIM - 1:
             return hmin
         tx, ty = fx - ix, fy - iy
-        h00 = float(hmap[iy, ix])
-        h10 = float(hmap[iy, ix + 1])
-        h01 = float(hmap[iy + 1, ix])
-        h11 = float(hmap[iy + 1, ix + 1])
+        h00 = float(hbmap[iy, ix])
+        h10 = float(hbmap[iy, ix + 1])
+        h01 = float(hbmap[iy + 1, ix])
+        h11 = float(hbmap[iy + 1, ix + 1])
         if tx + ty <= 1.0:
             return h00 + (h10 - h00) * tx + (h01 - h00) * ty
         return h11 + (h01 - h11) * (1.0 - tx) + (h10 - h11) * (1.0 - ty)
 
-    mpts = list(zip([p[0] for p in main_pr["pts"]],
-                    [p[1] for p in main_pr["pts"]],
-                    main_pr["z"]))
-    route3 = resample3(mpts, 8.0)
-    route = [(p[0], p[1]) for p in route3]
     rx = [p[0] for p in route]
     ryy = [p[1] for p in route]
     rz = [bh_at(x, y) for x, y in route]
-    rz = clamp_grade(rx, ryy, rz, GRADE_MAX)
     sarr = [0.0]
     for i in range(1, len(route)):
         sarr.append(sarr[-1] + math.hypot(route[i][0] - route[i - 1][0],
@@ -588,6 +634,10 @@ def main():
             break
     if wall_s is None:
         wall_s = sarr[-1]
+    back = route[max(0, len(route) - 9)]
+    gdx, gdz = back[0] - plaza_cx, back[1] - plaza_cy
+    gln = math.hypot(gdx, gdz) or 1.0
+    gdx, gdz = gdx / gln, gdz / gln
 
     with open(os.path.join(OUT_DIR, "roads.bin"), "wb") as f:
         f.write(len(route).to_bytes(4, "little"))
@@ -596,14 +646,13 @@ def main():
             f.write(np.float32(ryy[i]).tobytes())
             f.write(np.float32(rz[i]).tobytes())
             f.write(np.float32(sarr[i]).tobytes())
-            f.write(bytes([1 if sarr[i] >= wall_s else 0]))
+            wall = 1 if sarr[i] >= wall_s else 0
+            f.write(bytes([wall]))
 
     all_blds = []
-    for pts in osm_blds:
-        base = min(bh_at(x, y) for x, y in pts)
-        all_blds.append({"poly": pts, "h": 6.0, "base": base})
-    for bl in proc_blds:
-        all_blds.append({"poly": bl["poly"], "h": bl["h"], "base": bh_at(bl["cx"], bl["cy"])})
+    for bl in osm_blds:
+        base = min(bh_at(x, y) for x, y in bl["pts"])
+        all_blds.append({"poly": bl["pts"], "h": bl["h"], "base": base})
 
     with open(os.path.join(OUT_DIR, "buildings.bin"), "wb") as f:
         f.write(len(all_blds).to_bytes(4, "little"))
@@ -615,55 +664,101 @@ def main():
                 f.write(np.float32(x).tobytes())
                 f.write(np.float32(y).tobytes())
 
-    tex = Image.new("RGB", (TEX_DIM, TEX_DIM))
-    tsc = TEX_DIM / WIN_SIZE
-    gyv = np.clip((hmap - hmin) / max(hmax - hmin, 1.0), 0.0, 1.0)
-    sy = np.gradient(hmap, HM_PX, axis=0)
-    sx = np.gradient(hmap, HM_PX, axis=1)
-    slope = np.sqrt(sx * sx + sy * sy)
-    base = np.zeros((HM_DIM, HM_DIM, 3), dtype=np.float32)
-    grass = np.array([84, 124, 66], dtype=np.float32)
-    forest = np.array([48, 84, 48], dtype=np.float32)
-    rock = np.array([118, 108, 96], dtype=np.float32)
-    dry = np.array([126, 120, 86], dtype=np.float32)
-    fg = np.clip((gyv - 0.35) / 0.30, 0.0, 1.0)[:, :, None]
-    base[:] = grass * (1 - fg) + forest * fg
-    fr = np.clip((slope - 0.45) / 0.35, 0.0, 1.0) * np.clip((gyv - 0.2) / 0.4, 0.0, 1.0)
-    fr = fr[:, :, None]
-    base[:] = base * (1 - fr) + rock * fr
-    tw2 = tw[:, :, None]
-    base[:] = base * (1 - tw2) + dry * tw2
-    noise = (np.random.default_rng(7).random((HM_DIM, HM_DIM, 1)) - 0.5) * 22.0
-    base = np.clip(base + noise, 0, 255).astype(np.uint8)
-    tex = Image.fromarray(base).resize((TEX_DIM, TEX_DIM), Image.BILINEAR).convert("RGB")
-    td = ImageDraw.Draw(tex)
+    grng = np.random.default_rng(11)
+    ground = np.zeros((512, 512, 3), dtype=np.float32)
+    gn = tile_noise(512, grng, [(8, 20.0), (32, 16.0), (128, 12.0)])
+    gn += (grng.random((512, 512)) - 0.5) * 26.0
+    ground[:, :, 0] = 176.0 + gn * 0.9
+    ground[:, :, 1] = 184.0 + gn
+    ground[:, :, 2] = 152.0 + gn * 0.85
+    for _ in range(900):
+        gx = int(grng.integers(0, 512))
+        gyy = int(grng.integers(0, 512))
+        gr = int(grng.integers(1, 3))
+        gv = float(grng.uniform(-30.0, 34.0))
+        for dy in range(-gr, gr + 1):
+            for dx in range(-gr, gr + 1):
+                ground[(gyy + dy) % 512, (gx + dx) % 512] += \
+                    gv * (1.0 - 0.25 * (abs(dy) + abs(dx)))
+    ground = np.clip(ground, 0, 255).astype(np.uint8)
+    Image.fromarray(ground).save(os.path.join(OUT_DIR, "ground.png"), optimize=True)
 
-    for bl in all_blds:
-        pts = [((x - wx0) * tsc, (y - wy0) * tsc) for x, y in bl["poly"]]
-        td.polygon(pts, fill=(70, 70, 72))
+    rrng = np.random.default_rng(12)
+    RW, RH = 256, 512
+    rv = 78.0 + (rrng.random((RH, RW)) - 0.5) * 24.0
+    rv = rv + tile_noise(512, rrng, [(32, 10.0), (128, 8.0)])[:, :RW]
+    uu = np.linspace(0.0, 1.0, RW)[None, :]
+    vv = np.linspace(0.0, 1.0, RH)[:, None]
+    rv = rv - (np.exp(-((uu - 0.28) / 0.075) ** 2) +
+               np.exp(-((uu - 0.72) / 0.075) ** 2)) * 9.0
+    road = np.zeros((RH, RW, 3), dtype=np.float32)
+    road[:, :, 0] = rv
+    road[:, :, 1] = rv
+    road[:, :, 2] = rv + 2.0
+    wear = rrng.random((RH, RW))
+    center = (uu > 0.488) & (uu < 0.512) & (vv < 0.44) & (wear > 0.30)
+    edge = (((uu > 0.055) & (uu < 0.082)) |
+            ((uu > 0.918) & (uu < 0.945))) & (wear > 0.35)
+    road[center] = (208.0, 204.0, 182.0)
+    road[edge] = (198.0, 196.0, 190.0)
+    Image.fromarray(np.clip(road, 0, 255).astype(np.uint8)).save(
+        os.path.join(OUT_DIR, "road.png"), optimize=True)
 
-    for pr in profiles:
-        wid = max(2, int(round(2 * max(pr["half"], 3.5) * 1.25 * tsc)))
-        col = (58, 58, 61) if pr["cls"] == "main" else (62, 62, 65)
-        pts = [((p[0] - wx0) * tsc, (p[1] - wy0) * tsc) for p in pr["pts"]]
-        td.line(pts, fill=col, width=wid, joint="curve")
+    wrng = np.random.default_rng(13)
+    wn = tile_noise(128, wrng, [(8, 14.0), (32, 9.0)])
+    wn += (wrng.random((128, 128)) - 0.5) * 16.0
+    wall = np.zeros((128, 128, 3), dtype=np.float32)
+    wv = 158.0 + wn
+    wv[[0, 1, 64, 65], :] -= 22.0
+    wall[:, :, 0] = wv
+    wall[:, :, 1] = wv
+    wall[:, :, 2] = wv - 4.0
+    wall[118:, :10] = (196.0, 196.0, 200.0)
+    Image.fromarray(np.clip(wall, 0, 255).astype(np.uint8)).save(
+        os.path.join(OUT_DIR, "wall.png"), optimize=True)
 
-    dash = [(196, 178, 96), (208, 202, 160)]
-    for pr in profiles:
-        if pr["cls"] not in ("main", "tertiary", "primary"):
-            continue
-        pts = pr["pts"]
-        i = 0
-        while i < len(pts) - 1:
-            a = pts[i]
-            b = pts[i + 1]
-            if (i // 2) % 2 == 0:
-                pa = ((a[0] - wx0) * tsc, (a[1] - wy0) * tsc)
-                pb = ((b[0] - wx0) * tsc, (b[1] - wy0) * tsc)
-                td.line([pa, pb], fill=dash[0], width=max(1, int(round(0.5 * tsc))))
-            i += 2
+    tree = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    tdr = ImageDraw.Draw(tree)
+    for _ in range(150):
+        cx = rng.uniform(58, 122) + rng.uniform(-46, 46)
+        cy = rng.uniform(52, 128) + rng.uniform(-50, 50)
+        r = rng.uniform(13, 30)
+        light = max(0.0, min(1.0, 1.2 - cy / 170.0))
+        col = (int(34 + 44 * light), int(64 + 56 * light), int(28 + 30 * light), 255)
+        tdr.ellipse([cx - r, cy - r * 0.9, cx + r, cy + r * 0.9], fill=col)
+    tarr = np.asarray(tree).copy()
+    tarr[:, :, 3] = np.where(tarr[:, :, 3] > 140, 255, 0)
+    for k in range(200, 256):
+        basev = 88 - (k - 200) // 4
+        streak = 14 if (k % 5) < 2 else 0
+        tarr[k, 232:, 0] = basev + streak
+        tarr[k, 232:, 1] = basev * 0.72 + streak * 0.6
+        tarr[k, 232:, 2] = basev * 0.5
+        tarr[k, 232:, 3] = 255
+    Image.fromarray(tarr).save(os.path.join(OUT_DIR, "tree.png"), optimize=True)
 
-    tex.save(os.path.join(OUT_DIR, "ground.png"), optimize=True)
+    signs = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    sdr = ImageDraw.Draw(signs)
+    sdr.ellipse([8, 8, 120, 120], fill=(238, 130, 36, 255))
+    sdr.ellipse([14, 14, 114, 114], fill=(96, 116, 130, 255))
+    sdr.ellipse([30, 30, 84, 84], fill=(150, 172, 184, 255))
+    sdr.ellipse([38, 38, 62, 62], fill=(214, 228, 234, 255))
+    sdr.rectangle([8, 136, 72, 200], fill=(32, 74, 135, 255))
+    sdr.rectangle([10, 138, 70, 198], outline=(240, 240, 240, 255), width=3)
+    sdr.line([(36, 192), (36, 164), (50, 164)], fill=(240, 240, 240, 255), width=9)
+    sdr.polygon([(46, 154), (62, 164), (46, 174)], fill=(240, 240, 240, 255))
+    sdr.rectangle([80, 136, 144, 200], fill=(32, 74, 135, 255))
+    sdr.rectangle([82, 138, 142, 198], outline=(240, 240, 240, 255), width=3)
+    sdr.line([(116, 192), (116, 164), (102, 164)], fill=(240, 240, 240, 255), width=9)
+    sdr.polygon([(106, 154), (90, 164), (106, 174)], fill=(240, 240, 240, 255))
+    sdr.rectangle([8, 208, 136, 240], fill=(232, 180, 32, 255))
+    for k in range(4):
+        x0 = 18 + k * 30
+        sdr.line([(x0, 212), (x0 + 16, 224), (x0, 236)], fill=(30, 30, 30, 255), width=6)
+    sgarr = np.asarray(signs).copy()
+    sgarr[244:, 0:12] = (150, 150, 150, 255)
+    sgarr[244:, 0:12, 3] = 255
+    Image.fromarray(sgarr).save(os.path.join(OUT_DIR, "signs.png"), optimize=True)
 
     sx0, sy0 = route[0]
     ax, ay = route[min(6, len(route) - 1)]
@@ -687,12 +782,23 @@ def main():
     hdr += "#define JPN_TOWN_X %.2ff\n" % foot[0]
     hdr += "#define JPN_TOWN_Z %.2ff\n" % foot[1]
     hdr += "#define JPN_TOWN_R %.2ff\n" % TOWN_R
+    hdr += "#define JPN_CHUNK_N %d\n" % int(WIN_SIZE // 256)
+    hdr += "#define JPN_HASH_DIM %d\n" % (int(WIN_SIZE // 32) + 1)
+    hdr += "#define JPN_PLAZA_X %.2ff\n" % plaza_cx
+    hdr += "#define JPN_PLAZA_Z %.2ff\n" % plaza_cy
+    hdr += "#define JPN_PLAZA_R %.2ff\n" % PLAZA_R
+    hdr += "#define JPN_PLAZA_GX %.4ff\n" % gdx
+    hdr += "#define JPN_PLAZA_GZ %.4ff\n" % gdz
     hdr += "\n#endif\n"
     open(os.path.join(OUT_DIR, "japon_meta.h"), "w").write(hdr)
 
     info = {
-        "ventana_metros": 6144, "heightmap": {"dim": HM_DIM, "px_m": HM_PX,
-                                              "hmin_m": hmin, "hmax_m": hmax},
+        "ventana_metros": WIN_SIZE, "heightmap": {"dim": HM_DIM, "px_m": HM_PX,
+                                                  "hmin_m": hmin, "hmax_m": hmax},
+        "chunks": {"n": int(WIN_SIZE // 256), "lado_m": 256},
+        "mirador_cima": {"x": plaza_cx, "z": plaza_cy, "radio_m": PLAZA_R,
+                         "cota_m": plaza_z, "gate_dir": [gdx, gdz]},
+        "celdas_ciudad": {"edificios_osm": sum(1 for b in osm_blds if b["h"] != 6.0)},
         "origen_lonlat": list(local_to_lonlat(wx0, wy0)),
         "ruta_principal": {"puntos": len(route), "largo_m": sarr[-1],
                            "cota_pie_m": rz[0], "cota_cima_m": rz[-1],
@@ -702,7 +808,9 @@ def main():
                       "total": len(all_blds)},
         "muro_desde_m": wall_s,
         "inicio": {"x": sx0, "z": sy0, "y": start_y, "yaw": yaw},
-        "textura": {"dim": TEX_DIM, "px_m": WIN_SIZE / TEX_DIM},
+        "texturas": {"ground_tile_px": 512, "road_px": [256, 512],
+                     "wall_px": 128, "tree_px": 256, "signs_px": 256,
+                     "modo": "ground en tiling + vertex color por altitud/pendiente"},
         "proyeccion": "x=(lon-139.06)*111320*cos(36.5deg), z=(36.58-lat)*111320",
     }
     json.dump(info, open(os.path.join(OUT_DIR, "meta.json"), "w"), indent=2, ensure_ascii=False)
@@ -712,13 +820,11 @@ def main():
     shade = np.clip(0.55 + ls * 2.2, 0, 1)
     vis = (arr * shade * 255).astype(np.uint8)
     Image.fromarray(vis).save(os.path.join(OUT_DIR, "preview.png"))
-    timg = Image.open(os.path.join(OUT_DIR, "ground.png"))
-    visimg = Image.fromarray(vis).resize((TEX_DIM, TEX_DIM), Image.BILINEAR)
-    prev = Image.blend(timg.convert("L"), visimg, 0.45).convert("RGB")
+    prev = Image.fromarray(vis).convert("RGB")
     pdw = ImageDraw.Draw(prev)
     for i in range(1, len(route)):
-        pdw.line([((route[i - 1][0] - wx0) * tsc, (route[i - 1][1] - wy0) * tsc),
-                  ((route[i][0] - wx0) * tsc, (route[i][1] - wy0) * tsc)],
+        pdw.line([((route[i - 1][0] - wx0) / HM_PX, (route[i - 1][1] - wy0) / HM_PX),
+                  ((route[i][0] - wx0) / HM_PX, (route[i][1] - wy0) / HM_PX)],
                  fill=(220, 60, 50), width=2)
     prev.save(os.path.join(OUT_DIR, "preview.png"))
 

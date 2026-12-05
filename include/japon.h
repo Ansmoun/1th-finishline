@@ -20,5 +20,8 @@ void    JaponProgressReset(void);
 float   JaponRoadLength(void);
 int     JaponTriangleCount(void);
 void    JaponSetListener(Vector3 pos);
+void    JaponSetDrawDistance(float d);
+float   JaponGetDrawDistance(void);
+Vector3 JaponRespawnNearest(float x, float z, float *yawOut);
 
 #endif
