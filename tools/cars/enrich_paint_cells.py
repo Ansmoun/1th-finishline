@@ -8,7 +8,7 @@ laterales, ruido sutil, costuras horizontales tenues) manteniendo el
 color base. No se toca la textura original: se anade una nueva y se
 retargetea el material del body.
 
-Uso: python3 tools/cars/enrich_paint_cells.py [id ...]  (default: rx7fd r32)
+Uso: python3 tools/cars/enrich_paint_cells.py [id ...]  (default: rx7fd ae86 s2000)
 """
 import io
 import os
@@ -80,8 +80,8 @@ def enrich(c):
             tot[0] += p[0]; tot[1] += p[1]; tot[2] += p[2]; k += 1
     base = tuple(t // k for t in tot)
     lum = sum(base) / 3.0
-    if lum > 40:
-        base = tuple(min(255, int(b * (100.0 / max(60.0, lum))))
+    if lum < 60.0:
+        base = tuple(min(255, int(b * (100.0 / max(40.0, lum))))
                      for b in base)
     new = img.copy()
     npx = new.load()
@@ -115,5 +115,5 @@ def enrich(c):
 
 
 if __name__ == '__main__':
-    for cid in (sys.argv[1:] or ['rx7fd', 'r32']):
+    for cid in (sys.argv[1:] or ['ae86', 's2000']):
         enrich(cid)
