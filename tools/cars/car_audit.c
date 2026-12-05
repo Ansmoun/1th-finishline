@@ -79,10 +79,12 @@ int main(int argc, char **argv)
     SetConfigFlags(FLAG_WINDOW_HIDDEN);
     InitWindow(960, 620, "car_audit");
 
+    int fails = 0;
     if (argc > 1) {
         for (int a = 1; a < argc; a++) {
             const char *p = argv[a];
-            if (!LoadCar(p)) { printf("%s: NO CARGO\n", p); continue; }
+            if (!LoadCar(p)) { printf("%s: NO CARGO\n", p); fails++; continue; }
+            if (slot.model.meshCount == 0) { printf("%s: SIN MESHES\n", p); fails++; continue; }
             Stats(p);
             const char *slash = strrchr(p, '/');
             const char *base = slash ? slash + 1 : p;
@@ -106,5 +108,6 @@ int main(int argc, char **argv)
         printf("uso: car_audit assets/cars/<coche>.glb ...\n");
     }
     CloseWindow();
-    return 0;
+    if (fails > 0) printf("car_audit: %d coche(s) con fallo\n", fails);
+    return fails > 0 ? 1 : 0;
 }

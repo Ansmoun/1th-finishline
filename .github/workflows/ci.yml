@@ -31,15 +31,23 @@ jobs:
           sleep 2
           echo "DISPLAY=:99" >> "$GITHUB_ENV"
 
-      - name: Tests (save, economia, mundo)
+      - name: Tests (save, economia, mundo, tuning)
         run: |
           SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
-          for t in save_test economy_test world_test; do
+          for t in save_test economy_test world_test tuning_restore_test; do
             gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude \
               tools/$t.c $SRCS /tmp/raylib/src/libraylib.a \
               -o build/$t -lGL -lm -lpthread -ldl -lrt -lX11
             ./build/$t
           done
+
+      - name: Auditoria de coches (14 GLB cargan con meshes)
+        run: |
+          SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
+          gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude \
+            tools/cars/car_audit.c $SRCS /tmp/raylib/src/libraylib.a \
+            -o build/car_audit -lGL -lm -lpthread -ldl -lrt -lX11
+          ./build/car_audit assets/cars/*.glb
 
       - name: Smoke 25 s (Xvfb, software GL)
         run: |
