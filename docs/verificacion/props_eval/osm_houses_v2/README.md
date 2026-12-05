@@ -28,8 +28,10 @@ Respuesta a las dos críticas del prototipo shophouse v1 ("falta detalle",
 | minka_c  | 1055932717| 8        | 161 m²  | 1       | hipped | 756  |
 
 check_decor: 3/3 OK, 1,868 tris total (presupuesto 3000/objeto OK).
-Capturas: 3 vistas por variante (front34/front/side). zoom_a/zoom_c son
-recortes 2x de fachada para evaluar detalle.
+Capturas: 3 vistas por variante (front34/front/side).
+
+REGLA DEL ADMIN: los GLB NO se suben al repo hasta su aprobacion; solo
+capturas PNG. Los GLB viven en /tmp hasta el veredicto.
 
 ## Verificación
 
@@ -48,3 +50,11 @@ recortes 2x de fachada para evaluar detalle.
   no "a medias"?).
 - Si OK: extender a generar por clasificación masiva (741 casas) y
   conectar con buildings.bin v2 (campo style).
+
+## Feedback del admin (pendiente de resolver)
+
+- Disenos "no mal pero muy genericos": falta texturado (los GLB son
+  baseColorFactor plano).
+- "Techos buggeados": revisar visualmente con zoom antes de la proxima
+  iteracion (sospechas: lineas de teja en faldones irregulares, remates
+  de cumbrera sobre huellas no rectangulares).
