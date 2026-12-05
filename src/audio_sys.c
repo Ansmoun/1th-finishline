@@ -129,6 +129,12 @@ static void EngineWavLoad(int slot)
     if (!FileExists(path)) return;
     s_waveFile = LoadWave(path);
     if (s_waveFile.data == NULL || s_waveFile.frameCount == 0) return;
+    if (s_waveFile.channels < 1 || s_waveFile.channels > 2) {
+        TRACELOG(LOG_WARNING, "AUDIO: engine.wav con %d canales, solo mono/estereo: %s",
+                 s_waveFile.channels, path);
+        UnloadWave(s_waveFile);
+        return;
+    }
     s_wavData = (const short *)s_waveFile.data;
     s_wavFrames = (int)s_waveFile.frameCount;
     s_wavCh = s_waveFile.channels;
