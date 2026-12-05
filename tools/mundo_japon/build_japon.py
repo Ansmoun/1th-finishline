@@ -211,6 +211,75 @@ def write_overview(u16, hmdim, wx0, wy0, win, hmpx, hmin, hmax, out_dir):
     return ovdim
 
 
+def fuse_shared_corridor(px, py, zs, sres, match_r=24.0, s_gap=300.0,
+                         min_run=8, blend=10):
+    """Fusion topologica de pases que comparten corredor (12.2).
+
+    Donde un pase posterior (s mayor) queda a < match_r en planta de un pase
+    anterior con s-gap > s_gap, el lecho es el mismo (calzada bidireccional):
+    la cota del pase posterior adopta la del anterior (interp de vecinos) y
+    los extremos del tramo se mezclan con smoothstep de `blend` muestras
+    (60 m). Sin esto, dos lechos paralelos a 9-19 m con dz 3-8 m se filtran
+    por el gaussiano del tallado y crean un escalon (pendiente fisica local
+    ~22% y ribbon 1.5 m en la cara norte de la caldera).
+    """
+    n = len(zs)
+    Z = np.asarray(zs, dtype=np.float64)
+    P = np.asarray(list(zip(px, py)), dtype=np.float64)
+    S = np.asarray(sres, dtype=np.float64)
+    target = np.full(n, np.nan)
+    for j in range(n):
+        cand = np.where(S[:j] < S[j] - s_gap)[0]
+        if len(cand) == 0:
+            continue
+        d = np.sqrt(((P[cand] - P[j]) ** 2).sum(-1))
+        k = int(d.argmin())
+        if d[k] < match_r and abs(Z[cand[k]] - Z[j]) > 0.5:
+            target[j] = Z[cand[k]]
+    have = ~np.isnan(target)
+    runs = []
+    j = 0
+    while j < n:
+        if have[j]:
+            k = j
+            while k + 1 < n and have[k + 1]:
+                k += 1
+            runs.append((j, k))
+            j = k + 1
+        else:
+            j += 1
+    runs = [(a, b) for a, b in runs if b - a + 1 >= min_run]
+    if not runs:
+        print('fusion corredores: sin tramos compartidos')
+        return zs
+    out = Z.copy()
+    n_merged = 0
+    for a, b in runs:
+        # objetivo suavizado a lo largo del tramo (ma5) + relleno de huecos
+        seg = target[a:b + 1].copy()
+        for q in range(len(seg)):
+            if np.isnan(seg[q]):
+                seg[q] = seg[q - 1] if q > 0 else Z[a]
+        k = 5
+        seg = np.asarray(moving_avg(list(seg), k))
+        lo, hi = max(0, a - blend), min(n, b + blend + 1)
+        for q in range(lo, hi):
+            if q < a:
+                w = 1.0 - (a - q) / float(blend)
+            elif q > b:
+                w = 1.0 - (q - b) / float(blend)
+            else:
+                w = 1.0
+            w = w * w * (3.0 - 2.0 * w)
+            tq = seg[min(max(q - a, 0), len(seg) - 1)]
+            out[q] = (1.0 - w) * Z[q] + w * tq
+            n_merged += 1
+    print('fusion corredores: %d tramos, %d muestras, dz max eliminado %.2f m'
+          % (len(runs), n_merged,
+             float(np.max(np.abs(out[have] - Z[have]))) if n_merged else 0.0))
+    return list(out)
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     rng = random.Random(20251204)
@@ -499,6 +568,7 @@ def main():
     zs = [dem_at(x, y) or 500.0 for x, y in rp]
     zs = moving_avg(zs, int(round(150.0 / PROFILE_STEP)))
     zs = clamp_grade(px, py, zs, GRADE_MAX)
+    zs = fuse_shared_corridor(px, py, zs, sres)
     profiles.append({"cls": "main", "pts": rp, "z": zs, "half": ROAD_HALF,
                      "shoulder": 18.0})
 
