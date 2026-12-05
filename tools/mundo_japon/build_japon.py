@@ -220,10 +220,14 @@ def main():
     W, H = meta["W"], meta["H"]
     lat0, lat1, lon0, lon1 = meta["LAT0"], meta["LAT1"], meta["LON0"], meta["LON1"]
 
+    def _ym(la):
+        return math.log(math.tan(math.pi / 4.0 + math.radians(la) / 2.0))
+    _ym1, _ym0 = _ym(lat1), _ym(lat0)
+
     def dem_at(x, y):
         lon, lat = local_to_lonlat(x, y)
         fx = (lon - lon0) / (lon1 - lon0) * (W - 1)
-        fy = (lat1 - lat) / (lat1 - lat0) * (H - 1)
+        fy = (_ym1 - _ym(lat)) / (_ym1 - _ym0) * (H - 1)
         ix, iy = int(fx), int(fy)
         if ix < 0 or iy < 0 or ix >= W - 1 or iy >= H - 1:
             return None
@@ -385,7 +389,8 @@ def main():
     lon_g = LON0 + GX / M_PER_DEG_LON
     lat_g = LAT1 - GY / M_PER_DEG_LAT
     fx = (lon_g - lon0) / (lon1 - lon0) * (W - 1)
-    fy = (lat1 - lat_g) / (lat1 - lat0) * (H - 1)
+    ym = lambda la: np.log(np.tan(np.pi / 4.0 + np.radians(la) / 2.0))
+    fy = (ym(lat1) - ym(lat_g)) / (ym(lat1) - ym(lat0)) * (H - 1)
     ix = np.clip(np.floor(fx).astype(np.int64), 0, W - 2)
     iy = np.clip(np.floor(fy).astype(np.int64), 0, H - 2)
     tx = np.clip(fx - ix, 0.0, 1.0)
@@ -453,11 +458,14 @@ def main():
         over = mag > 60.0
         if over.any():
             disp[over] *= (60.0 / mag[over])[:, None]
-    disp[:, 0] = moving_avg(list(disp[:, 0]), 3)
-    disp[:, 1] = moving_avg(list(disp[:, 1]), 3)
+    disp[:, 0] = moving_avg(list(disp[:, 0]), 15)
+    disp[:, 1] = moving_avg(list(disp[:, 1]), 15)
     px = list(P[:, 0] + disp[:, 0])
     py = list(P[:, 1] + disp[:, 1])
     rp = list(zip(px, py))
+    print('perfil principal: %d pts, %.1f km tras auto-distancia (suavizado ma15)'
+          % (len(rp), sum(math.hypot(rp[i+1][0]-rp[i][0], rp[i+1][1]-rp[i][1])
+                          for i in range(len(rp)-1)) / 1000))
     zs = [dem_at(x, y) or 500.0 for x, y in rp]
     zs = moving_avg(zs, int(round(150.0 / PROFILE_STEP)))
     zs = clamp_grade(px, py, zs, GRADE_MAX)
