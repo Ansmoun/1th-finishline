@@ -69,6 +69,11 @@ jobs:
             -o build/vinyl_snap -lGL -lm -lpthread -ldl -lrt -lX11
           ./build/vinyl_snap
 
+      - name: Creditos de assets actualizados (gen_creditos sin diff)
+        run: |
+          python3 tools/gen_creditos.py
+          git diff --exit-code assets/data/creditos.txt
+
       - name: Smoke 25 s (Xvfb, software GL)
         run: |
           set +e
