@@ -117,6 +117,61 @@ def make_road(asphalt_path, w=256, h=512, seed=12):
     return Image.fromarray(road)
 
 
+def make_wall(size=512, seed=13):
+    """Guardarrail galvanizado tileable (backlog #4 residual, wall.png).
+
+    Mapeo en juego: v=0 (fila superior) = base de la banda (junto al
+    suelo), v=1 = borde superior; u repite cada 2 m de pista. Perfil de
+    viga W con dos costillas, pernos en u=0.25/0.75, chorreado de
+    laminado vertical y oxido sutil en la base.
+    """
+    rng = np.random.default_rng(seed)
+    yy, xx = np.meshgrid(np.linspace(0.0, 1.0, size),
+                         np.linspace(0.0, 1.0, size, endpoint=False),
+                         indexing='ij')
+    fine = tile_noise(size, rng, [(16, 1.0)])
+    streak_cells = 64
+    k = max(1, size // streak_cells // 3)
+    ker = np.exp(-0.5 * (np.arange(-k, k + 1) / (k / 2.0)) ** 2)
+    ker /= ker.sum()
+    g = np.repeat(rng.random((streak_cells,)), size // streak_cells)
+    streak = np.convolve(np.pad(g, k, mode='wrap'), ker, 'valid')
+    streak = (streak / 255.0 - 0.5) * 2.0 * 9.0
+    m = np.zeros((size, size), dtype=np.float32)
+    m += 170.0
+    m += streak[None, :]
+    m += fine * 0.16
+    for v_rib in (0.33, 0.66):
+        m += 16.0 * np.exp(-((yy - v_rib) / 0.016) ** 2)
+        m -= 20.0 * np.exp(-((yy - v_rib - 0.030) / 0.014) ** 2)
+        m -= 20.0 * np.exp(-((yy - v_rib + 0.030) / 0.014) ** 2)
+    m += 20.0 * np.exp(-((yy - 0.975) / 0.012) ** 2)
+    m -= 26.0 * np.exp(-((yy - 0.028) / 0.020) ** 2)
+    for bx in (0.25, 0.75):
+        for by in (0.33, 0.66):
+            d = np.sqrt(((xx - bx) * 2.6) ** 2 + ((yy - by) * 1.0) ** 2)
+            m -= 44.0 * np.exp(-(d / 0.028) ** 2)
+            m += 18.0 * np.exp(-(((d - 0.030) / 0.016) ** 2))
+    rust_m = tile_noise(size, np.random.default_rng(seed + 7),
+                        [(8, 1.0)])
+    rust_w = np.clip((rust_m - 0.34) * 5.0, 0.0, 1.0) \
+        * np.clip(1.0 - yy / 0.34, 0.0, 1.0)
+    base = np.zeros((size, size, 3), dtype=np.float32)
+    base[:, :, 0] = m * 0.985
+    base[:, :, 1] = m * 1.0
+    base[:, :, 2] = m * 1.045
+    base[:, :, 0] += rust_w * 34.0
+    base[:, :, 1] -= rust_w * 12.0
+    base[:, :, 2] -= rust_w * 42.0
+    drip = (rng.random((size, 1)) > 0.985).astype(np.float32)
+    drip = np.repeat(drip, size, axis=1) * np.clip(1.0 - yy / 0.45, 0, 1)
+    base[:, :, 0] -= drip * 40.0
+    base[:, :, 1] -= drip * 40.0
+    base[:, :, 2] -= drip * 44.0
+    base = np.clip(base, 0, 255).astype(np.uint8)
+    return Image.fromarray(base)
+
+
 def make_tree(size=256, seed=15):
     """Billboard de sugi/matsu japonés: copa estratificada, ramas visibles,
     tronco gris-pardo, alpha suave. Estilo estilizado vivo, no foto."""
