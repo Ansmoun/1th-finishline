@@ -204,8 +204,9 @@ def main():
         f.write(struct.pack("<I", npts))
         f.write(inter.tobytes())
     base_dump = os.environ.get("JPN_BASE_DUMP", "/tmp/base_dump")
-    subprocess.run([base_dump, "/tmp/fine_pts.bin", "/tmp/fine_base.bin"],
-                   check=True)
+    base_world = os.environ.get("JPN_BASE_WORLD", "assets/mundo_japon")
+    subprocess.run([base_dump, "/tmp/fine_pts.bin", "/tmp/fine_base.bin",
+                    base_world], check=True)
     base = np.fromfile("/tmp/fine_base.bin", dtype="<f4").astype(np.float64)
     print("base C: alt %0.1f-%0.1f m" % (base.min(), base.max()))
     np.save("/tmp/fine_dbg.npy", np.stack([flat_x, flat_z, d15, base]))
@@ -227,7 +228,7 @@ def main():
         Dm = np.nan_to_num(Dm, nan=0.0)
         D = Dm
     else:
-        D = d15 - base
+        D = (d15 - base).reshape(ns, nt)
 
     dd, idx = tree.query(np.stack([flat_x, flat_z], axis=1), workers=-1)
     rad_at = rads[idx]
