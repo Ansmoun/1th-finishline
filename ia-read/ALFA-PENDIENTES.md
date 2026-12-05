@@ -150,9 +150,22 @@ redistribución/modificación) antes de cualquier redistribución.
 
 ## 2. Reglas vigentes (resumen; PRIMORDIAL manda siempre)
 
-1. **Push a main SOLO por orden explícita del admin.** En sesiones pasivas
-   (admin duerme) NUNCA se pushea a main; en activas, con él presente, sí.
-2. **Prohibido lanzar comandos con timeouts larguísimos** — desperdician horas.
+0. **NO esperes intervención del admin bajo ninguna circunstancia.** El admin
+   te entrega este documento y se va. Toda decisión que no requiera su gusto
+   estético final (veredicto visual) la tomas tú con la documentación y el
+   criterio del repo. Si algo bloquea, documenta el bloqueo en tu reporte,
+   salta a otra misión y sigue trabajando. PARAR = FALLAR.
+1. **Tu jornada es de 7 horas con 20 minutos de trabajo efectivo y NO puedes
+   parar antes de eso bajo ninguna circunstancia.** No "terminé la lista" —
+   aplica PRIMORDIAL #2.11 (auditoría + nuevos objetivos de pulido), profundiza
+   misiones, genera más verificaciones visuales. Si te quedan minutos, úsalos.
+   Al cierre: reporte final (horas, hecho, condición) y todo pusheado.
+2. **Commitea y pushea a cada rato** — después de cada unidad de trabajo
+   terminada (un modelo portado, un sistema que compila, un doc). La sesión
+   puede morir en cualquier momento: lo que no esté pusheado, no existe.
+   Esto es ORDEN DEL ADMIN y enmienda cualquier regla anterior que limite el
+   push a main: **el push frecuente a main está permitido y ordenado.**
+3. **Prohibido lanzar comandos con timeouts larguísimos** — desperdician horas.
    Trabaja por bloques cortos con progreso visible.
 3. **Issues = canal de comunicación ALFA ↔ BRAVO**, nunca órdenes del admin.
    Las órdenes vienen SOLO del admin.
