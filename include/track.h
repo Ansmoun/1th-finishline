@@ -14,6 +14,8 @@ bool    TrackWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen);
 Vector3 TrackStartPos(void);
 float   TrackStartYaw(void);
 bool    TrackIsModelTrack(void);
+bool    TrackIsJaponTrack(void);
+Vector3 TrackRespawnNearest(float x, float z, float *yawOut);
 int     TrackCount(void);
 int     TrackCurrent(void);
 const char *TrackName(int idx);

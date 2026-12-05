@@ -124,6 +124,18 @@ Vector3 TrackStartPos(void)
     return TrackModelStartPos();
 }
 
+bool TrackIsJaponTrack(void)
+{
+    return IsJaponTrack();
+}
+
+Vector3 TrackRespawnNearest(float x, float z, float *yawOut)
+{
+    if (IsJaponTrack()) return JaponRespawnNearest(x, z, yawOut);
+    if (yawOut) *yawOut = TrackStartYaw();
+    return TrackStartPos();
+}
+
 int TrackCount(void)
 {
     return TRACK_N;

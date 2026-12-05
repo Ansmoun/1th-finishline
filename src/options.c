@@ -2,6 +2,7 @@
 #include "input.h"
 #include "ui_core.h"
 #include "save.h"
+#include "japon.h"
 #include "raylib.h"
 #include "rlgl.h"
 
@@ -23,6 +24,7 @@ typedef enum {
     OPT_RESOLUTION,
     OPT_FULLSCREEN,
     OPT_VSYNC,
+    OPT_DRAW_DIST,
     OPT_MAP_ACCEL,
     OPT_MAP_BRAKE,
     OPT_MAP_LEFT,
@@ -38,12 +40,27 @@ static bool isFullscreen = false;
 static bool isVsync = true;
 static bool isWaitingForKey = false;
 
+static const int kDrawDistLevels[] = { 800, 1200, 1600, 2000 };
+static const char *kDrawDistNames[] = { "800 m", "1200 m", "1600 m", "2000 m" };
+#define DRAW_DIST_N ((int)(sizeof(kDrawDistLevels) / sizeof(kDrawDistLevels[0])))
+static int selectedDrawDistIdx = 1;
+
+static void ApplyDrawDistance(void)
+{
+    JaponSetDrawDistance((float)kDrawDistLevels[selectedDrawDistIdx]);
+}
+
 void OptionsApplyPersisted(void) {
     int res = SaveGetOptionInt("resolution", 0);
     if (res >= 0 && res < resCount) {
         selectedResIdx = res;
         SetWindowSize(resList[res].width, resList[res].height);
     }
+    int dd = SaveGetOptionInt("drawdist", 1);
+    if (dd >= 0 && dd < DRAW_DIST_N) {
+        selectedDrawDistIdx = dd;
+    }
+    ApplyDrawDistance();
     isVsync = SaveGetOptionInt("vsync", 1) != 0;
     if (rlGetVersion() != RL_OPENGL_SOFTWARE) {
         if (isVsync) SetWindowState(FLAG_VSYNC_HINT);
@@ -110,6 +127,19 @@ void UpdateOptionsMenu(GameState *state) {
             }
             break;
 
+        case OPT_DRAW_DIST:
+            if (IsMenuRightPressed()) {
+                selectedDrawDistIdx = (selectedDrawDistIdx + 1) % DRAW_DIST_N;
+                ApplyDrawDistance();
+                SaveSetOptionInt("drawdist", selectedDrawDistIdx);
+            }
+            if (IsMenuLeftPressed()) {
+                selectedDrawDistIdx = (selectedDrawDistIdx - 1 + DRAW_DIST_N) % DRAW_DIST_N;
+                ApplyDrawDistance();
+                SaveSetOptionInt("drawdist", selectedDrawDistIdx);
+            }
+            break;
+
         case OPT_MAP_ACCEL:
         case OPT_MAP_BRAKE:
         case OPT_MAP_LEFT:
@@ -140,6 +170,7 @@ void DrawOptionsMenu(void) {
         "Resolucion:",
         "Pantalla Completa:",
         "V-Sync:",
+        "Distancia de dibujo:",
         "Acelerar:",
         "Frenar / Reversa:",
         "Girar Izquierda:",
@@ -172,6 +203,10 @@ void DrawOptionsMenu(void) {
                 break;
             case OPT_VSYNC:
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i], isVsync ? "ACTIVO" : "DESACTIVO"));
+                break;
+            case OPT_DRAW_DIST:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kDrawDistNames[selectedDrawDistIdx]));
                 break;
             case OPT_MAP_ACCEL:
             case OPT_MAP_BRAKE:

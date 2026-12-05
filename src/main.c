@@ -187,6 +187,22 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     CarUpdate(car, dt);
     TrackSetListener(car->position);
 
+    if (TrackIsJaponTrack()) {
+        float roadDist = 0.0f;
+        TrackProgressAt(car->position.x, car->position.z, &roadDist);
+        if (roadDist > 140.0f) {
+            float ryaw = car->yaw;
+            Vector3 rp = TrackRespawnNearest(car->position.x, car->position.z, &ryaw);
+            car->position = rp;
+            car->yaw = ryaw;
+            car->velocity.x = 0.0f;
+            car->velocity.y = 0.0f;
+            car->velocity.z = 0.0f;
+            car->yawRate = 0.0f;
+            ChaseCamSnap(cc, car);
+        }
+    }
+
     Vector2 wallN;
     float wallPen;
     if (TrackWallHit(car->position, 1.15f, &wallN, &wallPen)) {
