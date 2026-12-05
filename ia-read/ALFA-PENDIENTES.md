@@ -199,8 +199,9 @@ SIGUEN ABIERTAS (decision del admin):
   DESCARGAS_ADMIN.md. El admin debe aportar el link del hub de cada uno
   (o decidir excluirlos del plantel). Trazabilidad completa y confianza
   del resto en docs/personajes/INVENTARIO_21.md.
-- 2 modelos "Male Free Model" de Hannah son casi duplicados — candidato a
-  descarte si el admin quiere adelgazar.
+- 2 modelos "Male Free Model" de Hannah: NO son duplicados (mismo avatar
+  base con outfits distintos; ver docs/personajes/INVENTARIO_21.md) —
+  descartar uno es decision de look, no de redundancia.
 - Serika10th (31.9 MB, 83 meshes) — decidir con el admin si entra o se deja
   fuera por peso/complejidad.
 - Kits widebody Sketchfab (GR86/E30/Camaro) y samples reales de motor:
