@@ -21,11 +21,15 @@ M_PER_DEG_LAT = 111320.0
 WIN_SIZE = 6912.0
 HM_DIM = 864
 HM_PX = 8.0
+TILE_SIZE = 6912.0
+TILE_DIM = int(TILE_SIZE / HM_PX)
+OVERVIEW_PX = 64.0
 
 ROAD_HALF = 4.0
 SHOULDER = 9.0
 CARVE_HALF = ROAD_HALF + SHOULDER
 GRADE_MAX = 0.12
+PROFILE_STEP = 6.0
 TOWN_R = 820.0
 WALL_TOWN_DIST = 460.0
 
@@ -152,6 +156,155 @@ def clamp_grade(xs, ys, zs, gmax):
                 zs[i] = zs[i + 1] - lim
     return zs
 
+def write_tiles(u16, hmap, wx0, wy0, win, hmin, hmax, out_dir):
+    """Reparte la heightmap en tiles de TILE_DIM nodos + apron de 1 nodo.
+
+    Cada tile guarda (TILE_DIM+2)^2 u16: el nodo (i,j) real esta en (i+1,j+1)
+    del archivo, y el anillo exterior duplica el borde del tile vecino para
+    que el C nunca cruce de tile al interpolar (ventana de stencil de 4 nodos
+    garantizada dentro del archivo). Cuantizacion GLOBAL hmin/hmax para que
+    los tiles sean intercambiables. Devuelve la lista de tiles emitidos.
+    """
+    tdir = os.path.join(out_dir, "tiles")
+    os.makedirs(tdir, exist_ok=True)
+    span = int(math.ceil(win / TILE_SIZE))
+    emitted = []
+    for tz in range(span):
+        for tx in range(span):
+            x0 = wx0 + tx * TILE_SIZE
+            y0 = wy0 + tz * TILE_SIZE
+            side = TILE_DIM + 2
+            t = np.zeros((side, side), dtype="<u2")
+            for dz in range(side):
+                gy = int(round((y0 + (dz - 1 + 0.5) * HM_PX - wy0) / HM_PX - 0.5))
+                gy = min(max(gy, 0), hmap.shape[0] - 1)
+                for dx in range(side):
+                    gx = int(round((x0 + (dx - 1 + 0.5) * HM_PX - wx0) / HM_PX - 0.5))
+                    gx = min(max(gx, 0), hmap.shape[1] - 1)
+                    t[dz, dx] = u16[gy, gx]
+            t.tofile(os.path.join(tdir, "tile_%d_%d.u16" % (tx, tz)))
+            emitted.append({"tx": tx, "tz": tz, "x0": x0, "z0": y0})
+    with open(os.path.join(out_dir, "tiles.bin"), "wb") as f:
+        f.write(len(emitted).to_bytes(4, "little"))
+        f.write(int(round(TILE_SIZE)).to_bytes(4, "little"))
+        f.write(TILE_DIM.to_bytes(4, "little"))
+        f.write(int(round(OVERVIEW_PX)).to_bytes(4, "little"))
+        ovdim = int(math.ceil(win / OVERVIEW_PX))
+        f.write(ovdim.to_bytes(4, "little"))
+        for tinfo in emitted:
+            f.write(tinfo["tx"].to_bytes(4, "little"))
+            f.write(tinfo["tz"].to_bytes(4, "little"))
+            f.write(np.float32(tinfo["x0"]).tobytes())
+            f.write(np.float32(tinfo["z0"]).tobytes())
+        f.write(np.float32(wx0).tobytes())
+        f.write(np.float32(wy0).tobytes())
+        f.write(np.float32(hmin).tobytes())
+        f.write(np.float32(hmax).tobytes())
+    return emitted
+
+
+def write_overview(u16, hmdim, wx0, wy0, win, hmpx, hmin, hmax, out_dir):
+    """Malla global de fallback a OVERVIEW_PX m (siempre residente en el C)."""
+    img = Image.fromarray(u16)
+    ovdim = int(math.ceil(win / OVERVIEW_PX))
+    ov = np.asarray(img.resize((ovdim, ovdim), Image.BILINEAR), dtype="<u2")
+    ov.tofile(os.path.join(out_dir, "overview.u16"))
+    return ovdim
+
+
+def fuse_shared_corridor(px, py, zs, sres, match_r=24.0, s_gap=300.0,
+                         min_run=8, blend=10):
+    """Fusion topologica de pases que comparten corredor (12.2).
+
+    Donde un pase posterior (s mayor) queda a < match_r en planta de un pase
+    anterior con s-gap > s_gap, el lecho es el mismo (calzada bidireccional):
+    la cota del pase posterior adopta la del anterior (interp de vecinos) y
+    los extremos del tramo se mezclan con smoothstep de `blend` muestras
+    (60 m). Sin esto, dos lechos paralelos a 9-19 m con dz 3-8 m se filtran
+    por el gaussiano del tallado y crean un escalon (pendiente fisica local
+    ~22% y ribbon 1.5 m en la cara norte de la caldera).
+    """
+    n = len(zs)
+    Z = np.asarray(zs, dtype=np.float64)
+    P = np.asarray(list(zip(px, py)), dtype=np.float64)
+    S = np.asarray(sres, dtype=np.float64)
+    target = np.full(n, np.nan)
+    for j in range(n):
+        cand = np.where(S[:j] < S[j] - s_gap)[0]
+        if len(cand) == 0:
+            continue
+        d = np.sqrt(((P[cand] - P[j]) ** 2).sum(-1))
+        k = int(d.argmin())
+        if d[k] < match_r and abs(Z[cand[k]] - Z[j]) > 0.5:
+            target[j] = Z[cand[k]]
+    have = ~np.isnan(target)
+    runs = []
+    j = 0
+    while j < n:
+        if have[j]:
+            k = j
+            while k + 1 < n and have[k + 1]:
+                k += 1
+            runs.append((j, k))
+            j = k + 1
+        else:
+            j += 1
+    runs = [(a, b) for a, b in runs if b - a + 1 >= min_run]
+    if not runs:
+        print('fusion corredores: sin tramos compartidos')
+        return zs
+    out = Z.copy()
+    n_merged = 0
+    lo_all, hi_all = n, 0
+    for a, b in runs:
+        # objetivo suavizado a lo largo del tramo (ma5) + relleno de huecos
+        seg = target[a:b + 1].copy()
+        for q in range(len(seg)):
+            if np.isnan(seg[q]):
+                seg[q] = seg[q - 1] if q > 0 else Z[a]
+        k = 5
+        seg = np.asarray(moving_avg(list(seg), k))
+        dzmax = float(np.max(np.abs(seg - Z[a:b + 1])))
+        # rampa adaptativa: longitud para salvar dzmax a GRADE_MAX
+        E = int(min(40, math.ceil(dzmax / (GRADE_MAX * PROFILE_STEP)) + 4))
+        lo, hi = max(0, a - E), min(n, b + E + 1)
+        lo_all, hi_all = min(lo_all, lo), max(hi_all, hi)
+        for q in range(lo, hi):
+            if q < a:
+                w = 1.0 - (a - q) / float(max(1, E))
+            elif q > b:
+                w = 1.0 - (q - b) / float(max(1, E))
+            else:
+                w = 1.0
+            w = w * w * (3.0 - 2.0 * w)
+            tq = seg[min(max(q - a, 0), len(seg) - 1)]
+            out[q] = (1.0 - w) * Z[q] + w * tq
+            n_merged += 1
+        print('  tramo s=%.0f-%.0f m: dzmax %.1f m, rampa %d muestras'
+              % (S[a], S[b], dzmax, E))
+    # limitador de grado en las zonas tocadas: |dz| por muestra <= GRADE_MAX
+    lim = GRADE_MAX * PROFILE_STEP
+    for _ in range(2):
+        for q in range(max(1, lo_all), hi_all):
+            d = out[q] - out[q - 1]
+            if d > lim:
+                out[q] = out[q - 1] + lim
+            elif d < -lim:
+                out[q] = out[q - 1] - lim
+        for q in range(min(n - 2, hi_all - 2), lo_all - 2, -1):
+            if q < 0:
+                break
+            d = out[q] - out[q + 1]
+            if d > lim:
+                out[q] = out[q + 1] + lim
+            elif d < -lim:
+                out[q] = out[q + 1] - lim
+    print('fusion corredores: %d tramos, %d muestras, dz max eliminado %.2f m'
+          % (len(runs), n_merged,
+             float(np.max(np.abs(out[have] - Z[have]))) if n_merged else 0.0))
+    return list(out)
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     rng = random.Random(20251204)
@@ -161,10 +314,14 @@ def main():
     W, H = meta["W"], meta["H"]
     lat0, lat1, lon0, lon1 = meta["LAT0"], meta["LAT1"], meta["LON0"], meta["LON1"]
 
+    def _ym(la):
+        return math.log(math.tan(math.pi / 4.0 + math.radians(la) / 2.0))
+    _ym1, _ym0 = _ym(lat1), _ym(lat0)
+
     def dem_at(x, y):
         lon, lat = local_to_lonlat(x, y)
         fx = (lon - lon0) / (lon1 - lon0) * (W - 1)
-        fy = (lat1 - lat) / (lat1 - lat0) * (H - 1)
+        fy = (_ym1 - _ym(lat)) / (_ym1 - _ym0) * (H - 1)
         ix, iy = int(fx), int(fy)
         if ix < 0 or iy < 0 or ix >= W - 1 or iy >= H - 1:
             return None
@@ -174,8 +331,21 @@ def main():
         v = a * (1 - ty) + b * ty
         return None if v <= -32760 else float(v)
 
-    line = json.load(open(os.path.join(DATA_DIR, "akagi_line.json")))
-    main_ll = line["main_chain"][::-1]
+    chain_path = os.environ.get("JPN_CHAIN")
+    if chain_path:
+        cor = json.load(open(chain_path))
+        if "chains" in cor:
+            segs = cor["chains"]
+        else:
+            segs = [cor["main_chain"], cor["onuma_chain"]]
+            if "return_chain" in cor:
+                segs.append(cor["return_chain"])
+        main_ll = list(segs[0])
+        for sgi in segs[1:]:
+            main_ll = main_ll + sgi[1:]
+    else:
+        line = json.load(open(os.path.join(DATA_DIR, "akagi_line.json")))
+        main_ll = line["main_chain"][::-1]
     main_pts = [lonlat_to_local(lo, la) for lo, la in main_ll]
 
     roads = []
@@ -192,8 +362,8 @@ def main():
         if len(pts) >= 2:
             roads.append({"id": el["id"], "cls": cls, "pts": pts})
 
-    for f in ("town_raw.osm", "town2.osm"):
-        root = ET.parse(os.path.join(DATA_DIR, f)).getroot()
+    for f in sorted(glob.glob(os.path.join(DATA_DIR, "town*.osm"))):
+        root = ET.parse(f).getroot()
         nodes = {}
         for el in root:
             if el.tag == "node":
@@ -218,6 +388,8 @@ def main():
     city_nodes = {}
     city_blds_raw = []
     city_bounds = None
+    cbx0 = cby0 = 1e18
+    cbx1 = cby1 = -1e18
     for cf in sorted(glob.glob(os.path.join(DATA_DIR, "city_cell*.json"))):
         cel = json.load(open(cf))
         for el in cel.get("elements", []):
@@ -249,15 +421,39 @@ def main():
         if cb:
             x0, y0 = lonlat_to_local(cb["minlon"], cb["maxlat"])
             x1, y1 = lonlat_to_local(cb["maxlon"], cb["minlat"])
-            bx0 = min(bx0, x0)
-            bx1 = max(bx1, x1)
-            by0 = min(by0, y0)
-            by1 = max(by1, y1)
+            # JPN_CITY_OUT=1 (mundo sin la ciudad, ej. Haruna): las celdas de
+            # ciudad no participan del bbox de la ventana; sus vias/edificios
+            # se recortan igualmente por clip_pts
+            if not os.environ.get("JPN_CITY_OUT"):
+                bx0 = min(bx0, x0)
+                bx1 = max(bx1, x1)
+                by0 = min(by0, y0)
+                by1 = max(by1, y1)
+            cbx0 = min(cbx0, x0)
+            cbx1 = max(cbx1, x1)
+            cby0 = min(cby0, y0)
+            cby1 = max(cby1, y1)
             city_bounds = True
     print('DEBUG celdas ciudad: %d nodos, %d edificios' % (len(city_nodes), len(city_blds_raw)))
+    town_centers = [(foot[0], foot[1], TOWN_R)]
+    TOWN2_R = 0.0
+    TOWN2_X = TOWN2_Z = 0.0
+    if city_blds_raw:
+        sx = sy = 0.0
+        for pts, _h in city_blds_raw:
+            for lo, la in pts:
+                sx += lo
+                sy += la
+        n_b = sum(len(pts) for pts, _h in city_blds_raw)
+        TOWN2_X, TOWN2_Z = lonlat_to_local(sx / n_b, sy / n_b)
+        TOWN2_R = 1600.0
+        town_centers.append((TOWN2_X, TOWN2_Z, TOWN2_R))
+        print('DEBUG centro urbano 2: (%.0f, %.0f) r=%.0f m (%d edificios)'
+              % (TOWN2_X, TOWN2_Z, TOWN2_R, len(city_blds_raw)))
     MARGIN = 160.0
+    min_win = float(os.environ.get("JPN_MIN_WINDOW", 9216.0))
     side = int(math.ceil(max(bx1 - bx0 + 2 * MARGIN,
-                             by1 - by0 + 2 * MARGIN, 9216.0) / 256.0)) * 256
+                             by1 - by0 + 2 * MARGIN, min_win) / 256.0)) * 256
     WIN_SIZE = float(side)
     HM_DIM = side // 8
     cx = (bx0 + bx1) / 2
@@ -278,8 +474,9 @@ def main():
 
     def near_town(r):
         for x, y in r["pts"][::3]:
-            if math.hypot(x - foot[0], y - foot[1]) < TOWN_R * 1.6:
-                return True
+            for (tcx, tcy, tr) in town_centers:
+                if math.hypot(x - tcx, y - tcy) < tr * 1.6:
+                    return True
         return False
 
     town_roads = [r for r in roads if r["cls"] in TOWN_CLASSES and near_town(r)]
@@ -320,7 +517,8 @@ def main():
     lon_g = LON0 + GX / M_PER_DEG_LON
     lat_g = LAT1 - GY / M_PER_DEG_LAT
     fx = (lon_g - lon0) / (lon1 - lon0) * (W - 1)
-    fy = (lat1 - lat_g) / (lat1 - lat0) * (H - 1)
+    ym = lambda la: np.log(np.tan(np.pi / 4.0 + np.radians(la) / 2.0))
+    fy = (ym(lat1) - ym(lat_g)) / (ym(lat1) - ym(lat0)) * (H - 1)
     ix = np.clip(np.floor(fx).astype(np.int64), 0, W - 2)
     iy = np.clip(np.floor(fy).astype(np.int64), 0, H - 2)
     tx = np.clip(fx - ix, 0.0, 1.0)
@@ -351,7 +549,6 @@ def main():
         filled[filled < -32760] = med
     hnat = blur_f(filled, 1.6)
 
-    PROFILE_STEP = 6.0
     profiles = []
 
     rp = resample(main_pts_w, PROFILE_STEP)
@@ -388,14 +585,18 @@ def main():
         over = mag > 60.0
         if over.any():
             disp[over] *= (60.0 / mag[over])[:, None]
-    disp[:, 0] = moving_avg(list(disp[:, 0]), 3)
-    disp[:, 1] = moving_avg(list(disp[:, 1]), 3)
+        disp[:, 0] = moving_avg(list(disp[:, 0]), 21)
+        disp[:, 1] = moving_avg(list(disp[:, 1]), 21)
     px = list(P[:, 0] + disp[:, 0])
     py = list(P[:, 1] + disp[:, 1])
     rp = list(zip(px, py))
+    print('perfil principal: %d pts, %.1f km tras auto-distancia (suavizado ma21 por iteracion)'
+          % (len(rp), sum(math.hypot(rp[i+1][0]-rp[i][0], rp[i+1][1]-rp[i][1])
+                          for i in range(len(rp)-1)) / 1000))
     zs = [dem_at(x, y) or 500.0 for x, y in rp]
     zs = moving_avg(zs, int(round(150.0 / PROFILE_STEP)))
     zs = clamp_grade(px, py, zs, GRADE_MAX)
+    zs = fuse_shared_corridor(px, py, zs, sres)
     profiles.append({"cls": "main", "pts": rp, "z": zs, "half": ROAD_HALF,
                      "shoulder": 18.0})
 
@@ -408,6 +609,10 @@ def main():
         profiles.append({"cls": r["cls"], "pts": rp, "z": zs,
                          "half": ROAD_CLASSES.get(r["cls"], {"half": 3.0})["half"],
                          "shoulder": SHOULDER})
+
+    dump_path = os.environ.get("JPN_DUMP_PROFILES")
+    if dump_path:
+        json.dump(profiles, open(dump_path, "w"), default=float)
 
     best_d2 = np.full((HM_DIM, HM_DIM), 1e18, dtype=np.float32)
     best_z = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
@@ -526,14 +731,17 @@ def main():
 
     low = Image.fromarray(hmap).resize((24, 24), Image.BILINEAR)
     low = np.asarray(low.resize((HM_DIM, HM_DIM), Image.BILINEAR), dtype=np.float32)
-    dx = GX - foot[0]
-    dy = GY - foot[1]
-    dist = np.sqrt(dx * dx + dy * dy)
-    tw = np.clip(1.0 - dist / TOWN_R, 0.0, 1.0)
-    tw = tw * tw * (3.0 - 2.0 * tw)
+    tw = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
+    for (tcx, tcy, tr) in town_centers:
+        dx = GX - tcx
+        dy = GY - tcy
+        dist = np.sqrt(dx * dx + dy * dy)
+        t = np.clip(1.0 - dist / tr, 0.0, 1.0)
+        tw = np.maximum(tw, (t * t * (3.0 - 2.0 * t)).astype(np.float32))
     hmap = hmap * (1.0 - tw * 0.85) + low * (tw * 0.85)
 
-    root = ET.parse(os.path.join(DATA_DIR, "town_raw.osm")).getroot()
+    town_files = sorted(glob.glob(os.path.join(DATA_DIR, "town*.osm")))
+    root = ET.parse(town_files[0]).getroot() if town_files else ET.Element("osm")
     nodes = {}
     for el in root:
         if el.tag == "node":
@@ -602,8 +810,11 @@ def main():
     hmin = float(hmap.min())
     hmax = float(hmap.max())
     u16 = np.round((hmap - hmin) / (hmax - hmin) * 65535.0).astype("<u2")
-    u16.tofile(os.path.join(OUT_DIR, "heightmap.u16"))
+    if not os.environ.get("JPN_NO_MONO"):
+        u16.tofile(os.path.join(OUT_DIR, "heightmap.u16"))
     hbmap = hmin + u16.astype(np.float32) / 65535.0 * (hmax - hmin)
+    tiles = write_tiles(u16, hmap, wx0, wy0, WIN_SIZE, hmin, hmax, OUT_DIR)
+    write_overview(u16, HM_DIM, wx0, wy0, WIN_SIZE, HM_PX, hmin, hmax, OUT_DIR)
 
     def bh_at(x, y):
         fx = (x - wx0) / HM_PX - 0.5
@@ -648,6 +859,64 @@ def main():
             f.write(np.float32(sarr[i]).tobytes())
             wall = 1 if sarr[i] >= wall_s else 0
             f.write(bytes([wall]))
+
+    def bh_rail(x, y):
+        fx = (x - wx0) / HM_PX
+        fy = (y - wy0) / HM_PX
+        if fx < 1.0 or fy < 1.0 or fx > HM_DIM - 2 or fy > HM_DIM - 2:
+            return None
+        return bh_at(x, y)
+
+    rails_roads = []
+    for pr in profiles[1:]:
+        if pr["cls"] in TOWN_CLASSES:
+            continue
+        pts = pr["pts"]
+        n = len(pts)
+        if n < 2:
+            continue
+        half = pr["half"]
+        zs = pr["z"]
+        mask = [0] * n
+        for j in range(n):
+            x, y = pts[j]
+            tx = pts[min(n - 1, j + 1)][0] - pts[max(0, j - 1)][0]
+            ty = pts[min(n - 1, j + 1)][1] - pts[max(0, j - 1)][1]
+            ln = math.hypot(tx, ty)
+            if ln < 1e-6:
+                continue
+            nx, ny = -ty / ln, tx / ln
+            z = zs[j]
+            for side in (-1, 1):
+                h1 = bh_rail(x + nx * (half + 9.0) * side, y + ny * (half + 9.0) * side)
+                h2 = bh_rail(x + nx * (half + 16.0) * side, y + ny * (half + 16.0) * side)
+                if h1 is None or h2 is None:
+                    continue
+                if z - h1 > 1.5 and z - h2 > 3.0:
+                    mask[j] |= 1 if side < 0 else 2
+        for j in range(1, n - 1):
+            for b in (1, 2):
+                bits = ((mask[j - 1] >> b) & 1) + ((mask[j] >> b) & 1) + \
+                       ((mask[j + 1] >> b) & 1)
+                if bits >= 2:
+                    mask[j] |= (1 << b)
+                else:
+                    mask[j] &= ~(1 << b)
+        if any(mask):
+            rails_roads.append((half, pts, zs, mask))
+    with open(os.path.join(OUT_DIR, "rails.bin"), "wb") as f:
+        f.write(len(rails_roads).to_bytes(4, "little"))
+        for half, pts, zs, mask in rails_roads:
+            f.write(len(pts).to_bytes(4, "little"))
+            f.write(np.float32(half).tobytes())
+            for (x, y), z, m in zip(pts, zs, mask):
+                f.write(np.float32(x).tobytes())
+                f.write(np.float32(y).tobytes())
+                f.write(np.float32(z).tobytes())
+                f.write(bytes([m]))
+    print('rails: %d vias de montana con parapeto (%d pts, %d con valla)'
+          % (len(rails_roads), sum(len(r[1]) for r in rails_roads),
+             sum(bin(m).count('1') for r in rails_roads for m in r[3])))
 
     all_blds = []
     for bl in osm_blds:
@@ -782,6 +1051,9 @@ def main():
     hdr += "#define JPN_TOWN_X %.2ff\n" % foot[0]
     hdr += "#define JPN_TOWN_Z %.2ff\n" % foot[1]
     hdr += "#define JPN_TOWN_R %.2ff\n" % TOWN_R
+    hdr += "#define JPN_TOWN2_X %.2ff\n" % (TOWN2_X if TOWN2_R > 0.0 else -1e6)
+    hdr += "#define JPN_TOWN2_Z %.2ff\n" % (TOWN2_Z if TOWN2_R > 0.0 else -1e6)
+    hdr += "#define JPN_TOWN2_R %.2ff\n" % TOWN2_R
     hdr += "#define JPN_CHUNK_N %d\n" % int(WIN_SIZE // 256)
     hdr += "#define JPN_HASH_DIM %d\n" % (int(WIN_SIZE // 32) + 1)
     hdr += "#define JPN_PLAZA_X %.2ff\n" % plaza_cx
@@ -807,10 +1079,13 @@ def main():
         "edificios": {"osm": len(osm_blds), "procedurales": len(proc_blds),
                       "total": len(all_blds)},
         "muro_desde_m": wall_s,
+        "tiles": {"n": len(tiles), "lado_m": TILE_SIZE, "dim_nodos": TILE_DIM,
+                  "apron_nodos": 1, "overview_px_m": OVERVIEW_PX},
         "inicio": {"x": sx0, "z": sy0, "y": start_y, "yaw": yaw},
         "texturas": {"ground_tile_px": 512, "road_px": [256, 512],
                      "wall_px": 128, "tree_px": 256, "signs_px": 256,
-                     "modo": "ground en tiling + vertex color por altitud/pendiente"},
+                     "ground_town_px": 512,
+                     "modo": "ground en tiling + vertex color por altitud/pendiente; variante urbana ground_town.png (seed 14) por chunk dentro de TOWN2_R"},
         "proyeccion": "x=(lon-139.06)*111320*cos(36.5deg), z=(36.58-lat)*111320",
     }
     json.dump(info, open(os.path.join(OUT_DIR, "meta.json"), "w"), indent=2, ensure_ascii=False)
@@ -833,6 +1108,8 @@ def main():
           % (len(route), sarr[-1] / 1000, rz[0], rz[-1], wall_s))
     print("carreteras talladas: %d | edificios: %d osm + %d proc"
           % (len(profiles) + 1, len(osm_blds), len(proc_blds)))
+    print("tiles: %d de %d m (%d nodos + apron 1), overview a %.0f m"
+          % (len(tiles), TILE_SIZE, TILE_DIM, OVERVIEW_PX))
 
 if __name__ == "__main__":
     main()

@@ -58,10 +58,78 @@ typedef struct {
 static unsigned short *s_hm = NULL;
 static bool s_dataLoaded = false;
 
+/* ---- capa multi-tile (T1): grilla regular de tiles con apron de 1 nodo,
+ * LRU de slots residentes y overview global de fallback. El formato lo
+ * escribe tools/mundo_japon/build_japon.py:write_tiles/write_overview.
+ * Convencion de nodos COMPARTIDA con el pipeline: el nodo real (i,j) de un
+ * tile esta en mundo (x0+(i+0.5)*px, z0+(j+0.5)*px) y en el archivo en
+ * (i+1,j+1) por el apron; el apron duplica el nodo del vecino que cae fuera
+ * (x0-px/2 y x0+dim*px+px/2) para que el stencil de 4 nodos nunca cruce tile.
+ * Cuantizacion GLOBAL hmin/hmax: los tiles son intercambiables. ---- */
+#define JPN_TILE_APRON 1
+#define JPN_TILE_SLOTS 8
+
+typedef struct {
+    int tx, tz;
+    float x0, z0;
+    float hmin, hmax;
+    int dim;
+    int slot;
+} JpnTileDef;
+
+typedef struct {
+    int defIdx;
+    unsigned short *full;
+    unsigned short *mip1;
+    unsigned short *mip2;
+    int m1Side, m2Side;
+    long long lastUse;
+} JpnTileSlot;
+
+static JpnTileDef *s_tiles = NULL;
+static int s_tileN = 0;
+static int s_tileGridN = 0;
+static float s_worldX0 = 0.0f, s_worldZ0 = 0.0f, s_worldSize = 0.0f;
+static float s_tileSize = 0.0f;
+static unsigned short *s_overview = NULL;
+static int s_ovDim = 0;
+static float s_ovPx = 64.0f;
+static float s_wHmin = 0.0f, s_wHmax = 1.0f;
+static JpnTileSlot s_tileSlots[JPN_TILE_SLOTS];
+static long long s_hmClock = 0;
+static bool s_multi = false;
+static char s_worldDir[192] = {0};
+
+static double s_perfHmMs = 0.0;
+static double s_perfBuildMs = 0.0;
+static double s_perfTilesMs = 0.0;
+static double s_perfDrawMs = 0.0;
+static char s_perfBuf[128] = {0};
+
+static float *s_fine = NULL;
+static int s_fineNs = 0, s_fineNt = 0;
+static float s_fineDs = 4.0f, s_fineT0 = -96.0f, s_fineDt = 4.0f, s_fineScale = 0.01f;
+static float s_fineMinX = 0.0f, s_fineMaxX = 0.0f, s_fineMinZ = 0.0f, s_fineMaxZ = 0.0f;
+static bool s_fineChunk[JPN_SLOT_N];
+static bool s_fineOn = false;
+
+static double PerfMsSince(double t0)
+{
+    return (GetTime() - t0) * 1000.0;
+}
+
 static Vector2 *s_routeP = NULL;
 static float *s_routeY = NULL;
 static float *s_routeS = NULL;
 static unsigned char *s_routeWall = NULL;
+static int s_secRoadN = 0;
+static int s_secN = 0;
+static int *s_secRoadStart = NULL;
+static float *s_secHalf = NULL;
+static Vector2 *s_secP = NULL;
+static unsigned char *s_secMask = NULL;
+static int s_secHashStart[JPN_HASH_DIM * JPN_HASH_DIM + 1];
+static int *s_secHashItems = NULL;
 static int s_routeN = 0;
 static float s_routeLen = 0.0f;
 
@@ -87,6 +155,7 @@ static bool s_chunkFarBuilt[JPN_SLOT_N];
 static bool s_extrasBuilt[JPN_SLOT_N];
 static Model s_ribbonC[JPN_SLOT_N];
 static Model s_railsC[JPN_SLOT_N];
+static Model s_secRailsC[JPN_SLOT_N];
 static Model s_bldsC[JPN_SLOT_N];
 static Model s_curbsC[JPN_SLOT_N];
 static Model s_signsC[JPN_SLOT_N];
@@ -102,6 +171,8 @@ static float s_frustum[6][4];
 static float s_plazaY = 0.0f;
 static Texture2D s_groundTex;
 static bool s_groundTexLoaded = false;
+static Texture2D s_groundTownTex;
+static bool s_groundTownLoaded = false;
 static Texture2D s_roadTex;
 static bool s_roadTexLoaded = false;
 static Texture2D s_wallTex;
@@ -132,9 +203,23 @@ static float HmNode(int ix, int iz)
     return HmDecode(s_hm[iz * JPN_HM_DIM + ix]);
 }
 
+static float JapHeightRaw(float x, float z);
+static float JapHeightBase(float x, float z);
+static float JapFineDelta(float x, float z);
+static float JapHeightMulti(float x, float z);
+static float WOverviewHeight(float x, float z);
+
 static float JapHeightRaw(float x, float z)
 {
-    if (!s_dataLoaded) return 0.0f;
+    float h = JapHeightBase(x, z);
+    if (s_fineOn) h += JapFineDelta(x, z);
+    return h;
+}
+
+static float JapHeightBase(float x, float z)
+{
+    if (!s_dataLoaded && !s_multi) return 0.0f;
+    if (s_multi) return JapHeightMulti(x, z);
     float fx = (x - JPN_WIN_X0) / JPN_HM_PX - 0.5f;
     float fz = (z - JPN_WIN_Z0) / JPN_HM_PX - 0.5f;
     if (fx < 0.0f) fx = 0.0f;
@@ -153,6 +238,325 @@ static float JapHeightRaw(float x, float z)
         return h00 + (h10 - h00) * tx + (h01 - h00) * tz;
     }
     return h11 + (h01 - h11) * (1.0f - tx) + (h10 - h11) * (1.0f - tz);
+}
+
+/* ---- multi-tile: implementacion ---- */
+
+static float WDecode(const JpnTileDef *t, unsigned short v)
+{
+    return t->hmin + ((float)v / 65535.0f) * (t->hmax - t->hmin);
+}
+
+static float WNode(const unsigned short *arr, int side, int ix, int iz,
+                   const JpnTileDef *t)
+{
+    if (ix < 0) ix = 0;
+    if (iz < 0) iz = 0;
+    if (ix > side - 1) ix = side - 1;
+    if (iz > side - 1) iz = side - 1;
+    return WDecode(t, arr[iz * side + ix]);
+}
+
+static unsigned short *WDownsample(const unsigned short *src, int side)
+{
+    int ds = side / 2;
+    unsigned short *out = (unsigned short *)malloc(sizeof(unsigned short) * (size_t)(ds * ds));
+    if (!out) return NULL;
+    for (int z = 0; z < ds; z++) {
+        for (int x = 0; x < ds; x++) {
+            unsigned int acc = (unsigned int)src[(z * 2) * side + x * 2]
+                             + src[(z * 2) * side + x * 2 + 1]
+                             + src[(z * 2 + 1) * side + x * 2]
+                             + src[(z * 2 + 1) * side + x * 2 + 1];
+            out[z * ds + x] = (unsigned short)(acc / 4u);
+        }
+    }
+    return out;
+}
+
+static int WTileIdx(float x, float z)
+{
+    int tx = (int)((x - s_worldX0) / s_tileSize);
+    int tz = (int)((z - s_worldZ0) / s_tileSize);
+    if (tx < 0) tx = 0;
+    if (tz < 0) tz = 0;
+    if (tx >= s_tileGridN) tx = s_tileGridN - 1;
+    if (tz >= s_tileGridN) tz = s_tileGridN - 1;
+    return tz * s_tileGridN + tx;
+}
+
+static int WLoadTile(int defIdx)
+{
+    JpnTileDef *t = &s_tiles[defIdx];
+    if (t->slot >= 0) {
+        s_tileSlots[t->slot].lastUse = ++s_hmClock;
+        return t->slot;
+    }
+    int victim = 0;
+    for (int k = 1; k < JPN_TILE_SLOTS; k++) {
+        if (s_tileSlots[k].lastUse < s_tileSlots[victim].lastUse) victim = k;
+    }
+    JpnTileSlot *s = &s_tileSlots[victim];
+    if (s->full) {
+        s_tiles[s->defIdx].slot = -1;
+        free(s->full);
+        free(s->mip1);
+        free(s->mip2);
+        s->full = s->mip1 = s->mip2 = NULL;
+    }
+    int side = t->dim + 2 * JPN_TILE_APRON;
+    unsigned short *full = (unsigned short *)malloc(sizeof(unsigned short) * (size_t)side * side);
+    if (!full) return -1;
+    char path[256];
+    snprintf(path, sizeof(path), "%s/tiles/tile_%d_%d.u16", s_worldDir, t->tx, t->tz);
+    FILE *f = fopen(path, "rb");
+    if (!f || fread(full, sizeof(unsigned short), (size_t)side * side, f) != (size_t)side * side) {
+        if (f) fclose(f);
+        free(full);
+        return -1;
+    }
+    fclose(f);
+    s->full = full;
+    int dim = t->dim;
+    unsigned short *inner = (unsigned short *)malloc(sizeof(unsigned short) * (size_t)dim * dim);
+    if (inner) {
+        for (int z = 0; z < dim; z++) {
+            for (int x = 0; x < dim; x++) {
+                inner[z * dim + x] = full[(z + JPN_TILE_APRON) * side + (x + JPN_TILE_APRON)];
+            }
+        }
+        s->m1Side = dim / 2;
+        s->mip1 = WDownsample(inner, dim);
+        s->m2Side = s->m1Side / 2;
+        s->mip2 = (s->mip1 && s->m2Side >= 1) ? WDownsample(s->mip1, s->m1Side) : NULL;
+        free(inner);
+    }
+    s->defIdx = defIdx;
+    s->lastUse = ++s_hmClock;
+    t->slot = victim;
+    return victim;
+}
+
+void JaponEnsureTiles(float x, float z, float radius)
+{
+    if (!s_multi) return;
+    double t0 = GetTime();
+    int r = (int)(radius / s_tileSize) + 1;
+    int ctx = (int)((x - s_worldX0) / s_tileSize);
+    int ctz = (int)((z - s_worldZ0) / s_tileSize);
+    if (ctx < 0) ctx = 0;
+    if (ctz < 0) ctz = 0;
+    if (ctx >= s_tileGridN) ctx = s_tileGridN - 1;
+    if (ctz >= s_tileGridN) ctz = s_tileGridN - 1;
+    float r2 = radius * radius;
+    for (int tz = ctz - r; tz <= ctz + r; tz++) {
+        for (int tx = ctx - r; tx <= ctx + r; tx++) {
+            if (tx < 0 || tz < 0 || tx >= s_tileGridN || tz >= s_tileGridN) continue;
+            float ccx = s_worldX0 + ((float)tx + 0.5f) * s_tileSize;
+            float ccz = s_worldZ0 + ((float)tz + 0.5f) * s_tileSize;
+            float dx = ccx - x, dz = ccz - z;
+            if (radius > 0.0f && dx * dx + dz * dz > r2) continue;
+            WLoadTile(tz * s_tileGridN + tx);
+        }
+    }
+    s_perfTilesMs += PerfMsSince(t0);
+}
+
+static float WOverviewHeight(float x, float z)
+{
+    JpnTileDef ov;
+    ov.hmin = s_wHmin;
+    ov.hmax = s_wHmax;
+    float fx = (x - s_worldX0) / s_ovPx - 0.5f;
+    float fz = (z - s_worldZ0) / s_ovPx - 0.5f;
+    if (fx < 0.0f) fx = 0.0f;
+    if (fz < 0.0f) fz = 0.0f;
+    if (fx > (float)s_ovDim - 1.001f) fx = (float)s_ovDim - 1.001f;
+    if (fz > (float)s_ovDim - 1.001f) fz = (float)s_ovDim - 1.001f;
+    int ix = (int)fx, iz = (int)fz;
+    float tx = fx - ix, tz = fz - iz;
+    float h00 = WDecode(&ov, s_overview[iz * s_ovDim + ix]);
+    float h10 = WDecode(&ov, s_overview[iz * s_ovDim + ix + 1]);
+    float h01 = WDecode(&ov, s_overview[(iz + 1) * s_ovDim + ix]);
+    float h11 = WDecode(&ov, s_overview[(iz + 1) * s_ovDim + ix + 1]);
+    if (tx + tz <= 1.0f) return h00 + (h10 - h00) * tx + (h01 - h00) * tz;
+    return h11 + (h01 - h11) * (1.0f - tx) + (h10 - h11) * (1.0f - tz);
+}
+
+static float WHeightResident(int slot, float x, float z)
+{
+    const JpnTileDef *t = &s_tiles[s_tileSlots[slot].defIdx];
+    int side = t->dim + 2 * JPN_TILE_APRON;
+    float fx = (x - t->x0) / JPN_HM_PX + 0.5f;
+    float fz = (z - t->z0) / JPN_HM_PX + 0.5f;
+    if (fx < 0.0f) fx = 0.0f;
+    if (fz < 0.0f) fz = 0.0f;
+    if (fx > (float)(side - 1) - 0.001f) fx = (float)(side - 1) - 0.001f;
+    if (fz > (float)(side - 1) - 0.001f) fz = (float)(side - 1) - 0.001f;
+    int ix = (int)fx, iz = (int)fz;
+    float tx = fx - ix, tz = fz - iz;
+    const unsigned short *arr = s_tileSlots[slot].full;
+    float h00 = WNode(arr, side, ix, iz, t);
+    float h10 = WNode(arr, side, ix + 1, iz, t);
+    float h01 = WNode(arr, side, ix, iz + 1, t);
+    float h11 = WNode(arr, side, ix + 1, iz + 1, t);
+    if (tx + tz <= 1.0f) return h00 + (h10 - h00) * tx + (h01 - h00) * tz;
+    return h11 + (h01 - h11) * (1.0f - tx) + (h10 - h11) * (1.0f - tz);
+}
+
+static float JapHeightMulti(float x, float z)
+{
+    int defIdx = WTileIdx(x, z);
+    int slot = WLoadTile(defIdx);
+    if (slot >= 0) return WHeightResident(slot, x, z);
+    return WOverviewHeight(x, z);
+}
+
+float JaponHeightFar(float x, float z)
+{
+    if (!s_multi || !s_overview) return JapHeightRaw(x, z);
+    int defIdx = WTileIdx(x, z);
+    const JpnTileDef *t = &s_tiles[defIdx];
+    if (t->slot >= 0 && s_tileSlots[t->slot].mip2) {
+        int side = s_tileSlots[t->slot].m2Side;
+        float fx = (x - t->x0) / (JPN_HM_PX * 4.0f) - 0.5f;
+        float fz = (z - t->z0) / (JPN_HM_PX * 4.0f) - 0.5f;
+        if (fx < 0.0f) fx = 0.0f;
+        if (fz < 0.0f) fz = 0.0f;
+        if (fx > (float)(side - 1) - 0.001f) fx = (float)(side - 1) - 0.001f;
+        if (fz > (float)(side - 1) - 0.001f) fz = (float)(side - 1) - 0.001f;
+        int ix = (int)fx, iz = (int)fz;
+        float tx = fx - ix, tz = fz - iz;
+        const unsigned short *m2 = s_tileSlots[t->slot].mip2;
+        float h00 = WNode(m2, side, ix, iz, t);
+        float h10 = WNode(m2, side, ix + 1, iz, t);
+        float h01 = WNode(m2, side, ix, iz + 1, t);
+        float h11 = WNode(m2, side, ix + 1, iz + 1, t);
+        if (tx + tz <= 1.0f) return h00 + (h10 - h00) * tx + (h01 - h00) * tz;
+        return h11 + (h01 - h11) * (1.0f - tx) + (h10 - h11) * (1.0f - tz);
+    }
+    return WOverviewHeight(x, z);
+}
+
+int JaponWorldTileCount(void)
+{
+    return s_tileN;
+}
+
+int JaponWorldResidentCount(void)
+{
+    int n = 0;
+    for (int k = 0; k < JPN_TILE_SLOTS; k++) {
+        if (s_tileSlots[k].full) n++;
+    }
+    return n;
+}
+
+bool JaponLoadWorld(const char *dir)
+{
+    snprintf(s_worldDir, sizeof(s_worldDir), "%s", dir);
+    char path[256];
+    snprintf(path, sizeof(path), "%s/tiles.bin", dir);
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    unsigned int hdr[5];
+    if (fread(hdr, 4, 5, f) != 5 || hdr[0] == 0 || hdr[0] > 4096u) {
+        fclose(f);
+        return false;
+    }
+    s_tileN = (int)hdr[0];
+    s_tileSize = (float)hdr[1];
+    int tdim = (int)hdr[2];
+    s_ovPx = (float)hdr[3];
+    s_ovDim = (int)hdr[4];
+    s_tiles = (JpnTileDef *)calloc((size_t)s_tileN, sizeof(JpnTileDef));
+    if (!s_tiles) {
+        fclose(f);
+        return false;
+    }
+    int maxTx = 0, maxTz = 0;
+    for (int i = 0; i < s_tileN; i++) {
+        int rec[2];
+        float orig[2];
+        if (fread(rec, 4, 2, f) != 2 || fread(orig, 4, 2, f) != 2) {
+            fclose(f);
+            return false;
+        }
+        s_tiles[i].tx = rec[0];
+        s_tiles[i].tz = rec[1];
+        s_tiles[i].x0 = orig[0];
+        s_tiles[i].z0 = orig[1];
+        s_tiles[i].dim = tdim;
+        s_tiles[i].slot = -1;
+        if (rec[0] > maxTx) maxTx = rec[0];
+        if (rec[1] > maxTz) maxTz = rec[1];
+    }
+    float orig[4];
+    if (fread(orig, 4, 4, f) != 4) {
+        fclose(f);
+        return false;
+    }
+    fclose(f);
+    s_worldX0 = orig[0];
+    s_worldZ0 = orig[1];
+    s_wHmin = orig[2];
+    s_wHmax = orig[3];
+    for (int i = 0; i < s_tileN; i++) {
+        s_tiles[i].hmin = s_wHmin;
+        s_tiles[i].hmax = s_wHmax;
+    }
+    s_tileGridN = (maxTx > maxTz ? maxTx : maxTz) + 1;
+    if (s_tileN != s_tileGridN * s_tileGridN) {
+        free(s_tiles);
+        s_tiles = NULL;
+        return false;
+    }
+    s_worldSize = s_tileSize * (float)s_tileGridN;
+    snprintf(path, sizeof(path), "%s/overview.u16", dir);
+    f = fopen(path, "rb");
+    if (!f || (size_t)s_ovDim * s_ovDim > 1u << 26) {
+        if (f) fclose(f);
+        return false;
+    }
+    s_overview = (unsigned short *)malloc(sizeof(unsigned short) * (size_t)s_ovDim * s_ovDim);
+    if (!s_overview || fread(s_overview, sizeof(unsigned short),
+                             (size_t)s_ovDim * s_ovDim, f) != (size_t)s_ovDim * s_ovDim) {
+        fclose(f);
+        free(s_overview);
+        s_overview = NULL;
+        return false;
+    }
+    fclose(f);
+    for (int k = 0; k < JPN_TILE_SLOTS; k++) {
+        s_tileSlots[k].defIdx = -1;
+        s_tileSlots[k].full = NULL;
+        s_tileSlots[k].mip1 = NULL;
+        s_tileSlots[k].mip2 = NULL;
+        s_tileSlots[k].lastUse = 0;
+    }
+    s_hmClock = 0;
+    s_multi = true;
+    return true;
+}
+
+void JaponWorldUnload(void)
+{
+    if (!s_multi) return;
+    for (int k = 0; k < JPN_TILE_SLOTS; k++) {
+        free(s_tileSlots[k].full);
+        free(s_tileSlots[k].mip1);
+        free(s_tileSlots[k].mip2);
+        s_tileSlots[k].full = s_tileSlots[k].mip1 = s_tileSlots[k].mip2 = NULL;
+        s_tileSlots[k].defIdx = -1;
+    }
+    free(s_tiles);
+    s_tiles = NULL;
+    free(s_overview);
+    s_overview = NULL;
+    s_tileN = 0;
+    s_tileGridN = 0;
+    s_worldDir[0] = 0;
+    s_multi = false;
 }
 
 static int HashIdx(float x, float z)
@@ -262,6 +666,101 @@ static void RoadQuery(float x, float z, RoadHit *out)
     out->dist = sqrtf(bestSegD2);
 }
 
+static float JapFineDelta(float x, float z)
+{
+    if (!s_fine || x < s_fineMinX || x > s_fineMaxX ||
+        z < s_fineMinZ || z > s_fineMaxZ) return 0.0f;
+    RoadHit hit;
+    RoadQuery(x, z, &hit);
+    if (hit.idx < 0) return 0.0f;
+    float t = hit.lateral;
+    if (t < s_fineT0 || t > s_fineT0 + (float)(s_fineNt - 1) * s_fineDt) return 0.0f;
+    float fs = hit.along / s_fineDs;
+    if (fs < 0.0f) fs = 0.0f;
+    if (fs > (float)(s_fineNs - 1) - 0.001f) fs = (float)(s_fineNs - 1) - 0.001f;
+    float ft = (t - s_fineT0) / s_fineDt;
+    int is = (int)fs, it = (int)ft;
+    if (is > s_fineNs - 2) is = s_fineNs - 2;
+    if (it > s_fineNt - 2) it = s_fineNt - 2;
+    if (is < 0) is = 0;
+    if (it < 0) it = 0;
+    float us = fs - (float)is, ut = ft - (float)it;
+    const float *row = &s_fine[is * s_fineNt + it];
+    float d00 = row[0], d10 = row[1], d01 = row[s_fineNt], d11 = row[s_fineNt + 1];
+    if (us + ut <= 1.0f) return d00 + (d10 - d00) * us + (d01 - d00) * ut;
+    return d11 + (d01 - d11) * (1.0f - us) + (d10 - d11) * (1.0f - ut);
+}
+
+static void JaponFineLoad(void)
+{
+    s_fineOn = false;
+    free(s_fine);
+    s_fine = NULL;
+    s_fineNs = s_fineNt = 0;
+    char path[256];
+    snprintf(path, sizeof(path), JPN_ASSET_DIR "fine.bin");
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    unsigned int hdr[4] = { 0 };
+    float prm[4] = { 0 };
+    if (fread(hdr, 4, 4, f) == 4 && hdr[0] == 0x314E4946u &&
+        fread(prm, 4, 4, f) == 4 &&
+        hdr[1] > 0 && hdr[1] <= 200000u && hdr[2] > 0 && hdr[2] <= 1024u) {
+        s_fineNs = (int)hdr[1];
+        s_fineNt = (int)hdr[2];
+        s_fineDs = prm[0];
+        s_fineT0 = prm[1];
+        s_fineDt = prm[2];
+        s_fineScale = prm[3];
+        short *q = (short *)malloc(sizeof(short) * (size_t)s_fineNs * (size_t)s_fineNt);
+        s_fine = (float *)malloc(sizeof(float) * (size_t)s_fineNs * (size_t)s_fineNt);
+        if (q && s_fine &&
+            fread(q, 2, (size_t)s_fineNs * (size_t)s_fineNt, f) ==
+            (size_t)s_fineNs * (size_t)s_fineNt) {
+            for (int i = 0; i < s_fineNs * s_fineNt; i++) {
+                s_fine[i] = (float)q[i] * s_fineScale;
+            }
+        } else {
+            free(s_fine);
+            s_fine = NULL;
+            s_fineNs = s_fineNt = 0;
+        }
+        free(q);
+    }
+    fclose(f);
+    if (!s_fine) return;
+    float half = -s_fineT0;
+    s_fineMinX = s_fineMaxX = s_routeP[0].x;
+    s_fineMinZ = s_fineMaxZ = s_routeP[0].y;
+    for (int i = 1; i < s_routeN; i++) {
+        float x = s_routeP[i].x, z = s_routeP[i].y;
+        if (x < s_fineMinX) s_fineMinX = x;
+        if (x > s_fineMaxX) s_fineMaxX = x;
+        if (z < s_fineMinZ) s_fineMinZ = z;
+        if (z > s_fineMaxZ) s_fineMaxZ = z;
+    }
+    s_fineMinX -= half;
+    s_fineMaxX += half;
+    s_fineMinZ -= half;
+    s_fineMaxZ += half;
+    memset(s_fineChunk, 0, sizeof(s_fineChunk));
+    for (int i = 0; i < s_routeN; i++) {
+        int ci = (int)((s_routeP[i].x - JPN_WIN_X0) / JPN_CHUNK_SIZE);
+        int cj = (int)((s_routeP[i].y - JPN_WIN_Z0) / JPN_CHUNK_SIZE);
+        for (int dj = -1; dj <= 1; dj++) {
+            for (int di = -1; di <= 1; di++) {
+                int a = ci + di, b = cj + dj;
+                if (a < 0 || b < 0 || a >= JPN_CHUNK_N || b >= JPN_CHUNK_N) continue;
+                s_fineChunk[b * JPN_CHUNK_N + a] = true;
+            }
+        }
+    }
+    s_fineOn = true;
+    printf("japon: capa fina cargada (%dx%d, %.1f KB)\n",
+           s_fineNs, s_fineNt,
+           (float)s_fineNs * (float)s_fineNt * 4.0f / 1024.0f);
+}
+
 static float GClamp01(float t)
 {
     return t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
@@ -283,53 +782,7 @@ static Color FogColor(float x, float z)
     return ground;
 }
 
-static Color GroundColor(float x, float z, int gx, int gz)
-{
-    float h = HmNode(gx, gz);
-    float sA = HmNode(gx + 2, gz) - HmNode(gx - 2, gz);
-    float sB = HmNode(gx, gz + 2) - HmNode(gx, gz - 2);
-    float slope = sqrtf(sA * sA + sB * sB) / 16.0f;
-    float t1 = GClamp01((h - 680.0f) / 320.0f);
-    t1 = t1 * t1 * (3.0f - 2.0f * t1);
-    float t2 = GClamp01((h - 1150.0f) / 260.0f);
-    t2 = t2 * t2 * (3.0f - 2.0f * t2);
-    float tr = GClamp01((slope - 0.42f) / 0.30f);
-    tr = tr * tr * (3.0f - 2.0f * tr);
-    float ddx = x - JPN_TOWN_X, ddz = z - JPN_TOWN_Z;
-    float dtw = GClamp01(1.0f - (sqrtf(ddx * ddx + ddz * ddz) -
-                                JPN_TOWN_R * 0.6f) / (JPN_TOWN_R * 1.1f));
-    dtw = dtw * dtw * (3.0f - 2.0f * dtw) * 0.7f;
-    RoadHit hit;
-    RoadQuery(x, z, &hit);
-    float sh = 0.0f;
-    if (hit.idx >= 0) {
-        sh = GClamp01(1.0f - (hit.dist - 4.5f) / 8.5f);
-        sh = sh * sh * (3.0f - 2.0f * sh);
-    }
-    float cr = 134.0f, cg = 182.0f, cb = 92.0f;
-    cr += (70.0f - cr) * t1;
-    cg += (110.0f - cg) * t1;
-    cb += (60.0f - cb) * t1;
-    cr += (172.0f - cr) * t2;
-    cg += (158.0f - cg) * t2;
-    cb += (134.0f - cb) * t2;
-    cr += (150.0f - cr) * tr;
-    cg += (138.0f - cg) * tr;
-    cb += (118.0f - cb) * tr;
-    cr += (154.0f - cr) * dtw;
-    cg += (142.0f - cg) * dtw;
-    cb += (104.0f - cb) * dtw;
-    cr += (142.0f - cr) * sh;
-    cg += (122.0f - cg) * sh;
-    cb += (94.0f - cb) * sh;
-    Color f = FogColor(x, z);
-    Color outc;
-    outc.r = (unsigned char)(cr * f.r / 255.0f);
-    outc.g = (unsigned char)(cg * f.g / 255.0f);
-    outc.b = (unsigned char)(cb * f.b / 255.0f);
-    outc.a = 255;
-    return outc;
-}
+static Color GroundColorH(float x, float z, float h, float slope);
 
 static void MeshComputeNormalsFlat(Mesh *mesh)
 {
@@ -553,7 +1006,7 @@ static void BuildSigns(void)
     s_signN = 0;
     float lastS = -1e9f;
     for (int i = 4; i + 4 < N; i++) {
-        if (fabsf(turn[i]) < 1.0f / 38.0f) continue;
+        if (fabsf(turn[i]) < 1.0f / 80.0f) continue;
         if (s_routeS[i] - lastS < 14.0f) continue;
         lastS = s_routeS[i];
         PushSign(i, 1, cap);
@@ -561,11 +1014,11 @@ static void BuildSigns(void)
     float lastA = -1e9f;
     for (int i = 5; i + 5 < N; i++) {
         float at = fabsf(turn[i]);
-        if (at < 1.0f / 85.0f) continue;
+        if (at < 1.0f / 130.0f) continue;
         if (at < fabsf(turn[i - 1]) || at < fabsf(turn[i + 1])) continue;
         if (s_routeS[i] - lastA < 60.0f) continue;
         lastA = s_routeS[i];
-        PushSign(i, (at > 1.0f / 26.0f) ? 2 : 0, cap);
+        PushSign(i, (at > 1.0f / 50.0f) ? 2 : 0, cap);
     }
     free(turn);
     turn = NULL;
@@ -611,16 +1064,24 @@ bool JaponLoadData(void)
 {
     if (s_dataLoaded) return true;
     char path[256];
-    snprintf(path, sizeof(path), JPN_ASSET_DIR "heightmap.u16");
-    FILE *f = fopen(path, "rb");
-    if (!f) return false;
-    size_t n = (size_t)JPN_HM_DIM * JPN_HM_DIM;
-    s_hm = (unsigned short *)malloc(n * sizeof(unsigned short));
-    if (!s_hm || fread(s_hm, sizeof(unsigned short), n, f) != n) {
+    FILE *f = NULL;
+    snprintf(path, sizeof(path), JPN_ASSET_DIR "tiles.bin");
+    FILE *tf = fopen(path, "rb");
+    if (tf) {
+        fclose(tf);
+        if (!JaponLoadWorld(JPN_ASSET_DIR)) return false;
+    } else {
+        snprintf(path, sizeof(path), JPN_ASSET_DIR "heightmap.u16");
+        f = fopen(path, "rb");
+        if (!f) return false;
+        size_t n = (size_t)JPN_HM_DIM * JPN_HM_DIM;
+        s_hm = (unsigned short *)malloc(n * sizeof(unsigned short));
+        if (!s_hm || fread(s_hm, sizeof(unsigned short), n, f) != n) {
+            fclose(f);
+            return false;
+        }
         fclose(f);
-        return false;
     }
-    fclose(f);
 
     snprintf(path, sizeof(path), JPN_ASSET_DIR "roads.bin");
     f = fopen(path, "rb");
@@ -650,6 +1111,84 @@ bool JaponLoadData(void)
     fclose(f);
     s_routeLen = s_routeS[s_routeN - 1];
     BuildHash();
+    JaponFineLoad();
+
+    snprintf(path, sizeof(path), JPN_ASSET_DIR "rails.bin");
+    f = fopen(path, "rb");
+    if (f) {
+        unsigned int rc = 0;
+        bool ok = fread(&rc, 4, 1, f) == 1 && rc > 0 && rc <= 100000u;
+        if (ok) {
+            s_secRoadStart = (int *)malloc(sizeof(int) * (size_t)(rc + 1));
+            s_secHalf = (float *)malloc(sizeof(float) * (size_t)rc);
+            int cap = 0;
+            ok = s_secRoadStart && s_secHalf;
+            s_secRoadStart[0] = 0;
+            for (unsigned int r = 0; r < rc && ok; r++) {
+                unsigned int n = 0;
+                float half = 0.0f;
+                if (fread(&n, 4, 1, f) != 1 || fread(&half, 4, 1, f) != 1 ||
+                    n < 2 || n > 100000u) {
+                    ok = false;
+                    break;
+                }
+                if (s_secN + (int)n > cap) {
+                    cap = (s_secN + (int)n) * 2;
+                    s_secP = (Vector2 *)realloc(s_secP, sizeof(Vector2) * (size_t)cap);
+                    s_secMask = (unsigned char *)realloc(s_secMask, (size_t)cap);
+                    ok = s_secP && s_secMask;
+                }
+                for (unsigned int j = 0; j < n && ok; j++) {
+                    float rec[3];
+                    unsigned char m;
+                    if (fread(rec, sizeof(float), 3, f) != 3 ||
+                        fread(&m, 1, 1, f) != 1) {
+                        ok = false;
+                        break;
+                    }
+                    s_secP[s_secN].x = rec[0];
+                    s_secP[s_secN].y = rec[1];
+                    s_secMask[s_secN] = m;
+                    s_secN++;
+                }
+                s_secHalf[s_secRoadN] = half;
+                s_secRoadN++;
+                s_secRoadStart[s_secRoadN] = s_secN;
+            }
+        }
+        fclose(f);
+        if (ok && s_secRoadN > 0) {
+            for (int i = 0; i <= JPN_HASH_DIM * JPN_HASH_DIM; i++) s_secHashStart[i] = 0;
+            for (int i = 0; i < s_secN; i++) {
+                s_secHashStart[HashIdx(s_secP[i].x, s_secP[i].y) + 1]++;
+            }
+            for (int i = 0; i < JPN_HASH_DIM * JPN_HASH_DIM; i++) {
+                s_secHashStart[i + 1] += s_secHashStart[i];
+            }
+            free(s_secHashItems);
+            s_secHashItems = (int *)malloc(sizeof(int) * (size_t)s_secN);
+            int *cursor = (int *)malloc(sizeof(int) * (size_t)(JPN_HASH_DIM * JPN_HASH_DIM));
+            for (int i = 0; i < JPN_HASH_DIM * JPN_HASH_DIM; i++) cursor[i] = s_secHashStart[i];
+            for (int i = 0; i < s_secN; i++) {
+                int c = HashIdx(s_secP[i].x, s_secP[i].y);
+                s_secHashItems[cursor[c]++] = i;
+            }
+            free(cursor);
+            printf("japon: rails secundarios cargados (%d vias, %d pts)\n",
+                   s_secRoadN, s_secN);
+        } else {
+            free(s_secRoadStart);
+            s_secRoadStart = NULL;
+            free(s_secHalf);
+            s_secHalf = NULL;
+            free(s_secP);
+            s_secP = NULL;
+            free(s_secMask);
+            s_secMask = NULL;
+            s_secRoadN = 0;
+            s_secN = 0;
+        }
+    }
 
     snprintf(path, sizeof(path), JPN_ASSET_DIR "buildings.bin");
     f = fopen(path, "rb");
@@ -662,7 +1201,7 @@ bool JaponLoadData(void)
     s_blds = (BldDef *)malloc(sizeof(BldDef) * (size_t)(s_bldN > 0 ? s_bldN : 1));
     for (int i = 0; i < s_bldN; i++) {
         unsigned int m = 0;
-        if (fread(&m, 4, 1, f) != 1 || m < 3 || m > 64u) {
+        if (fread(&m, 4, 1, f) != 1 || m < 3 || m > 256u) {
             fclose(f);
             return false;
         }
@@ -739,6 +1278,7 @@ bool JaponLoadData(void)
 void JaponDataUnload(void)
 {
     if (!s_dataLoaded) return;
+    JaponWorldUnload();
     free(s_hm);
     s_hm = NULL;
     free(s_routeP);
@@ -752,6 +1292,22 @@ void JaponDataUnload(void)
     free(s_hashItems);
     s_hashItems = NULL;
     s_hashItemCount = 0;
+    free(s_secRoadStart);
+    s_secRoadStart = NULL;
+    free(s_secHalf);
+    s_secHalf = NULL;
+    free(s_secP);
+    s_secP = NULL;
+    free(s_secMask);
+    s_secMask = NULL;
+    free(s_secHashItems);
+    s_secHashItems = NULL;
+    s_secRoadN = 0;
+    s_secN = 0;
+    free(s_fine);
+    s_fine = NULL;
+    s_fineNs = s_fineNt = 0;
+    s_fineOn = false;
     free(s_bldChunkStart);
     s_bldChunkStart = NULL;
     free(s_bldChunkItems);
@@ -1043,7 +1599,7 @@ static bool BuildSignsChunk(int ci, int cj, Model *out)
     }
     if (MB_Build(&mb, out)) {
         out->materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = s_signTex;
-        out->materials[0].shader = s_cutout;
+        if (s_cutoutLoaded) out->materials[0].shader = s_cutout;
         return true;
     }
     return false;
@@ -1095,6 +1651,78 @@ static bool BuildBuildingsChunk(int ci, int cj, Model *out)
     return MB_Build(&mb, out);
 }
 
+static void SecNormal(int i, int s0, int s1, float *nx, float *nz)
+{
+    int a = i > s0 ? i - 1 : i;
+    int b = i < s1 - 1 ? i + 1 : i;
+    float tx = s_secP[b].x - s_secP[a].x;
+    float tz = s_secP[b].y - s_secP[a].y;
+    float len = sqrtf(tx * tx + tz * tz);
+    if (len < 1e-6f) {
+        tx = 1.0f;
+        tz = 0.0f;
+        len = 1.0f;
+    }
+    *nx = -tz / len;
+    *nz = tx / len;
+}
+
+static bool BuildSecRailsChunk(int ci, int cj, Model *out)
+{
+    if (!s_secN) return false;
+    float x0 = JPN_WIN_X0 + (float)ci * JPN_CHUNK_SIZE;
+    float z0 = JPN_WIN_Z0 + (float)cj * JPN_CHUNK_SIZE;
+    MeshBuilder mb;
+    MB_Init(&mb);
+    for (int r = 0; r < s_secRoadN; r++) {
+        int s0 = s_secRoadStart[r], s1 = s_secRoadStart[r + 1];
+        float off = s_secHalf[r] + 0.45f;
+        for (int i = s0; i < s1; i++) {
+            float px = s_secP[i].x, pz = s_secP[i].y;
+            if (px < x0 - 12.0f || px >= x0 + JPN_CHUNK_SIZE + 12.0f ||
+                pz < z0 - 12.0f || pz >= z0 + JPN_CHUNK_SIZE + 12.0f) continue;
+            for (int sd = 0; sd < 2; sd++) {
+                unsigned char bit = sd ? 2 : 1;
+                int side = sd ? 1 : -1;
+                if (!(s_secMask[i] & bit)) continue;
+                float nx, nz;
+                SecNormal(i, s0, s1, &nx, &nz);
+                float ax = px + nx * off * side;
+                float az = pz + nz * off * side;
+                float y0 = JapHeightRaw(ax, az);
+                if ((i - s0) % 2 == 0) {
+                    MB_AddBox(&mb, ax, y0 + 0.30f, az, 0.08f, 0.26f, 0.08f, 0.0f, 0.0f,
+                              (Color) { 150, 150, 154, 255 });
+                }
+                if (i + 1 >= s1 || !(s_secMask[i + 1] & bit)) continue;
+                float nx2, nz2;
+                SecNormal(i + 1, s0, s1, &nx2, &nz2);
+                float bx = s_secP[i + 1].x + nx2 * off * side;
+                float bz = s_secP[i + 1].y + nz2 * off * side;
+                float y1 = JapHeightRaw(bx, bz);
+                float p0 = (float)(i - s0) * 3.0f;
+                float p1 = p0 + 3.0f;
+                int w0 = MB_VertUV(&mb, ax, y0, az, p0, 0.10f, WHITE);
+                int w1 = MB_VertUV(&mb, bx, y1, bz, p1, 0.10f, WHITE);
+                int w2 = MB_VertUV(&mb, bx, y1 + 0.85f, bz, p1, 1.0f, WHITE);
+                int w3 = MB_VertUV(&mb, ax, y0 + 0.85f, az, p0, 1.0f, WHITE);
+                if (side < 0) {
+                    MB_Tri(&mb, w0, w1, w2);
+                    MB_Tri(&mb, w0, w2, w3);
+                } else {
+                    MB_Tri(&mb, w1, w0, w3);
+                    MB_Tri(&mb, w1, w3, w2);
+                }
+            }
+        }
+    }
+    if (MB_Build(&mb, out)) {
+        out->materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = s_wallTex;
+        return true;
+    }
+    return false;
+}
+
 static void BuildChunkExtras(int slot)
 {
     if (s_extrasBuilt[slot]) return;
@@ -1105,6 +1733,9 @@ static void BuildChunkExtras(int slot)
     }
     if (!BuildRailsChunk(ci, cj, &s_railsC[slot])) {
         s_railsC[slot] = (Model) { 0 };
+    }
+    if (!BuildSecRailsChunk(ci, cj, &s_secRailsC[slot])) {
+        s_secRailsC[slot] = (Model) { 0 };
     }
     if (!BuildBuildingsChunk(ci, cj, &s_bldsC[slot])) {
         s_bldsC[slot] = (Model) { 0 };
@@ -1118,11 +1749,62 @@ static void BuildChunkExtras(int slot)
     s_extrasBuilt[slot] = true;
 }
 
+static Color GroundColorH(float x, float z, float h, float slope)
+{
+    float t1 = GClamp01((h - 680.0f) / 320.0f);
+    t1 = t1 * t1 * (3.0f - 2.0f * t1);
+    float t2 = GClamp01((h - 1150.0f) / 260.0f);
+    t2 = t2 * t2 * (3.0f - 2.0f * t2);
+    float tr = GClamp01((slope - 0.42f) / 0.30f);
+    tr = tr * tr * (3.0f - 2.0f * tr);
+    float ddx = x - JPN_TOWN_X, ddz = z - JPN_TOWN_Z;
+    float dtw = GClamp01(1.0f - (sqrtf(ddx * ddx + ddz * ddz) -
+                                JPN_TOWN_R * 0.6f) / (JPN_TOWN_R * 1.1f));
+    dtw = dtw * dtw * (3.0f - 2.0f * dtw) * 0.7f;
+    float ddx2 = x - JPN_TOWN2_X, ddz2 = z - JPN_TOWN2_Z;
+    float dtw2 = GClamp01(1.0f - (sqrtf(ddx2 * ddx2 + ddz2 * ddz2) -
+                                 JPN_TOWN2_R * 0.6f) / (JPN_TOWN2_R * 1.1f));
+    dtw2 = dtw2 * dtw2 * (3.0f - 2.0f * dtw2) * 0.7f;
+    if (dtw2 > dtw) dtw = dtw2;
+    RoadHit hit;
+    RoadQuery(x, z, &hit);
+    float sh = 0.0f;
+    if (hit.idx >= 0) {
+        sh = GClamp01(1.0f - (hit.dist - 4.5f) / 8.5f);
+        sh = sh * sh * (3.0f - 2.0f * sh);
+    }
+    float cr = 134.0f, cg = 182.0f, cb = 92.0f;
+    cr += (70.0f - cr) * t1;
+    cg += (110.0f - cg) * t1;
+    cb += (60.0f - cb) * t1;
+    cr += (172.0f - cr) * t2;
+    cg += (158.0f - cg) * t2;
+    cb += (134.0f - cb) * t2;
+    cr += (150.0f - cr) * tr;
+    cg += (138.0f - cg) * tr;
+    cb += (118.0f - cb) * tr;
+    cr += (154.0f - cr) * dtw;
+    cg += (142.0f - cg) * dtw;
+    cb += (104.0f - cb) * dtw;
+    cr += (142.0f - cr) * sh;
+    cg += (122.0f - cg) * sh;
+    cb += (94.0f - cb) * sh;
+    Color f = FogColor(x, z);
+    Color outc;
+    outc.r = (unsigned char)(cr * f.r / 255.0f);
+    outc.g = (unsigned char)(cg * f.g / 255.0f);
+    outc.b = (unsigned char)(cb * f.b / 255.0f);
+    outc.a = 255;
+    return outc;
+}
+
 static bool BuildChunk(int ci, int cj, int lod)
 {
     int slot = cj * JPN_CHUNK_N + ci;
     int step = 1 << lod;
-    int dim = (JPN_DIM - 1) / step + 1;
+    bool fine = (lod == 0 && s_fineOn && s_fineChunk[slot]);
+    float stepF = fine ? 0.5f : (float)step;
+    int dim = fine ? ((JPN_DIM - 1) * 2 + 1) : ((JPN_DIM - 1) / step + 1);
     int verts = dim * dim;
     float ox = JPN_WIN_X0 + (float)ci * JPN_CHUNK_SIZE;
     float oz = JPN_WIN_Z0 + (float)cj * JPN_CHUNK_SIZE;
@@ -1135,20 +1817,34 @@ static bool BuildChunk(int ci, int cj, int lod)
     mesh.indices = (unsigned short *)RL_MALLOC(sizeof(unsigned short) * (size_t)mesh.triangleCount * 3);
     mesh.colors = (unsigned char *)RL_MALLOC(sizeof(unsigned char) * (size_t)verts * 4);
 
+    float mnY = 1e9f, mxY = -1e9f;
     for (int j = 0; j < dim; j++) {
         for (int i = 0; i < dim; i++) {
             int v = j * dim + i;
-            float x = ox + (float)i * (JPN_STEP * step);
-            float z = oz + (float)j * (JPN_STEP * step);
-            int gx = ci * (JPN_DIM - 1) + i * step;
-            int gz = cj * (JPN_DIM - 1) + j * step;
-            float y = HmNode(gx, gz);
+            float x = ox + (float)i * (JPN_STEP * stepF);
+            float z = oz + (float)j * (JPN_STEP * stepF);
+            int gx = ci * (JPN_DIM - 1) + (int)((float)i * stepF);
+            int gz = cj * (JPN_DIM - 1) + (int)((float)j * stepF);
+            float y, slope;
+            if (fine) {
+                y = JapHeightRaw(x, z);
+                float sA = JapHeightRaw(x + 4.0f, z) - JapHeightRaw(x - 4.0f, z);
+                float sB = JapHeightRaw(x, z + 4.0f) - JapHeightRaw(x, z - 4.0f);
+                slope = sqrtf(sA * sA + sB * sB) / 8.0f;
+            } else {
+                y = HmNode(gx, gz);
+                float sA = HmNode(gx + 2, gz) - HmNode(gx - 2, gz);
+                float sB = HmNode(gx, gz + 2) - HmNode(gx, gz - 2);
+                slope = sqrtf(sA * sA + sB * sB) / 16.0f;
+            }
+            if (y < mnY) mnY = y;
+            if (y > mxY) mxY = y;
             mesh.vertices[v * 3 + 0] = x;
             mesh.vertices[v * 3 + 1] = y;
             mesh.vertices[v * 3 + 2] = z;
             mesh.texcoords[v * 2 + 0] = (x - JPN_WIN_X0) / 16.0f;
             mesh.texcoords[v * 2 + 1] = (z - JPN_WIN_Z0) / 16.0f;
-            Color c = GroundColor(x, z, gx, gz);
+            Color c = GroundColorH(x, z, y, slope);
             mesh.colors[v * 4 + 0] = c.r;
             mesh.colors[v * 4 + 1] = c.g;
             mesh.colors[v * 4 + 2] = c.b;
@@ -1177,22 +1873,22 @@ static bool BuildChunk(int ci, int cj, int lod)
     Model *dst = (lod == 0) ? &s_chunks[slot]
                : (lod == 1) ? &s_chunksMid[slot] : &s_chunksFar[slot];
     *dst = LoadModelFromMesh(mesh);
-    dst->materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = s_groundTex;
+    {
+        float ccx = ox + JPN_CHUNK_SIZE * 0.5f;
+        float ccz = oz + JPN_CHUNK_SIZE * 0.5f;
+        float dtx = ccx - JPN_TOWN2_X, dtz = ccz - JPN_TOWN2_Z;
+        float tr2 = (JPN_TOWN2_R + JPN_CHUNK_SIZE) * (JPN_TOWN2_R + JPN_CHUNK_SIZE);
+        bool town = s_groundTownLoaded && (dtx * dtx + dtz * dtz) < tr2;
+        dst->materials[0].maps[MATERIAL_MAP_DIFFUSE].texture =
+            town ? s_groundTownTex : s_groundTex;
+    }
     if (lod == 0) s_chunkBuilt[slot] = true;
     else if (lod == 1) s_chunkMidBuilt[slot] = true;
     else s_chunkFarBuilt[slot] = true;
 
     {
-        float mn = 1e9f, mx = -1e9f;
-        for (int j = 0; j < JPN_DIM; j++) {
-            for (int i = 0; i < JPN_DIM; i++) {
-                float y = HmNode(ci * (JPN_DIM - 1) + i, cj * (JPN_DIM - 1) + j);
-                if (y < mn) mn = y;
-                if (y > mx) mx = y;
-            }
-        }
-        s_chunkMinY[slot] = mn;
-        s_chunkMaxY[slot] = mx;
+        s_chunkMinY[slot] = mnY;
+        s_chunkMaxY[slot] = mxY;
         s_chunkBakeX[slot] = s_listener.x;
         s_chunkBakeZ[slot] = s_listener.z;
     }
@@ -1247,7 +1943,7 @@ static bool BuildChunk(int ci, int cj, int lod)
         s_decor[slot] = (Model) { 0 };
     } else {
         s_decor[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = s_treeTex;
-        s_decor[slot].materials[0].shader = s_cutout;
+        if (s_cutoutLoaded) s_decor[slot].materials[0].shader = s_cutout;
     }
     s_chunkBuilt[slot] = true;
     return true;
@@ -1272,11 +1968,13 @@ static void UnloadChunk(int slot)
     if (s_extrasBuilt[slot]) {
         if (s_ribbonC[slot].meshCount > 0) UnloadModel(s_ribbonC[slot]);
         if (s_railsC[slot].meshCount > 0) UnloadModel(s_railsC[slot]);
+        if (s_secRailsC[slot].meshCount > 0) UnloadModel(s_secRailsC[slot]);
         if (s_bldsC[slot].meshCount > 0) UnloadModel(s_bldsC[slot]);
         if (s_curbsC[slot].meshCount > 0) UnloadModel(s_curbsC[slot]);
         if (s_signsC[slot].meshCount > 0) UnloadModel(s_signsC[slot]);
         s_ribbonC[slot] = (Model) { 0 };
         s_railsC[slot] = (Model) { 0 };
+        s_secRailsC[slot] = (Model) { 0 };
         s_bldsC[slot] = (Model) { 0 };
         s_curbsC[slot] = (Model) { 0 };
         s_signsC[slot] = (Model) { 0 };
@@ -1344,6 +2042,13 @@ bool JaponBuild(void)
         SetTextureWrap(s_groundTex, TEXTURE_WRAP_REPEAT);
         s_groundTexLoaded = true;
     }
+    if (!s_groundTownLoaded && FileExists(JPN_ASSET_DIR "ground_town.png")) {
+        s_groundTownTex = LoadTexture(JPN_ASSET_DIR "ground_town.png");
+        GenTextureMipmaps(&s_groundTownTex);
+        SetTextureFilter(s_groundTownTex, TEXTURE_FILTER_TRILINEAR);
+        SetTextureWrap(s_groundTownTex, TEXTURE_WRAP_REPEAT);
+        s_groundTownLoaded = true;
+    }
     if (!s_roadTexLoaded) {
         FILE *rf = fopen(JPN_ASSET_DIR "road.png", "rb");
         if (rf) {
@@ -1371,8 +2076,10 @@ bool JaponBuild(void)
         s_signTexLoaded = true;
     }
     if (!s_cutoutLoaded) {
-        s_cutout = LoadShaderFromMemory(NULL, JPN_CUTOUT_FS);
-        s_cutoutLoaded = true;
+        if (getenv("JPN_NO_CUTOUT") == NULL) {
+            s_cutout = LoadShaderFromMemory(NULL, JPN_CUTOUT_FS);
+        }
+        if (s_cutout.id != 0) s_cutoutLoaded = true;
     }
 
     int scx = (int)((s_listener.x - JPN_WIN_X0) / JPN_CHUNK_SIZE);
@@ -1391,6 +2098,10 @@ bool JaponBuild(void)
 void JaponSetListener(Vector3 pos)
 {
     s_listener = pos;
+    if (s_multi && s_tileSize > 0.0f) {
+        float nearR = s_tileSize * 1.5f;
+        JaponEnsureTiles(pos.x, pos.z, nearR < s_drawDist ? nearR : s_drawDist);
+    }
 }
 
 void JaponSetDrawDistance(float d)
@@ -1409,6 +2120,8 @@ float JaponGetDrawDistance(void)
 
 void JaponDraw(void)
 {
+    double tDraw = GetTime();
+    double buildAtStart = s_perfBuildMs;
     UpdateFrustum();
     float cullD2 = s_drawDist * s_drawDist;
     float lod1D2 = (0.35f * s_drawDist) * (0.35f * s_drawDist);
@@ -1438,7 +2151,9 @@ void JaponDraw(void)
                            : ((lod == 1) ? s_chunkMidBuilt[slot] : s_chunkFarBuilt[slot]);
                 if (!built) {
                     if (budget > 0) {
+                        double tBuild = GetTime();
                         BuildChunk(i, j, lod);
+                        s_perfBuildMs += PerfMsSince(tBuild);
                         budget--;
                     }
                     continue;
@@ -1446,8 +2161,10 @@ void JaponDraw(void)
                 if (rebake > 0 &&
                     (fabsf(s_listener.x - s_chunkBakeX[slot]) > 256.0f ||
                      fabsf(s_listener.z - s_chunkBakeZ[slot]) > 256.0f)) {
+                    double tBuild = GetTime();
                     UnloadChunk(slot);
                     BuildChunk(i, j, lod);
+                    s_perfBuildMs += PerfMsSince(tBuild);
                     rebake--;
                 }
                 Model *m = (lod == 0) ? &s_chunks[slot]
@@ -1464,6 +2181,9 @@ void JaponDraw(void)
                     }
                     if (s_railsC[slot].meshCount > 0) {
                         DrawModel(s_railsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+                    }
+                    if (s_secRailsC[slot].meshCount > 0) {
+                        DrawModel(s_secRailsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
                     if (s_bldsC[slot].meshCount > 0) {
                         DrawModel(s_bldsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
@@ -1490,6 +2210,19 @@ void JaponDraw(void)
             UnloadChunk(slot);
         }
     }
+    s_perfDrawMs += PerfMsSince(tDraw) - (s_perfBuildMs - buildAtStart);
+}
+
+const char *JaponPerfLine(void)
+{
+    snprintf(s_perfBuf, sizeof(s_perfBuf),
+             "japon: hm %.2f ms | build %.1f ms | tiles %.1f ms | draw %.2f ms",
+             s_perfHmMs, s_perfBuildMs, s_perfTilesMs, s_perfDrawMs);
+    s_perfHmMs = 0.0;
+    s_perfBuildMs = 0.0;
+    s_perfTilesMs = 0.0;
+    s_perfDrawMs = 0.0;
+    return s_perfBuf;
 }
 
 void JaponUnload(void)
@@ -1500,6 +2233,10 @@ void JaponUnload(void)
     if (s_groundTexLoaded) {
         UnloadTexture(s_groundTex);
         s_groundTexLoaded = false;
+    }
+    if (s_groundTownLoaded) {
+        UnloadTexture(s_groundTownTex);
+        s_groundTownLoaded = false;
     }
     if (s_roadTexLoaded) {
         UnloadTexture(s_roadTex);
@@ -1526,7 +2263,10 @@ void JaponUnload(void)
 
 float JaponHeightAt(float x, float z)
 {
-    return JapHeightRaw(x, z);
+    double t0 = GetTime();
+    float h = JapHeightRaw(x, z);
+    s_perfHmMs += PerfMsSince(t0);
+    return h;
 }
 
 void JaponSlopeAt(float x, float z, float *sX, float *sZ)
@@ -1551,6 +2291,91 @@ bool JaponOnRoad(float x, float z)
     return hit.idx >= 0 && hit.dist < JPN_ROAD_HALF + 0.2f;
 }
 
+static bool SecWallHit(float x, float z, Vector2 *normal, float *pen)
+{
+    if (!s_secN || !s_secHashItems) return false;
+    int cx = (int)((x - JPN_WIN_X0) / JPN_HASH_CELL);
+    int cz = (int)((z - JPN_WIN_Z0) / JPN_HASH_CELL);
+    int best = -1;
+    float bestD2 = 1e18f;
+    for (int nz = cz - 1; nz <= cz + 1; nz++) {
+        for (int nx = cx - 1; nx <= cx + 1; nx++) {
+            if (nx < 0 || nz < 0 || nx >= JPN_HASH_DIM || nz >= JPN_HASH_DIM) continue;
+            int cell = nz * JPN_HASH_DIM + nx;
+            for (int k = s_secHashStart[cell]; k < s_secHashStart[cell + 1]; k++) {
+                int i = s_secHashItems[k];
+                float dx = s_secP[i].x - x;
+                float dz = s_secP[i].y - z;
+                float d2 = dx * dx + dz * dz;
+                if (d2 < bestD2) {
+                    bestD2 = d2;
+                    best = i;
+                }
+            }
+        }
+    }
+    if (best < 0) return false;
+    int bi = -1;
+    float bLat = 0.0f, bD2 = bestD2;
+    int lo = 0, hi = s_secRoadN - 1, road = 0;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (s_secRoadStart[mid + 1] <= best) lo = mid + 1;
+        else {
+            road = mid;
+            hi = mid - 1;
+        }
+    }
+    int rs = s_secRoadStart[road], re = s_secRoadStart[road + 1];
+    for (int s = (best > rs ? best - 1 : rs); s <= best && s < re - 1; s++) {
+        float ax = s_secP[s].x, az = s_secP[s].y;
+        float bx = s_secP[s + 1].x, bz = s_secP[s + 1].y;
+        float ex = bx - ax, ez = bz - az;
+        float len2 = ex * ex + ez * ez;
+        if (len2 < 1e-9f) continue;
+        float t = ((x - ax) * ex + (z - az) * ez) / len2;
+        if (t < 0.0f) t = 0.0f;
+        if (t > 1.0f) t = 1.0f;
+        float px = ax + ex * t;
+        float pz = az + ez * t;
+        float dx = x - px, dz = z - pz;
+        float d2 = dx * dx + dz * dz;
+        if (d2 < bD2) {
+            bD2 = d2;
+            bi = s;
+            float cross = ex * (z - az) - ez * (x - ax);
+            bLat = sqrtf(d2) * ((cross > 0.0f) ? 1.0f : -1.0f);
+        }
+    }
+    if (bi < 0) {
+        bi = (best > rs) ? best - 1 : rs;
+        float ax = s_secP[bi].x, az = s_secP[bi].y;
+        float ex = s_secP[bi + 1].x - ax, ez = s_secP[bi + 1].y - az;
+        float cross = ex * (z - az) - ez * (x - ax);
+        bLat = sqrtf(bestD2) * ((cross > 0.0f) ? 1.0f : -1.0f);
+        bD2 = bestD2;
+    }
+    float limit = s_secHalf[road] + JPN_WALL_MARGIN;
+    if (bD2 > (limit + 30.0f) * (limit + 30.0f)) return false;
+    float absLat = fabsf(bLat);
+    if (absLat < limit) return false;
+    unsigned char bit = (bLat > 0.0f) ? 2 : 1;
+    bool wallNext = bi + 1 < s_secRoadStart[road + 1] && (s_secMask[bi + 1] & bit);
+    if (!(s_secMask[bi] & bit) && !wallNext) return false;
+    float ax = s_secP[bi].x, az = s_secP[bi].y;
+    float bx = s_secP[bi + 1].x, bz = s_secP[bi + 1].y;
+    float tx = bx - ax, tz = bz - az;
+    float len = sqrtf(tx * tx + tz * tz);
+    if (len < 1e-6f) return false;
+    tx /= len;
+    tz /= len;
+    float sgn = (bLat > 0.0f) ? 1.0f : -1.0f;
+    normal->x = -tz * -sgn;
+    normal->y = tx * -sgn;
+    *pen = absLat - limit;
+    return true;
+}
+
 bool JaponWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
 {
     if (!s_dataLoaded || radius <= 0.05f) return false;
@@ -1572,25 +2397,27 @@ bool JaponWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
     }
     RoadHit hit;
     RoadQuery(pos.x, pos.z, &hit);
-    if (hit.idx < 0) return false;
-    if (hit.dist > JPN_WALL_LIMIT + 30.0f) return false;
-    int i = hit.idx;
-    if (!s_routeWall[i] && !(i + 1 < s_routeN && s_routeWall[i + 1])) return false;
-    float absLat = fabsf(hit.lateral);
-    if (absLat < JPN_WALL_LIMIT) return false;
-    float ax = s_routeP[i].x, az = s_routeP[i].y;
-    float bx = s_routeP[i + 1 < s_routeN ? i + 1 : i].x;
-    float bz = s_routeP[i + 1 < s_routeN ? i + 1 : i].y;
-    float tx = bx - ax, tz = bz - az;
-    float len = sqrtf(tx * tx + tz * tz);
-    if (len < 1e-6f) return false;
-    tx /= len;
-    tz /= len;
-    float sgn = (hit.lateral > 0.0f) ? 1.0f : -1.0f;
-    normal->x = -tz * -sgn;
-    normal->y = tx * -sgn;
-    *pen = absLat - JPN_WALL_LIMIT;
-    return true;
+    if (hit.idx >= 0 && hit.dist <= JPN_WALL_LIMIT + 30.0f) {
+        int i = hit.idx;
+        if ((s_routeWall[i] || (i + 1 < s_routeN && s_routeWall[i + 1])) &&
+            fabsf(hit.lateral) >= JPN_WALL_LIMIT) {
+            float ax = s_routeP[i].x, az = s_routeP[i].y;
+            float bx = s_routeP[i + 1 < s_routeN ? i + 1 : i].x;
+            float bz = s_routeP[i + 1 < s_routeN ? i + 1 : i].y;
+            float tx = bx - ax, tz = bz - az;
+            float len = sqrtf(tx * tx + tz * tz);
+            if (len > 1e-6f) {
+                tx /= len;
+                tz /= len;
+                float sgn = (hit.lateral > 0.0f) ? 1.0f : -1.0f;
+                normal->x = -tz * -sgn;
+                normal->y = tx * -sgn;
+                *pen = fabsf(hit.lateral) - JPN_WALL_LIMIT;
+                return true;
+            }
+        }
+    }
+    return SecWallHit(pos.x, pos.z, normal, pen);
 }
 
 Vector3 JaponRespawnNearest(float x, float z, float *yawOut)
@@ -1656,6 +2483,11 @@ float JaponRoadLength(void)
     return s_routeLen;
 }
 
+int JaponSignCount(void)
+{
+    return s_signN;
+}
+
 int JaponTriangleCount(void)
 {
     int tris = 0;
@@ -1668,9 +2500,9 @@ int JaponTriangleCount(void)
             }
         }
         if (s_extrasBuilt[slot]) {
-            Model *ex[5] = { &s_ribbonC[slot], &s_railsC[slot], &s_bldsC[slot],
-                             &s_curbsC[slot], &s_signsC[slot] };
-            for (int k = 0; k < 5; k++) {
+            Model *ex[6] = { &s_ribbonC[slot], &s_railsC[slot], &s_secRailsC[slot],
+                             &s_bldsC[slot], &s_curbsC[slot], &s_signsC[slot] };
+            for (int k = 0; k < 6; k++) {
                 for (int m = 0; m < ex[k]->meshCount; m++) {
                     tris += ex[k]->meshes[m].triangleCount;
                 }
