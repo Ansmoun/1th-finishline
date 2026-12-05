@@ -510,7 +510,7 @@ Fuente: `osm_roads_raw.json` del cache (ODbL).
 | Trazada | bbox | via en bbox | notas |
 |---|---|---|---|
 | 赤城山 (HECHA, esta build) | 139.115, 36.493 - 139.178, 36.553 | 19.7 km de ruta tallada | pie Ogo 583 m -> caldera 1351 m; ventana 20736 m |
-| 榛名山 (Haruna, el circuito de Initial D / 秋名 ficticio) | 138.8202, 36.5223 - 138.9150, 36.5967 | 195.2 km (811 ways) | la touge es el bucle al crater (榛名湖, 36.556, 138.899); ventana sugerida ~10x9 km centrada en el bucle |
+| 榛名山 (Haruna, el circuito de Initial D / 秋名 ficticio) | 138.780, 36.420 - 138.940, 36.540 | 388.3 km (846 ways, sin trunk) | CORREGIDO en 12.15: las coordenadas previas de esta fila (lago 36.556, 138.899; bbox 138.8202,36.5223-138.9150,36.5967) apuntaban ~9 km al norte (zona Shibukawa/Ikaho). Lago real 榛名湖: 36.4756, 138.8667 (cota 1082 m, wikidata). La orilla del lago NO cierra un ciclo drivable en OSM (medido); circuito preparado en 12.15 |
 | 妙義山 (Myogi) | 138.6105, 36.4285 - 138.7045, 36.4936 | 50.9 km (127 ways) | 鬼が走った道; ventanas estrechas, ladera con escalones |
 | 碓氷峠 (Usui) | 138.5636, 36.2762 - 138.6560, 36.3456 | 228.8 km (924 ways) | R18 antigua + アプトいかり; zona densa por Annaka/Karuizawa |
 | 三国峠 (Mikuni) | 139.1954, 36.8694 - 139.2111, 36.8901 | 5.7 km (20 ways) | solo el paso; R353 hacia Katashina; bbox minimo (monte aparte) |
@@ -832,3 +832,37 @@ el lecho es UNO (calzada bidireccional).
 - `tools/japon_test.c`: asercion nueva via `JaponSignCount()` (50..110
   senales). **japon_test 37/37**. No regeneracion de assets: las senales se
   construyen en runtime.
+
+### 12.15 Haruna (榛名山): datos de la siguiente touge preparados (HECHO - datos)
+
+- **Error del catalogo corregido (12.4)**: las coordenadas de 榛名湖 en la
+  tabla (36.556, 138.899) apuntaban ~9 km al norte (Shibukawa/Ikaho). Lago
+  real: **36.4756, 138.8667** (wikidata/Wikipedia), **cota 1082 m medida**
+  contra el DEM z13 del cache (Akagi y Takasaki leen correcto con el mismo
+  codigo, el error era del dato, no de la proyeccion). El bbox de la fila
+  se recalculo: **138.780,36.420 - 138.940,36.540**, 388.3 km drivable en
+  846 ways (sin trunk: la Kan-Etsu pasa por el flanco oeste y no es touge).
+- **La orilla del lago NO cierra ciclo drivable en OSM** (medido: el
+  componente de la orilla <1100 m tiene 420 nodos / 423 aristas y los 4
+  ciclos son manzanas triviales de 0.15 km). Diseno de circuito como 9b.7:
+  tres patas, mismas claves que `corredor_chain.json`.
+- **`tools/mundo_japon/extract_haruna.py`** (nuevo): Dijkstra sobre el grafo
+  prefectural (sin trunk) con anchors derivados de los datos: pie sur = nodo
+  de 高崎東吾妻線 (R33) a cota ~350 m; pie NE = nodo de 渋川松井田線 (R33) a
+  ~250 m; entradas del lago = nodo de cada R33 mas cercano al centro.
+  Penalizacion 120 m/arista a <60 m de patas usadas (`JPN_HAR_PEN`).
+  Salida: `JPN_CACHE_DIR/haruna_chain.json` (main/onuma/return, 993 pts).
+- **Medido sobre la cadena con DEM z15** (169 tiles nuevos en cache,
+  descargados idempotente por `fetch_haruna.py` para el window CUADRADO que
+  contiene el bbox + 2.5 km): subida **12.9 km** (350 -> 1097 m, +747 m),
+  orilla del lago **0.8 km** (1097 -> 1093 m), bajada + retorno por el
+  llano de Shibukawa **12.2 km** (1093 -> 350 m). **Total 26.0 km**. Sin
+  voids en la ruta (cota minima 350 m); los picos de pendiente cruda >25%
+  son ruido de muestreo en segmentos OSM de 3-50 m (el pipeline resamplea a
+  8 m y clampea a 12%, igual que en Akagi).
+- **NO se generan assets**: el engine es single-world y cambiar el mundo
+  reemplazaria Akagi. Pendiente de decision del admin (multi-world o
+  reemplazo); el build seria: `JPN_MIN_WINDOW=<lado cuadrado medido>
+  JPN_CHAIN=$JPN_CACHE_DIR/haruna_chain.json` + `build_fine.py` + regen de
+  test de datos. La cadena ya usa el esquema de 3 segmentos que
+  `build_japon.py` soporta desde 9b.7.

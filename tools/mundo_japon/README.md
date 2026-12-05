@@ -54,3 +54,17 @@ codigo y `meta.json`, no este README.
   mascara de precipicio por lado (bit1 = -normal, bit2 = +normal) para el
   parapeto runtime; formato: u32 nroads, por via u32 npts + f32 half, y por
   punto f32 x/f32 z/f32 y + u8 mask. Ver MUNDO_ABIERTO §12.9.
+
+## Scripts de extraccion (datos fuera del repo)
+
+- `extract_corredor.py` / `extract_bucle.py`: cadena del corredor Akagi +
+  bucle de regreso (Dijkstra sobre OSM prefectural) ->
+  `JPN_CACHE_DIR/corredor_chain.json`.
+- `extract_haruna.py` (2026-12-05): touge de Haruna (榛名山) como circuito
+  cerrado de 3 patas (subida R33 sur -> orilla del lago -> bajada R33 NE ->
+  retorno por el llano) -> `JPN_CACHE_DIR/haruna_chain.json` (mismo esquema
+  main/onuma/return). Excluye trunk/motorway (Kan-Etsu). No toca los assets
+  de Akagi. Ver MUNDO_ABIERTO 12.15.
+- `fetch_haruna.py` (2026-12-05): descarga idempotente de tiles DEM z15 del
+  window cuadrado de Haruna (169 tiles, bbox de la cadena + margen 2.5 km)
+  -> `JPN_CACHE_DIR/dem15/`.
