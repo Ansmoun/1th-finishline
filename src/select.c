@@ -210,6 +210,7 @@ void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, floa
     ModelSlot *sl = (*curSlot >= 0) ? &slots[*curSlot] : NULL;
     VinylState *v = (sl && sl->loaded) ? &sl->vinyl : NULL;
 
+    if (IsKeyPressed(KEY_F7)) ModelToggleUvFlipV();
     if (IsKeyPressed(KEY_V) && v) {
         v->editMode = !v->editMode;
         if (v->editMode && VinylCount() <= 0) VinylScan();
