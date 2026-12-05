@@ -686,3 +686,49 @@ textura blanca plana).
 - Verificacion numerica 14/14: px magenta visibles post-bake,
   restauracion byte-exacta al quitar el decal
   (tools/cars/vinyl_snap.c).
+
+## 10. Gzip de VRM: DecompressData() de raylib NO es seguro ante streams truncados (2026-12-05)
+
+### 1. El hallazgo (bisect con ASan de un segfault real)
+
+Alimentar `DecompressData()` de raylib con un stream DEFLATE truncado o
+corrupto produce SEGFAULT (SEGV READ en la guard page del buffer de 64MB
+que ella misma aloja). Reproducido con un `.vrm` gzip cortado a 2048 bytes:
+el suite `tools/chars/vrm_truncate_test.c` moria en `sinfl_decompress`
+(`src/external/sinfl.h` de raylib) sin haber impreso nada.
+
+- Causa: sinfl no valida los simbolos que decodifica; con bits agotados o
+  basura, `sinfl_decode` devuelve longitudes/distancias absurdas, los runs
+  de longitudes de codigo desbordan `lens[320]` interno y el bucle de copia
+  de matches escribe/lee mas alla del final del buffer de salida cuando
+  `out` sobrepasa el tope.
+- El corte al 89% cargaba "OK" y el 50% daba rechazo limpio: el fallo no
+  es determinista por porcentaje, depende de donde caiga el corte.
+- No tiene arreglo desde fuera de raylib: la unica defensa es NO pasarle
+  nunca un stream sin verificar.
+
+### 2. La solucion adoptada (vrm_loader.h, inflador propio)
+
+`tools/chars/vrm_loader.h` tiene ahora un inflador DEFLATE propio estilo
+puff.c (zlib license) con TODAS las lecturas/escrituras acotadas:
+
+- Lector de bits con fin de stream explicito (`VrmBitsGet` devuelve -1).
+- Codigos Huffman: se rechaza sobrescrito y (salvo el caso tolerado de un
+  unico codigo en dist) el incompleto; runs 16/17/18 acotados a HLIT+HDIST.
+- Matches: `dist <= producido` y `producido + len <= cap`.
+- El buffer de salida se dimensiona con el ISIZE del trailer gzip y solo
+  se acepta si `producidos == ISIZE` y `CRC32 == trailer`. Un archivo
+  truncado o con un solo bit cambiado NO pasa (CRC32 lo caza).
+- Ademas `VrmGlbLooksValid` rechaza GLB con longitud total declarada mayor
+  que el archivo antes de dejar que cgltf lo toque.
+
+Verificacion (harness temporal + suite): 21/21 VRM reales byte a byte
+identicos a los que produce `DecompressData` (3.8 s para ~350 MB, ~100 MB/s
+con CRC incluido: costo aceptable en Celeron 847); suite de truncado
+(89%, 50%, 2048 bytes, gzip falso, inexistente) = rechazo limpio exit 0;
+bateria de 1 bit volteado = 0 aceptaciones; build 0 warnings; tests y
+smoke 25 s OK.
+
+REGLA: cualquier codigo nuevo que necesite descomprimir gzip de archivos
+no confiables (o truncables) debe usar `VrmGzipDecompress` de
+`vrm_loader.h`, jamas `DecompressData` directo.
