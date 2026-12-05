@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Convierte OBJ+MTL (triangulos/poligonos por fan, materiales de color Kd)
-a GLB 2.0 binario con un prim por material y baseColorFactor = Kd.
+"""Convierte OBJ+MTL (triangulos/poligonos por fan, materiales de color Kd
+o textura map_Kd PNG embebida) a GLB 2.0 binario con un prim por material:
+baseColorFactor = Kd, o baseColorTexture si el material tiene map_Kd.
 
 Pensado para los packs CC0 que llegan sin GLB (Quaternius via OpenGameArt).
 Sin dependencias externas (struct + math). El GLB sale con un solo nodo y
@@ -17,9 +18,10 @@ import sys
 
 def parse_mtl(path):
     kd = {}
+    tex = {}
     cur = None
     if not os.path.exists(path):
-        return kd
+        return kd, tex
     for line in open(path, encoding="utf-8", errors="replace"):
         t = line.split()
         if not t:
@@ -28,7 +30,9 @@ def parse_mtl(path):
             cur = t[1]
         elif t[0] == "Kd" and cur:
             kd[cur] = [float(x) for x in t[1:4]]
-    return kd
+        elif t[0] == "map_Kd" and cur and len(t) > 1:
+            tex[cur] = os.path.join(os.path.dirname(path), t[-1])
+    return kd, tex
 
 
 def main():
@@ -78,7 +82,7 @@ def main():
                 else:
                     groups.append((cur_mtl, [tri]))
 
-    kd = parse_mtl(mtllib) if mtllib else {}
+    kd, tex = parse_mtl(mtllib) if mtllib else ({}, {})
 
     out_v, out_n, out_t = [], [], []
     materials, meshes = [], []
@@ -102,14 +106,17 @@ def main():
         # los accessors se numeran al final; guardamos (base, count) por prim
         meshes[-1]["primitives"][0]["_base"] = base
         k = kd.get(mtl, [0.7, 0.7, 0.7])
-        materials.append({
+        mat = {
             "pbrMetallicRoughness": {
                 "baseColorFactor": [k[0], k[1], k[2], 1.0],
                 "metallicFactor": 0.0,
                 "roughnessFactor": 1.0,
             },
             "name": mtl,
-        })
+        }
+        if mtl in tex:
+            mat["_texfile"] = tex[mtl]
+        materials.append(mat)
         offsets.append(base + count)
 
     # recalcular accessors/indices reales
@@ -155,6 +162,32 @@ def main():
                       "byteLength": len(data), "target": 34963})
         blob += pad(data)
 
+    # texturas embebidas: una bufferView (sin target) + image + texture
+    # por PNG unico referenciado desde map_Kd
+    tex_files = []
+    for m in materials:
+        f = m.pop("_texfile", None)
+        if f and f not in tex_files:
+            tex_files.append(f)
+    images, textures = [], []
+    tex_index = {}
+    for f in tex_files:
+        if os.path.exists(f):
+            img = open(f, "rb").read()
+            views.append({"buffer": 0, "byteOffset": len(blob),
+                          "byteLength": len(img)})
+            blob += pad(img)
+            tex_index[f] = len(textures)
+            images.append({"bufferView": len(views) - 1,
+                           "mimeType": "image/png"})
+            textures.append({"sampler": 0, "source": len(images) - 1})
+    for m, (mtl, _) in zip(materials, groups):
+        f = tex.get(mtl)
+        if f and f in tex_index:
+            m["pbrMetallicRoughness"]["baseColorTexture"] = {
+                "index": tex_index[f]}
+            m["pbrMetallicRoughness"]["baseColorFactor"] = [1.0, 1.0, 1.0, 1.0]
+
     gltf = {
         "asset": {"version": "2.0", "generator": "obj2glb.py (1th-finishline)"},
         "scene": 0,
@@ -166,6 +199,11 @@ def main():
         "bufferViews": views,
         "buffers": [{"byteLength": len(blob)}],
     }
+    if images:
+        gltf["images"] = images
+        gltf["textures"] = textures
+        gltf["samplers"] = [{"magFilter": 9729, "minFilter": 9987,
+                             "wrapS": 33071, "wrapT": 33071}]
     js = json.dumps(gltf, separators=(",", ":")).encode()
     js += b" " * ((4 - len(js) % 4) % 4)
     total = 12 + 8 + len(js) + 8 + len(blob)
