@@ -55,24 +55,22 @@ de especular de VDrift y no se usa como albedo.
 | audio/s2000_engine.wav         | VDrift XS/engine.wav      | GPL v3   |
 | audio/e30m3_engine.wav         | VDrift M3/engine.wav      | GPL v3   |
 | audio/r32_engine.wav           | VDrift NS/engine.wav      | GPL v3   |
-| audio/rx7fd_engine.wav         | VDrift M7/engine.wav      | GPL v3   |
-| audio/brz_engine.wav           | generación procedural propia (tools/gen_engine_wav.py) | CC0 (propio) |
-| audio/evo9_engine.wav          | generación procedural propia (tools/gen_engine_wav.py) | CC0 (propio) |
-| audio/sr_fn_engine.wav         | generación procedural propia (tools/gen_engine_wav.py) | CC0 (propio) |
-| audio/sr_hr_engine.wav         | generación procedural propia (tools/gen_engine_wav.py) | CC0 (propio) |
-| audio/sr_lk4_engine.wav        | generación procedural propia (tools/gen_engine_wav.py) | CC0 (propio) |
-| audio/sr_mo_engine.wav         | generación procedural propia (tools/gen_engine_wav.py) | CC0 (propio) |
-| audio/sr_s8_engine.wav         | generación procedural propia (tools/gen_engine_wav.py) | CC0 (propio) |
-| audio/sr_sz_engine.wav         | generación procedural propia (tools/gen_engine_wav.py) | CC0 (propio) |
-| audio/sr_xz_engine.wav         | generación procedural propia (tools/gen_engine_wav.py) | CC0 (propio) |
+| audio/rx7fd_engine.wav         | VDrift 360/engine.wav (grupo 360/3S/F40) | GPL v3   |
+| audio/brz_engine.wav           | VDrift DSN/engine.wav     | GPL v3   |
+| audio/evo9_engine.wav          | VDrift ATT/engine.wav (grupo ATT/TC6) | GPL v3   |
+| audio/sr_fn_engine.wav         | VDrift 350Z/engine.wav    | GPL v3   |
+| audio/sr_hr_engine.wav         | VDrift DSN/engine.wav     | GPL v3   |
+| audio/sr_lk4_engine.wav        | VDrift TC6/engine.wav     | GPL v3   |
+| audio/sr_mo_engine.wav         | VDrift 3S/engine.wav      | GPL v3   |
+| audio/sr_s8_engine.wav         | VDrift CS/engine.wav      | GPL v3   |
+| audio/sr_sz_engine.wav         | VDrift 350Z/engine.wav    | GPL v3   |
+| audio/sr_xz_engine.wav         | VDrift CS/engine.wav      | GPL v3   |
 
 Loop PCM 16-bit estéreo 44100 Hz reproducido con pitch por RPM en
-src/audio_sys.c. Los 9 WAV procedurales (2026-12-05) son PLACEHOLDERS
-sintetizados sin material de terceros: suma de armónicos de la frecuencia
-de encendido a 2600 RPM (4/6/8 cilindros según arquitectura), beat racional
-que cierra el loop, ruido entrecortado con crossfade. Si el administrador
-aporta samples reales por el canal Drive, se sustituyen y esta tabla se
-revierte a la forma anterior.
+src/audio_sys.c. Los 14 samples provienen del SVN de vdrift-data (GPL).
+Auditoría por md5 (2026-12-05): VDrift reusa ~6 sonidos distintos entre
+36+ coches, de ahí los grupos compartidos; ningún WAV del juego es ya
+sintético (tools/gen_engine_wav.py queda como utilidad histórica).
 
 ## Notas
 

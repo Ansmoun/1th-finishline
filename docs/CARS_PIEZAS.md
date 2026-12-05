@@ -266,6 +266,19 @@ en probe). Consecuencias ya tratadas:
   loop, CC0 propio, filas en `assets/cars/LICENSES.md`). Los 5 samples
   reales GPL (VDrift) NO se tocaron. Si el admin aporta samples reales
   por el canal Drive, se sustituyen y se revierte la tabla.
+- **Audio: sustitucion de placeholders por samples VDrift (2026-12-05,
+  post-feedback "audio sobresaturado y roto")**: auditoria del SVN de
+  vdrift-data revelo que VDrift reusa ~6 sonidos entre 36+ coches (md5
+  identicos). Mapeo por IGCD/wiki: ae86=TL2 (era correcto), s2000=XS
+  (correcto), e30m3=M3 (correcto), r32=NS (mismo sample que M3, asi lo
+  tenia), rx7fd pasaba por TL2 y ahora usa el grupo 360/3S/F40,
+  evo9 usa ATT/TC6 (turbo rally), brz usa DSN, y los 7 SR usan grupos
+  reales (350Z/CS/TC6/DSN/3S). Ya no queda ningun WAV sintetico en el
+  juego; `tools/gen_engine_wav.py` queda como utilidad historica.
+  Ademas en `src/audio_sys.c`: interpolacion lineal en el resampleo del
+  loop (antes aliasaba duro a pitch alto), WAV_MAX_PITCH 3.2->2.2,
+  mezcla de motor bajada (0.38+0.50+0.12 -> 0.24+0.34+0.07) y ganancias
+  de skid/rumble/whoosh reducidas (rumble picaba a 1.1 = clipping).
 - **Robustez de carga auditada (2026-12-05)**: GLB truncados al 90%, 55%
   y 2 KB son rechazados limpiamente por raylib (meshCount=0, sin crash)
   y saltados por `TryOneRel` con fallback. La ruta gzip de los .vrm
