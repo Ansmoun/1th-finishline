@@ -26,6 +26,7 @@ typedef struct {
     int   wheelSet;       /* 0 = originales, 1..TUNING_WHEELSET_COUNT */
     bool  wheelDiaValid;
     float wheelDia[CAR_MAX_WHEEL_MESHES];
+    float wheelWid[CAR_MAX_WHEEL_MESHES];
 } TuningState;
 
 void        TuningInit(TuningState *t);

@@ -284,7 +284,13 @@ static float WheelMeshDiameter(const Mesh *m)
     return fmaxf(dy, dz);
 }
 
-static bool BakeWheel(const Model *base, float scale, Color tint, Model *out)
+static float MeshWidth(const Mesh *m)
+{
+    BoundingBox bb = GetMeshBoundingBox(*m);
+    return bb.max.x - bb.min.x;
+}
+
+static bool BakeWheel(const Model *base, float scale, float wclamp, Color tint, Model *out)
 {
     if (base->meshCount <= 0 || base->meshes == NULL) return false;
     Mesh src = base->meshes[0];
@@ -297,7 +303,11 @@ static bool BakeWheel(const Model *base, float scale, Color tint, Model *out)
     dst.triangleCount = src.triangleCount;
     dst.vertices = (float *)MemAlloc(vc * 3 * sizeof(float));
     memcpy(dst.vertices, src.vertices, vc * 3 * sizeof(float));
-    for (int i = 0; i < vc * 3; i++) dst.vertices[i] *= scale;
+    for (int i = 0; i < vc; i++) {
+        dst.vertices[i * 3 + 0] *= scale * wclamp;   /* ancho (eje X) limitado */
+        dst.vertices[i * 3 + 1] *= scale;            /* diametro (Y-Z) */
+        dst.vertices[i * 3 + 2] *= scale;
+    }
     if (src.texcoords != NULL) {
         dst.texcoords = (float *)MemAlloc(vc * 2 * sizeof(float));
         memcpy(dst.texcoords, src.texcoords, vc * 2 * sizeof(float));
@@ -378,9 +388,15 @@ static bool ApplyWheelSet(ModelSlot *slot, int set)
     if (base == NULL) return false;
     TuningState *t = &slot->tuning;
     float kdia = WheelMeshDiameter(&base->meshes[0]);
+    float kwid = MeshWidth(&base->meshes[0]);
     for (int k = 0; k < slot->wheelCount; k++) {
         float s = (kdia > 1e-6f && t->wheelDia[k] > 1e-6f) ? t->wheelDia[k] / kdia : 1.0f;
-        if (!BakeWheel(base, s, slot->tint, &slot->wheelM[k])) return false;
+        /* sets anchos (tractores): limitar el ancho horneado al original
+           (tope +15%) para que el neumatico no atraviese la carroceria */
+        float wclamp = 1.0f;
+        if (kwid > 1e-6f && t->wheelWid[k] > 1e-6f)
+            wclamp = fminf(1.15f, t->wheelWid[k] / (kwid * s));
+        if (!BakeWheel(base, s, wclamp, slot->tint, &slot->wheelM[k])) return false;
     }
     return true;
 }
@@ -391,8 +407,11 @@ void TuningCycleWheels(ModelSlot *slot)
     TuningState *t = &slot->tuning;
 
     if (!t->wheelDiaValid) {
-        for (int k = 0; k < slot->wheelCount; k++)
+        for (int k = 0; k < slot->wheelCount; k++) {
+            BoundingBox wb = GetMeshBoundingBox(slot->wheelM[k].meshes[0]);
             t->wheelDia[k] = WheelMeshDiameter(&slot->wheelM[k].meshes[0]);
+            t->wheelWid[k] = wb.max.x - wb.min.x;
+        }
         t->wheelDiaValid = true;
     }
     if (!slot->wheelOrigSaved) {
