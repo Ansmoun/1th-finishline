@@ -273,3 +273,28 @@ en probe). Consecuencias ya tratadas:
 - **Pendiente de este plan** (canal Drive + decision del admin): kits
   widebody de Sketchfab (GR86/E30/Camaro) y packs de rines CC-BY de mayor
   detalle; decision sobre CC-BY-NC.
+
+### 6.2b Diagnostico numerico del "albedo plano" (r32/rx7fd, 2026-12-05 noche)
+
+Analisis UV de la malla body contra el atlas 512x512 (8x8 celdas, media/
+desviacion tipica por celda) para decidir si el repintado del atlas es
+viable o hay que re-UV + repintar:
+
+- **r32**: body 2410 verts; 1505 (62%) caen en la celda (u 0-1/8,
+  v 7/8-1) del atlas: media 81, var 62 (zonas de ventanas/sombras, con
+  contenido). El resto se reparte por todo el atlas (var 40-100 en la
+  mayoria). El atlas r32 SI tiene detalle; la sensacion de "masa lisa"
+  viene de que los paneles grandes comparten una sola celda.
+- **rx7fd**: body 2842 verts; 1489 (53%) caen en la celda (0,0) que es
+  casi NEGRA (media 3/255, var 22) y 900 (32%) en la celda (2,0) con
+  detalle (media 68, var 74). Ademas las 2 filas inferiores del atlas
+  (v 6/8-1, 16 celdas) son un plano gris uniforme (media ~165, var ~4):
+  area muerta de 1/4 del atlas. El body del rx7fd esta pintando la
+  mitad de sus poligonos con una region negra: causa numerica directa
+  de que se vea plano/oscuro.
+- Consecuencia: en rx7fd NO basta repintar el atlas; hay que re-mapear
+  UVs (o re-exportar). En r32 un repintado con detalle extra en la celda
+  densa si podria ayudar. Refuerza la alternativa de reemplazar el
+  modelo por donante (kits Sketchfab en el canal Drive).
+- Script de analisis: inline en el reporte de sesion (histograma UV +
+  varianza por celda, ~50 lineas python sobre GLB sin raylib).
