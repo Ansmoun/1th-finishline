@@ -37,3 +37,10 @@ nada de aqui toca invariantes §5 ni VRMs de main.
 3. #5/#8/#9/#10 tanda de texturas (capturas para aprobacion del admin)
 4. #3 VDrift cars (carsnap por modelo)
 5. #6 cortes de carretera
+
+## P3 — nuevos del feedback (2026-12-05, segunda prueba)
+
+| # | Problema | Plan | Estado |
+|---|----------|------|--------|
+| 12 | Piezas: no hay llantas para variar (rin/diseno) | el sistema de partes (parts.c) no tiene categoria de ruedas; aniadir slots de rin (2-3 estilos procedurales o del atlas oem_wheel) | PENDIENTE |
+| 13 | Atmofsera: niebla + ambiente tarde/noche + menos distancia de dibujado | fog por distancia + tono ambiente + recorte LOD lejano en japon.c; bonus F1 | PENDIENTE |
