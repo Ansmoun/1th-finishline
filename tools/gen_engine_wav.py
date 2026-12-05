@@ -52,7 +52,7 @@ CARS = {
 def synth(name):
     cyl, harmonics, beat_amp, whine_hz, whine_amp, noise, _ = CARS[name]
     f0 = RPM_BASE / 60.0 * (cyl / 2.0)
-    periods = 44 if cyl == 4 else (36 if cyl == 6 else 24)
+    periods = 44 if cyl == 4 else (36 if cyl == 6 else 48)
     loop_n = int(round(periods * SR / f0))
     # reperiodiza para que TODOS los armonicos cierren el loop entero
     loop_n = int(round(loop_n / periods) * periods)
