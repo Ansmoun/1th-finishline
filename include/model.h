@@ -64,6 +64,7 @@ void ModelCycleTint(ModelSlot *slots, int curSlot);
 void ModelToggleUvFlipV(void);
 bool ModelUvFlipActive(void);
 bool ModelTryLoadRel(const char *rel, Model *out);
+void ModelApplyCarShader(Model *m);
 void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt);
 void ModelUnloadAll(ModelSlot *slots);
 bool ModelSplitWheels(ModelSlot *slot);

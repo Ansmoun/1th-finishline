@@ -658,6 +658,8 @@ def conv_sr_cardir(cardir, code, name):
     print(f'  rot_fix={rot_fix} wheels: {[n["name"] for n in node_defs if n["name"].startswith("wheel_")]} wr={wr} wy={wy if "wy" in dir() else "?"}')
     return build_glb(parts, node_defs, name)
 
+VD_TL2_REF = os.environ.get('VD_TL2_REF', '/tmp/vd-data/cars/TL2')
+
 VD_PAINT = {
     'TL2': (205, 45, 45),
     'XS': (55, 55, 150),
@@ -714,6 +716,45 @@ def bake_paint_albedo(path, paint):
     buf.seek(0)
     return buf
 
+def vd_remap_collapsed_uv(verts, texbuf, paint=(205, 45, 45)):
+    """Los .joe de VDrift marcan las caras sin textura con ti=0 -> uv (0,1);
+    en VDrift con carpaint ese texel es pintura solida, pero aqui cae en el
+    pixel opaco de la esquina del decal body00.png y el cuerpo sale negro.
+    Detecta el uv exacto dominante (>30% de los verts) y lo remapea a un
+    punto del albedo horneado que sea pintura pura (vecindario 3x3 uniforme),
+    con la orientacion uv->PIL del juego (v=1 = fila superior)."""
+    from collections import Counter
+    cnt = Counter(uv for _, uv in verts)
+    if not cnt:
+        return verts
+    uvc, share = cnt.most_common(1)[0]
+    if share < 0.3 * len(verts):
+        return verts
+    import io
+    src = texbuf if hasattr(texbuf, 'read') else io.BytesIO(texbuf)
+    img = Image.open(src).convert('RGB')
+    w, h = img.size
+    px = img.load()
+    best = None
+    best_d = 1e18
+    for gy in range(8, h - 8, 16):
+        for gx in range(8, w - 8, 16):
+            d = 0
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    p = px[gx + dx, gy + dy]
+                    d = max(d, abs(p[0] - paint[0]) + abs(p[1] - paint[1]) + abs(p[2] - paint[2]))
+            if d < best_d:
+                best_d = d
+                best = (gx, gy)
+    if best is None:
+        return verts
+    gx, gy = best
+    tu, tv = gx / (w - 1), 1.0 - gy / (h - 1)
+    out = [((p, (tu, tv)) if uv == uvc else (p, uv)) for p, uv in verts]
+    print(f'  remap uv colapsado {uvc} ({100.0*share/len(verts):.0f}% verts) -> ({tu:.3f},{tv:.3f})')
+    return out
+
 def conv_vdrift_cardir(cardir, code, name):
     # flip 180 grados en Y solo en la carroceria para coches cuya malla body
     # esta authorizada con el frente al reves respecto al sistema del .car
@@ -759,6 +800,8 @@ def conv_vdrift_cardir(cardir, code, name):
                 cur = None; cur_tire = None
         elif '=' in ls:
             k, v = [s.strip() for s in ls.split('=', 1)]
+            if '#' in v:
+                v = v.split('#', 1)[0].strip()
             if cur and k == 'position':
                 wheelpos.append((cur, [float(t) for t in v.split(',')[:3]]))
                 cur = None
@@ -806,6 +849,8 @@ def conv_vdrift_cardir(cardir, code, name):
         body_map_vd = vd_to_game_flip if (do_flip and role == 'body') else vd_to_game
         for s in ms:
             verts = [(body_map_vd(p), uv) for p, uv in s['verts']]
+            if role == 'body' and texbuf is not None:
+                verts = vd_remap_collapsed_uv(verts, texbuf, paint)
             if role == 'wheel':
                 # scale rim mesh to tire size: mesh fits unit cube, axle along X
                 if s['verts']:
@@ -828,7 +873,7 @@ def conv_vdrift_cardir(cardir, code, name):
             parts.append(entry)
     # no wheel mesh? borrow TL2's
     if not any('wheel' in p['name'] for p in parts):
-        ms = parse_joe('/tmp/vdcars/TL2/oem_wheel.joe')
+        ms = parse_joe(os.path.join(VD_TL2_REF, 'oem_wheel.joe'))
         sz = tiresize.get('fl') or tiresize.get('rr')
         for s in ms:
             verts = [(vd_to_game(p), uv) for p, uv in s['verts']]
@@ -841,7 +886,7 @@ def conv_vdrift_cardir(cardir, code, name):
                     sc_w = (sz[0] / 1000.0) / mw if mw > 0 else 1.0
                     verts = [((p[0][0] * sc_w, p[0][1] * sc_d, p[0][2] * sc_d), p[1]) for p in verts]
             parts.append({'name': 'oem_wheel', 'verts': verts, 'idx': s['idx'],
-                          'texpath': '/tmp/vdcars/TL2/oem_wheel.png', 'alpha': False})
+                          'texpath': os.path.join(VD_TL2_REF, 'oem_wheel.png'), 'alpha': False})
         print(f'  borrowed TL2 wheel for {code}')
 
     node_defs = []

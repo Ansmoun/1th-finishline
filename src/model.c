@@ -63,7 +63,7 @@ static bool CarShaderReady(void) {
     return g_carShaderReady;
 }
 
-static void ApplyCarShader(Model *m) {
+void ModelApplyCarShader(Model *m) {
     if (!CarShaderReady()) return;
     for (int i = 0; i < m->materialCount; i++) {
         Material *mat = &m->materials[i];
@@ -391,7 +391,7 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
     slot->attempted = true;
     slot->loaded = false;
     if (TryLoadModel(g_modelPaths[i], &slot->model)) {
-        ApplyCarShader(&slot->model);
+        ModelApplyCarShader(&slot->model);
         float dim = ModelMaxDim(&slot->model);
         slot->scale = (dim > 0.001f) ? 4.4f / dim : 1.5f;
         BoundingBox bb = GetModelBoundingBox(slot->model);
