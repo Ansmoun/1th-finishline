@@ -2,6 +2,7 @@
 #define MODEL_H
 
 #include "raylib.h"
+#include "vinyl.h"
 
 #define MODEL_COUNT 14
 
@@ -27,6 +28,7 @@ typedef struct {
     bool  *wheelMask;
     int    wheelMaskCount;
     bool   hasWheels;
+    VinylState vinyl;
 } ModelSlot;
 
 void ModelInitSlots(ModelSlot *slots);

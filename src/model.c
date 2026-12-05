@@ -419,6 +419,7 @@ void ModelInitSlots(ModelSlot *slots) {
         slots[i].yawOffset = 0.0f;
         slots[i].tint      = WHITE;
         snprintf(slots[i].tintName, sizeof(slots[i].tintName), "original");
+        VinylInit(&slots[i].vinyl);
     }
 }
 
@@ -508,6 +509,7 @@ void ModelUnloadAll(ModelSlot *slots) {
         }
         slots[i].wheelCount = 0;
         slots[i].hasWheels = false;
+        VinylUnload(&slots[i].vinyl);
         UnloadModel(slots[i].model);
     }
 }

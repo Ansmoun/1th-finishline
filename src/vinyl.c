@@ -1,0 +1,247 @@
+#define _POSIX_C_SOURCE 200809L
+#include "vinyl.h"
+#include <dirent.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <limits.h>
+
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
+
+static char s_files[VINYL_MAX_FILES][VINYL_MAX_NAME];
+static char s_paths[VINYL_MAX_FILES][VINYL_MAX_PATH];
+static Image s_imgs[VINYL_MAX_FILES];
+static bool s_loaded[VINYL_MAX_FILES];
+static int s_count = 0;
+static char s_dir[PATH_MAX] = "";
+
+static bool HasImgExt(const char *name)
+{
+    const char *exts[] = { ".png", ".jpg", ".jpeg", ".bmp", ".qoi" };
+    for (int i = 0; i < 5; i++) {
+        const char *dot = strrchr(name, '.');
+        if (dot && strcmp(dot, exts[i]) == 0) return true;
+    }
+    return false;
+}
+
+bool VinylScan(void)
+{
+    s_count = 0;
+    s_dir[0] = '\0';
+    const char *env = getenv("VINYL_DIR");
+    char cand[4][PATH_MAX];
+    int ncand = 0;
+    if (env && env[0]) snprintf(cand[ncand++], PATH_MAX, "%s", env);
+    char exeDir[PATH_MAX];
+    ssize_t n = readlink("/proc/self/exe", exeDir, sizeof(exeDir) - 1);
+    if (n > 0) {
+        exeDir[n] = '\0';
+        char *slash = strrchr(exeDir, '/');
+        if (slash) *slash = '\0';
+        snprintf(cand[ncand++], PATH_MAX, "%.*s/vinilos",
+                 (int)sizeof(cand[0]) - 9, exeDir);
+    }
+    snprintf(cand[ncand++], PATH_MAX, "vinilos");
+    const char *home = getenv("HOME");
+    if (home && home[0])
+        snprintf(cand[ncand++], PATH_MAX,
+                 "%s/.local/share/1th-finishline/vinilos", home);
+
+    for (int c = 0; c < ncand && s_count == 0; c++) {
+        DIR *d = opendir(cand[c]);
+        if (d == NULL) continue;
+        struct dirent *e;
+        while ((e = readdir(d)) != NULL && s_count < VINYL_MAX_FILES) {
+            if (e->d_name[0] == '.' || !HasImgExt(e->d_name)) continue;
+            snprintf(s_files[s_count], VINYL_MAX_NAME, "%.*s",
+                     VINYL_MAX_NAME - 1, e->d_name);
+            snprintf(s_paths[s_count], VINYL_MAX_PATH, "%.*s/%.*s",
+                     VINYL_MAX_PATH - VINYL_MAX_NAME - 1, cand[c],
+                     VINYL_MAX_NAME - 1, e->d_name);
+            s_count++;
+        }
+        closedir(d);
+        if (s_count > 0)
+            snprintf(s_dir, sizeof(s_dir), "%.*s", (int)sizeof(s_dir) - 1, cand[c]);
+    }
+    return s_count > 0;
+}
+
+int VinylCount(void) { return s_count; }
+
+const char *VinylNameOf(int i)
+{
+    if (i < 0 || i >= s_count) return NULL;
+    return s_files[i];
+}
+
+const char *VinylDir(void) { return s_dir; }
+
+static Image *VinylDecalImg(int i, int rotSteps, bool flipH)
+{
+    static Image rotCache[VINYL_MAX_FILES][4][2];
+    static bool rotTried[VINYL_MAX_FILES][4][2];
+    if (i < 0 || i >= s_count) return NULL;
+    if (!rotTried[i][rotSteps][flipH ? 1 : 0]) {
+        rotTried[i][rotSteps][flipH ? 1 : 0] = true;
+        if (!s_loaded[i]) {
+            s_imgs[i] = LoadImage(s_paths[i]);
+            s_loaded[i] = true;
+            if (s_imgs[i].data == NULL) return NULL;
+        }
+        Image v = ImageCopy(s_imgs[i]);
+        if (flipH) ImageFlipHorizontal(&v);
+        if (rotSteps > 0) ImageRotate(&v, rotSteps * 90);
+        rotCache[i][rotSteps][flipH ? 1 : 0] = v;
+    }
+    Image *img = &rotCache[i][rotSteps][flipH ? 1 : 0];
+    return (img->data != NULL) ? img : NULL;
+}
+
+void VinylInit(VinylState *v)
+{
+    memset(v, 0, sizeof(*v));
+    v->decal = -1;
+    v->x = 0.5f;
+    v->y = 0.5f;
+    v->scale = 0.35f;
+}
+
+/* Material de carroceria: el del mesh con mas vertices que tenga albedo
+   con textura (body domina sobre glass/interior/rines en los GLB). */
+bool VinylEnsureBase(VinylState *v, Model *m)
+{
+    if (v->hasBase) return true;
+    int best = -1, bestVerts = -1;
+    for (int i = 0; i < m->meshCount; i++) {
+        int mi = m->meshMaterial[i];
+        if (mi < 0 || mi >= m->materialCount) continue;
+        if (m->materials[mi].maps == NULL) continue;
+        if (m->materials[mi].maps[MATERIAL_MAP_ALBEDO].texture.id == 0) continue;
+        if (m->meshes[i].vertexCount > bestVerts) {
+            bestVerts = m->meshes[i].vertexCount;
+            best = mi;
+        }
+    }
+    if (best < 0) return false;
+    Texture2D tex = m->materials[best].maps[MATERIAL_MAP_ALBEDO].texture;
+    v->base = LoadImageFromTexture(tex);
+    if (v->base.data == NULL) return false;
+    v->bodyMat = best;
+    v->hasBase = true;
+    v->hasCanvas = false;
+    return true;
+}
+
+static void VinylUpload(VinylState *v, Model *m)
+{
+    Texture2D *tex = &m->materials[v->bodyMat].maps[MATERIAL_MAP_ALBEDO].texture;
+    if (tex->id == 0) return;
+    if (tex->format == v->canvas.format && tex->width == v->canvas.width
+        && tex->height == v->canvas.height) {
+        UpdateTexture(*tex, v->canvas.data);
+    } else {
+        UnloadTexture(*tex);
+        *tex = LoadTextureFromImage(v->canvas);
+    }
+}
+
+void VinylBake(VinylState *v, Model *m)
+{
+    if (!v->hasBase && !VinylEnsureBase(v, m)) return;
+    if (v->decal < 0 || v->decal >= s_count) {
+        if (v->hasCanvas) {
+            UnloadImage(v->canvas);
+            v->hasCanvas = false;
+        }
+        Texture2D *tex = &m->materials[v->bodyMat].maps[MATERIAL_MAP_ALBEDO].texture;
+        if (tex->format == v->base.format && tex->width == v->base.width
+            && tex->height == v->base.height)
+            UpdateTexture(*tex, v->base.data);
+        else {
+            UnloadTexture(*tex);
+            *tex = LoadTextureFromImage(v->base);
+        }
+        snprintf(v->name, sizeof(v->name), "ninguno");
+        return;
+    }
+
+    Image *d = VinylDecalImg(v->decal, v->rotSteps, v->flipH);
+    if (d == NULL) return;
+    if (v->hasCanvas) UnloadImage(v->canvas);
+    v->canvas = ImageCopy(v->base);
+    v->hasCanvas = true;
+
+    float aspect = (d->height > 0) ? (float)d->height / (float)d->width : 0.5f;
+    float dw = v->scale * (float)v->canvas.width;
+    float dh = dw * aspect;
+    float dx0 = v->x * (float)v->canvas.width - 0.5f * dw;
+    float dy0 = v->y * (float)v->canvas.height - 0.5f * dh;
+    /* ImageDrawImagePro no recorta rects fuera del canvas: recortamos a mano */
+    float cx0 = (dx0 < 0.0f) ? 0.0f : dx0;
+    float cy0 = (dy0 < 0.0f) ? 0.0f : dy0;
+    float cx1 = dx0 + dw; if (cx1 > (float)v->canvas.width) cx1 = (float)v->canvas.width;
+    float cy1 = dy0 + dh; if (cy1 > (float)v->canvas.height) cy1 = (float)v->canvas.height;
+    if (cx1 > cx0 && cy1 > cy0) {
+        float u0 = (cx0 - dx0) / dw, v0 = (cy0 - dy0) / dh;
+        float u1 = (cx1 - dx0) / dw, v1 = (cy1 - dy0) / dh;
+        ImageDrawImagePro(&v->canvas, *d,
+                          (Rectangle){ u0 * (float)d->width, v0 * (float)d->height,
+                                       (u1 - u0) * (float)d->width,
+                                       (v1 - v0) * (float)d->height },
+                          (Rectangle){ cx0, cy0, cx1 - cx0, cy1 - cy0 },
+                          (Vector2){ 0, 0 }, 0.0f, WHITE);
+    }
+    VinylUpload(v, m);
+    snprintf(v->name, sizeof(v->name), "%s", s_files[v->decal]);
+}
+
+void VinylCycle(VinylState *v, Model *m)
+{
+    if (s_count <= 0 && !VinylScan()) return;
+    v->decal++;
+    if (v->decal >= s_count) v->decal = -1;
+    VinylBake(v, m);
+}
+
+void VinylUnload(VinylState *v)
+{
+    if (v->hasBase) UnloadImage(v->base);
+    if (v->hasCanvas) UnloadImage(v->canvas);
+    v->hasBase = false;
+    v->hasCanvas = false;
+    v->decal = -1;
+}
+
+void VinylHandleInput(VinylState *v, Model *m)
+{
+    if (!v->editMode) return;
+    bool changed = false;
+    if (IsKeyPressed(KEY_V)) { VinylCycle(v, m); return; }
+    if (IsKeyDown(KEY_LEFT))  { v->x -= 0.15f * GetFrameTime(); changed = true; }
+    if (IsKeyDown(KEY_RIGHT)) { v->x += 0.15f * GetFrameTime(); changed = true; }
+    if (IsKeyDown(KEY_UP))    { v->y -= 0.15f * GetFrameTime(); changed = true; }
+    if (IsKeyDown(KEY_DOWN))  { v->y += 0.15f * GetFrameTime(); changed = true; }
+    if (IsKeyDown(KEY_S) || IsKeyDown(KEY_KP_ADD)) {
+        v->scale *= 1.0f + 0.8f * GetFrameTime(); changed = true;
+    }
+    if (IsKeyDown(KEY_A) || IsKeyDown(KEY_KP_SUBTRACT)) {
+        v->scale /= 1.0f + 0.8f * GetFrameTime(); changed = true;
+    }
+    if (v->scale < 0.02f) v->scale = 0.02f;
+    if (v->scale > 3.0f) v->scale = 3.0f;
+    if (v->x < -1.0f) v->x = -1.0f;
+    if (v->x > 2.0f) v->x = 2.0f;
+    if (v->y < -1.0f) v->y = -1.0f;
+    if (v->y > 2.0f) v->y = 2.0f;
+    if (IsKeyPressed(KEY_R)) { v->rotSteps = (v->rotSteps + 1) & 3; changed = true; }
+    if (IsKeyPressed(KEY_F)) { v->flipH = !v->flipH; changed = true; }
+    if (changed) {
+        if (v->decal < 0) v->decal = 0;
+        VinylBake(v, m);
+    }
+}

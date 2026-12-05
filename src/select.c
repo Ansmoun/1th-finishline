@@ -5,6 +5,7 @@
 #include "parts.h"
 #include "track.h"
 #include "save.h"
+#include "vinyl.h"
 #include "raylib.h"
 #include "rlgl.h"
 #include "raymath.h"
@@ -187,11 +188,29 @@ void DrawTrackSelectState(void)
 void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, float dt)
 {
     s_showYaw += dt * 0.6f;
-    if (IsMenuLeftPressed())  ModelCycleBack(slots, curSlot);
-    if (IsMenuRightPressed()) ModelCycle(slots, curSlot);
-    if (IsKeyPressed(KEY_C))  ModelCycleTint(slots, *curSlot);
-    if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) { *state = GAME_STATE_TRACK_SELECT; return; }
-    if (IsMenuConfirmPressed()) *state = GAME_STATE_GAMEPLAY;
+    ModelSlot *sl = (*curSlot >= 0) ? &slots[*curSlot] : NULL;
+    VinylState *v = (sl && sl->loaded) ? &sl->vinyl : NULL;
+
+    if (IsKeyPressed(KEY_V) && v) {
+        v->editMode = !v->editMode;
+        if (v->editMode && VinylCount() <= 0) VinylScan();
+    }
+    if (v && v->editMode) {
+        VinylHandleInput(v, &sl->model);
+    } else {
+        if (IsMenuLeftPressed())  ModelCycleBack(slots, curSlot);
+        if (IsMenuRightPressed()) ModelCycle(slots, curSlot);
+    }
+    if (IsKeyPressed(KEY_C) && sl && sl->loaded) ModelCycleTint(slots, *curSlot);
+    if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
+        if (v && v->editMode) {
+            v->editMode = false;
+            return;
+        }
+        *state = GAME_STATE_TRACK_SELECT;
+        return;
+    }
+    if (IsMenuConfirmPressed() && !(v && v->editMode)) *state = GAME_STATE_GAMEPLAY;
 }
 
 void DrawCarSelectScene(const ModelSlot *slots, int curSlot)
@@ -244,6 +263,38 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
                  sw/2 - UIMeasureText(TextFormat("tinte: %s   (C para cambiar)", slots[curSlot].tintName),
                                     (int)(16*s))/2,
                  sh - (int)(112*s), (int)(16*s), SKYBLUE);
+
+    if (curSlot >= 0 && slots[curSlot].loaded && slots[curSlot].vinyl.editMode) {
+        const VinylState *v = &slots[curSlot].vinyl;
+        int px = (int)(40*s), py = (int)(90*s);
+        int pw = (int)(330*s), ph = (int)(170*s);
+        DrawRectangle(px, py, pw, ph, Fade(BLACK, 0.55f));
+        DrawRectangleLinesEx((Rectangle){ (float)px, (float)py, (float)pw, (float)ph },
+                             1.5f, Fade(SKYBLUE, 0.9f));
+        int dy = py + (int)(16*s);
+        UIText("MODO VINILO", px + (int)(14*s), dy, (int)(17*s), SKYBLUE);
+        dy += (int)(28*s);
+        UIText(TextFormat("decal: %s", v->name), px + (int)(14*s), dy, (int)(14*s), RAYWHITE);
+        dy += (int)(22*s);
+        UIText(TextFormat("pos %.2f,%.2f  esc %.2f  rot %d  flip %s",
+                          v->x, v->y, v->scale, v->rotSteps * 90,
+                          v->flipH ? "si" : "no"),
+               px + (int)(14*s), dy, (int)(13*s), LIGHTGRAY);
+        dy += (int)(22*s);
+        if (VinylCount() <= 0)
+            UIText("sin PNGs: ponlos en vinilos/ o VINYL_DIR",
+                   px + (int)(14*s), dy, (int)(12*s), ORANGE);
+        else
+            UIText("V: decal   flechas: mover   S/A: escala",
+                   px + (int)(14*s), dy, (int)(12*s), GRAY);
+        dy += (int)(20*s);
+        UIText("R: rotar 90   F: reflejar   ESC: salir",
+               px + (int)(14*s), dy, (int)(12*s), GRAY);
+    } else {
+        UIText("V: vinilos (PNG propios)",
+               sw/2 - UIMeasureText("V: vinilos (PNG propios)", (int)(14*s))/2,
+               sh - (int)(88*s), (int)(14*s), Fade(SKYBLUE, 0.9f));
+    }
 
     if (curSlot >= 0 && PartsBuildFor(curSlot)) {
         int px = sw - (int)(430*s), py = (int)(90*s);
