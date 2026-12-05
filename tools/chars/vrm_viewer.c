@@ -19,6 +19,7 @@
 
 #include "raylib.h"
 #include "raymath.h"
+#include "anim_vrm.h"
 #include "vrm_loader.h"
 
 #include <stdio.h>
@@ -51,6 +52,53 @@ static float g_dist = 4.0f;
 static int g_vista = 5; /* 5 = orbita libre */
 static bool g_wire = false;
 
+/* M2: reproduccion de clips .anim (recurso externo, sin tocar los .vrm) */
+#define MAX_CLIPS 64
+static VrmClip g_clips[MAX_CLIPS];
+static char g_clipNombres[MAX_CLIPS][128];
+static int g_clipN = 0;
+static int g_clipActual = -1;
+static VrmPlayer g_player;
+static ModelAnimation g_anim;
+static bool g_animValido = false;
+static float g_relojAnim = 0.0f;
+static bool g_play = true;
+static const char *g_bonemap = 0;
+static float g_poseT = -1.0f;
+
+static void CargarClips(const char *dir)
+{
+    FilePathList lista = LoadDirectoryFilesEx(dir, ".anim", false);
+    for (unsigned int i = 0; i < lista.count && g_clipN < MAX_CLIPS; i++) {
+        if (VrmClipLoad(lista.paths[i], &g_clips[g_clipN])) {
+            snprintf(g_clipNombres[g_clipN], sizeof(g_clipNombres[0]), "%s",
+                     GetFileName(lista.paths[i]));
+            g_clipN++;
+        } else {
+            TraceLog(LOG_WARNING, "clip ilegible: %s", lista.paths[i]);
+        }
+    }
+    UnloadDirectoryFiles(lista);
+}
+
+static void RebindAnim(Model *m)
+{
+    if (g_animValido) {
+        VrmModelAnimUnload(&g_anim);
+        g_animValido = false;
+    }
+    if (g_clipActual < 0) return;
+    int mapped = VrmPlayerBind(&g_player, &g_clips[g_clipActual], m, g_bonemap);
+    if (mapped <= 0) {
+        TraceLog(LOG_WARNING, "sin mapeo de huesos (mapeados=%d)", mapped);
+        return;
+    }
+    g_animValido = VrmPlayerBuildAnim(&g_player, m, &g_anim);
+    g_relojAnim = 0.0f;
+    TraceLog(LOG_WARNING, "clip %s: %d/%d huesos mapeados", g_clipNombres[g_clipActual],
+             mapped, VRM_CLIP_BONES);
+}
+
 static int CmpItems(const void *a, const void *b)
 {
     return strcmp(((const VrmItem *)a)->ruta, ((const VrmItem *)b)->ruta);
@@ -79,7 +127,6 @@ static void CargarActual(void)
     }
     VrmItem *it = &g_items[g_actual];
     g_modelo = VrmLoadModel(it->ruta);
-    g_modelo.meshCount = g_modelo.meshCount;
     if (g_modelo.meshCount > 0) {
         g_cargado = true;
         it->ok = true;
@@ -95,6 +142,7 @@ static void CargarActual(void)
         it->ok = false;
         TraceLog(LOG_WARNING, "VRM ilegible: %s", it->ruta);
     }
+    RebindAnim(&g_modelo);
 }
 
 static Vector3 CentroBB(void)
@@ -200,6 +248,11 @@ static void DibujarBarra(void)
     } else {
         DrawText("MODELO ILEGIBLE (revisar gzip/GLB)", 12, y0 + 42, 20, RED);
     }
+    if (g_clipActual >= 0 && g_clipN > 0) {
+        snprintf(linea, sizeof(linea), "clip: %s  t=%.1f  [P]sig [ESPACIO]pausa",
+                 g_clipNombres[g_clipActual], (double)g_relojAnim);
+        DrawText(linea, 12, y0 + 84, 20, GOLD);
+    }
     snprintf(linea, sizeof(linea),
              "[1]front [2]lat [3]rear [4]34 [5]orbita [A/D] modelo [F] snap 4 vistas [W] wire");
     DrawText(linea, 12, y0 + 100, 18, GRAY);
@@ -223,6 +276,7 @@ int main(int argc, char **argv)
     const char *base = "assets/characters";
     const char *single = 0;
     const char *snapDir = 0;
+    const char *animFile = 0;
     bool batch = false;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--snap") == 0 && i + 1 < argc) {
@@ -230,6 +284,10 @@ int main(int argc, char **argv)
             snapDir = argv[++i];
         } else if (strcmp(argv[i], "--base") == 0 && i + 1 < argc) {
             base = argv[++i];
+        } else if (strcmp(argv[i], "--anim") == 0 && i + 1 < argc) {
+            animFile = argv[++i];
+        } else if (strcmp(argv[i], "--frametime") == 0 && i + 1 < argc) {
+            g_poseT = (float)atof(argv[++i]);
         } else {
             single = argv[i];
         }
@@ -254,12 +312,37 @@ int main(int argc, char **argv)
         return 1;
     }
     CargarActual();
+    if (animFile) {
+        if (VrmClipLoad(animFile, &g_clips[0])) {
+            snprintf(g_clipNombres[0], sizeof(g_clipNombres[0]), "%s", GetFileName(animFile));
+            g_clipN = 1;
+            g_clipActual = 0;
+            RebindAnim(&g_modelo);
+        } else {
+            TraceLog(LOG_ERROR, "clip ilegible: %s", animFile);
+        }
+    } else if (DirectoryExists("assets/animations")) {
+        CargarClips("assets/animations");
+        if (g_clipN > 0) {
+            g_clipActual = 0;
+            RebindAnim(&g_modelo);
+        }
+    }
 
     if (batch) {
         for (int i = 0; i < g_n; i++) {
             g_actual = i;
             CargarActual();
-            Snap4Vistas(snapDir);
+            if (g_poseT >= 0.0f && g_clipActual >= 0 && animFile) {
+                VrmClip *c = &g_clips[g_clipActual];
+                g_relojAnim = g_poseT * (float)c->frameCount;
+                UpdateModelAnimation(g_modelo, g_anim, g_relojAnim);
+                const char *nm = GetFileName(g_items[i].ruta);
+                SnapVista(snapDir, nm, 4);
+                TraceLog(LOG_WARNING, "pose capturada: %s t=%.2f", nm, (double)g_relojAnim);
+            } else {
+                Snap4Vistas(snapDir);
+            }
         }
         CloseWindow();
         return 0;
@@ -285,11 +368,22 @@ int main(int argc, char **argv)
         if (IsKeyDown(KEY_K)) g_orbitPitch += 0.02f;
         if (IsKeyDown(KEY_UP)) g_dist -= 0.04f;
         if (IsKeyDown(KEY_DOWN)) g_dist += 0.04f;
+        if (IsKeyPressed(KEY_P) && g_clipN > 0) {
+            g_clipActual = (g_clipActual + 1) % g_clipN;
+            RebindAnim(&g_modelo);
+        }
+        if (IsKeyPressed(KEY_SPACE) && g_clipActual >= 0) g_play = !g_play;
         if (g_dist < 1.0f) g_dist = 1.0f;
         if (g_dist > 14.0f) g_dist = 14.0f;
         if (g_orbitPitch < -0.2f) g_orbitPitch = -0.2f;
         if (g_orbitPitch > 1.4f) g_orbitPitch = 1.4f;
 
+        if (g_animValido && g_play && g_clipActual >= 0) {
+            VrmClip *c = &g_clips[g_clipActual];
+            g_relojAnim += GetFrameTime() * (float)c->fps;
+            if (g_relojAnim >= (float)c->frameCount) g_relojAnim = 0.0f;
+            UpdateModelAnimation(g_modelo, g_anim, g_relojAnim);
+        }
         Camera3D cam = CamaraVista(g_vista);
         BeginDrawing();
         ClearBackground((Color){ 72, 82, 96, 255 });
@@ -308,7 +402,9 @@ int main(int argc, char **argv)
         DibujarBarra();
         EndDrawing();
     }
+    if (g_animValido) VrmModelAnimUnload(&g_anim);
     if (g_cargado) UnloadModel(g_modelo);
+    for (int i = 0; i < g_clipN; i++) VrmClipUnload(&g_clips[i]);
     CloseWindow();
     return 0;
 }
