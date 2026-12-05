@@ -288,6 +288,8 @@ def main():
     city_nodes = {}
     city_blds_raw = []
     city_bounds = None
+    cbx0 = cby0 = 1e18
+    cbx1 = cby1 = -1e18
     for cf in sorted(glob.glob(os.path.join(DATA_DIR, "city_cell*.json"))):
         cel = json.load(open(cf))
         for el in cel.get("elements", []):
@@ -323,8 +325,27 @@ def main():
             bx1 = max(bx1, x1)
             by0 = min(by0, y0)
             by1 = max(by1, y1)
+            cbx0 = min(cbx0, x0)
+            cbx1 = max(cbx1, x1)
+            cby0 = min(cby0, y0)
+            cby1 = max(cby1, y1)
             city_bounds = True
     print('DEBUG celdas ciudad: %d nodos, %d edificios' % (len(city_nodes), len(city_blds_raw)))
+    town_centers = [(foot[0], foot[1], TOWN_R)]
+    TOWN2_R = 0.0
+    TOWN2_X = TOWN2_Z = 0.0
+    if city_blds_raw:
+        sx = sy = 0.0
+        for pts, _h in city_blds_raw:
+            for lo, la in pts:
+                sx += lo
+                sy += la
+        n_b = sum(len(pts) for pts, _h in city_blds_raw)
+        TOWN2_X, TOWN2_Z = lonlat_to_local(sx / n_b, sy / n_b)
+        TOWN2_R = 1600.0
+        town_centers.append((TOWN2_X, TOWN2_Z, TOWN2_R))
+        print('DEBUG centro urbano 2: (%.0f, %.0f) r=%.0f m (%d edificios)'
+              % (TOWN2_X, TOWN2_Z, TOWN2_R, len(city_blds_raw)))
     MARGIN = 160.0
     min_win = float(os.environ.get("JPN_MIN_WINDOW", 9216.0))
     side = int(math.ceil(max(bx1 - bx0 + 2 * MARGIN,
@@ -349,8 +370,9 @@ def main():
 
     def near_town(r):
         for x, y in r["pts"][::3]:
-            if math.hypot(x - foot[0], y - foot[1]) < TOWN_R * 1.6:
-                return True
+            for (tcx, tcy, tr) in town_centers:
+                if math.hypot(x - tcx, y - tcy) < tr * 1.6:
+                    return True
         return False
 
     town_roads = [r for r in roads if r["cls"] in TOWN_CLASSES and near_town(r)]
@@ -605,11 +627,13 @@ def main():
 
     low = Image.fromarray(hmap).resize((24, 24), Image.BILINEAR)
     low = np.asarray(low.resize((HM_DIM, HM_DIM), Image.BILINEAR), dtype=np.float32)
-    dx = GX - foot[0]
-    dy = GY - foot[1]
-    dist = np.sqrt(dx * dx + dy * dy)
-    tw = np.clip(1.0 - dist / TOWN_R, 0.0, 1.0)
-    tw = tw * tw * (3.0 - 2.0 * tw)
+    tw = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
+    for (tcx, tcy, tr) in town_centers:
+        dx = GX - tcx
+        dy = GY - tcy
+        dist = np.sqrt(dx * dx + dy * dy)
+        t = np.clip(1.0 - dist / tr, 0.0, 1.0)
+        tw = np.maximum(tw, (t * t * (3.0 - 2.0 * t)).astype(np.float32))
     hmap = hmap * (1.0 - tw * 0.85) + low * (tw * 0.85)
 
     town_files = sorted(glob.glob(os.path.join(DATA_DIR, "town*.osm")))
@@ -923,6 +947,9 @@ def main():
     hdr += "#define JPN_TOWN_X %.2ff\n" % foot[0]
     hdr += "#define JPN_TOWN_Z %.2ff\n" % foot[1]
     hdr += "#define JPN_TOWN_R %.2ff\n" % TOWN_R
+    hdr += "#define JPN_TOWN2_X %.2ff\n" % (TOWN2_X if TOWN2_R > 0.0 else -1e6)
+    hdr += "#define JPN_TOWN2_Z %.2ff\n" % (TOWN2_Z if TOWN2_R > 0.0 else -1e6)
+    hdr += "#define JPN_TOWN2_R %.2ff\n" % TOWN2_R
     hdr += "#define JPN_CHUNK_N %d\n" % int(WIN_SIZE // 256)
     hdr += "#define JPN_HASH_DIM %d\n" % (int(WIN_SIZE // 32) + 1)
     hdr += "#define JPN_PLAZA_X %.2ff\n" % plaza_cx

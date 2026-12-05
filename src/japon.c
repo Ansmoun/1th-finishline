@@ -1759,6 +1759,11 @@ static Color GroundColorH(float x, float z, float h, float slope)
     float dtw = GClamp01(1.0f - (sqrtf(ddx * ddx + ddz * ddz) -
                                 JPN_TOWN_R * 0.6f) / (JPN_TOWN_R * 1.1f));
     dtw = dtw * dtw * (3.0f - 2.0f * dtw) * 0.7f;
+    float ddx2 = x - JPN_TOWN2_X, ddz2 = z - JPN_TOWN2_Z;
+    float dtw2 = GClamp01(1.0f - (sqrtf(ddx2 * ddx2 + ddz2 * ddz2) -
+                                 JPN_TOWN2_R * 0.6f) / (JPN_TOWN2_R * 1.1f));
+    dtw2 = dtw2 * dtw2 * (3.0f - 2.0f * dtw2) * 0.7f;
+    if (dtw2 > dtw) dtw = dtw2;
     RoadHit hit;
     RoadQuery(x, z, &hit);
     float sh = 0.0f;

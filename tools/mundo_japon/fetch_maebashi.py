@@ -72,6 +72,33 @@ def fetch_cell(name, bbox, cls_regex, with_buildings):
     print("%s: %d vias, %d nodos (%d bytes)" % (name, ways, nodes, len(data)))
 
 
+def ensure_bounds():
+    """Overpass no emite 'bounds' a nivel de respuesta: lo calculamos de los
+    nodos y lo inyectamos (el loader de build_japon.py lo necesita para
+    expandir la ventana y ubicar el centro urbano)."""
+    for path in sorted(glob.glob(os.path.join(DATA_DIR, "city_cell*.json"))):
+        js = json.load(open(path))
+        if js.get("bounds"):
+            continue
+        minlon = minlat = 1e9
+        maxlon = maxlat = -1e9
+        for el in js.get("elements", []):
+            if el.get("type") == "node":
+                la, lo = el["lat"], el["lon"]
+                minlat = min(minlat, la)
+                maxlat = max(maxlat, la)
+                minlon = min(minlon, lo)
+                maxlon = max(maxlon, lo)
+        if minlon > 1e8:
+            continue
+        js["bounds"] = {"minlon": minlon, "maxlon": maxlon,
+                        "minlat": minlat, "maxlat": maxlat}
+        with open(path, "w") as f:
+            json.dump(js, f)
+        print("bounds inyectados en %s: lat %.4f..%.4f lon %.4f..%.4f"
+              % (os.path.basename(path), minlat, maxlat, minlon, maxlon))
+
+
 def main():
     os.makedirs(DATA_DIR, exist_ok=True)
 
@@ -90,6 +117,8 @@ def main():
     # conector Maebashi -> pie de Akagi (Ogo): caja alargada N-S
     fetch_cell("city_cell_conn.json", (36.3740, 139.0350, 36.5020, 139.1250),
                CONN_CLS, False)
+
+    ensure_bounds()
 
     total = 0
     for cf in sorted(glob.glob(os.path.join(DATA_DIR, "city_cell*.json"))):
