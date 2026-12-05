@@ -311,3 +311,25 @@ viable o hay que re-UV + repintar:
   modelo por donante (kits Sketchfab en el canal Drive).
 - Script de analisis: tools/cars/uv_atlas_report.py (histograma UV +
   varianza por celda sobre GLB, sin raylib).
+
+### 6.2c Rangos UV rotos en sr_* + celda plana de rx7fd (2026-12-05, fix bugs #3)
+
+Causa real del look "buggeado" de los coches VDrift/SR, hallada con
+`tools/cars/uv_atlas_report.py` (densidad de vertices por celda del atlas):
+
+| Coche | Defecto | Fix (`tools/cars/fix_uvranges.py`) |
+|---|---|---|
+| sr_fn | u,v en [0.5,1.5] (atlas muestreado desplazado) | shift -0.5 |
+| sr_s8 | u,v en [-1,1] (atlas repetido x2) | mod 1.0 |
+| sr_mo | u 4 vueltas, v 11 vueltas fuera de rango | mod 1.0 |
+| sr_hr | v colapsado a +/-0.05 (solo 5% del atlas) | u mod 1 + v re-expandido por z |
+| rx7fd | 53% del body pinta de UNA celda azul lisa (39,65,135) | `enrich_paint_cells.py`: celda repintada con gradiente vertical, sombreado de bordes y costuras (base 48,81,169) |
+
+Las UVs se parchean in-place en el accessor TEXCOORD_0 del body (mismo
+tamano, determinista). La textura nueva de rx7fd se ANADE al GLB y el
+material del body se retargetea; la textura original no se toca.
+r32 NO se toco: su celda densa es la de ventanas/sombras (remapearla
+destruiria el modelo; necesita re-UV propio, pendiente).
+Capturas antes/despues: `docs/verificacion/cars_sr/` (carsnap renderiza
+sin shader del juego = color plano; la verificacion de texturas es
+numerica por rango UV + validacion en juego del admin).

@@ -8,17 +8,17 @@ nada de aqui toca invariantes §5 ni VRMs de main.
 
 | # | Problema | Diagnostico | Estado |
 |---|----------|-------------|--------|
-| 1 | Intersecciones: donde 2 carreteras se cruzan chocan sus barreras y trancan el paso | `s_routeWall` (roads.bin) se marca por carretera sin exclusion en cruces; el muro global `TrackWallHit` bloquea. Fix en pipeline (build_japon/extract_*): suprimir barrera a <10 m de un cruce, o ventana de gracia en colision C. | PENDIENTE (pipeline + C) |
+| 1 | Intersecciones: donde 2 carreteras se cruzan chocan sus barreras y trancan el paso | `s_routeWall` (roads.bin) se marca por carretera sin exclusion en cruces; el muro global `TrackWallHit` bloquea. FIX APLICADO (6d10810): `build_japon.py` con rejilla espacial de todas las vias; bits de valla (rails.bin) y muro de la ruta principal suprimidos a <13 m de cualquier OTRA via. Regenerar assets y validar. | FIX aplicado (falta regen) |
 | 2 | Audio "sobresaturado y totalmente roto" | WAVs medidos: picos 0.60, sin clipping en fuente. Lo roto = costuras de loop (0.3-2.1 s, click cada vuelta) + pitch hasta 3.2x. FIX APLICADO: crossfade de costura en `EngineWavLoad` (audio_sys.c). Re-evaluar en juego. | FIX PARCIAL aplicado |
-| 3 | Autos de VDrift buggeados (solo evo9 bien) | sr_* cargan con uvFlip/escala automatica; revisar UvFlipLookup por modelo + wheelCount/wheelCtr en sr_*. Requiere capturas carsnap por modelo. | PENDIENTE |
+| 3 | Autos de VDrift buggeados (solo evo9 bien) | CAUSA ENCONTRADA (bb3d15d): sr_fn tenia UVs shiftadas +0.5, sr_s8/sr_mo envueltas x2-x11 fuera de [0,1], sr_hr con v colapsado a una tira del 5%; rx7fd pintaba 53% del body de una celda azul plana. FIX: `tools/cars/fix_uvranges.py` (UVs in-place) + `tools/cars/enrich_paint_cells.py` (sombreado de paneles). Capturas en docs/verificacion/cars_sr/. Validar en juego. | FIX aplicado (falta validar) |
 
 ## P1 — bugs visuales graves
 
 | # | Problema | Diagnostico | Estado |
 |---|----------|-------------|--------|
-| 4 | Guardarrail: "textura se sale de la pseudomalla" | `BuildRailsChunk`: banda texturizada mapea v 0.10→1.0 (recorta el fondo de wall.png) y u=s*0.5. FIX APLICADO: v completo 0→1. Falta revisar SecRails (mismo patron) y evaluar wall.png (gris plano) en capturas. | FIX PARCIAL aplicado |
+| 4 | Guardarrail: "textura se sale de la pseudomalla" | `BuildRailsChunk`: banda texturizada mapea v 0.10→1.0 (recorta el fondo de wall.png) y u=s*0.5. FIX APLICADO: v completo 0→1 en BuildRailsChunk Y SecRailsChunk (6d10810). Evaluar wall.png (gris plano) en capturas. | FIX aplicado |
 | 5 | Carretera: repite la misma seccion y "gira el png" en curvas | `RibbonRow`: u=0..1 ancho fijo, v=s/10 (arco correcto). El efecto "rota" viene de que road.png es una tira completa (cada 10 m repite la escena completa) y en curvas el eje u rota con la normal (correcto pero feo con esa textura). Fix real = textura tileable de asfalto + marcas viales pintadas en shader/vertex, no foto. | PENDIENTE (asset nuevo) |
-| 6 | Carretera "se corta" | Hipotesis: huecos de ribbon en bordes de chunk / cruces. Reproducir con capturas en cruces antes de tocar. | PENDIENTE |
+| 6 | Carretera "se corta" | Auditado (6d10810): `BuildRibbonChunk` cubre por construccion (asignacion por punto medio continua entre chunks; quads solapados sin huecos). Los cortes visibles son los CRUCES: dos lechos tallados con cotas distintas se pisan (mismo origen que #1; barreras ya suprimidas). Fix estructural = fusion topologica de corredores (§12.2/12.13, ya en backlog del mundo). | RAIZ comun con #1; fusion topologica pendiente |
 | 7 | Llantas giran al reves | `car.c:191` `wheelSpin -= omega*dt` invertido. FIX APLICADO: signo a `+=`. Verificar en juego que steering no era el reclamo. | FIX aplicado |
 
 ## P2 — estetica ("que la ruta parezca viva, no realista, viva")
