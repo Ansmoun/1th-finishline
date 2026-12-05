@@ -6,10 +6,10 @@ mundo abierto. Objetivo compartido: **toda la prefectura de Gunma a escala 1:1**
 Aquí está TODO lo que sé: entorno, datos, fórmulas, decoración, protocolo de
 trabajo y una cola de tareas dimensionada para una jornada de ~7 h 20 min.
 
-Regla de oro de la jornada: **commit y push después de cada unidad verde** (test
-pasa, textura generada, sección de docs escrita). GitHub está inestable: si
+Regla de oro de la jornada: **commit y push tras cada unidad verde y como
+minimo CADA 20 MINUTOS** (regla del administrador; GitHub está inestable: si
 `git push` falla con SSL/eof, reintenta 2-3 veces con espera de 60 s antes de
-seguir; nunca pierdas más de 30 min de trabajo sin push.
+seguir; nunca pierdas más de 20 min de trabajo sin push).
 
 ---
 
@@ -202,8 +202,9 @@ Orden exacto de ejecución; cada paso tiene funciones nombradas en el archivo:
 
 1. **Ramas**: nunca a `main`. Trabaja sobre `vibe/akagi-graphics-0c76de` (PR #11)
    si continúas el paquete gráfico, o abre `vibe/<slug>-0c76de` nueva y PR draft.
-2. **Commit + push tras cada unidad verde** (máx. 30-45 min entre pushes).
-   Mensajes estilo del repo: `japon (Akagi): <qué> - <cómo medido>; japon_test 22/22`.
+2. **Commit + push tras cada unidad verde, mínimo cada 20 min** (regla del
+   administrador). Mensajes estilo del repo: `japon (Akagi): <qué> - <cómo
+   medido>; japon_test 22/22`.
 3. `japon_test` SIEMPRE verde antes de push. Si cambias geometría, actualiza
    el presupuesto F1 del test y documenta los números nuevos en §10/§11 del doc.
 4. Docs: `docs/MUNDO_ABIERTO.md` es el diario oficial — una sección nueva por

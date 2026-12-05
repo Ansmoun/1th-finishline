@@ -6,8 +6,8 @@ Genera los assets de `assets/mundo_japon/` a partir de datos reales:
   `elev = R*256 + G + B/256 - 32768`.
 - Carreteras: Overpass (repositorio crudo en el sandbox de desarrollo) y
   API cruda de OSM para el pueblo de Ogo (Maebashi).
-- Trazado principal: 前橋赤城線 (prefectural 4), cadena de 15.0 km del pie
-  (602 m) a la cima (1429 m), perfil con media movil 150 m y tope de
+- Trazado principal: 前橋赤城線 (prefectural 4), cadena de ~15.0 km del pie
+  de Ogo (594 m) a la cima (1433 m), perfil con media movil 150 m y tope de
   pendiente 12%.
 
 ## Uso
@@ -16,19 +16,28 @@ Genera los assets de `assets/mundo_japon/` a partir de datos reales:
 JPN_DATA_DIR=/tmp/akagi JPN_OUT_DIR=../../assets/mundo_japon python3 build_japon.py
 ```
 
-El directorio de datos crudos (`mosaic.npy`, `osm_roads_raw.json`,
-`akagi_line.json`, `town_raw.osm`, `town2.osm`) vive fuera del repositorio;
-los assets generados si se versionan. `meta.json` documenta la ventana,
-cotas y conteos; `japon_meta.h` es la cabecera que compila `src/japon.c`.
+El directorio de datos crudos (`mosaic.npy`, `mosaic_meta.json`,
+`osm_roads_raw.json`, `akagi_line.json`, `town_raw.osm`, `town2.osm`) vive
+fuera del repositorio; los assets generados si se versionan. `meta.json`
+documenta la ventana, cotas y conteos; `japon_meta.h` es la cabecera que
+compila `src/japon.c`. La fuente de verdad de cualquier constante es el
+codigo y `meta.json`, no este README.
 
 ## Salidas
 
-- `heightmap.u16`: 832x832, 8 m/px, ventana real de 6656x6656 m, u16 lineal
-  entre `JPN_HMIN` y `JPN_HMAX`.
+- `heightmap.u16`: 864x864, 8 m/px, ventana real de 6912x6912 m (27x27
+  chunks de 256 m), u16 lineal entre `JPN_HMIN` y `JPN_HMAX`.
 - `roads.bin`: ruta principal remuestreada a 8 m (x, z, y, s float32 + flag
   de guardarrail u8).
-- `buildings.bin`: huellas de edificios (OSM + procedurales a lo largo de
-  calles reales), base y altura float32.
-- `ground.png`: textura de suelo 2048² (3.25 m/px) con asfalto, linea
-  central discontinua, pads de edificios y tinte por altitud/pendiente.
-- `preview.png`: vista aérea con hillshade + trazado, para documentacion.
+- `buildings.bin`: huellas de edificios OSM del nucleo de Ogo (591), base y
+  altura float32. Los edificios procedurales fueron eliminados (paquete
+  grafico, docs/MUNDO_ABIERTO.md §10).
+- `ground.png`: textura de suelo 512² TILEABLE (ruido por repeat + blur
+  circular); el color por altitud/pendiente se aplica en runtime como vertex
+  color (`GroundColor` en src/japon.c), no en la textura.
+- `road.png` 256x512 (asfalto + rodadas + linea central + bordes),
+  `wall.png` 128² (parapeto de hormigon), `tree.png` 256² RGBA (atlas de
+  arbol billboard), `signs.png` 256² RGBA (atlas de senales: espejo,
+  flechas, chevron).
+- `preview.png`: vista aerea con hillshade + trazado, para documentacion.
+- `meta.json`: ventana, cotas, conteos y campo `texturas`.
