@@ -55,6 +55,8 @@ int main(void)
         UnloadImage(img);
 
         int bad = 0;
+        int invisibleSets = 0;
+        printf("%s diffs por set:", ModelPathOf(i));
         for (int s = 1; s <= TUNING_WHEELSET_COUNT; s++) {
             TuningCycleWheels(sl);
             if (sl->tuning.wheelSet != s) { bad++; break; }
@@ -62,6 +64,24 @@ int main(void)
             ModelDrawBody(sl, off, WHITE);
             ModelDrawWheels(sl, off, 0.0f, 0.0f);
             EndMode3D(); EndDrawing();
+            /* visibilidad: el set debe cambiar px respecto al original */
+            Image imgS = LoadImageFromScreen();
+            Color *cs = LoadImageColors(imgS);
+            int dpx = 0;
+            for (int p = 0; p < 640*480; p++) {
+                Color r = ((Color*)ref)[p];
+                if (abs(r.r - cs[p].r) > 8 || abs(r.g - cs[p].g) > 8 || abs(r.b - cs[p].b) > 8) dpx++;
+            }
+            UnloadImageColors(cs);
+            UnloadImage(imgS);
+            printf(" s%d=%d", s, dpx);
+            if (dpx == 0) invisibleSets++;
+        }
+        printf("\n");
+        if (invisibleSets > 0) {
+            printf("%s: %d set(s) SIN cambio visible respecto al original\n",
+                   ModelPathOf(i), invisibleSets);
+            bad += invisibleSets;
         }
         TuningCycleWheels(sl); /* vuelve a 0 */
         if (sl->tuning.wheelSet != 0) bad++;
