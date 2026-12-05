@@ -82,6 +82,35 @@ const char *VinylNameOf(int i)
 
 const char *VinylDir(void) { return s_dir; }
 
+/* Textura de previsualizacion del decal i (sin transform): copia
+   reescalada a <=256 px, subida a GPU una vez y cacheada; select.c la
+   dibuja como miniatura en el panel (los PNG del usuario pueden ser
+   enormes: no subir sin reescalar). */
+Texture2D VinylGetTexture(int i)
+{
+    static Texture2D s_tex[VINYL_MAX_FILES];
+    static bool s_tried[VINYL_MAX_FILES];
+    if (i < 0 || i >= s_count) return (Texture2D){ 0 };
+    if (!s_tried[i]) {
+        s_tried[i] = true;
+        if (!s_loaded[i]) {
+            s_imgs[i] = LoadImage(s_paths[i]);
+            s_loaded[i] = true;
+        }
+        if (s_imgs[i].data != NULL) {
+            Image pv = ImageCopy(s_imgs[i]);
+            int mx = pv.width > pv.height ? pv.width : pv.height;
+            if (mx > 256) {
+                float k = 256.0f / (float)mx;
+                ImageResize(&pv, (int)(pv.width * k), (int)(pv.height * k));
+            }
+            s_tex[i] = LoadTextureFromImage(pv);
+            UnloadImage(pv);
+        }
+    }
+    return s_tex[i];
+}
+
 static Image *VinylDecalImg(int i, int rotSteps, bool flipH)
 {
     static Image rotCache[VINYL_MAX_FILES][4][2];

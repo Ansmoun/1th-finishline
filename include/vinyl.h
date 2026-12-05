@@ -39,6 +39,7 @@ void        VinylBake(VinylState *v, Model *m);
 void        VinylCycle(VinylState *v, Model *m);
 void        VinylRestore(VinylState *v, Model *m, const char *carId);
 void        VinylUnload(VinylState *v);
+Texture2D   VinylGetTexture(int i);   /* miniatura cacheada para la UI */
 void        VinylHandleInput(VinylState *v, Model *m);
 
 #endif

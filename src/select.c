@@ -309,6 +309,30 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
                              1.5f, Fade(SKYBLUE, 0.9f));
         int dy = py + (int)(16*s);
         UIText("MODO VINILO", px + (int)(14*s), dy, (int)(17*s), SKYBLUE);
+        /* miniatura del decal seleccionado (o el primero si es -1) */
+        int pvIdx = (v->decal >= 0) ? v->decal : (VinylCount() > 0 ? 0 : -1);
+        if (pvIdx >= 0) {
+            Texture2D pv = VinylGetTexture(pvIdx);
+            if (pv.id != 0) {
+                int box = (int)(64*s);
+                int bx = px + pw - box - (int)(12*s);
+                int by = py + (int)(12*s);
+                DrawRectangle(bx - 2, by - 2, box + 4, box + 4, Fade(BLACK, 0.7f));
+                DrawRectangleLinesEx((Rectangle){ (float)bx - 2, (float)by - 2,
+                                      (float)box + 4, (float)box + 4 }, 1.0f,
+                                      Fade(SKYBLUE, 0.7f));
+                float k = (pv.width > pv.height)
+                              ? (float)box / (float)pv.width
+                              : (float)box / (float)pv.height;
+                int dw = (int)(pv.width * k), dh = (int)(pv.height * k);
+                DrawTexturePro(pv,
+                               (Rectangle){ 0, 0, (float)pv.width, (float)pv.height },
+                               (Rectangle){ (float)(bx + (box - dw)/2),
+                                            (float)(by + (box - dh)/2),
+                                            (float)dw, (float)dh },
+                               (Vector2){ 0, 0 }, 0.0f, WHITE);
+            }
+        }
         dy += (int)(28*s);
         UIText(TextFormat("decal: %s", v->name), px + (int)(14*s), dy, (int)(14*s), RAYWHITE);
         dy += (int)(22*s);
