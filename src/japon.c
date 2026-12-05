@@ -100,6 +100,17 @@ static long long s_hmClock = 0;
 static bool s_multi = false;
 static char s_worldDir[192] = {0};
 
+static double s_perfHmMs = 0.0;
+static double s_perfBuildMs = 0.0;
+static double s_perfTilesMs = 0.0;
+static double s_perfDrawMs = 0.0;
+static char s_perfBuf[128] = {0};
+
+static double PerfMsSince(double t0)
+{
+    return (GetTime() - t0) * 1000.0;
+}
+
 static Vector2 *s_routeP = NULL;
 static float *s_routeY = NULL;
 static float *s_routeS = NULL;
@@ -302,6 +313,7 @@ static int WLoadTile(int defIdx)
 void JaponEnsureTiles(float x, float z, float radius)
 {
     if (!s_multi) return;
+    double t0 = GetTime();
     int r = (int)(radius / s_tileSize) + 1;
     int ctx = (int)((x - s_worldX0) / s_tileSize);
     int ctz = (int)((z - s_worldZ0) / s_tileSize);
@@ -320,6 +332,7 @@ void JaponEnsureTiles(float x, float z, float radius)
             WLoadTile(tz * s_tileGridN + tx);
         }
     }
+    s_perfTilesMs += PerfMsSince(t0);
 }
 
 static float WOverviewHeight(float x, float z)
@@ -1786,6 +1799,8 @@ float JaponGetDrawDistance(void)
 
 void JaponDraw(void)
 {
+    double tDraw = GetTime();
+    double buildAtStart = s_perfBuildMs;
     UpdateFrustum();
     float cullD2 = s_drawDist * s_drawDist;
     float lod1D2 = (0.35f * s_drawDist) * (0.35f * s_drawDist);
@@ -1815,7 +1830,9 @@ void JaponDraw(void)
                            : ((lod == 1) ? s_chunkMidBuilt[slot] : s_chunkFarBuilt[slot]);
                 if (!built) {
                     if (budget > 0) {
+                        double tBuild = GetTime();
                         BuildChunk(i, j, lod);
+                        s_perfBuildMs += PerfMsSince(tBuild);
                         budget--;
                     }
                     continue;
@@ -1823,8 +1840,10 @@ void JaponDraw(void)
                 if (rebake > 0 &&
                     (fabsf(s_listener.x - s_chunkBakeX[slot]) > 256.0f ||
                      fabsf(s_listener.z - s_chunkBakeZ[slot]) > 256.0f)) {
+                    double tBuild = GetTime();
                     UnloadChunk(slot);
                     BuildChunk(i, j, lod);
+                    s_perfBuildMs += PerfMsSince(tBuild);
                     rebake--;
                 }
                 Model *m = (lod == 0) ? &s_chunks[slot]
@@ -1867,6 +1886,19 @@ void JaponDraw(void)
             UnloadChunk(slot);
         }
     }
+    s_perfDrawMs += PerfMsSince(tDraw) - (s_perfBuildMs - buildAtStart);
+}
+
+const char *JaponPerfLine(void)
+{
+    snprintf(s_perfBuf, sizeof(s_perfBuf),
+             "japon: hm %.2f ms | build %.1f ms | tiles %.1f ms | draw %.2f ms",
+             s_perfHmMs, s_perfBuildMs, s_perfTilesMs, s_perfDrawMs);
+    s_perfHmMs = 0.0;
+    s_perfBuildMs = 0.0;
+    s_perfTilesMs = 0.0;
+    s_perfDrawMs = 0.0;
+    return s_perfBuf;
 }
 
 void JaponUnload(void)
@@ -1903,7 +1935,10 @@ void JaponUnload(void)
 
 float JaponHeightAt(float x, float z)
 {
-    return JapHeightRaw(x, z);
+    double t0 = GetTime();
+    float h = JapHeightRaw(x, z);
+    s_perfHmMs += PerfMsSince(t0);
+    return h;
 }
 
 void JaponSlopeAt(float x, float z, float *sX, float *sZ)

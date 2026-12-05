@@ -28,6 +28,7 @@ int     JaponTriangleCount(void);
 void    JaponSetListener(Vector3 pos);
 void    JaponSetDrawDistance(float d);
 float   JaponGetDrawDistance(void);
+const char *JaponPerfLine(void);
 Vector3 JaponRespawnNearest(float x, float z, float *yawOut);
 
 #endif

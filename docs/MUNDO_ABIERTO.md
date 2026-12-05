@@ -541,3 +541,34 @@ Usui (historica), Myogi, Mikuni. Cada ventana usa el pipeline tal cual
   cae en zonas desnuda/roca, coherente con la caldera.
 - Variante de ground tile urbano (Maebashi/Takasaki) queda para la ventana
   semi-urbana del backlog (no hay ciudad en el corredor actual).
+
+### 12.6 Instrumentacion de perf (T6, HECHO - como leer los contadores)
+
+Con `devMode` activo y una trazada japon cargada, el HUD muestra arriba a la
+izquierda (debajo del FPS) una linea:
+
+```
+japon: hm 0.04 ms | build 3.2 ms | tiles 0.0 ms | draw 1.1 ms
+```
+
+Los cuatro numeros son **ms acumulados del ultimo frame completo** (update +
+draw), medidos con `GetTime()` en `src/japon.c` y reseteados cada vez que se
+lee la linea (`JaponPerfLine()`, declarada en `include/japon.h`):
+
+- **hm**: tiempo total en `JaponHeightAt` (query de altura del terreno que usa
+  la fisica del coche cada frame). Muchas llamadas baratas: si sube de ~0.5 ms
+  revisar la residency de tiles (LRU) o el fallback al overview.
+- **build**: tiempo dentro de `JaponDraw` construyendo/rehorneando chunks
+  (`BuildChunk` + rebake, presupuesto 3 chunks nuevos y 2 rebakes por frame).
+  Es el pico tipico al arrancar o tras un teletransporte; en crucero estable
+  deberia ser ~0 la mayor parte de los frames.
+- **tiles**: tiempo en `JaponEnsureTiles` (carga sincrona de tiles .u16,
+  ~1.5 MB cada uno) durante `JaponSetListener`. Distinto de cero solo al
+  cruzar a un tile no residente.
+- **draw**: tiempo de la pasada de dibujado y culling de `JaponDraw` (frustum
+  + `DrawModel` de terreno/decoracion/ribbon/rails/edificios), **excluyendo**
+  los ms de build.
+
+Nota de verificacion: el juego con GL lo compila y ejecuta el admin (en el
+sandbox no hay X server); aqui se verifico que `japon_test` sigue 29/29 con el
+codigo instrumentado y que `src/main.c` compila limpio (`-fsyntax-only`).

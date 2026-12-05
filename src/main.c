@@ -13,6 +13,7 @@
 #include "camera.h"
 #include "model.h"
 #include "track.h"
+#include "japon.h"
 #include "audio_sys.h"
 #include "decor.h"
 #include "save.h"
@@ -359,7 +360,10 @@ int main(void) {
             }
         }
 
-        if (devMode) DrawFPS(GetScreenWidth() - 70, 10);
+        if (devMode) {
+            DrawFPS(GetScreenWidth() - 70, 10);
+            if (TrackIsJaponTrack()) DrawText(JaponPerfLine(), 10, 30, 16, LIME);
+        }
 
         EndDrawing();
     }
