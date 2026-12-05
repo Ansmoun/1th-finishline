@@ -41,9 +41,28 @@ int main(void)
     int ok = (t->spoiler == 2 && t->colorIdx == 3 && t->wheelSet == 6
               && t->meshBuilt && strcmp(sl->tintName, "verde") == 0);
     printf("%s\n", ok ? "RESTORE OK" : "RESTORE FAIL");
+
+    /* valores hostiles fuera de rango en save.ini: caen a 0 sin OOB */
     ModelUnloadAll(slots);
+    remove("build/save.ini");
+    SaveInit();
+    SaveSetCarTuning("assets/cars/ae86.glb", -3, -7, -2);
+    SavePersist();
+    SaveResetForTest();
+    SaveInit();
+    memset(slots, 0, sizeof(ModelSlot) * MODEL_COUNT);
+    ModelInitSlots(slots);
+    cur = -1;
+    if (!ModelLoadPreferred(slots, &cur)) { printf("FAIL carga hostil\n"); return 1; }
+    sl = &slots[cur];
+    t = &sl->tuning;
+    printf("hostil: spoiler=%d colorIdx=%d wheelSet=%d (esp 0 0 0)\n",
+           t->spoiler, t->colorIdx, t->wheelSet);
+    int ok2 = (t->spoiler == 0 && t->colorIdx == 0 && t->wheelSet == 0);
+    printf("%s\n", ok2 ? "HOSTIL OK" : "HOSTIL FAIL");
+
     free(slots);
     remove("build/save.ini");
     CloseWindow();
-    return ok ? 0 : 1;
+    return (ok && ok2) ? 0 : 1;
 }

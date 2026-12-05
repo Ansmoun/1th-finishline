@@ -425,12 +425,14 @@ void TuningRestore(ModelSlot *slot, const char *carId)
     TuningState *t = &slot->tuning;
     int sp = 0, sc = 0, ws = 0;
     SaveGetCarTuning(carId, &sp, &sc, &ws);
-    t->spoiler = sp % (TUNING_SPOILER_COUNT + 1);
-    t->colorIdx = sc % SPOILER_COL_COUNT;
+    if (sp < 0 || sp > TUNING_SPOILER_COUNT) sp = 0;
+    if (sc < 0 || sc >= SPOILER_COL_COUNT) sc = 0;
+    if (ws < 0 || ws > TUNING_WHEELSET_COUNT) ws = 0;
+    t->spoiler = sp;
+    t->colorIdx = sc;
     t->wheelSet = 0;
     if (t->spoiler > 0) TuningBuildMesh(slot);
     if (!slot->hasWheels || slot->wheelCount <= 0) return;
-    ws %= TUNING_WHEELSET_COUNT + 1;
     if (ws <= 0) return;
     MeasureWheels(slot);
     if (ApplyWheelSet(slot, ws)) t->wheelSet = ws;
