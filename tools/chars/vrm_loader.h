@@ -118,6 +118,24 @@ static Model VrmLoadModel(const char *path)
         TraceLog(LOG_ERROR, "VRM: fallo al descomprimir: %s", path);
         return m;
     }
+    /* VRM 1.x usa VRMC_vrm (esqueleto/expresiones distintas del 0.x);
+       los 21 modelos actuales son 0.x. Si llega un 1.x, avisar: la carga
+       como GLB funciona, pero el mapeo de expresiones/anim estandar
+       puede no aplicar (deuda documentada 2026-12-05). */
+    {
+        int scan = size < 65536 ? size : 65536;
+        const char needle[] = "\"VRMC_vrm\"";
+        int nl = (int)sizeof(needle) - 1;
+        for (int i = 0; i + nl <= scan; i++) {
+            if (memcmp(data + i, needle, (size_t)nl) == 0) {
+                TraceLog(LOG_WARNING,
+                         "VRM: el archivo parece VRM 1.x (VRMC_vrm): "
+                         "expresiones/anim estandar 0.x pueden no aplicar: %s",
+                         path);
+                break;
+            }
+        }
+    }
     char tmpl[1024];
     snprintf(tmpl, sizeof(tmpl), "/tmp/1th_vrm_%s.glb", GetFileName(path));
     FILE *f = fopen(tmpl, "wb");
