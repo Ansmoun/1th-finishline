@@ -88,3 +88,51 @@ pendiente se consulta con `Economy_DriftPending`.
 El HUD muestra el dinero en solo lectura (`DrawMoneyHud`); no hay gasto
 todavía (vinilos/garaje pagarán con `Economy_Add` negativo cuando
 existan).
+
+## 3. Tuning visual (`src/tuning.c`, `include/model.h`)
+
+Piezas estéticas por coche, todas paramétricas o CC0, sin comprar (aún no
+hay gasto en economía). Cada `ModelSlot` lleva un `TuningState`.
+
+### 3.1 Alerones paramétricos
+
+Generados en C desde la bbox del GLB ( Builder/BuilderBox ): variantes
+`TUNING_SPOILER_COUNT` = 3 además de "oem" (sin pieza): ducktail, GT y
+biplano. Sockets genéricos para coches stock (frente = -Z, cola = +Z);
+el dibujo (`TuningDraw`) se inserta dentro del mismo transform que el
+cuerpo (traslación `ox,oy,oz` del slot). 4 colores (carbono, blanco,
+rojo, negro). Teclas en el garaje (`src/select.c`): **T** cicla variante,
+**Y** cicla color.
+
+### 3.2 Llantas reemplazables (Kenney Car Kit, CC0)
+
+8 sets en `assets/tuning/llantas/` (GLB sueltos, 27-37 KB c/u +
+`Textures/colormap.png`); procedencia y verificación de licencia en su
+`LICENSES.md`. Tecla **U** en el garaje: `TuningCycleWheels` cicla
+0 = originales, 1-8 = sets Kenney; el estado se muestra en la línea
+"llantas:" del garaje.
+
+Reglas de implementación (respetan PRIMORDIAL #7 y #8):
+
+- Los GLB Kenney se cargan UNA vez a un cache estático
+  (`WheelSetBase`, vía `ModelLoadRel`); nunca se liberan.
+- El mesh de cada rueda se HORNEA por coche: copia independiente de
+  arrays, escalada al diámetro original medido del sub-Modelo antes del
+  primer swap (`wheelDia`), subida con `UploadMesh`. El transform lo
+  sobrescribe `ModelDrawWheels` cada frame, así que la escala no puede
+  ir en transform.
+- Los sub-Modelos originales comparten buffers/materiales del padre:
+  se respaldan (`wheelOrig`) y restauran con `memcpy`; JAMÁS
+  `UnloadModel`/`UnloadMesh` sobre ellos.
+- Los materiales del cache son compartidos: cada rueda horneada clona
+  en profundidad `materials`+`maps` para poder aplicar el tinte del
+  coche (mismo criterio que `ApplyTint`: solo materiales con textura
+  albedo). El tinte se re-aplica con `TuningRebakeWheels` al cambiar el
+  color con **C**.
+- Liberación: solo los meshes/materiales horneados; `TuningResetWheels`
+  los descarta y restaura los originales. Se llama desde
+  `ModelUnloadAll` y de forma defensiva en `LoadSlotModel`.
+
+Verificación: harness fuera del repo cicla 0→8→0 en los 14 coches sin
+crash, con restauración byte-idéntica al set 0 (md5); capturas de
+muestra en `docs/verificacion/tuning/`.
