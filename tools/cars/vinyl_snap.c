@@ -168,9 +168,51 @@ int main(int argc, char **argv)
     Frame("v1_centro.png");
 
     /* 3. decal desplazado al costado, rotado 90, reflejado, escala menor */
-    g_slot.vinyl.x = ux + 0.13f; g_slot.vinyl.y = uy + 0.08f;
+    /* v2: centro del decal en la celda densa MAS LEJANA de la primera
+       (el offset a ciegas caia fuera del atlas en r32 y en zonas vacias
+       en ae86; aqui garantizamos UV activa y rango del canvas). */
+    float ux2 = 0.5f, uy2 = 0.5f;
+    if (bestMesh >= 0 && g_slot.model.meshes[bestMesh].texcoords) {
+        Mesh *bm = &g_slot.model.meshes[bestMesh];
+        int bins[16][16];
+        memset(bins, 0, sizeof(bins));
+        for (int i = 0; i < bm->vertexCount; i++) {
+            float u = bm->texcoords[2 * i], v = bm->texcoords[2 * i + 1];
+            int bu = (int)(u * 16.0f), bv = (int)(v * 16.0f);
+            if (bu >= 0 && bu < 16 && bv >= 0 && bv < 16) bins[bv][bu]++;
+        }
+        int bu = (int)(ux * 16.0f), bv = (int)(uy * 16.0f);
+        if (bu >= 16) bu = 15;
+        if (bv >= 16) bv = 15;
+        long bestd = -1;
+        for (int by2 = 0; by2 < 16; by2++)
+            for (int bx2 = 0; bx2 < 16; bx2++)
+                if (bins[by2][bx2] > 0) {
+                    long dd = (long)(bx2 - bu) * (bx2 - bu)
+                            + (long)(by2 - bv) * (by2 - bv);
+                    if (dd > bestd) { bestd = dd; ux2 = (bx2 + 0.5f) / 16.0f;
+                                      uy2 = (by2 + 0.5f) / 16.0f; }
+                }
+        printf("celda UV densa 2: (%.3f, %.3f) dist=%ld\n", ux2, uy2, bestd);
+    }
+    if (ux2 < 0.06f) ux2 = 0.06f;
+    if (ux2 > 0.94f) ux2 = 0.94f;
+    if (uy2 < 0.06f) uy2 = 0.06f;
+    if (uy2 > 0.94f) uy2 = 0.94f;
+    g_slot.vinyl.x = ux2; g_slot.vinyl.y = uy2;
     g_slot.vinyl.scale = 0.18f; g_slot.vinyl.rotSteps = 1; g_slot.vinyl.flipH = true;
     VinylBake(&g_slot.vinyl, &g_slot.model);
+    if (g_slot.vinyl.hasCanvas && g_slot.vinyl.hasBase) {
+        int n = GetPixelDataSize(g_slot.vinyl.canvas.width,
+                                 g_slot.vinyl.canvas.height,
+                                 g_slot.vinyl.canvas.format);
+        int dif = 0;
+        unsigned char *a = (unsigned char *)g_slot.vinyl.base.data;
+        unsigned char *b = (unsigned char *)g_slot.vinyl.canvas.data;
+        for (int i = 0; i < n; i++) if (a[i] != b[i]) dif++;
+        printf("v2 canvas vs base: %d bytes diferentes de %d (%.2f%%)\n",
+               dif, n, 100.0 * dif / n);
+    }
     Frame("v2_transform.png");
 
     /* 3b. TEST: canvas completo magenta -> el render debe cambiar entero */

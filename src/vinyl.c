@@ -113,21 +113,48 @@ void VinylInit(VinylState *v)
 }
 
 /* Material de carroceria: el del mesh con mas vertices que tenga albedo
-   con textura (body domina sobre glass/interior/rines en los GLB). */
+   con textura (body domina sobre glass/interior/rines en los GLB).
+   EXCEPCION sr_hr (export de Stunt Rally): su malla de mas vertices es el
+   interior con textura PLANA blanca y casi no se ve (129/63319 px en
+   probe); el shell visible es la 2a (tex con detalle). Si la textura del
+   candidato es de un solo color plano se salta: un vinilo alli seria
+   invisible. Fallback: la de mas verts si todas fueran planas. */
+static bool TexIsFlat(Texture2D tex)
+{
+    if (tex.width <= 8 && tex.height <= 8) return true;
+    Image img = LoadImageFromTexture(tex);
+    if (img.data == NULL) return true;
+    int n = GetPixelDataSize(img.width, img.height, img.format);
+    unsigned char *d = (unsigned char *)img.data;
+    bool flat = true;
+    for (int i = 4; i < n; i++) {
+        if (d[i] != d[i % 4]) { flat = false; break; }
+    }
+    UnloadImage(img);
+    return flat;
+}
+
 bool VinylEnsureBase(VinylState *v, Model *m)
 {
     if (v->hasBase) return true;
     int best = -1, bestVerts = -1;
+    int fallback = -1, fallbackVerts = -1;
     for (int i = 0; i < m->meshCount; i++) {
         int mi = m->meshMaterial[i];
         if (mi < 0 || mi >= m->materialCount) continue;
         if (m->materials[mi].maps == NULL) continue;
         if (m->materials[mi].maps[MATERIAL_MAP_ALBEDO].texture.id == 0) continue;
-        if (m->meshes[i].vertexCount > bestVerts) {
+        if (m->meshes[i].vertexCount > fallbackVerts) {
+            fallbackVerts = m->meshes[i].vertexCount;
+            fallback = mi;
+        }
+        if (m->meshes[i].vertexCount > bestVerts
+            && !TexIsFlat(m->materials[mi].maps[MATERIAL_MAP_ALBEDO].texture)) {
             bestVerts = m->meshes[i].vertexCount;
             best = mi;
         }
     }
+    if (best < 0) best = fallback;
     if (best < 0) return false;
     Texture2D tex = m->materials[best].maps[MATERIAL_MAP_ALBEDO].texture;
     v->base = LoadImageFromTexture(tex);
