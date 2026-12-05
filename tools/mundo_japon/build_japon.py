@@ -421,10 +421,14 @@ def main():
         if cb:
             x0, y0 = lonlat_to_local(cb["minlon"], cb["maxlat"])
             x1, y1 = lonlat_to_local(cb["maxlon"], cb["minlat"])
-            bx0 = min(bx0, x0)
-            bx1 = max(bx1, x1)
-            by0 = min(by0, y0)
-            by1 = max(by1, y1)
+            # JPN_CITY_OUT=1 (mundo sin la ciudad, ej. Haruna): las celdas de
+            # ciudad no participan del bbox de la ventana; sus vias/edificios
+            # se recortan igualmente por clip_pts
+            if not os.environ.get("JPN_CITY_OUT"):
+                bx0 = min(bx0, x0)
+                bx1 = max(bx1, x1)
+                by0 = min(by0, y0)
+                by1 = max(by1, y1)
             cbx0 = min(cbx0, x0)
             cbx1 = max(cbx1, x1)
             cby0 = min(cby0, y0)
