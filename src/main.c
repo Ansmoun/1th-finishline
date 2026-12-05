@@ -139,6 +139,7 @@ static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {
     rlScalef(s->scale, s->scale, s->scale);
     ModelDrawBody(s, (Vector3){ s->ox, s->oy, s->oz }, WHITE);
     ModelDrawWheels((ModelSlot *)s, (Vector3){ s->ox, s->oy, s->oz }, car->steerAngle, car->wheelSpin);
+    TuningDraw(s);
     rlPopMatrix();
 }
 

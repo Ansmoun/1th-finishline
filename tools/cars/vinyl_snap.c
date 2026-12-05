@@ -31,6 +31,7 @@ static void Frame(const char *snapName)
     rlScalef(g_slot.scale, g_slot.scale, g_slot.scale);
     ModelDrawBody(&g_slot, (Vector3){ g_slot.ox, g_slot.oy, g_slot.oz }, WHITE);
     ModelDrawWheels(&g_slot, (Vector3){ g_slot.ox, g_slot.oy, g_slot.oz }, 0.0f, 0.0f);
+    TuningDraw(&g_slot);
     rlPopMatrix();
     EndMode3D();
     TakeScreenshot(snapName);
@@ -188,6 +189,18 @@ int main(int argc, char **argv)
         }
     }
     Frame("v2b_magenta.png");
+
+    /* 3c. alerones: cada ciclo avanza oem->ducktail->GT->biplano->oem */
+    TuningCycleSpoiler(&g_slot);
+    Frame("t1_ducktail.png");
+    TuningCycleSpoiler(&g_slot);
+    Frame("t2_gt.png");
+    TuningCycleSpoiler(&g_slot);
+    Frame("t3_biplano.png");
+    g_slot.tuning.colorIdx = 2;
+    Frame("t3_rojo.png");
+    TuningCycleSpoiler(&g_slot);
+    Frame("t0_oem.png");
 
     /* 4. restaurar (decal = ninguno): debe volver al albedo original */
     g_slot.vinyl.decal = -1;

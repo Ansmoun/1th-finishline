@@ -420,6 +420,7 @@ void ModelInitSlots(ModelSlot *slots) {
         slots[i].tint      = WHITE;
         snprintf(slots[i].tintName, sizeof(slots[i].tintName), "original");
         VinylInit(&slots[i].vinyl);
+        TuningInit(&slots[i].tuning);
     }
 }
 
@@ -510,6 +511,7 @@ void ModelUnloadAll(ModelSlot *slots) {
         slots[i].wheelCount = 0;
         slots[i].hasWheels = false;
         VinylUnload(&slots[i].vinyl);
+        TuningUnload(&slots[i].tuning);
         UnloadModel(slots[i].model);
     }
 }

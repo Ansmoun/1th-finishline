@@ -202,6 +202,8 @@ void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, floa
         if (IsMenuRightPressed()) ModelCycle(slots, curSlot);
     }
     if (IsKeyPressed(KEY_C) && sl && sl->loaded) ModelCycleTint(slots, *curSlot);
+    if (IsKeyPressed(KEY_T) && sl && sl->loaded) TuningCycleSpoiler(sl);
+    if (IsKeyPressed(KEY_Y) && sl && sl->loaded) TuningCycleSpoilerColor(sl);
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
         if (v && v->editMode) {
             v->editMode = false;
@@ -227,6 +229,7 @@ void DrawCarSelectScene(const ModelSlot *slots, int curSlot)
         rlScalef(sl->scale, sl->scale, sl->scale);
         ModelDrawBody(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, WHITE);
         ModelDrawWheels((ModelSlot *)sl, (Vector3){ sl->ox, sl->oy, sl->oz }, 0.0f, 0.0f);
+        TuningDraw(sl);
         rlPopMatrix();
     } else {
         DrawCube((Vector3){ 0, 0.55f, 0 }, 1.8f, 0.7f, 4.0f, GRAY);
@@ -291,9 +294,21 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
         UIText("R: rotar 90   F: reflejar   ESC: salir",
                px + (int)(14*s), dy, (int)(12*s), GRAY);
     } else {
-        UIText("V: vinilos (PNG propios)",
-               sw/2 - UIMeasureText("V: vinilos (PNG propios)", (int)(14*s))/2,
+        UIText("V: vinilos (PNG propios)   T: aleron   Y: color",
+               sw/2 - UIMeasureText("V: vinilos (PNG propios)   T: aleron   Y: color",
+                                    (int)(14*s))/2,
                sh - (int)(88*s), (int)(14*s), Fade(SKYBLUE, 0.9f));
+    }
+
+    if (curSlot >= 0 && slots[curSlot].loaded) {
+        const TuningState *tu = &slots[curSlot].tuning;
+        UIText(TextFormat("aleron: %s (%s)", TuningSpoilerName(tu->spoiler),
+                          TuningSpoilerColorName(tu->colorIdx)),
+               sw/2 - UIMeasureText(TextFormat("aleron: %s (%s)",
+                                   TuningSpoilerName(tu->spoiler),
+                                   TuningSpoilerColorName(tu->colorIdx)),
+                                   (int)(14*s))/2,
+               sh - (int)(66*s), (int)(14*s), Fade(GOLD, 0.9f));
     }
 
     if (curSlot >= 0 && PartsBuildFor(curSlot)) {
