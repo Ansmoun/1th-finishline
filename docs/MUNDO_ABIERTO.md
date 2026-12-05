@@ -594,3 +594,43 @@ El archivo `bug_report.txt` es local (no se commitea); el admin lo pega en el
 issue/PR correspondiente. Modulo: `src/japon_debug.c` + `include/japon_debug.h`,
 enganchado en `src/main.c` (teclas tras `UpdateDeveloperShortcuts`, minimapa en
 la fase 2D junto a la linea de perf de 12.6, unload al salir).
+
+### 12.8 Capa fina de 4 m y decision de streaming (backlog 9b.1 y 9b.2, HECHO)
+
+**9b.1 - Heightmap de 4 m (HECHO como capa delta)**: el DEM z13 del mosaico
+(~15 m/px) no da mas detalle; la capa fina baja terrarium **z15** (3.84 m/px
+nativo) solo en un strip de +-96 m alrededor de la ruta tallada:
+
+- `tools/mundo_japon/build_fine.py` genera `assets/mundo_japon/fine.bin`
+  (471 KB): reticula (s,t) con s = arco de `roads.bin` (paso 4 m, 4922 filas)
+  y t = lateral -96..+96 m (paso 4 m, 49 columnas). Cada nodo guarda un
+  **delta i16** (escala 0.01 m) = w * (z15 - base), donde base es la altura
+  EXACTA del C actual (volcada con un helper que llama `JaponHeightAt`).
+- El peso w vale 0 dentro del corredor tallado de **cualquier** via (usa el
+  dump de profiles de `build_japon.py`, 8364 vias / 323k pts, KDTree) y rampa
+  smoothstep hasta 1 fuera; vuelve a 0 en los bordes del strip y en los
+  extremos de la ruta. Voids del terrarium (|z15-base| > 120 m, 305 nodos)
+  se detectan y rellenan por vecinos. Clip a +-10 m + ma3 con conservacion
+  del corredor: delta max 9.0 m, pendiente max 0.76 m/m.
+- En C (`src/japon.c`): `JaponLoadData` carga fine.bin; `JapHeightRaw` =
+  base + delta(s,t) (lookup mundo->(s,t) via el hash CSR `RoadQuery`, con
+  gate por bbox). `BuildChunk` subdivide a 4 m (65x65 verts) los chunks LOD0
+  que tocan el strip, con altura y color por `JapHeightRaw` -> malla y
+  fisica ven la MISMA superficie.
+- **Tautologia intacta**: delta=0 en el corredor -> lecho==fisica bit-exacto
+  (`japon_test`: desvio lecho max 0.00 m sobre 2471 muestras; continuidad
+  lateral del strip 0.200 m por paso de 0.25 m). 33/33 TODO OK.
+- Coste: 942 KB RAM, queries de altura ~+0.1 us dentro del bbox del strip;
+  los chunks LOD0 del strip pasan de 2048 a 8192 tris (peor caso estimado
+  ~195k tris vs presupuesto 250k - medir con la linea de perf de 12.6).
+- Para regenerar: `build_japon.py` con `JPN_DUMP_PROFILES` + `build_fine.py`
+  (descarga z15 a cache, ~56 tiles).
+
+**9b.2 - Streaming de chunks/tiles en hilo (DECIDIDO: no necesario)**: medido
+con micro-benchmark sobre los assets del corredor (page cache calida):
+`JaponLoadWorld` completo 0.5 ms (peor 0.7 ms), barrido LRU de recarga
+(2 tiles/iter x20) media 0.67 ms y peor iteracion 13.5 ms (18 cargas frias),
+`JaponHeightAt` 86 ns/query. El umbral del handover para justificar un hilo
+era generacion > 0.5 s: estamos 3 ordenes de magnitud por debajo. La carga
+sincrona con presupuesto de 3 chunks + 2 rebakes por frame se queda; si el
+admin reporta picos con la linea de perf de 12.6, se reabre.
