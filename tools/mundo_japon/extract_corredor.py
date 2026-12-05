@@ -29,9 +29,10 @@ def local_to_lonlat(x, y):
 
 
 def main():
-    meta = json.load(open(os.path.join(REPO, "..", "..", "assets", "mundo_japon", "meta.json")))
-    px, pz = meta["mirador_cima"]["x"], meta["mirador_cima"]["z"]
-    plaza_ll = local_to_lonlat(px, pz)
+    line = json.load(open(os.path.join(CACHE, "akagi_line.json")))
+    main_chain = line["main_chain"]   # pie -> cima (reconstruida de roads.bin)
+    end = main_chain[-1]
+    plaza_ll = (end[0], end[1])
     print("plaza del mirador lonlat: %.5f, %.5f" % plaza_ll)
 
     osm = json.load(open(os.path.join(CACHE, "osm_roads_raw.json")))
@@ -100,8 +101,6 @@ def main():
              for a, b in zip(chain, chain[1:]))
     print("cadena cima->Onuma: %d pts, %.1f km" % (len(chain), km / 1000))
 
-    line = json.load(open(os.path.join(CACHE, "akagi_line.json")))
-    main_chain = line["main_chain"][::-1]   # pie -> cima
     out = {"main_chain": main_chain, "onuma_chain": chain}
     json.dump(out, open(os.path.join(CACHE, "corredor_chain.json"), "w"))
     print("guardado %s/corredor_chain.json (subida %d pts + bajada %d pts)"
