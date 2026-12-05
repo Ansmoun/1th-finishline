@@ -21,7 +21,24 @@ seguir; nunca pierdas más de 20 min de trabajo sin push).
   con GPU real. Tú verificas con datos.
 - **raylib**: fuente estática en `/workspace/raylib-src` (v6.5-dev),
   `libraylib.a` ya compilada en `/workspace/raylib-src/src/`.
-- **Build en sandbox** (GL por software de wine-libs, solo enlaza, no renderiza):
+- **Bootstrap de raylib desde cero (si tu sandbox viene fresco)**: el sandbox
+  anterior murió una vez y ALFA lo resolvió así (verificado, 0 warnings):
+  ```bash
+  # 1) fuente
+  git clone --depth 1 https://github.com/raysan5/raylib /workspace/raylib-src
+  # 2a) si hay X11/GL headers y librerías para ENLAZAR (no para renderizar):
+  cd /workspace/raylib-src/src && make PLATFORM=PLATFORM_DESKTOP -j$(nproc)
+  # 2b) si NO las hay (sin X, sin wine-libs): build sin capa gráfica.
+  #     Suficiente para compilar y correr japon_test (es un test de datos,
+  #     no llama InitWindow) y para smoke tests headless:
+  cd /workspace/raylib-src/src && make PLATFORM=PLATFORM_MEMORY -j$(nproc)
+  ```
+  Regla práctica: **el juego final lo compila el ADMIN en su máquina** con su
+  propio raylib (`build.sh` ya apunta a `/home/ansmoun/Descargas/raylib`); en
+  el sandbox solo necesitas que `japon_test` compile y corra. Si el enlazado
+  con `-lGL -lX11` falla por librerías ausentes, usa PLATFORM_MEMORY para el
+  test y no insistas con PLATFORM_DESKTOP.
+- **Enlazado en sandbox CON GL por software de wine-libs** (solo enlaza, no
   ```bash
   cd /workspace/github__Ansmoun__1th-finishline
   RAYLIB_BASE=/workspace/raylib-src \
