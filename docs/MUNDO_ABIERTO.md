@@ -914,7 +914,16 @@ el lecho es UNO (calzada bidireccional).
 - Senales del mundo Haruna: **8** con los umbrales de 12.14 (R<80/130/50).
   Pocos radios cerrados: los umbrales son correctos, la R33 es una via
   rapida; si el admin quiere mas senales ahi, re-calibrar por mundo.
-- Pendiente para el build real (decision del admin): descargar edificios
-  Overpass de la ventana Haruna (patron fetch_maebashi), decidir
-  single-world (reemplazo de Akagi) vs multi-world en el engine, y mover el
-  test de datos a constantes por mundo (japon_meta.h ya trae todo).
+- **Build final con edificios**: `fetch_haruna_town.py` (Overpass, bbox de la
+  cadena +1.5 km) descarga 5946 vias + **1882 edificios**; guardado como
+  `city_cell_haruna.json` para que el cargador existente de celdas de ciudad
+  los consuma sin codigo nuevo. Con ello TOWN2 pasa a ser la aldea de
+  榛名湖 (aplanado por centro, 861 edificios en ventana, ground_town.png
+  copiada - textura identica por seed fija). Repetido el test de datos:
+  **33/37** (los 4 fallos restantes son las guardas de Akagi), F1 peor caso
+  63460 tris / 144 draws.
+- Estado: **el mundo Haruna esta completo y validado en /tmp**
+  (/tmp/haruna-assets, con su japon_meta.h generado). Pendiente de decision
+  del admin: single-world (reemplazo de Akagi) vs multi-world en el engine;
+  para activarlo bastaria copiar los assets y mover las guardas numericas
+  del test a constantes por mundo (japon_meta.h ya trae todo).
