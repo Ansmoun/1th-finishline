@@ -24,6 +24,7 @@ typedef enum {
     OPT_RESOLUTION,
     OPT_FULLSCREEN,
     OPT_VSYNC,
+    OPT_VOLUME,
     OPT_DRAW_DIST,
     OPT_MAP_ACCEL,
     OPT_MAP_BRAKE,
@@ -44,6 +45,16 @@ static const int kDrawDistLevels[] = { 800, 1200, 1600, 2000 };
 static const char *kDrawDistNames[] = { "800 m", "1200 m", "1600 m", "2000 m" };
 #define DRAW_DIST_N ((int)(sizeof(kDrawDistLevels) / sizeof(kDrawDistLevels[0])))
 static int selectedDrawDistIdx = 1;
+
+static const float kVolumeLevels[] = { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f };
+static const char *kVolumeNames[] = { "0%", "25%", "50%", "75%", "100%" };
+#define VOLUME_N ((int)(sizeof(kVolumeLevels) / sizeof(kVolumeLevels[0])))
+static int selectedVolumeIdx = 4;
+
+static void ApplyVolume(void)
+{
+    SetMasterVolume(kVolumeLevels[selectedVolumeIdx]);
+}
 
 static void ApplyDrawDistance(void)
 {
@@ -69,6 +80,11 @@ void OptionsApplyPersisted(void) {
         isVsync = false;
         SaveSetOptionInt("vsync", 0);
     }
+    int vol = SaveGetOptionInt("volume", VOLUME_N - 1);
+    if (vol >= 0 && vol < VOLUME_N) {
+        selectedVolumeIdx = vol;
+    }
+    ApplyVolume();
     isFullscreen = SaveGetOptionInt("fullscreen", 0) != 0;
     if (isFullscreen) ToggleFullscreen();
 }
@@ -127,6 +143,19 @@ void UpdateOptionsMenu(GameState *state) {
             }
             break;
 
+        case OPT_VOLUME:
+            if (IsMenuRightPressed()) {
+                selectedVolumeIdx = (selectedVolumeIdx + 1) % VOLUME_N;
+                ApplyVolume();
+                SaveSetOptionInt("volume", selectedVolumeIdx);
+            }
+            if (IsMenuLeftPressed()) {
+                selectedVolumeIdx = (selectedVolumeIdx - 1 + VOLUME_N) % VOLUME_N;
+                ApplyVolume();
+                SaveSetOptionInt("volume", selectedVolumeIdx);
+            }
+            break;
+
         case OPT_DRAW_DIST:
             if (IsMenuRightPressed()) {
                 selectedDrawDistIdx = (selectedDrawDistIdx + 1) % DRAW_DIST_N;
@@ -170,6 +199,7 @@ void DrawOptionsMenu(void) {
         "Resolucion:",
         "Pantalla Completa:",
         "V-Sync:",
+        "Volumen:",
         "Distancia de dibujo:",
         "Acelerar:",
         "Frenar / Reversa:",
@@ -180,7 +210,7 @@ void DrawOptionsMenu(void) {
         "VOLVER AL MENU PRINCIPAL"
     };
 
-    UIPanel panel = { (Rectangle){ 60.0f, 85.0f, 500.0f, 365.0f }, Fade(BLACK, 0.45f), RED, 1.0f };
+    UIPanel panel = { (Rectangle){ 60.0f, 85.0f, 500.0f, 400.0f }, Fade(BLACK, 0.45f), RED, 1.0f };
     UIDrawPanel(panel);
 
     int startY = 100;
@@ -203,6 +233,10 @@ void DrawOptionsMenu(void) {
                 break;
             case OPT_VSYNC:
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i], isVsync ? "ACTIVO" : "DESACTIVO"));
+                break;
+            case OPT_VOLUME:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kVolumeNames[selectedVolumeIdx]));
                 break;
             case OPT_DRAW_DIST:
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
