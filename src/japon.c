@@ -309,9 +309,14 @@ void JaponEnsureTiles(float x, float z, float radius)
     if (ctz < 0) ctz = 0;
     if (ctx >= s_tileGridN) ctx = s_tileGridN - 1;
     if (ctz >= s_tileGridN) ctz = s_tileGridN - 1;
+    float r2 = radius * radius;
     for (int tz = ctz - r; tz <= ctz + r; tz++) {
         for (int tx = ctx - r; tx <= ctx + r; tx++) {
             if (tx < 0 || tz < 0 || tx >= s_tileGridN || tz >= s_tileGridN) continue;
+            float ccx = s_worldX0 + ((float)tx + 0.5f) * s_tileSize;
+            float ccz = s_worldZ0 + ((float)tz + 0.5f) * s_tileSize;
+            float dx = ccx - x, dz = ccz - z;
+            if (radius > 0.0f && dx * dx + dz * dz > r2) continue;
             WLoadTile(tz * s_tileGridN + tx);
         }
     }
@@ -1750,6 +1755,10 @@ bool JaponBuild(void)
 void JaponSetListener(Vector3 pos)
 {
     s_listener = pos;
+    if (s_multi && s_tileSize > 0.0f) {
+        float nearR = s_tileSize * 1.5f;
+        JaponEnsureTiles(pos.x, pos.z, nearR < s_drawDist ? nearR : s_drawDist);
+    }
 }
 
 void JaponSetDrawDistance(float d)

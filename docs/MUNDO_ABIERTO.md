@@ -382,3 +382,61 @@ las bandas de color se sienten fuertes.
 Arquitectura pendiente para "toda Gunma": multi-tile con indice espacial
 y piramide de mips por tile (ver seccion 8) — prerequisito acordado con
 el administrador antes de expandir el corredor a Ogo -> cima -> Onuma.
+
+## 11. Multi-tile: prerrequisito de "toda Gunma" (T1, esta sesion)
+
+La ventana unica (`heightmap.u16` residente completo) no escala: toda Gunma a
+8 m son ~105x64 km = 10 GB de u16. Diseno implementado (pipeline + runtime),
+mismo patron de streaming que los chunks:
+
+**Pipeline (`build_japon.py`)**: `write_tiles()` reparte la heightmap en tiles
+de 6912 m (864 nodos de 8 m) con **apron de 1 nodo**: cada tile guarda
+(866)^2 u16 y el anillo exterior duplica el nodo del vecino que cae fuera, de
+modo que el stencil de 4 nodos de cualquier consulta dentro del tile NUNCA
+cruza de archivo (la interpolacion en frontera es identica a la monolitica
+por construccion, no por ajuste). Cuantizacion GLOBAL hmin/hmax: los tiles
+son intercambiables. Salidas nuevas: `tiles/tile_{tx}_{tz}.u16`,
+`tiles.bin` (indice binario: n, lado, dim, px overview, dim overview, por
+tile tx/tz/origen, y origen mundo + hmin/hmax) y `overview.u16` (malla global
+a 64 m de fallback, siempre residente). `heightmap.u16` sigue escribiendose
+(uso actual del admin) hasta que T3 regenere el corredor completo.
+
+**Runtime (`src/japon.c`)**: registro de tiles en grilla regular (lookup O(1)
+por indice), LRU de 8 slots (patron SLOT_N de chunks), mips 16 m y 32 m
+calculados en C al cargar el tile (downsample 2x2 del subgrid real sin apron;
+menos peso de repo que pre-hornearlos, determinista igual). `JapHeightRaw`
+tiene UN solo camino: registro de tiles (la build legacy = registro con 1
+tile pinneado, mismas 22 aserciones). Fallback: si el tile no esta residente
+o su archivo falta, se consulta el overview (coarse, solo para queries
+lejanas/decor). `JaponSetListener` asegura residencia en radio
+min(1.5*tile, drawDist) con filtro de distancia (5 tiles cargados, sin
+thrash de 8 slots). API nueva en `japon.h`: `JaponLoadWorld(dir)`,
+`JaponWorldUnload`, `JaponEnsureTiles(x,z,r)`, `JaponHeightFar` (mip2),
+`JaponWorldTileCount`, `JaponWorldResidentCount`.
+
+**Verificacion (`japon_test`, ahora 29/29)** con fixture sintetico 4x4 tiles
+de 128 m, funcion analitica suave y 16 tiles > 8 slots (fuerza LRU):
+
+| Asercion | Medido |
+|---|---|
+| multi == monolitico (desvio vs malla mono de referencia, 41x41, fronteras incluidas) | **0.0023 m** (cuantizacion u16) |
+| continuidad en frontera de tiles (paso 0.25 m cruzando x=frontera) | peor salto **0.209 m** (pendiente de la funcion, sin acantilado) |
+| LRU 8 slots: carga/eviccion por proximidad + recarga exacta | error esquina opuesta **0.000 m**, residentes <= 8 |
+| fallback al overview (archivo de tile borrado) | error 0.17 m (fixture lineal-dominante) |
+| piramide de mips: JaponHeightFar (mip2 32 m, tile residente, interior) | error 32.95 m sobre funcion de prueba de alta curvatura (30*sin(x/37)+20*cos(z/29), ~cota teorica de interp a 32 m) |
+
+Lecciones: (1) los mips se calculan del subgrid REAL, nunca del array con
+apron (el anillo desalinea el downsample 2x2 y el mip hereda costuras);
+(2) las cotas de exactitud de un LOD grueso se miden en interior del mundo:
+el clamp de borde del overview contra una funcion que se extiende mas alla
+produce errores O(centenas de m) que no existen con terreno real (la ventana
+real siempre termina en terreno valido); (3) multi == mono se verifica contra
+la malla monolitica de referencia (la misma cuantizacion global), no contra
+la funcion analitica: la verdad del sistema es la interpolacion triangular
+de la grilla, en ambos lados.
+
+Coste de memoria: ~2 MB/tile residente (866^2 + mips) x 8 slots = ~16 MB +
+overview (para el corredor 20x16 km: 3x3 tiles, 9 archivos ~18 MB en disco).
+Pendiente para T3: regenerar el corredor Ogo->cima->Onuma en este formato,
+verificar tautologia (desvio 0.00) POR TILE y auto-distancia en horquillas
+nuevas. Streaming en hilo queda en backlog (carga sincrona ~ms por tile).
