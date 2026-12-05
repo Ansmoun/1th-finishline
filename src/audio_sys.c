@@ -135,6 +135,22 @@ static void EngineWavLoad(int slot)
         UnloadWave(s_waveFile);
         return;
     }
+    int frames = (int)s_waveFile.frameCount;
+    int xf = frames / 8;
+    if (xf > 512) xf = 512;
+    int ch = (int)s_waveFile.channels;
+    if (frames > 2 * xf) {
+        short *d = (short *)s_waveFile.data;
+        for (int i = 0; i < xf; i++) {
+            float t = (float)i / (float)xf;
+            for (int c = 0; c < ch; c++) {
+                int a = d[i * ch + c];
+                int b = d[(frames - xf + i) * ch + c];
+                d[i * ch + c] =
+                    (short)((float)a * t + (float)b * (1.0f - t));
+            }
+        }
+    }
     s_wavData = (const short *)s_waveFile.data;
     s_wavFrames = (int)s_waveFile.frameCount;
     s_wavCh = s_waveFile.channels;

@@ -1453,8 +1453,8 @@ static bool BuildRailsChunk(int ci, int cj, Model *out)
             float y1 = JapHeightRaw(bx, bz) + 0.58f;
             float p0 = s_routeS[i] * 0.5f;
             float p1 = s_routeS[i + 2] * 0.5f;
-            int w0 = MB_VertUV(&mb, ax, y0 - 0.58f, az, p0, 0.10f, WHITE);
-            int w1 = MB_VertUV(&mb, bx, y1 - 0.58f, bz, p1, 0.10f, WHITE);
+            int w0 = MB_VertUV(&mb, ax, y0 - 0.58f, az, p0, 0.0f, WHITE);
+            int w1 = MB_VertUV(&mb, bx, y1 - 0.58f, bz, p1, 0.0f, WHITE);
             int w2 = MB_VertUV(&mb, bx, y1 + 0.27f, bz, p1, 1.0f, WHITE);
             int w3 = MB_VertUV(&mb, ax, y0 + 0.27f, az, p0, 1.0f, WHITE);
             if (side < 0) {
