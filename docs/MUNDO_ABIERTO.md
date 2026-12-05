@@ -866,3 +866,18 @@ el lecho es UNO (calzada bidireccional).
   JPN_CHAIN=$JPN_CACHE_DIR/haruna_chain.json` + `build_fine.py` + regen de
   test de datos. La cadena ya usa el esquema de 3 segmentos que
   `build_japon.py` soporta desde 9b.7.
+
+### 12.16 Contingencia del shader cutout lista (9b.4, HECHO - defensa)
+
+- El handover (backlog 9b.4) dejaba la contingencia como plan reactivo
+  ("si el admin reporta follaje/senales invisibles, revertir a shader
+  default + textura opaca"). Ahora es **automatica**: `JaponLoadData` solo
+  marca el shader cutout como cargado si `LoadShaderFromMemory` devuelve un
+  programa valido (`s_cutout.id != 0`); si falla (GPU sin soporte, driver,
+  contexto), los materiales de arboles y senales conservan el shader default
+  de raylib en lugar de recibir un shader invalido (que era el modo de fallo
+  posible: se asignaba sin comprobar).
+- Escape manual: **`JPN_NO_CUTOUT=1`** fuerza el shader default sin intentar
+  compilar el cutout (para diagnosticar en la GPU del admin sin recompilar).
+- Sin cambios visuales esperados en GPU sana (mismo shader); verificado en
+  el test de datos con y sin la variable: **japon_test 37/37** en ambos.

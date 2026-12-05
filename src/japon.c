@@ -1599,7 +1599,7 @@ static bool BuildSignsChunk(int ci, int cj, Model *out)
     }
     if (MB_Build(&mb, out)) {
         out->materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = s_signTex;
-        out->materials[0].shader = s_cutout;
+        if (s_cutoutLoaded) out->materials[0].shader = s_cutout;
         return true;
     }
     return false;
@@ -1943,7 +1943,7 @@ static bool BuildChunk(int ci, int cj, int lod)
         s_decor[slot] = (Model) { 0 };
     } else {
         s_decor[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = s_treeTex;
-        s_decor[slot].materials[0].shader = s_cutout;
+        if (s_cutoutLoaded) s_decor[slot].materials[0].shader = s_cutout;
     }
     s_chunkBuilt[slot] = true;
     return true;
@@ -2076,8 +2076,10 @@ bool JaponBuild(void)
         s_signTexLoaded = true;
     }
     if (!s_cutoutLoaded) {
-        s_cutout = LoadShaderFromMemory(NULL, JPN_CUTOUT_FS);
-        s_cutoutLoaded = true;
+        if (getenv("JPN_NO_CUTOUT") == NULL) {
+            s_cutout = LoadShaderFromMemory(NULL, JPN_CUTOUT_FS);
+        }
+        if (s_cutout.id != 0) s_cutoutLoaded = true;
     }
 
     int scx = (int)((s_listener.x - JPN_WIN_X0) / JPN_CHUNK_SIZE);
