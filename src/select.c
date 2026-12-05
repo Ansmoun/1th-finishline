@@ -221,19 +221,23 @@ void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, floa
         if (IsMenuLeftPressed())  ModelCycleBack(slots, curSlot);
         if (IsMenuRightPressed()) ModelCycle(slots, curSlot);
     }
-    if (IsKeyPressed(KEY_C) && sl && sl->loaded) {
+    /* en modo vinilo las teclas de tuning no aplican: el foco es el decal
+       (flechas mueven, S/A escala, R rota, F refleja) y C/T/Y/U podrían
+       cambiar el coche sin que el jugador lo note */
+    bool vinylEditing = (v && v->editMode);
+    if (IsKeyPressed(KEY_C) && sl && sl->loaded && !vinylEditing) {
         ModelCycleTint(slots, *curSlot);
         TuningRebakeWheels(sl);
     }
-    if (IsKeyPressed(KEY_T) && sl && sl->loaded) {
+    if (IsKeyPressed(KEY_T) && sl && sl->loaded && !vinylEditing) {
         TuningCycleSpoiler(sl);
         PersistTuning(sl, ModelPathOf(*curSlot));
     }
-    if (IsKeyPressed(KEY_Y) && sl && sl->loaded) {
+    if (IsKeyPressed(KEY_Y) && sl && sl->loaded && !vinylEditing) {
         TuningCycleSpoilerColor(sl);
         PersistTuning(sl, ModelPathOf(*curSlot));
     }
-    if (IsKeyPressed(KEY_U) && sl && sl->loaded) {
+    if (IsKeyPressed(KEY_U) && sl && sl->loaded && !vinylEditing) {
         TuningCycleWheels(sl);
         PersistTuning(sl, ModelPathOf(*curSlot));
     }
