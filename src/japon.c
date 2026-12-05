@@ -106,6 +106,13 @@ static double s_perfTilesMs = 0.0;
 static double s_perfDrawMs = 0.0;
 static char s_perfBuf[128] = {0};
 
+static float *s_fine = NULL;
+static int s_fineNs = 0, s_fineNt = 0;
+static float s_fineDs = 4.0f, s_fineT0 = -96.0f, s_fineDt = 4.0f, s_fineScale = 0.01f;
+static float s_fineMinX = 0.0f, s_fineMaxX = 0.0f, s_fineMinZ = 0.0f, s_fineMaxZ = 0.0f;
+static bool s_fineChunk[JPN_SLOT_N];
+static bool s_fineOn = false;
+
 static double PerfMsSince(double t0)
 {
     return (GetTime() - t0) * 1000.0;
@@ -186,10 +193,19 @@ static float HmNode(int ix, int iz)
 }
 
 static float JapHeightRaw(float x, float z);
+static float JapHeightBase(float x, float z);
+static float JapFineDelta(float x, float z);
 static float JapHeightMulti(float x, float z);
 static float WOverviewHeight(float x, float z);
 
 static float JapHeightRaw(float x, float z)
+{
+    float h = JapHeightBase(x, z);
+    if (s_fineOn) h += JapFineDelta(x, z);
+    return h;
+}
+
+static float JapHeightBase(float x, float z)
 {
     if (!s_dataLoaded && !s_multi) return 0.0f;
     if (s_multi) return JapHeightMulti(x, z);
@@ -639,6 +655,101 @@ static void RoadQuery(float x, float z, RoadHit *out)
     out->dist = sqrtf(bestSegD2);
 }
 
+static float JapFineDelta(float x, float z)
+{
+    if (!s_fine || x < s_fineMinX || x > s_fineMaxX ||
+        z < s_fineMinZ || z > s_fineMaxZ) return 0.0f;
+    RoadHit hit;
+    RoadQuery(x, z, &hit);
+    if (hit.idx < 0) return 0.0f;
+    float t = hit.lateral;
+    if (t < s_fineT0 || t > s_fineT0 + (float)(s_fineNt - 1) * s_fineDt) return 0.0f;
+    float fs = hit.along / s_fineDs;
+    if (fs < 0.0f) fs = 0.0f;
+    if (fs > (float)(s_fineNs - 1) - 0.001f) fs = (float)(s_fineNs - 1) - 0.001f;
+    float ft = (t - s_fineT0) / s_fineDt;
+    int is = (int)fs, it = (int)ft;
+    if (is > s_fineNs - 2) is = s_fineNs - 2;
+    if (it > s_fineNt - 2) it = s_fineNt - 2;
+    if (is < 0) is = 0;
+    if (it < 0) it = 0;
+    float us = fs - (float)is, ut = ft - (float)it;
+    const float *row = &s_fine[is * s_fineNt + it];
+    float d00 = row[0], d10 = row[1], d01 = row[s_fineNt], d11 = row[s_fineNt + 1];
+    if (us + ut <= 1.0f) return d00 + (d10 - d00) * us + (d01 - d00) * ut;
+    return d11 + (d01 - d11) * (1.0f - us) + (d10 - d11) * (1.0f - ut);
+}
+
+static void JaponFineLoad(void)
+{
+    s_fineOn = false;
+    free(s_fine);
+    s_fine = NULL;
+    s_fineNs = s_fineNt = 0;
+    char path[256];
+    snprintf(path, sizeof(path), JPN_ASSET_DIR "fine.bin");
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    unsigned int hdr[4] = { 0 };
+    float prm[4] = { 0 };
+    if (fread(hdr, 4, 4, f) == 4 && hdr[0] == 0x314E4946u &&
+        fread(prm, 4, 4, f) == 4 &&
+        hdr[1] > 0 && hdr[1] <= 200000u && hdr[2] > 0 && hdr[2] <= 1024u) {
+        s_fineNs = (int)hdr[1];
+        s_fineNt = (int)hdr[2];
+        s_fineDs = prm[0];
+        s_fineT0 = prm[1];
+        s_fineDt = prm[2];
+        s_fineScale = prm[3];
+        short *q = (short *)malloc(sizeof(short) * (size_t)s_fineNs * (size_t)s_fineNt);
+        s_fine = (float *)malloc(sizeof(float) * (size_t)s_fineNs * (size_t)s_fineNt);
+        if (q && s_fine &&
+            fread(q, 2, (size_t)s_fineNs * (size_t)s_fineNt, f) ==
+            (size_t)s_fineNs * (size_t)s_fineNt) {
+            for (int i = 0; i < s_fineNs * s_fineNt; i++) {
+                s_fine[i] = (float)q[i] * s_fineScale;
+            }
+        } else {
+            free(s_fine);
+            s_fine = NULL;
+            s_fineNs = s_fineNt = 0;
+        }
+        free(q);
+    }
+    fclose(f);
+    if (!s_fine) return;
+    float half = -s_fineT0;
+    s_fineMinX = s_fineMaxX = s_routeP[0].x;
+    s_fineMinZ = s_fineMaxZ = s_routeP[0].y;
+    for (int i = 1; i < s_routeN; i++) {
+        float x = s_routeP[i].x, z = s_routeP[i].y;
+        if (x < s_fineMinX) s_fineMinX = x;
+        if (x > s_fineMaxX) s_fineMaxX = x;
+        if (z < s_fineMinZ) s_fineMinZ = z;
+        if (z > s_fineMaxZ) s_fineMaxZ = z;
+    }
+    s_fineMinX -= half;
+    s_fineMaxX += half;
+    s_fineMinZ -= half;
+    s_fineMaxZ += half;
+    memset(s_fineChunk, 0, sizeof(s_fineChunk));
+    for (int i = 0; i < s_routeN; i++) {
+        int ci = (int)((s_routeP[i].x - JPN_WIN_X0) / JPN_CHUNK_SIZE);
+        int cj = (int)((s_routeP[i].y - JPN_WIN_Z0) / JPN_CHUNK_SIZE);
+        for (int dj = -1; dj <= 1; dj++) {
+            for (int di = -1; di <= 1; di++) {
+                int a = ci + di, b = cj + dj;
+                if (a < 0 || b < 0 || a >= JPN_CHUNK_N || b >= JPN_CHUNK_N) continue;
+                s_fineChunk[b * JPN_CHUNK_N + a] = true;
+            }
+        }
+    }
+    s_fineOn = true;
+    printf("japon: capa fina cargada (%dx%d, %.1f KB)\n",
+           s_fineNs, s_fineNt,
+           (float)s_fineNs * (float)s_fineNt * 4.0f / 1024.0f);
+}
+
 static float GClamp01(float t)
 {
     return t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
@@ -660,53 +771,7 @@ static Color FogColor(float x, float z)
     return ground;
 }
 
-static Color GroundColor(float x, float z, int gx, int gz)
-{
-    float h = HmNode(gx, gz);
-    float sA = HmNode(gx + 2, gz) - HmNode(gx - 2, gz);
-    float sB = HmNode(gx, gz + 2) - HmNode(gx, gz - 2);
-    float slope = sqrtf(sA * sA + sB * sB) / 16.0f;
-    float t1 = GClamp01((h - 680.0f) / 320.0f);
-    t1 = t1 * t1 * (3.0f - 2.0f * t1);
-    float t2 = GClamp01((h - 1150.0f) / 260.0f);
-    t2 = t2 * t2 * (3.0f - 2.0f * t2);
-    float tr = GClamp01((slope - 0.42f) / 0.30f);
-    tr = tr * tr * (3.0f - 2.0f * tr);
-    float ddx = x - JPN_TOWN_X, ddz = z - JPN_TOWN_Z;
-    float dtw = GClamp01(1.0f - (sqrtf(ddx * ddx + ddz * ddz) -
-                                JPN_TOWN_R * 0.6f) / (JPN_TOWN_R * 1.1f));
-    dtw = dtw * dtw * (3.0f - 2.0f * dtw) * 0.7f;
-    RoadHit hit;
-    RoadQuery(x, z, &hit);
-    float sh = 0.0f;
-    if (hit.idx >= 0) {
-        sh = GClamp01(1.0f - (hit.dist - 4.5f) / 8.5f);
-        sh = sh * sh * (3.0f - 2.0f * sh);
-    }
-    float cr = 134.0f, cg = 182.0f, cb = 92.0f;
-    cr += (70.0f - cr) * t1;
-    cg += (110.0f - cg) * t1;
-    cb += (60.0f - cb) * t1;
-    cr += (172.0f - cr) * t2;
-    cg += (158.0f - cg) * t2;
-    cb += (134.0f - cb) * t2;
-    cr += (150.0f - cr) * tr;
-    cg += (138.0f - cg) * tr;
-    cb += (118.0f - cb) * tr;
-    cr += (154.0f - cr) * dtw;
-    cg += (142.0f - cg) * dtw;
-    cb += (104.0f - cb) * dtw;
-    cr += (142.0f - cr) * sh;
-    cg += (122.0f - cg) * sh;
-    cb += (94.0f - cb) * sh;
-    Color f = FogColor(x, z);
-    Color outc;
-    outc.r = (unsigned char)(cr * f.r / 255.0f);
-    outc.g = (unsigned char)(cg * f.g / 255.0f);
-    outc.b = (unsigned char)(cb * f.b / 255.0f);
-    outc.a = 255;
-    return outc;
-}
+static Color GroundColorH(float x, float z, float h, float slope);
 
 static void MeshComputeNormalsFlat(Mesh *mesh)
 {
@@ -1035,6 +1100,7 @@ bool JaponLoadData(void)
     fclose(f);
     s_routeLen = s_routeS[s_routeN - 1];
     BuildHash();
+    JaponFineLoad();
 
     snprintf(path, sizeof(path), JPN_ASSET_DIR "buildings.bin");
     f = fopen(path, "rb");
@@ -1138,6 +1204,10 @@ void JaponDataUnload(void)
     free(s_hashItems);
     s_hashItems = NULL;
     s_hashItemCount = 0;
+    free(s_fine);
+    s_fine = NULL;
+    s_fineNs = s_fineNt = 0;
+    s_fineOn = false;
     free(s_bldChunkStart);
     s_bldChunkStart = NULL;
     free(s_bldChunkItems);
@@ -1504,11 +1574,57 @@ static void BuildChunkExtras(int slot)
     s_extrasBuilt[slot] = true;
 }
 
+static Color GroundColorH(float x, float z, float h, float slope)
+{
+    float t1 = GClamp01((h - 680.0f) / 320.0f);
+    t1 = t1 * t1 * (3.0f - 2.0f * t1);
+    float t2 = GClamp01((h - 1150.0f) / 260.0f);
+    t2 = t2 * t2 * (3.0f - 2.0f * t2);
+    float tr = GClamp01((slope - 0.42f) / 0.30f);
+    tr = tr * tr * (3.0f - 2.0f * tr);
+    float ddx = x - JPN_TOWN_X, ddz = z - JPN_TOWN_Z;
+    float dtw = GClamp01(1.0f - (sqrtf(ddx * ddx + ddz * ddz) -
+                                JPN_TOWN_R * 0.6f) / (JPN_TOWN_R * 1.1f));
+    dtw = dtw * dtw * (3.0f - 2.0f * dtw) * 0.7f;
+    RoadHit hit;
+    RoadQuery(x, z, &hit);
+    float sh = 0.0f;
+    if (hit.idx >= 0) {
+        sh = GClamp01(1.0f - (hit.dist - 4.5f) / 8.5f);
+        sh = sh * sh * (3.0f - 2.0f * sh);
+    }
+    float cr = 134.0f, cg = 182.0f, cb = 92.0f;
+    cr += (70.0f - cr) * t1;
+    cg += (110.0f - cg) * t1;
+    cb += (60.0f - cb) * t1;
+    cr += (172.0f - cr) * t2;
+    cg += (158.0f - cg) * t2;
+    cb += (134.0f - cb) * t2;
+    cr += (150.0f - cr) * tr;
+    cg += (138.0f - cg) * tr;
+    cb += (118.0f - cb) * tr;
+    cr += (154.0f - cr) * dtw;
+    cg += (142.0f - cg) * dtw;
+    cb += (104.0f - cb) * dtw;
+    cr += (142.0f - cr) * sh;
+    cg += (122.0f - cg) * sh;
+    cb += (94.0f - cb) * sh;
+    Color f = FogColor(x, z);
+    Color outc;
+    outc.r = (unsigned char)(cr * f.r / 255.0f);
+    outc.g = (unsigned char)(cg * f.g / 255.0f);
+    outc.b = (unsigned char)(cb * f.b / 255.0f);
+    outc.a = 255;
+    return outc;
+}
+
 static bool BuildChunk(int ci, int cj, int lod)
 {
     int slot = cj * JPN_CHUNK_N + ci;
     int step = 1 << lod;
-    int dim = (JPN_DIM - 1) / step + 1;
+    bool fine = (lod == 0 && s_fineOn && s_fineChunk[slot]);
+    float stepF = fine ? 0.5f : (float)step;
+    int dim = fine ? ((JPN_DIM - 1) * 2 + 1) : ((JPN_DIM - 1) / step + 1);
     int verts = dim * dim;
     float ox = JPN_WIN_X0 + (float)ci * JPN_CHUNK_SIZE;
     float oz = JPN_WIN_Z0 + (float)cj * JPN_CHUNK_SIZE;
@@ -1521,20 +1637,34 @@ static bool BuildChunk(int ci, int cj, int lod)
     mesh.indices = (unsigned short *)RL_MALLOC(sizeof(unsigned short) * (size_t)mesh.triangleCount * 3);
     mesh.colors = (unsigned char *)RL_MALLOC(sizeof(unsigned char) * (size_t)verts * 4);
 
+    float mnY = 1e9f, mxY = -1e9f;
     for (int j = 0; j < dim; j++) {
         for (int i = 0; i < dim; i++) {
             int v = j * dim + i;
-            float x = ox + (float)i * (JPN_STEP * step);
-            float z = oz + (float)j * (JPN_STEP * step);
-            int gx = ci * (JPN_DIM - 1) + i * step;
-            int gz = cj * (JPN_DIM - 1) + j * step;
-            float y = HmNode(gx, gz);
+            float x = ox + (float)i * (JPN_STEP * stepF);
+            float z = oz + (float)j * (JPN_STEP * stepF);
+            int gx = ci * (JPN_DIM - 1) + (int)((float)i * stepF);
+            int gz = cj * (JPN_DIM - 1) + (int)((float)j * stepF);
+            float y, slope;
+            if (fine) {
+                y = JapHeightRaw(x, z);
+                float sA = JapHeightRaw(x + 4.0f, z) - JapHeightRaw(x - 4.0f, z);
+                float sB = JapHeightRaw(x, z + 4.0f) - JapHeightRaw(x, z - 4.0f);
+                slope = sqrtf(sA * sA + sB * sB) / 8.0f;
+            } else {
+                y = HmNode(gx, gz);
+                float sA = HmNode(gx + 2, gz) - HmNode(gx - 2, gz);
+                float sB = HmNode(gx, gz + 2) - HmNode(gx, gz - 2);
+                slope = sqrtf(sA * sA + sB * sB) / 16.0f;
+            }
+            if (y < mnY) mnY = y;
+            if (y > mxY) mxY = y;
             mesh.vertices[v * 3 + 0] = x;
             mesh.vertices[v * 3 + 1] = y;
             mesh.vertices[v * 3 + 2] = z;
             mesh.texcoords[v * 2 + 0] = (x - JPN_WIN_X0) / 16.0f;
             mesh.texcoords[v * 2 + 1] = (z - JPN_WIN_Z0) / 16.0f;
-            Color c = GroundColor(x, z, gx, gz);
+            Color c = GroundColorH(x, z, y, slope);
             mesh.colors[v * 4 + 0] = c.r;
             mesh.colors[v * 4 + 1] = c.g;
             mesh.colors[v * 4 + 2] = c.b;
@@ -1569,16 +1699,8 @@ static bool BuildChunk(int ci, int cj, int lod)
     else s_chunkFarBuilt[slot] = true;
 
     {
-        float mn = 1e9f, mx = -1e9f;
-        for (int j = 0; j < JPN_DIM; j++) {
-            for (int i = 0; i < JPN_DIM; i++) {
-                float y = HmNode(ci * (JPN_DIM - 1) + i, cj * (JPN_DIM - 1) + j);
-                if (y < mn) mn = y;
-                if (y > mx) mx = y;
-            }
-        }
-        s_chunkMinY[slot] = mn;
-        s_chunkMaxY[slot] = mx;
+        s_chunkMinY[slot] = mnY;
+        s_chunkMaxY[slot] = mxY;
         s_chunkBakeX[slot] = s_listener.x;
         s_chunkBakeZ[slot] = s_listener.z;
     }

@@ -372,6 +372,24 @@ int main(void)
           routeMaxY > 1380.0f && routeMaxY < 1520.0f, buf);
     (void)topErr;
 
+    {
+        unsigned int fmid = n / 2;
+        float fnx, fnz;
+        TestSideNormal(rs, n, (int)fmid, &fnx, &fnz);
+        float worstStep = 0.0f;
+        float prev = JaponHeightAt(rs[fmid].x + fnx * (-90.0f),
+                                   rs[fmid].z + fnz * (-90.0f));
+        for (float t = -89.75f; t <= 90.0f; t += 0.25f) {
+            float h = JaponHeightAt(rs[fmid].x + fnx * t, rs[fmid].z + fnz * t);
+            if (fabsf(h - prev) > worstStep) worstStep = fabsf(h - prev);
+            prev = h;
+        }
+        snprintf(buf, sizeof(buf),
+                 "peor salto %.3f m por 0.25 m cruzando el strip lateral en s=%.0f m",
+                 worstStep, rs[fmid].s);
+        Check("continuidad lateral del strip de capa fina", worstStep < 1.5f, buf);
+    }
+
     unsigned int mid = 0;
     while (mid < n && rs[mid].wall == 0) mid++;
     bool wallOk = false;
