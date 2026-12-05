@@ -572,3 +572,25 @@ lee la linea (`JaponPerfLine()`, declarada en `include/japon.h`):
 Nota de verificacion: el juego con GL lo compila y ejecuta el admin (en el
 sandbox no hay X server); aqui se verifico que `japon_test` sigue 29/29 con el
 codigo instrumentado y que `src/main.c` compila limpio (`-fsyntax-only`).
+
+### 12.7 Minimapa debug y marcador de bugs F9/F10 (T7, HECHO)
+
+Con `devMode` activo sobre una trazada japon, en la esquina superior derecha
+se dibuja un minimapa de 220 px: es `assets/mundo_japon/preview.png`
+(hillshade de la ventana 20736 m con la ruta tallada en rojo, pixel =
+fila/columna de la malla de 4 m, generado por `build_japon.py`), con el
+jugador marcado en amarillo (`src/japon_debug.c`, mapping
+`(x-JPN_WIN_X0)/JPN_WIN_SIZE`).
+
+Teclas (solo con `devMode` y trazada japon):
+
+- **F9**: marca un bug. Añade una linea a `bug_report.txt` (cwd del juego)
+  con: timestamp UTC, x/z mundo, cota (`JaponHeightAt`), s de ruta mas cercana
+  en km (`JaponProgressAt` x `JaponRoadLength`), distancia a carretera (m) y
+  chunk (tx,tz) de 256 m. Confirmacion por consola (`TraceLog`).
+- **F10**: vuelca `bug_report.txt` completo por consola con contador.
+
+El archivo `bug_report.txt` es local (no se commitea); el admin lo pega en el
+issue/PR correspondiente. Modulo: `src/japon_debug.c` + `include/japon_debug.h`,
+enganchado en `src/main.c` (teclas tras `UpdateDeveloperShortcuts`, minimapa en
+la fase 2D junto a la linea de perf de 12.6, unload al salir).

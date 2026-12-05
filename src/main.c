@@ -14,6 +14,7 @@
 #include "model.h"
 #include "track.h"
 #include "japon.h"
+#include "japon_debug.h"
 #include "audio_sys.h"
 #include "decor.h"
 #include "save.h"
@@ -300,6 +301,10 @@ int main(void) {
         SaveAutosave(dt);
         UpdateSystemInputs(&devMode);
         UpdateDeveloperShortcuts(&devMode, &car);
+        if (devMode && TrackIsJaponTrack()) {
+            if (IsKeyPressed(KEY_F9)) JaponDebugBugMark(car.position);
+            if (IsKeyPressed(KEY_F10)) JaponDebugBugDump();
+        }
 
         GameState prevState = state;
 
@@ -362,7 +367,11 @@ int main(void) {
 
         if (devMode) {
             DrawFPS(GetScreenWidth() - 70, 10);
-            if (TrackIsJaponTrack()) DrawText(JaponPerfLine(), 10, 30, 16, LIME);
+            if (TrackIsJaponTrack()) {
+                DrawText(JaponPerfLine(), 10, 30, 16, LIME);
+                DrawText("F9 marca bug (bug_report.txt) | F10 vuelca lista", 10, 50, 14, LIME);
+                JaponDebugMinimapDraw(car.position);
+            }
         }
 
         EndDrawing();
@@ -370,6 +379,7 @@ int main(void) {
 
     ModelUnloadAll(slots);
     TrackUnload();
+    JaponDebugUnload();
     DecorUnload();
     AudioSysShutdown();
     SavePersist();
