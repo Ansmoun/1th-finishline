@@ -15,6 +15,10 @@
    part=<joe>|<tex>|role=<role>[|wheelscale=w,d][|mirror=yes][|uvremap=fu,fv|tu,tv]
    wheelpos=<key>=<x>,<y>,<z>            (coords sim VDrift: x lat, y fwd, z up)
 
+   mirror=yes: la malla del rin esta authorizada para el lado IZQUIERDO (los
+   .car de VDrift ponen scale=-1,1,1 solo en wheel.fr/rr); el loader la
+   espeja (xsign=-1, winding invertido) SOLO para las ruedas 'r'.
+
    role: body | glass | interior | wheel. El loader NO convierte mallas: los
    .joe pasan byte a byte por el packer y aqui se transforman a Mesh raylib
    estandar (coords juego, UV intactas, normales acumuladas por cara), de
@@ -441,7 +445,7 @@ bool ModelVdTryLoad(const char *glbPath, Model *out)
                 VdWheelPos *wp = &mf.wheelPos[w];
                 float t[3] = { wp->x, wp->z, -wp->y };
                 int xsign = 1;
-                if (p->mirror && (wp->key[1] == 'l'))
+                if (p->mirror && (wp->key[1] == 'r'))
                     xsign = -1;
                 Mesh m;
                 if (!BuildRaylibMesh(&jm, p, xsign, t, &m)) { ok = false; break; }
