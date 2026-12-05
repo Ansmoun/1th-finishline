@@ -387,11 +387,6 @@ static bool TryLoadModel(const char *rel, Model *out)
     return TryOneRel(rel, out);
 }
 
-bool ModelLoadRel(const char *rel, Model *out)
-{
-    return TryLoadModel(rel, out);
-}
-
 static bool LoadSlotModel(int i, ModelSlot *slot) {
     slot->attempted = true;
     slot->loaded = false;

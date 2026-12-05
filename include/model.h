@@ -63,7 +63,6 @@ void TuningResetWheels(ModelSlot *slot);
 void TuningRebakeWheels(ModelSlot *slot);
 void TuningDraw(const ModelSlot *slot);
 const char *TuningWheelName(int v);
-bool ModelLoadRel(const char *rel, Model *out);
 
 void ModelInitSlots(ModelSlot *slots);
 bool ModelLoadPreferred(ModelSlot *slots, int *curSlot);

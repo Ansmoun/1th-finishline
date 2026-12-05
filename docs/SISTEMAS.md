@@ -115,7 +115,7 @@ rojo, negro). Teclas en el garaje (`src/select.c`): **T** cicla variante,
 Reglas de implementación (respetan PRIMORDIAL #7 y #8):
 
 - Los GLB Kenney se cargan UNA vez a un cache estático
-  (`WheelSetBase`, vía `ModelLoadRel`); nunca se liberan.
+  (`WheelSetBase`, vía `ModelTryLoadRel`); nunca se liberan.
 - El mesh de cada rueda se HORNEA por coche: copia independiente de
   arrays, escalada al diámetro original medido del sub-Modelo antes del
   primer swap (`wheelDia`), subida con `UploadMesh`. El transform lo

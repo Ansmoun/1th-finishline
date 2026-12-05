@@ -268,7 +268,7 @@ static Model *WheelSetBase(int idx)
     if (!g_wheelTried[idx]) {
         g_wheelTried[idx] = true;
         Model m;
-        if (ModelLoadRel(kWheelPaths[idx], &m) && m.meshCount > 0)
+        if (ModelTryLoadRel(kWheelPaths[idx], &m) && m.meshCount > 0)
             g_wheelCache[idx] = m;
         else
             memset(&g_wheelCache[idx], 0, sizeof(Model));
