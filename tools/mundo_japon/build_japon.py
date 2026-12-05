@@ -21,6 +21,9 @@ M_PER_DEG_LAT = 111320.0
 WIN_SIZE = 6912.0
 HM_DIM = 864
 HM_PX = 8.0
+TILE_SIZE = 6912.0
+TILE_DIM = int(TILE_SIZE / HM_PX)
+OVERVIEW_PX = 64.0
 
 ROAD_HALF = 4.0
 SHOULDER = 9.0
@@ -151,6 +154,62 @@ def clamp_grade(xs, ys, zs, gmax):
             elif dh < -lim:
                 zs[i] = zs[i + 1] - lim
     return zs
+
+def write_tiles(u16, hmap, wx0, wy0, win, hmin, hmax, out_dir):
+    """Reparte la heightmap en tiles de TILE_DIM nodos + apron de 1 nodo.
+
+    Cada tile guarda (TILE_DIM+2)^2 u16: el nodo (i,j) real esta en (i+1,j+1)
+    del archivo, y el anillo exterior duplica el borde del tile vecino para
+    que el C nunca cruce de tile al interpolar (ventana de stencil de 4 nodos
+    garantizada dentro del archivo). Cuantizacion GLOBAL hmin/hmax para que
+    los tiles sean intercambiables. Devuelve la lista de tiles emitidos.
+    """
+    tdir = os.path.join(out_dir, "tiles")
+    os.makedirs(tdir, exist_ok=True)
+    span = int(math.ceil(win / TILE_SIZE))
+    emitted = []
+    for tz in range(span):
+        for tx in range(span):
+            x0 = wx0 + tx * TILE_SIZE
+            y0 = wy0 + tz * TILE_SIZE
+            side = TILE_DIM + 2
+            t = np.zeros((side, side), dtype="<u2")
+            for dz in range(side):
+                gy = int(round((y0 + (dz - 1 + 0.5) * HM_PX - wy0) / HM_PX - 0.5))
+                gy = min(max(gy, 0), hmap.shape[0] - 1)
+                for dx in range(side):
+                    gx = int(round((x0 + (dx - 1 + 0.5) * HM_PX - wx0) / HM_PX - 0.5))
+                    gx = min(max(gx, 0), hmap.shape[1] - 1)
+                    t[dz, dx] = u16[gy, gx]
+            t.tofile(os.path.join(tdir, "tile_%d_%d.u16" % (tx, tz)))
+            emitted.append({"tx": tx, "tz": tz, "x0": x0, "z0": y0})
+    with open(os.path.join(out_dir, "tiles.bin"), "wb") as f:
+        f.write(len(emitted).to_bytes(4, "little"))
+        f.write(int(round(TILE_SIZE)).to_bytes(4, "little"))
+        f.write(TILE_DIM.to_bytes(4, "little"))
+        f.write(int(round(OVERVIEW_PX)).to_bytes(4, "little"))
+        ovdim = int(math.ceil(win / OVERVIEW_PX))
+        f.write(ovdim.to_bytes(4, "little"))
+        for tinfo in emitted:
+            f.write(tinfo["tx"].to_bytes(4, "little"))
+            f.write(tinfo["tz"].to_bytes(4, "little"))
+            f.write(np.float32(tinfo["x0"]).tobytes())
+            f.write(np.float32(tinfo["z0"]).tobytes())
+        f.write(np.float32(wx0).tobytes())
+        f.write(np.float32(wy0).tobytes())
+        f.write(np.float32(hmin).tobytes())
+        f.write(np.float32(hmax).tobytes())
+    return emitted
+
+
+def write_overview(u16, hmdim, wx0, wy0, win, hmpx, hmin, hmax, out_dir):
+    """Malla global de fallback a OVERVIEW_PX m (siempre residente en el C)."""
+    img = Image.fromarray(u16)
+    ovdim = int(math.ceil(win / OVERVIEW_PX))
+    ov = np.asarray(img.resize((ovdim, ovdim), Image.BILINEAR), dtype="<u2")
+    ov.tofile(os.path.join(out_dir, "overview.u16"))
+    return ovdim
+
 
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
@@ -604,6 +663,8 @@ def main():
     u16 = np.round((hmap - hmin) / (hmax - hmin) * 65535.0).astype("<u2")
     u16.tofile(os.path.join(OUT_DIR, "heightmap.u16"))
     hbmap = hmin + u16.astype(np.float32) / 65535.0 * (hmax - hmin)
+    tiles = write_tiles(u16, hmap, wx0, wy0, WIN_SIZE, hmin, hmax, OUT_DIR)
+    write_overview(u16, HM_DIM, wx0, wy0, WIN_SIZE, HM_PX, hmin, hmax, OUT_DIR)
 
     def bh_at(x, y):
         fx = (x - wx0) / HM_PX - 0.5
@@ -807,6 +868,8 @@ def main():
         "edificios": {"osm": len(osm_blds), "procedurales": len(proc_blds),
                       "total": len(all_blds)},
         "muro_desde_m": wall_s,
+        "tiles": {"n": len(tiles), "lado_m": TILE_SIZE, "dim_nodos": TILE_DIM,
+                  "apron_nodos": 1, "overview_px_m": OVERVIEW_PX},
         "inicio": {"x": sx0, "z": sy0, "y": start_y, "yaw": yaw},
         "texturas": {"ground_tile_px": 512, "road_px": [256, 512],
                      "wall_px": 128, "tree_px": 256, "signs_px": 256,
@@ -833,6 +896,8 @@ def main():
           % (len(route), sarr[-1] / 1000, rz[0], rz[-1], wall_s))
     print("carreteras talladas: %d | edificios: %d osm + %d proc"
           % (len(profiles) + 1, len(osm_blds), len(proc_blds)))
+    print("tiles: %d de %d m (%d nodos + apron 1), overview a %.0f m"
+          % (len(tiles), TILE_SIZE, TILE_DIM, OVERVIEW_PX))
 
 if __name__ == "__main__":
     main()
