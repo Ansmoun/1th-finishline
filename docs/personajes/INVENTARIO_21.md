@@ -76,3 +76,19 @@ ACCION REQUERIDA (admin): los 2 archivos NO VERIFICADO (Alan y sin
 metadatos) necesitan su link de ficha del hub (solo el admin tiene el
 historial de descarga) para verificar licencia, o bien excluirlos del
 plantel. creditos.txt NO los lista: no se inventa atribucion.
+
+### Los 2 "Male Free Model" de Hannah NO son duplicados (refutado con datos, 2026-12-05 noche)
+
+Comparacion por material (texturas baseColor extraidas del GLB):
+
+- Identico al 100%: cara, boca, ojos, cuerpo/piel (mismo avatar base).
+- Distinto: Tops (100%, A camiseta ROJA media RGB 133,10,11), Bottoms
+  (90%), Shoes (99%), HairBack (47%). B no lleva gafas; A si
+  (Accessory_GlassesHiFrame solo en A).
+- Geometria: hash distinto, 33741 vs 34272 verts (1.6%).
+
+CONCLUSION: son el mismo personaje con dos atuendos distintos (uno con
+camiseta roja y gafas, otro con ropa oscura). "Casi duplicados" queda
+refutado: son variantes de outfit utiles para variedad del plantel.
+Descartar uno solo recorta 14.7 MB a costa de perder un look completo;
+decision del admin con este dato.
