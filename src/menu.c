@@ -188,15 +188,17 @@ void DrawPauseState(void) {
 }
 
 void UpdateExtrasState(GameState *state) {
-    if (IsKeyPressed(KEY_ESCAPE) || IsMenuConfirmPressed()) *state = GAME_STATE_MENU;
+    if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) *state = GAME_STATE_MENU;
+    if (IsMenuConfirmPressed()) *state = GAME_STATE_DIALOG;
 }
 
 void DrawExtrasState(void) {
     float s = UIGetScale();
     UIDrawOptionsBackground();
     UIDrawTitle("EXTRAS", "Estadisticas, codigos y mas", 28, 14);
-    UIText("ESTADISTICAS (proximamente)", 100, (int)(180*s), (int)(22*s), LIGHTGRAY);
-    UIText("INGRESAR CODIGO (proximamente)", 100, (int)(240*s), (int)(22*s), LIGHTGRAY);
-    UIText("CREDITOS (proximamente)", 100, (int)(300*s), (int)(22*s), LIGHTGRAY);
+    UIText("HISTORIA (PROTO) - [ENTER]", 100, (int)(180*s), (int)(22*s), GOLD);
+    UIText("ESTADISTICAS (proximamente)", 100, (int)(240*s), (int)(22*s), LIGHTGRAY);
+    UIText("INGRESAR CODIGO (proximamente)", 100, (int)(300*s), (int)(22*s), LIGHTGRAY);
+    UIText("CREDITOS (proximamente)", 100, (int)(360*s), (int)(22*s), LIGHTGRAY);
     UIDrawFooter("[ESC] Volver");
 }

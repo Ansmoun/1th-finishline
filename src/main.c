@@ -3,6 +3,7 @@
 #include "common.h"
 #include "input.h"
 #include "menu.h"
+#include "dialog_ui.h"
 #include "options.h"
 #include "select.h"
 #include "hud.h"
@@ -312,6 +313,7 @@ int main(void) {
             case GAME_STATE_GAMEPLAY: UpdateGameplayState(&car, &cc, slots, &curSlot, &showHud, &state, dt); break;
             case GAME_STATE_PAUSE:    UpdatePauseState(&state, &restart); break;
             case GAME_STATE_EXTRAS:   UpdateExtrasState(&state); break;
+            case GAME_STATE_DIALOG:   UpdateDialogState(&state, dt); break;
             default:                  break;
         }
 
@@ -338,6 +340,8 @@ int main(void) {
                 case GAME_STATE_TRACK_SELECT: DrawTrackSelectState(); break;
                 default:                 break;
             }
+        } else if (state == GAME_STATE_DIALOG) {
+            DrawDialogState();
         } else if (state == GAME_STATE_CAR_SELECT) {
             ClearBackground((Color){ 18, 18, 24, 255 });
             DrawCarSelectScene(slots, curSlot);
