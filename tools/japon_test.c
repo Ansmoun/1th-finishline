@@ -740,6 +740,75 @@ int main(void)
           perf != NULL && strstr(perf, "japon:") != NULL && strstr(perf, "ms") != NULL,
           perf ? perf : "NULL");
 
+    bool railsData = JaponLoadData();
+    FILE *rf = fopen("assets/mundo_japon/rails.bin", "rb");
+    if (rf && railsData) {
+        unsigned int rc = 0;
+        bool fmtOk = fread(&rc, 4, 1, rf) == 1 && rc > 0 && rc <= 100000u;
+        unsigned int railedBits = 0, wallHits = 0, tried = 0;
+        int segTotal = 0;
+        for (unsigned int r = 0; r < rc && fmtOk; r++) {
+            unsigned int n = 0;
+            float half = 0.0f;
+            if (fread(&n, 4, 1, rf) != 1 || fread(&half, 4, 1, rf) != 1 ||
+                n < 2 || n > 100000u) {
+                fmtOk = false;
+                break;
+            }
+            segTotal += (int)n;
+            float prevx = 0.0f, prevz = 0.0f, prevy = 0.0f;
+            unsigned char prevm = 0;
+            for (unsigned int j = 0; j < n; j++) {
+                float rec[3];
+                unsigned char m;
+                if (fread(rec, sizeof(float), 3, rf) != 3 || fread(&m, 1, 1, rf) != 1 ||
+                    m > 3) {
+                    fmtOk = false;
+                    break;
+                }
+                if (m) {
+                    railedBits++;
+                    if (prevx != 0.0f || prevz != 0.0f) {
+                        float tx = rec[0] - prevx, tz = rec[1] - prevz;
+                        float ln = sqrtf(tx * tx + tz * tz);
+                        if (ln > 1e-6f) {
+                            float nx = -tz / ln, nz = tx / ln;
+                            int side = (m & 1) ? -1 : 1;
+                            float off = half + 1.15f + 0.4f;
+                            float qx = rec[0] + nx * off * side;
+                            float qz = rec[1] + nz * off * side;
+                            Vector2 wn;
+                            float pen = 0.0f;
+                            tried++;
+                            if (JaponWallHit((Vector3) { qx, prevy, qz }, 0.4f, &wn, &pen) &&
+                                pen > 0.0f) {
+                                wallHits++;
+                            }
+                        }
+                    }
+                }
+                prevx = rec[0];
+                prevz = rec[1];
+                prevy = rec[2];
+                prevm = m;
+            }
+            (void)prevm;
+        }
+        fclose(rf);
+        snprintf(buf, sizeof(buf), "%u vias, %d pts, %u bits de valla",
+                 rc, segTotal, railedBits);
+        Check("rails.bin de vias secundarias parsea (9b.5)", fmtOk && rc > 0, buf);
+        snprintf(buf, sizeof(buf), "%u/%u sondas laterales detectan muro (pen>0)",
+                 wallHits, tried);
+        Check("colision de parapeto en via secundaria (9b.5)",
+              tried > 0 && wallHits > 0, buf);
+    } else {
+        Check("rails.bin de vias secundarias parsea (9b.5)", false,
+              railsData ? "assets/mundo_japon/rails.bin no existe"
+                        : "JaponLoadData fallo");
+    }
+    if (railsData) JaponDataUnload();
+
     system("mkdir -p /tmp/jt_bug");
     char cwdOrig[512];
     bool bugOk = getcwd(cwdOrig, sizeof(cwdOrig)) != NULL && chdir("/tmp/jt_bug") == 0;

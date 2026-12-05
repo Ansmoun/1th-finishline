@@ -732,6 +732,64 @@ def main():
             wall = 1 if sarr[i] >= wall_s else 0
             f.write(bytes([wall]))
 
+    def bh_rail(x, y):
+        fx = (x - wx0) / HM_PX
+        fy = (y - wy0) / HM_PX
+        if fx < 1.0 or fy < 1.0 or fx > HM_DIM - 2 or fy > HM_DIM - 2:
+            return None
+        return bh_at(x, y)
+
+    rails_roads = []
+    for pr in profiles[1:]:
+        if pr["cls"] in TOWN_CLASSES:
+            continue
+        pts = pr["pts"]
+        n = len(pts)
+        if n < 2:
+            continue
+        half = pr["half"]
+        zs = pr["z"]
+        mask = [0] * n
+        for j in range(n):
+            x, y = pts[j]
+            tx = pts[min(n - 1, j + 1)][0] - pts[max(0, j - 1)][0]
+            ty = pts[min(n - 1, j + 1)][1] - pts[max(0, j - 1)][1]
+            ln = math.hypot(tx, ty)
+            if ln < 1e-6:
+                continue
+            nx, ny = -ty / ln, tx / ln
+            z = zs[j]
+            for side in (-1, 1):
+                h1 = bh_rail(x + nx * (half + 9.0) * side, y + ny * (half + 9.0) * side)
+                h2 = bh_rail(x + nx * (half + 16.0) * side, y + ny * (half + 16.0) * side)
+                if h1 is None or h2 is None:
+                    continue
+                if z - h1 > 1.5 and z - h2 > 3.0:
+                    mask[j] |= 1 if side < 0 else 2
+        for j in range(1, n - 1):
+            for b in (1, 2):
+                bits = ((mask[j - 1] >> b) & 1) + ((mask[j] >> b) & 1) + \
+                       ((mask[j + 1] >> b) & 1)
+                if bits >= 2:
+                    mask[j] |= (1 << b)
+                else:
+                    mask[j] &= ~(1 << b)
+        if any(mask):
+            rails_roads.append((half, pts, zs, mask))
+    with open(os.path.join(OUT_DIR, "rails.bin"), "wb") as f:
+        f.write(len(rails_roads).to_bytes(4, "little"))
+        for half, pts, zs, mask in rails_roads:
+            f.write(len(pts).to_bytes(4, "little"))
+            f.write(np.float32(half).tobytes())
+            for (x, y), z, m in zip(pts, zs, mask):
+                f.write(np.float32(x).tobytes())
+                f.write(np.float32(y).tobytes())
+                f.write(np.float32(z).tobytes())
+                f.write(bytes([m]))
+    print('rails: %d vias de montana con parapeto (%d pts, %d con valla)'
+          % (len(rails_roads), sum(len(r[1]) for r in rails_roads),
+             sum(bin(m).count('1') for r in rails_roads for m in r[3])))
+
     all_blds = []
     for bl in osm_blds:
         base = min(bh_at(x, y) for x, y in bl["pts"])

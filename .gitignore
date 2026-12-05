@@ -8,3 +8,4 @@ assets/*.zip
 assets/oldZ.glb
 __pycache__/
 
+assets/mundo_japon/heightmap.u16

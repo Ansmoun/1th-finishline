@@ -43,3 +43,8 @@ codigo y `meta.json`, no este README.
   flechas, chevron).
 - `preview.png`: vista aerea con hillshade + trazado, para documentacion.
 - `meta.json`: ventana, cotas, conteos y campo `texturas`.
+
+- `rails.bin` (2026-12-05): polilineas de vias secundarias de montana con
+  mascara de precipicio por lado (bit1 = -normal, bit2 = +normal) para el
+  parapeto runtime; formato: u32 nroads, por via u32 npts + f32 half, y por
+  punto f32 x/f32 z/f32 y + u8 mask. Ver MUNDO_ABIERTO §12.9.

@@ -634,3 +634,39 @@ con micro-benchmark sobre los assets del corredor (page cache calida):
 era generacion > 0.5 s: estamos 3 ordenes de magnitud por debajo. La carga
 sincrona con presupuesto de 3 chunks + 2 rebakes por frame se queda; si el
 admin reporta picos con la linea de perf de 12.6, se reabre.
+
+### 12.9 Guardarrail/parapeto en vias secundarias (backlog 9b.5, HECHO)
+
+Hasta ahora solo la cadena principal tenia muro (desde s=488 m). Las vias
+secundarias de montana del corredor expandido ahora tienen parapeto donde
+hay precipicio:
+
+- **Bake** (`tools/mundo_japon/build_japon.py`): nuevo asset
+  `assets/mundo_japon/rails.bin` (142 KB). Para cada perfil secundario NO
+  urbano (cls fuera de `TOWN_CLASSES`, 120 vias / 11136 pts a paso 6 m) se
+  detecta precipicio por lado muestreando el heightmap FINAL (`bh_at`) a
+  lateral half+9 m y half+16 m: valla si (z - h) > 1.5 m y > 3.0 m. La
+  mascara se suaviza por mayoria de vecinos ( ventana +-1 ) para evitar
+  parpadeo, y se guarda 1 bit por lado (bit1 = lado -normal, bit2 = lado
+  +normal). Resultado: 2741 bits de valla. `bh_rail` descarta muestras fuera
+  de reticula (sin falsos precipicios en el borde de ventana).
+- **Runtime** (`src/japon.c`): `JaponLoadData` carga rails.bin (opcional: si
+  falta, no hay parapetos y los tests de fixture siguen valiendo) y construye
+  un segundo hash CSR sobre los puntos secundarios. `BuildSecRailsChunk`
+  genera por chunk LOD0 banda texturizada con `wall.png` (0.85 m, offset
+  half+0.45) + poste box cada 12 m, solo en lados con bit; se integra en
+  `BuildChunkExtras`/draw/unload y en el contador de tris de F1.
+- **Colision**: `JaponWallHit` delega a `SecWallHit` cuando la ruta principal
+  no aplica. `SecWallHit` replica `RoadQuery` (hash 3x3 celdas + mejor
+  segmento, con fallback perpendicular tipo RoadQuery cuando la proyeccion
+  empata con el punto) acotado a la via del punto mas cercano (sin segmentos
+  fantasma entre vias), limite = half + 1.15 y solo en lados con bit de
+  valla. Verificado por sondas: 2661/2684 detecciones; las 23 restantes son
+  junturas donde otra via sin valla esta mas cerca (del lado seguro: no
+  bloquea cruces).
+- **Tests** (`tools/japon_test.c`, 35/35): parseo de rails.bin (conteos,
+  masks 0..3) y sondas laterales `JaponWallHit` (pen>0) sobre segmentos con
+  valla, con recarga de datos dedicada.
+- Presupuesto: banda 2 tris/segmento con valla + 12 tris/poste cada 12 m
+  (~2758 segmentos) ≈ 33k tris en el peor caso teorico si todo el strip de
+  secundarias fuera visible a la vez; en practica solo chunks LOD0 vecinos.

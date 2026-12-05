@@ -122,6 +122,14 @@ static Vector2 *s_routeP = NULL;
 static float *s_routeY = NULL;
 static float *s_routeS = NULL;
 static unsigned char *s_routeWall = NULL;
+static int s_secRoadN = 0;
+static int s_secN = 0;
+static int *s_secRoadStart = NULL;
+static float *s_secHalf = NULL;
+static Vector2 *s_secP = NULL;
+static unsigned char *s_secMask = NULL;
+static int s_secHashStart[JPN_HASH_DIM * JPN_HASH_DIM + 1];
+static int *s_secHashItems = NULL;
 static int s_routeN = 0;
 static float s_routeLen = 0.0f;
 
@@ -147,6 +155,7 @@ static bool s_chunkFarBuilt[JPN_SLOT_N];
 static bool s_extrasBuilt[JPN_SLOT_N];
 static Model s_ribbonC[JPN_SLOT_N];
 static Model s_railsC[JPN_SLOT_N];
+static Model s_secRailsC[JPN_SLOT_N];
 static Model s_bldsC[JPN_SLOT_N];
 static Model s_curbsC[JPN_SLOT_N];
 static Model s_signsC[JPN_SLOT_N];
@@ -1102,6 +1111,83 @@ bool JaponLoadData(void)
     BuildHash();
     JaponFineLoad();
 
+    snprintf(path, sizeof(path), JPN_ASSET_DIR "rails.bin");
+    f = fopen(path, "rb");
+    if (f) {
+        unsigned int rc = 0;
+        bool ok = fread(&rc, 4, 1, f) == 1 && rc > 0 && rc <= 100000u;
+        if (ok) {
+            s_secRoadStart = (int *)malloc(sizeof(int) * (size_t)(rc + 1));
+            s_secHalf = (float *)malloc(sizeof(float) * (size_t)rc);
+            int cap = 0;
+            ok = s_secRoadStart && s_secHalf;
+            s_secRoadStart[0] = 0;
+            for (unsigned int r = 0; r < rc && ok; r++) {
+                unsigned int n = 0;
+                float half = 0.0f;
+                if (fread(&n, 4, 1, f) != 1 || fread(&half, 4, 1, f) != 1 ||
+                    n < 2 || n > 100000u) {
+                    ok = false;
+                    break;
+                }
+                if (s_secN + (int)n > cap) {
+                    cap = (s_secN + (int)n) * 2;
+                    s_secP = (Vector2 *)realloc(s_secP, sizeof(Vector2) * (size_t)cap);
+                    s_secMask = (unsigned char *)realloc(s_secMask, (size_t)cap);
+                    ok = s_secP && s_secMask;
+                }
+                for (unsigned int j = 0; j < n && ok; j++) {
+                    float rec[3];
+                    unsigned char m;
+                    if (fread(rec, sizeof(float), 3, f) != 3 ||
+                        fread(&m, 1, 1, f) != 1) {
+                        ok = false;
+                        break;
+                    }
+                    s_secP[s_secN].x = rec[0];
+                    s_secP[s_secN].y = rec[1];
+                    s_secMask[s_secN] = m;
+                    s_secN++;
+                }
+                s_secHalf[s_secRoadN] = half;
+                s_secRoadN++;
+                s_secRoadStart[s_secRoadN] = s_secN;
+            }
+        }
+        fclose(f);
+        if (ok && s_secRoadN > 0) {
+            for (int i = 0; i <= JPN_HASH_DIM * JPN_HASH_DIM; i++) s_secHashStart[i] = 0;
+            for (int i = 0; i < s_secN; i++) {
+                s_secHashStart[HashIdx(s_secP[i].x, s_secP[i].y) + 1]++;
+            }
+            for (int i = 0; i < JPN_HASH_DIM * JPN_HASH_DIM; i++) {
+                s_secHashStart[i + 1] += s_secHashStart[i];
+            }
+            free(s_secHashItems);
+            s_secHashItems = (int *)malloc(sizeof(int) * (size_t)s_secN);
+            int *cursor = (int *)malloc(sizeof(int) * (size_t)(JPN_HASH_DIM * JPN_HASH_DIM));
+            for (int i = 0; i < JPN_HASH_DIM * JPN_HASH_DIM; i++) cursor[i] = s_secHashStart[i];
+            for (int i = 0; i < s_secN; i++) {
+                int c = HashIdx(s_secP[i].x, s_secP[i].y);
+                s_secHashItems[cursor[c]++] = i;
+            }
+            free(cursor);
+            printf("japon: rails secundarios cargados (%d vias, %d pts)\n",
+                   s_secRoadN, s_secN);
+        } else {
+            free(s_secRoadStart);
+            s_secRoadStart = NULL;
+            free(s_secHalf);
+            s_secHalf = NULL;
+            free(s_secP);
+            s_secP = NULL;
+            free(s_secMask);
+            s_secMask = NULL;
+            s_secRoadN = 0;
+            s_secN = 0;
+        }
+    }
+
     snprintf(path, sizeof(path), JPN_ASSET_DIR "buildings.bin");
     f = fopen(path, "rb");
     if (!f) return false;
@@ -1204,6 +1290,18 @@ void JaponDataUnload(void)
     free(s_hashItems);
     s_hashItems = NULL;
     s_hashItemCount = 0;
+    free(s_secRoadStart);
+    s_secRoadStart = NULL;
+    free(s_secHalf);
+    s_secHalf = NULL;
+    free(s_secP);
+    s_secP = NULL;
+    free(s_secMask);
+    s_secMask = NULL;
+    free(s_secHashItems);
+    s_secHashItems = NULL;
+    s_secRoadN = 0;
+    s_secN = 0;
     free(s_fine);
     s_fine = NULL;
     s_fineNs = s_fineNt = 0;
@@ -1551,6 +1649,78 @@ static bool BuildBuildingsChunk(int ci, int cj, Model *out)
     return MB_Build(&mb, out);
 }
 
+static void SecNormal(int i, int s0, int s1, float *nx, float *nz)
+{
+    int a = i > s0 ? i - 1 : i;
+    int b = i < s1 - 1 ? i + 1 : i;
+    float tx = s_secP[b].x - s_secP[a].x;
+    float tz = s_secP[b].y - s_secP[a].y;
+    float len = sqrtf(tx * tx + tz * tz);
+    if (len < 1e-6f) {
+        tx = 1.0f;
+        tz = 0.0f;
+        len = 1.0f;
+    }
+    *nx = -tz / len;
+    *nz = tx / len;
+}
+
+static bool BuildSecRailsChunk(int ci, int cj, Model *out)
+{
+    if (!s_secN) return false;
+    float x0 = JPN_WIN_X0 + (float)ci * JPN_CHUNK_SIZE;
+    float z0 = JPN_WIN_Z0 + (float)cj * JPN_CHUNK_SIZE;
+    MeshBuilder mb;
+    MB_Init(&mb);
+    for (int r = 0; r < s_secRoadN; r++) {
+        int s0 = s_secRoadStart[r], s1 = s_secRoadStart[r + 1];
+        float off = s_secHalf[r] + 0.45f;
+        for (int i = s0; i < s1; i++) {
+            float px = s_secP[i].x, pz = s_secP[i].y;
+            if (px < x0 - 12.0f || px >= x0 + JPN_CHUNK_SIZE + 12.0f ||
+                pz < z0 - 12.0f || pz >= z0 + JPN_CHUNK_SIZE + 12.0f) continue;
+            for (int sd = 0; sd < 2; sd++) {
+                unsigned char bit = sd ? 2 : 1;
+                int side = sd ? 1 : -1;
+                if (!(s_secMask[i] & bit)) continue;
+                float nx, nz;
+                SecNormal(i, s0, s1, &nx, &nz);
+                float ax = px + nx * off * side;
+                float az = pz + nz * off * side;
+                float y0 = JapHeightRaw(ax, az);
+                if ((i - s0) % 2 == 0) {
+                    MB_AddBox(&mb, ax, y0 + 0.30f, az, 0.08f, 0.26f, 0.08f, 0.0f, 0.0f,
+                              (Color) { 150, 150, 154, 255 });
+                }
+                if (i + 1 >= s1 || !(s_secMask[i + 1] & bit)) continue;
+                float nx2, nz2;
+                SecNormal(i + 1, s0, s1, &nx2, &nz2);
+                float bx = s_secP[i + 1].x + nx2 * off * side;
+                float bz = s_secP[i + 1].y + nz2 * off * side;
+                float y1 = JapHeightRaw(bx, bz);
+                float p0 = (float)(i - s0) * 3.0f;
+                float p1 = p0 + 3.0f;
+                int w0 = MB_VertUV(&mb, ax, y0, az, p0, 0.10f, WHITE);
+                int w1 = MB_VertUV(&mb, bx, y1, bz, p1, 0.10f, WHITE);
+                int w2 = MB_VertUV(&mb, bx, y1 + 0.85f, bz, p1, 1.0f, WHITE);
+                int w3 = MB_VertUV(&mb, ax, y0 + 0.85f, az, p0, 1.0f, WHITE);
+                if (side < 0) {
+                    MB_Tri(&mb, w0, w1, w2);
+                    MB_Tri(&mb, w0, w2, w3);
+                } else {
+                    MB_Tri(&mb, w1, w0, w3);
+                    MB_Tri(&mb, w1, w3, w2);
+                }
+            }
+        }
+    }
+    if (MB_Build(&mb, out)) {
+        out->materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = s_wallTex;
+        return true;
+    }
+    return false;
+}
+
 static void BuildChunkExtras(int slot)
 {
     if (s_extrasBuilt[slot]) return;
@@ -1561,6 +1731,9 @@ static void BuildChunkExtras(int slot)
     }
     if (!BuildRailsChunk(ci, cj, &s_railsC[slot])) {
         s_railsC[slot] = (Model) { 0 };
+    }
+    if (!BuildSecRailsChunk(ci, cj, &s_secRailsC[slot])) {
+        s_secRailsC[slot] = (Model) { 0 };
     }
     if (!BuildBuildingsChunk(ci, cj, &s_bldsC[slot])) {
         s_bldsC[slot] = (Model) { 0 };
@@ -1780,11 +1953,13 @@ static void UnloadChunk(int slot)
     if (s_extrasBuilt[slot]) {
         if (s_ribbonC[slot].meshCount > 0) UnloadModel(s_ribbonC[slot]);
         if (s_railsC[slot].meshCount > 0) UnloadModel(s_railsC[slot]);
+        if (s_secRailsC[slot].meshCount > 0) UnloadModel(s_secRailsC[slot]);
         if (s_bldsC[slot].meshCount > 0) UnloadModel(s_bldsC[slot]);
         if (s_curbsC[slot].meshCount > 0) UnloadModel(s_curbsC[slot]);
         if (s_signsC[slot].meshCount > 0) UnloadModel(s_signsC[slot]);
         s_ribbonC[slot] = (Model) { 0 };
         s_railsC[slot] = (Model) { 0 };
+        s_secRailsC[slot] = (Model) { 0 };
         s_bldsC[slot] = (Model) { 0 };
         s_curbsC[slot] = (Model) { 0 };
         s_signsC[slot] = (Model) { 0 };
@@ -1983,6 +2158,9 @@ void JaponDraw(void)
                     if (s_railsC[slot].meshCount > 0) {
                         DrawModel(s_railsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
+                    if (s_secRailsC[slot].meshCount > 0) {
+                        DrawModel(s_secRailsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+                    }
                     if (s_bldsC[slot].meshCount > 0) {
                         DrawModel(s_bldsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
@@ -2085,6 +2263,91 @@ bool JaponOnRoad(float x, float z)
     return hit.idx >= 0 && hit.dist < JPN_ROAD_HALF + 0.2f;
 }
 
+static bool SecWallHit(float x, float z, Vector2 *normal, float *pen)
+{
+    if (!s_secN || !s_secHashItems) return false;
+    int cx = (int)((x - JPN_WIN_X0) / JPN_HASH_CELL);
+    int cz = (int)((z - JPN_WIN_Z0) / JPN_HASH_CELL);
+    int best = -1;
+    float bestD2 = 1e18f;
+    for (int nz = cz - 1; nz <= cz + 1; nz++) {
+        for (int nx = cx - 1; nx <= cx + 1; nx++) {
+            if (nx < 0 || nz < 0 || nx >= JPN_HASH_DIM || nz >= JPN_HASH_DIM) continue;
+            int cell = nz * JPN_HASH_DIM + nx;
+            for (int k = s_secHashStart[cell]; k < s_secHashStart[cell + 1]; k++) {
+                int i = s_secHashItems[k];
+                float dx = s_secP[i].x - x;
+                float dz = s_secP[i].y - z;
+                float d2 = dx * dx + dz * dz;
+                if (d2 < bestD2) {
+                    bestD2 = d2;
+                    best = i;
+                }
+            }
+        }
+    }
+    if (best < 0) return false;
+    int bi = -1;
+    float bLat = 0.0f, bD2 = bestD2;
+    int lo = 0, hi = s_secRoadN - 1, road = 0;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (s_secRoadStart[mid + 1] <= best) lo = mid + 1;
+        else {
+            road = mid;
+            hi = mid - 1;
+        }
+    }
+    int rs = s_secRoadStart[road], re = s_secRoadStart[road + 1];
+    for (int s = (best > rs ? best - 1 : rs); s <= best && s < re - 1; s++) {
+        float ax = s_secP[s].x, az = s_secP[s].y;
+        float bx = s_secP[s + 1].x, bz = s_secP[s + 1].y;
+        float ex = bx - ax, ez = bz - az;
+        float len2 = ex * ex + ez * ez;
+        if (len2 < 1e-9f) continue;
+        float t = ((x - ax) * ex + (z - az) * ez) / len2;
+        if (t < 0.0f) t = 0.0f;
+        if (t > 1.0f) t = 1.0f;
+        float px = ax + ex * t;
+        float pz = az + ez * t;
+        float dx = x - px, dz = z - pz;
+        float d2 = dx * dx + dz * dz;
+        if (d2 < bD2) {
+            bD2 = d2;
+            bi = s;
+            float cross = ex * (z - az) - ez * (x - ax);
+            bLat = sqrtf(d2) * ((cross > 0.0f) ? 1.0f : -1.0f);
+        }
+    }
+    if (bi < 0) {
+        bi = (best > rs) ? best - 1 : rs;
+        float ax = s_secP[bi].x, az = s_secP[bi].y;
+        float ex = s_secP[bi + 1].x - ax, ez = s_secP[bi + 1].y - az;
+        float cross = ex * (z - az) - ez * (x - ax);
+        bLat = sqrtf(bestD2) * ((cross > 0.0f) ? 1.0f : -1.0f);
+        bD2 = bestD2;
+    }
+    float limit = s_secHalf[road] + JPN_WALL_MARGIN;
+    if (bD2 > (limit + 30.0f) * (limit + 30.0f)) return false;
+    float absLat = fabsf(bLat);
+    if (absLat < limit) return false;
+    unsigned char bit = (bLat > 0.0f) ? 2 : 1;
+    bool wallNext = bi + 1 < s_secRoadStart[road + 1] && (s_secMask[bi + 1] & bit);
+    if (!(s_secMask[bi] & bit) && !wallNext) return false;
+    float ax = s_secP[bi].x, az = s_secP[bi].y;
+    float bx = s_secP[bi + 1].x, bz = s_secP[bi + 1].y;
+    float tx = bx - ax, tz = bz - az;
+    float len = sqrtf(tx * tx + tz * tz);
+    if (len < 1e-6f) return false;
+    tx /= len;
+    tz /= len;
+    float sgn = (bLat > 0.0f) ? 1.0f : -1.0f;
+    normal->x = -tz * -sgn;
+    normal->y = tx * -sgn;
+    *pen = absLat - limit;
+    return true;
+}
+
 bool JaponWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
 {
     if (!s_dataLoaded || radius <= 0.05f) return false;
@@ -2106,25 +2369,27 @@ bool JaponWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
     }
     RoadHit hit;
     RoadQuery(pos.x, pos.z, &hit);
-    if (hit.idx < 0) return false;
-    if (hit.dist > JPN_WALL_LIMIT + 30.0f) return false;
-    int i = hit.idx;
-    if (!s_routeWall[i] && !(i + 1 < s_routeN && s_routeWall[i + 1])) return false;
-    float absLat = fabsf(hit.lateral);
-    if (absLat < JPN_WALL_LIMIT) return false;
-    float ax = s_routeP[i].x, az = s_routeP[i].y;
-    float bx = s_routeP[i + 1 < s_routeN ? i + 1 : i].x;
-    float bz = s_routeP[i + 1 < s_routeN ? i + 1 : i].y;
-    float tx = bx - ax, tz = bz - az;
-    float len = sqrtf(tx * tx + tz * tz);
-    if (len < 1e-6f) return false;
-    tx /= len;
-    tz /= len;
-    float sgn = (hit.lateral > 0.0f) ? 1.0f : -1.0f;
-    normal->x = -tz * -sgn;
-    normal->y = tx * -sgn;
-    *pen = absLat - JPN_WALL_LIMIT;
-    return true;
+    if (hit.idx >= 0 && hit.dist <= JPN_WALL_LIMIT + 30.0f) {
+        int i = hit.idx;
+        if ((s_routeWall[i] || (i + 1 < s_routeN && s_routeWall[i + 1])) &&
+            fabsf(hit.lateral) >= JPN_WALL_LIMIT) {
+            float ax = s_routeP[i].x, az = s_routeP[i].y;
+            float bx = s_routeP[i + 1 < s_routeN ? i + 1 : i].x;
+            float bz = s_routeP[i + 1 < s_routeN ? i + 1 : i].y;
+            float tx = bx - ax, tz = bz - az;
+            float len = sqrtf(tx * tx + tz * tz);
+            if (len > 1e-6f) {
+                tx /= len;
+                tz /= len;
+                float sgn = (hit.lateral > 0.0f) ? 1.0f : -1.0f;
+                normal->x = -tz * -sgn;
+                normal->y = tx * -sgn;
+                *pen = fabsf(hit.lateral) - JPN_WALL_LIMIT;
+                return true;
+            }
+        }
+    }
+    return SecWallHit(pos.x, pos.z, normal, pen);
 }
 
 Vector3 JaponRespawnNearest(float x, float z, float *yawOut)
@@ -2202,9 +2467,9 @@ int JaponTriangleCount(void)
             }
         }
         if (s_extrasBuilt[slot]) {
-            Model *ex[5] = { &s_ribbonC[slot], &s_railsC[slot], &s_bldsC[slot],
-                             &s_curbsC[slot], &s_signsC[slot] };
-            for (int k = 0; k < 5; k++) {
+            Model *ex[6] = { &s_ribbonC[slot], &s_railsC[slot], &s_secRailsC[slot],
+                             &s_bldsC[slot], &s_curbsC[slot], &s_signsC[slot] };
+            for (int k = 0; k < 6; k++) {
                 for (int m = 0; m < ex[k]->meshCount; m++) {
                     tris += ex[k]->meshes[m].triangleCount;
                 }
