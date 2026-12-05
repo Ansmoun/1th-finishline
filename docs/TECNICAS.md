@@ -242,6 +242,13 @@ con **F7**: `src/model.c` ahora lleva un shader propio del coche con uniform
 en caliente y la telemetria (F1) muestra el estado. Si en maquina real el
 coche se ve bien con uvFlipV=0, el caso queda cerrado sin tocar `convert.py`.
 
+**Flag por-coche (2026-12-05, decision del admin):** `assets/cars/uvflip.txt`
+guarda `id=0|1` por coche (id = GLB sin extension). Cada slot lo aplica al
+entrar en escena; F7 sigue como override manual de diagnostico y al cambiar
+de coche vuelve el valor de la tabla. Coche ausente o archivo ausente = 0.
+Flujo para cerrar el veredicto de cada coche: F7 hasta que se vea bien en
+maquina real -> anotar el valor en `uvflip.txt`.
+
 #### 2b. Pregunta abierta original (historica)
 
 Falta encadenar dos flips para cerrar el diagnostico:

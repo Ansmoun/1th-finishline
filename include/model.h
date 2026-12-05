@@ -38,6 +38,7 @@ typedef struct {
     Model model;
     bool  loaded;
     bool  attempted;
+    int   uvFlip;
     float scale;
     float yOffset;
     float yawOffset;
