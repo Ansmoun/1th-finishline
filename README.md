@@ -134,6 +134,29 @@ y enlaza contra `libraylib.a` (la compila si no existe).
 
 Todos los controles de conduccion son remapeables en OPCIONES.
 
+### Garaje (seleccion de coche)
+
+| Tecla | Accion |
+|---|---|
+| Izq / Der | Cambiar de coche |
+| ENTER / ESPACIO | Elegir coche y correr |
+| C | Ciclar tinte del coche |
+| T / Y | Aleron: variante / color |
+| U | Llantas (0 = originales, 1-8 = sets Kenney) |
+| V | Modo vinilo (editar decal; flechas mueven, S/A escala, R rota 90, F refleja, ESC sale) |
+
+### Vinilos propios (PNG del jugador)
+
+Los PNG no van al repo: el juego busca decals en la primera carpeta que
+contenga imagenes, en este orden:
+
+1. `VINYL_DIR` (variable de entorno)
+2. `vinilos/` junto al ejecutable
+3. `vinilos/` en el directorio actual
+4. `~/.local/share/1th-finishline/vinilos/`
+
+El decal se persiste por coche en `save.ini` y reaparece al recargar.
+
 ## Arquitectura
 
 | Modulo | Responsabilidad |
