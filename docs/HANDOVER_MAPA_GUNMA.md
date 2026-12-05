@@ -162,7 +162,8 @@ Orden exacto de ejecución; cada paso tiene funciones nombradas en el archivo:
 
 ## 6. Runtime (`src/japon.c`, ~1750 líneas hoy)
 
-- Chunks 256 m (`JPN_CHUNK_N=27`, `JPN_SLOT_N=729`), 3 LODs, LRU por distancia.
+- Chunks 256 m (`JPN_CHUNK_N=58`, `JPN_SLOT_N=3364` en la build actual),
+  3 LODs, LRU por distancia.
 - Física: `JapHeightRaw` (bilinear→triangular sobre el u16). Ribbon de asfalto
   con lift `JPN_RIBBON_LIFT 0.08`.
 - Hash espacial CSR de celdas de 32 m para `JaponOnRoad` en O(1) práctico.
@@ -230,7 +231,7 @@ todas: importa que cada una quede mergeable (compila, test verde, pusheada).
   coordenada de mundo; pirámide de mips POR TILE (nivel 0 = 8 m, nivel 1 = 16 m,
   nivel 2 = 32 m) para queries lejanas; `JapHeightRaw` consulta el tile
   residente y hace fallback al mip si el tile no está cargado. LRU de tiles
-  (el actual SLOT_N=729 chunks es el patrón a copiar). Hecho =
+  (el actual SLOT_N=3364 chunks es el patrón a copiar). Hecho =
   `japon_test` con ≥3 aserciones nuevas de multi-tile verde + doc §11.
 - **T2 (1 h) — Datos de toda Gunma**: descarga DEM z13 del bbox completo
   (§4.1) a cache en disco + Overpass de vías principales y edificios de la
@@ -256,7 +257,7 @@ todas: importa que cada una quede mergeable (compila, test verde, pusheada).
   admin pueda reportar números reales. Hecho = build compila + doc de cómo leerlos.
 - **T7 (45 min) — Minimapa debug + marcador de bugs (pedido explícito del
   admin)**: overlay 2D (DrawTextureRec sobre el heightmap bajado a resolución,
-  ej. 864→216 px) con la ruta en un color y el jugador en otro, fijo al norte
+  ej. 1856→464 px en la build actual) con la ruta en un color y el jugador en otro, fijo al norte
   o rotado según heading. Tecla (ej. F9) que marca la posición actual como
   bug: append a `bug_report.txt` con mundo x/z, cota, s de ruta más cercana
   (via el hash CSR ya existente), distancia a carretera, chunk (tx,tz) y

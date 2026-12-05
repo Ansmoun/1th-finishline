@@ -25,8 +25,10 @@ codigo y `meta.json`, no este README.
 
 ## Salidas
 
-- `heightmap.u16`: 864x864, 8 m/px, ventana real de 6912x6912 m (27x27
-  chunks de 256 m), u16 lineal entre `JPN_HMIN` y `JPN_HMAX`.
+- `heightmap.u16`: 1856x1856, 8 m/px, ventana real de 14848x14848 m (58x58
+  chunks de 256 m), u16 lineal entre `JPN_HMIN` y `JPN_HMAX`. NOTA: la
+  ventana NO es fija — `build_japon.py` la calcula del bbox de la ruta
+  (defaults del codigo: 6912 m; build actual gunma16: 14848 m).
 - `roads.bin`: ruta principal remuestreada a 8 m (x, z, y, s float32 + flag
   de guardarrail u8).
 - `buildings.bin`: huellas de edificios OSM del nucleo de Ogo (591), base y
