@@ -5,6 +5,7 @@
    (ox,oy,oz) y la escala al dibujar el cuerpo, y TuningDraw se inserta
    dentro de ese mismo transform. */
 #include "model.h"
+#include "save.h"
 #include "rlgl.h"
 #include "raymath.h"
 #include <stdio.h>
@@ -401,11 +402,9 @@ static bool ApplyWheelSet(ModelSlot *slot, int set)
     return true;
 }
 
-void TuningCycleWheels(ModelSlot *slot)
+static void MeasureWheels(ModelSlot *slot)
 {
-    if (!slot->loaded || !slot->hasWheels || slot->wheelCount <= 0) return;
     TuningState *t = &slot->tuning;
-
     if (!t->wheelDiaValid) {
         for (int k = 0; k < slot->wheelCount; k++) {
             BoundingBox wb = GetMeshBoundingBox(slot->wheelM[k].meshes[0]);
@@ -418,6 +417,31 @@ void TuningCycleWheels(ModelSlot *slot)
         memcpy(slot->wheelOrig, slot->wheelM, sizeof(Model) * slot->wheelCount);
         slot->wheelOrigSaved = true;
     }
+}
+
+void TuningRestore(ModelSlot *slot, const char *carId)
+{
+    if (!slot->loaded || !carId) return;
+    TuningState *t = &slot->tuning;
+    int sp = 0, sc = 0, ws = 0;
+    SaveGetCarTuning(carId, &sp, &sc, &ws);
+    t->spoiler = sp % (TUNING_SPOILER_COUNT + 1);
+    t->colorIdx = sc % SPOILER_COL_COUNT;
+    t->wheelSet = 0;
+    if (t->spoiler > 0) TuningBuildMesh(slot);
+    if (!slot->hasWheels || slot->wheelCount <= 0) return;
+    ws %= TUNING_WHEELSET_COUNT + 1;
+    if (ws <= 0) return;
+    MeasureWheels(slot);
+    if (ApplyWheelSet(slot, ws)) t->wheelSet = ws;
+}
+
+void TuningCycleWheels(ModelSlot *slot)
+{
+    if (!slot->loaded || !slot->hasWheels || slot->wheelCount <= 0) return;
+    TuningState *t = &slot->tuning;
+
+    MeasureWheels(slot);
 
     if (t->wheelSet != 0) FreeBakedWheels(slot);
     t->wheelSet = (t->wheelSet + 1) % (TUNING_WHEELSET_COUNT + 1);

@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "model.h"
+#include "save.h"
 #include "raymath.h"
 #include "rlgl.h"
 #include <math.h>
@@ -404,8 +405,14 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
         slot->loaded = true;
         if (slot->tint.r != 255 || slot->tint.g != 255 || slot->tint.b != 255)
             ApplyTint(slot, slot->tint, slot->tintName);
+        else {
+            int ti = SaveGetCarColor(g_modelPaths[i]);
+            if (ti > 0 && ti < TINT_COUNT)
+                ApplyTint(slot, kTints[ti], kTintNames[ti]);
+        }
         TuningResetWheels(slot);
         ModelSplitWheels(slot);
+        TuningRestore(slot, g_modelPaths[i]);
         return true;
     }
     snprintf(g_status, sizeof(g_status), "no encontrado: %s", g_modelPaths[i]);
@@ -484,6 +491,7 @@ void ModelCycleTint(ModelSlot *slots, int curSlot) {
         }
     }
     ApplyTint(s, kTints[idx], kTintNames[idx]);
+    SaveSetCarColor(g_modelPaths[curSlot], idx);
 }
 
 void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt) {

@@ -185,6 +185,13 @@ void DrawTrackSelectState(void)
              sh - (int)(40*s), (int)(15*s), Fade(WHITE, 0.8f));
 }
 
+static void PersistTuning(const ModelSlot *sl, const char *carId)
+{
+    if (!sl || !carId) return;
+    SaveSetCarTuning(carId, sl->tuning.spoiler, sl->tuning.colorIdx,
+                     sl->tuning.wheelSet);
+}
+
 void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, float dt)
 {
     s_showYaw += dt * 0.6f;
@@ -205,9 +212,18 @@ void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, floa
         ModelCycleTint(slots, *curSlot);
         TuningRebakeWheels(sl);
     }
-    if (IsKeyPressed(KEY_T) && sl && sl->loaded) TuningCycleSpoiler(sl);
-    if (IsKeyPressed(KEY_Y) && sl && sl->loaded) TuningCycleSpoilerColor(sl);
-    if (IsKeyPressed(KEY_U) && sl && sl->loaded) TuningCycleWheels(sl);
+    if (IsKeyPressed(KEY_T) && sl && sl->loaded) {
+        TuningCycleSpoiler(sl);
+        PersistTuning(sl, ModelPathOf(*curSlot));
+    }
+    if (IsKeyPressed(KEY_Y) && sl && sl->loaded) {
+        TuningCycleSpoilerColor(sl);
+        PersistTuning(sl, ModelPathOf(*curSlot));
+    }
+    if (IsKeyPressed(KEY_U) && sl && sl->loaded) {
+        TuningCycleWheels(sl);
+        PersistTuning(sl, ModelPathOf(*curSlot));
+    }
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
         if (v && v->editMode) {
             v->editMode = false;

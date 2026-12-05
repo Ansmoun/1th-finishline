@@ -44,6 +44,8 @@ int main(void) {
     SaveSetActionKey(5, 341);
     SaveSetRecord("alpina1", "cosmo/coupe.glb", 83.42f);
     SaveSetCarColor("cosmo/coupe.glb", 3);
+    SaveSetCarTuning("cosmo/coupe.glb", 2, 1, 5);
+    SaveSetCarTuning("nuevo/coche.glb", 1, 3, 8);
     SaveSetVerdict("cosmo/coupe.glb", 1, "mustang dorado");
     SavePersist();
 
@@ -59,6 +61,15 @@ int main(void) {
     Check("record solo mejora", (SaveSetRecord("alpina1", "cosmo/coupe.glb", 90.0f), SavePersist(), true));
     Check("recarga: record sigue siendo 83", SaveGetRecord("alpina1", "cosmo/coupe.glb") > 83.0f);
     Check("recarga: color de coche", SaveGetCarColor("cosmo/coupe.glb") == 3);
+    {
+        int sp = -1, sc = -1, ws = -1;
+        SaveGetCarTuning("cosmo/coupe.glb", &sp, &sc, &ws);
+        Check("recarga: tuning de coche", sp == 2 && sc == 1 && ws == 5);
+        SaveGetCarTuning("nuevo/coche.glb", &sp, &sc, &ws);
+        Check("recarga: tuning de segundo coche", sp == 1 && sc == 3 && ws == 8);
+        SaveGetCarTuning("inexistente.glb", &sp, &sc, &ws);
+        Check("tuning de coche inexistente a 0", sp == 0 && sc == 0 && ws == 0);
+    }
     Check("recarga: dictamen", SaveGetVerdict("cosmo/coupe.glb") == 1);
     Check("recarga: nota dictamen", strcmp(SaveGetVerdictNote("cosmo/coupe.glb"), "mustang dorado") == 0);
 

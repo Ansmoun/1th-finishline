@@ -29,6 +29,9 @@ typedef struct {
 typedef struct {
     char carId[SAVE_CAR_ID_MAX];
     int colorIdx;
+    int spoiler;
+    int spoilerCol;
+    int wheels;
 } SaveCar;
 
 typedef struct {
@@ -204,22 +207,43 @@ int SaveGetCarColor(const char *carId) {
     return c ? c->colorIdx : 0;
 }
 
+static SaveCar *CarFindOrCreate(const char *carId) {
+    SaveCar *c = FindCar(carId);
+    if (c) return c;
+    if (s_carCount == s_carCap) {
+        s_carCap = s_carCap ? s_carCap * 2 : 8;
+        s_cars = realloc(s_cars, sizeof(SaveCar) * (size_t)s_carCap);
+    }
+    c = &s_cars[s_carCount++];
+    memset(c, 0, sizeof(*c));
+    snprintf(c->carId, sizeof(c->carId), "%s", carId);
+    return c;
+}
+
 void SaveSetCarColor(const char *carId, int colorIdx) {
     if (!carId || !carId[0]) return;
-    SaveCar *c = FindCar(carId);
-    if (c) {
-        if (c->colorIdx == colorIdx) return;
-        c->colorIdx = colorIdx;
-    } else {
-        if (s_carCount == s_carCap) {
-            s_carCap = s_carCap ? s_carCap * 2 : 8;
-            s_cars = realloc(s_cars, sizeof(SaveCar) * (size_t)s_carCap);
-        }
-        snprintf(s_cars[s_carCount].carId, sizeof(s_cars[0].carId), "%s", carId);
-        s_cars[s_carCount].colorIdx = colorIdx;
-        s_carCount++;
-    }
+    SaveCar *c = CarFindOrCreate(carId);
+    if (c->colorIdx == colorIdx) return;
+    c->colorIdx = colorIdx;
     s_dirty = true;
+}
+
+void SaveSetCarTuning(const char *carId, int spoiler, int spoilerCol, int wheelSet) {
+    if (!carId || !carId[0]) return;
+    SaveCar *c = CarFindOrCreate(carId);
+    if (c->spoiler == spoiler && c->spoilerCol == spoilerCol && c->wheels == wheelSet)
+        return;
+    c->spoiler = spoiler;
+    c->spoilerCol = spoilerCol;
+    c->wheels = wheelSet;
+    s_dirty = true;
+}
+
+void SaveGetCarTuning(const char *carId, int *spoiler, int *spoilerCol, int *wheelSet) {
+    SaveCar *c = carId ? FindCar(carId) : NULL;
+    if (spoiler) *spoiler = c ? c->spoiler : 0;
+    if (spoilerCol) *spoilerCol = c ? c->spoilerCol : 0;
+    if (wheelSet) *wheelSet = c ? c->wheels : 0;
 }
 
 static SaveVerdict *FindVerdict(const char *clave) {
@@ -296,15 +320,13 @@ static void SetLineValue(char *section, char *key, char *value) {
         int idx = ActionIndexFromName(key);
         if (idx >= 0) s_actionKeys[idx] = atoi(value);
     } else if (strncmp(section, "car:", 4) == 0) {
-        if (strcmp(key, "color") == 0) {
-            if (s_carCount == s_carCap) {
-                s_carCap = s_carCap ? s_carCap * 2 : 8;
-                s_cars = realloc(s_cars, sizeof(SaveCar) * (size_t)s_carCap);
-            }
-            snprintf(s_cars[s_carCount].carId, SAVE_CAR_ID_MAX, "%.*s", SAVE_CAR_ID_MAX - 1, section + 4);
-            s_cars[s_carCount].colorIdx = atoi(value);
-            s_carCount++;
-        }
+        char cid[SAVE_CAR_ID_MAX];
+        snprintf(cid, sizeof(cid), "%.*s", SAVE_CAR_ID_MAX - 1, section + 4);
+        SaveCar *c = CarFindOrCreate(cid);
+        if (strcmp(key, "color") == 0)          c->colorIdx = atoi(value);
+        else if (strcmp(key, "spoiler") == 0)   c->spoiler = atoi(value);
+        else if (strcmp(key, "tuncolor") == 0)  c->spoilerCol = atoi(value);
+        else if (strcmp(key, "wheels") == 0)    c->wheels = atoi(value);
     } else if (strncmp(section, "record:", 7) == 0) {
         if (strcmp(key, "best") == 0) {
             char sep[128];
@@ -399,7 +421,9 @@ static void WriteIni(const char *path) {
     }
 
     for (int i = 0; i < s_carCount; i++) {
-        fprintf(f, "\n[car:%s]\ncolor=%d\n", s_cars[i].carId, s_cars[i].colorIdx);
+        fprintf(f, "\n[car:%s]\ncolor=%d\nspoiler=%d\ntuncolor=%d\nwheels=%d\n",
+                s_cars[i].carId, s_cars[i].colorIdx, s_cars[i].spoiler,
+                s_cars[i].spoilerCol, s_cars[i].wheels);
     }
 
     for (int i = 0; i < s_recordCount; i++) {
