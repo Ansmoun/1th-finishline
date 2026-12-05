@@ -1,0 +1,6 @@
+version=1
+gameid=e30m3
+part=body.joe|body.png|role=body
+part=glass.joe|smoked.png|role=glass
+part=interior.joe|interior.png|role=interior
+part=oem_wheel.joe|oem_wheel.png|role=wheel|wheelscale=0.205000,0.606500|mirror=yes

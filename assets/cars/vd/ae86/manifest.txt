@@ -1,0 +1,6 @@
+version=1
+gameid=ae86
+part=body.joe|body.png|role=body
+part=glass.joe|smoked.png|role=glass
+part=interior.joe|interior.png|role=interior
+part=oem_wheel.joe|oem_wheel.png|role=wheel|wheelscale=0.185000,0.577600|mirror=yes
