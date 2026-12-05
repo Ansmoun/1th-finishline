@@ -17,9 +17,17 @@ fi
 
 SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
 LIB="$RAYLIB_DIR/src/libraylib.a"
+RAYLIB_PLATFORM="${RAYLIB_PLATFORM:-PLATFORM_DESKTOP}"
 if [ ! -f "$LIB" ]; then
     echo "Compilando raylib en $RAYLIB_DIR/src ..."
-    ( cd "$RAYLIB_DIR/src" && make PLATFORM=PLATFORM_DESKTOP -j"$(nproc)" )
+    ( cd "$RAYLIB_DIR/src" && make PLATFORM=$RAYLIB_PLATFORM -j"$(nproc)" )
+fi
+
+# PLATFORM_MEMORY (raylib software, sin ventana) no necesita GL ni X11.
+if [ "$RAYLIB_PLATFORM" = "PLATFORM_MEMORY" ]; then
+    SYS_LIBS="-lm -lpthread -ldl -lrt"
+else
+    SYS_LIBS="-lGL -lm -lpthread -ldl -lrt -lX11"
 fi
 
 mkdir -p build
@@ -28,10 +36,10 @@ build() {
     src=$2
     echo "== $name"
     gcc -Wall -Wextra -std=c99 -O2 \
-        -I"$RAYLIB_DIR/src" -Iinclude \
+        -I"$RAYLIB_DIR/src" -Iinclude -Itools/chars \
         "$src" $SRCS "$LIB" \
         -o "build/$name" \
-        -lGL -lm -lpthread -ldl -lrt -lX11
+        $SYS_LIBS
 }
 
 # tests de logica (CI tambien los corre)

@@ -24,6 +24,14 @@ fi
 mkdir -p build
 SOURCES=$(find src -maxdepth 1 -name '*.c' | sort)
 
+# PLATFORM_MEMORY (raylib software, sin ventana) no necesita GL ni X11;
+# PLATFORM_DESKTOP (el default) si.
+if [ "$RAYLIB_PLATFORM" = "PLATFORM_MEMORY" ]; then
+    SYS_LIBS="-lm -lpthread -ldl -lrt"
+else
+    SYS_LIBS="-lGL -lm -lpthread -ldl -lrt -lX11"
+fi
+
 gcc -Wall -Wextra -std=c99 -O2 \
     -I"$RAYLIB_DIR/src" \
     -Iinclude \
@@ -32,7 +40,7 @@ gcc -Wall -Wextra -std=c99 -O2 \
     $SOURCES \
     "$RAYLIB_LIB" \
     -o build/1th-finishline \
-    -lGL -lm -lpthread -ldl -lrt -lX11 \
+    $SYS_LIBS \
     ${RAYLIB_EXTRA_LIBS:-}
 
 echo "Binario generado: $PWD/build/1th-finishline"
