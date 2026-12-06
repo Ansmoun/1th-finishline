@@ -832,6 +832,7 @@ static Model s_trafficModel[JPN_TRAFFIC_VARIANTS];
 static bool s_trafficMeshMade = false;
 static void PedsInit(void);
 static void PedsTick(float dt);
+static void EffectsTick(float dt);
 
 static float WrapS(float s)
 {
@@ -1090,6 +1091,7 @@ void JaponTrafficTick(float dt)
         TrafficSample(tc->s, tc->rev, tc->lane, &tc->pos, &tc->yaw);
     }
     PedsTick(dt);
+    EffectsTick(dt);
 }
 
 /* ---- M8: peatones NPC en nucleos urbanos ---- */
@@ -1379,6 +1381,98 @@ static int TrafficCollide(float x, float z, float radius, Vector2 *normal,
         }
     }
     return 0;
+}
+
+/* ---- C6: efectos del coche (marcas de neumatico + polvo) ---- */
+#define JPN_SKID_N 512
+#define JPN_DUST_N 64
+
+typedef struct {
+    float x, z, y;
+    float strength;
+    float age;
+} SkidMark;
+
+typedef struct {
+    float x, z, y;
+    float t;
+} DustPuff;
+
+static SkidMark s_skid[JPN_SKID_N];
+static int s_skidHead = 0;
+static int s_skidCount = 0;
+static DustPuff s_dust[JPN_DUST_N];
+static int s_dustHead = 0;
+
+void JaponSkidAdd(float x, float z, float strength)
+{
+    if (!s_dataLoaded || strength <= 0.01f) return;
+    SkidMark *m = &s_skid[s_skidHead];
+    m->x = x;
+    m->z = z;
+    m->y = JapHeightRaw(x, z) + 0.03f;
+    m->strength = strength > 1.0f ? 1.0f : strength;
+    m->age = 0.0f;
+    s_skidHead = (s_skidHead + 1) % JPN_SKID_N;
+    if (s_skidCount < JPN_SKID_N) s_skidCount++;
+}
+
+void JaponDustAdd(float x, float z)
+{
+    if (!s_dataLoaded) return;
+    DustPuff *d = &s_dust[s_dustHead];
+    d->x = x;
+    d->z = z;
+    d->y = JapHeightRaw(x, z) + 0.35f;
+    d->t = 0.0f;
+    s_dustHead = (s_dustHead + 1) % JPN_DUST_N;
+}
+
+int JaponSkidCount(void)
+{
+    return s_dataLoaded ? s_skidCount : 0;
+}
+
+static void EffectsTick(float dt)
+{
+    if (!s_dataLoaded) return;
+    for (int i = 0; i < JPN_SKID_N; i++) {
+        s_skid[i].age += dt;
+    }
+    for (int i = 0; i < JPN_DUST_N; i++) {
+        if (s_dust[i].t > 0.0f || s_dust[i].y != 0.0f) s_dust[i].t += dt;
+    }
+}
+
+static void EffectsDraw(void)
+{
+    for (int i = 0; i < JPN_SKID_N; i++) {
+        if (s_skid[i].age > 12.0f) continue;
+        float fade = 1.0f - s_skid[i].age / 12.0f;
+        unsigned char al = (unsigned char)(150.0f * s_skid[i].strength * fade);
+        if (al < 4) continue;
+        rlPushMatrix();
+        rlTranslatef(s_skid[i].x, s_skid[i].y, s_skid[i].z);
+        rlRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+        DrawCircle3D((Vector3) { 0.0f, 0.0f, 0.0f }, 0.17f,
+                     (Vector3) { 0.0f, 0.0f, 1.0f }, 0.0f,
+                     (Color) { 18, 16, 16, al });
+        rlPopMatrix();
+    }
+    for (int i = 0; i < JPN_DUST_N; i++) {
+        if (s_dust[i].t <= 0.0f || s_dust[i].t > 1.4f) continue;
+        float k = s_dust[i].t / 1.4f;
+        float r = 0.4f + 1.6f * k;
+        unsigned char al = (unsigned char)(110.0f * (1.0f - k));
+        if (al < 4) continue;
+        rlPushMatrix();
+        rlTranslatef(s_dust[i].x, s_dust[i].y + 0.5f * k, s_dust[i].z);
+        rlRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+        DrawCircle3D((Vector3) { 0.0f, 0.0f, 0.0f }, r,
+                     (Vector3) { 0.0f, 0.0f, 1.0f }, 0.0f,
+                     (Color) { 178, 160, 132, al });
+        rlPopMatrix();
+    }
 }
 
 static float GClamp01(float t)
@@ -3363,6 +3457,8 @@ void JaponDraw(void)
             DrawMesh(m->meshes[0], m->materials[0], tr);
         }
     }
+    /* C6: marcas de neumatico y polvo */
+    EffectsDraw();
     s_perfDrawMs += PerfMsSince(tDraw) - (s_perfBuildMs - buildAtStart);
 }
 

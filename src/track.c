@@ -104,6 +104,16 @@ bool TrackWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
     return TrackModelWallHit(pos, radius, normal, pen);
 }
 
+void TrackSkidMark(float x, float z, float strength)
+{
+    if (IsJaponTrack()) JaponSkidAdd(x, z, strength);
+}
+
+void TrackDustPuff(float x, float z)
+{
+    if (IsJaponTrack()) JaponDustAdd(x, z);
+}
+
 void TrackSetListener(Vector3 pos)
 {
     if (IsWorldTrack()) WorldSetListener(pos);

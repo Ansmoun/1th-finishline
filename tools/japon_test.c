@@ -972,6 +972,15 @@ int main(void)
         }
     }
 
+    /* ---- C6: efectos (marcas + polvo) ---- */
+    {
+        JaponSkidAdd(sp.x + 3.0f, sp.z, 0.8f);
+        JaponSkidAdd(sp.x + 4.0f, sp.z, 0.6f);
+        snprintf(buf, sizeof(buf), "%d marcas registradas", JaponSkidCount());
+        Check("marcas de neumatico se registran (C6)", JaponSkidCount() == 2,
+              buf);
+    }
+
     /* ---- M10: mobiliario urbano ---- */
     {
         int nF = JaponFurnitureCount();

@@ -52,6 +52,11 @@ Vector3 JaponTrafficPos(int i);
  * decoracion viva); se actualizan con JaponTrafficTick */
 int     JaponPedCount(void);
 Vector3 JaponPedPos(int i);
+/* efectos C6: marcas de derrape (anillo 512, se desvanecen en 12 s) y
+ * polvo fuera de pista (64 puffs); wrappers TrackSkidMark/TrackDustPuff */
+void    JaponSkidAdd(float x, float z, float strength);
+void    JaponDustAdd(float x, float z);
+int     JaponSkidCount(void);
 /* mobiliario urbano (M10): farolas y tiendas del pueblo del pie; las farolas
  * brillan de noche (shader de ventanas, alpha 254) */
 int     JaponFurnitureCount(void);
