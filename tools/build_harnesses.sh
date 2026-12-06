@@ -68,6 +68,7 @@ build uisnap_hud tools/uisnap_hud.c
 build uisnap_dialogo tools/uisnap_dialogo.c
 build uisnap_extras tools/uisnap_extras.c
 build portrait_debug tools/portrait_debug.c
+build portrait_lo_probe tools/portrait_lo_probe.c
 build codigos_test tools/codigos_test.c
 build liga_test tools/liga_test.c
 build worldprog_test tools/worldprog_test.c

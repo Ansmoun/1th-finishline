@@ -128,6 +128,22 @@ quedan a la espera de veredicto en la siguiente prueba del main:
 - **Excepción puntual a la frontera BRAVO**: guard de 1 línea en track.c:275
   (crash P0 del ghost en pista Mundo con s_gRec NULL). Documentado; sin
   ningún otro cambio en archivos de BRAVO.
+- **P1/#14 cableado de las variantes optimizadas de retrato**: las 42 variantes
+  de `assets/characters_opt/` (lo6000/lo16000, generadas en la nocturna) estaban
+  como assets muertos — ningún código las usaba. Ahora `PortraitPathOf`
+  (portrait.c) prefiere `__lo6000` con fallback al original. Medición
+  (tools/portrait_lo_probe): carga 763-925 ms → 119-129 ms el modelo; con
+  animaciones y render de retrato incluidos (portrait_preload_probe):
+  645-744 ms → 166-179 ms por VRM (~4x). En el retrato de 256x256 la
+  diferencia es marginal (interior 92-96% idéntico, mayormente silueta y
+  sombreado; comparativa en docs/verificacion/p14_retratos_lo/). Volver al
+  original = PORTRAIT_LO_TRIS a 0 en portrait.c. VEREDICTO: revisar las
+  caras de los diálogos en la máquina del admin (GL real); si pierden
+  calidad, subir a lo16000 (mitad del ahorro).
+- **P6 banner del reto**: al arrancar un duelo se muestra nombre + frase
+  "reto" del rival (rivales.txt) en un panel arriba-centro que se apaga
+  solo (6.5 s); antes la frase era dato muerto (solo victoria/derrota se
+  veían, y al final). Capturas: docs/verificacion/p6_reto/.
 
 ### Q5 — auditoría de licencias (2026-12-06, sesión activa)
 

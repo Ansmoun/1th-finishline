@@ -99,12 +99,33 @@ static void PreloadPop(void)
     LoadPortraitVrm(name, &tmp);
 }
 
+/* P1/#14: presupuesto del retrato. La variante lo6000 (decimate a ~2k tris
+   + texturas reducidas) carga 5-7x mas rapido que el VRM original
+   (~0.12 s vs ~0.8 s medidos con tools/portrait_lo_probe) y en el retrato
+   de 256x256 la diferencia es marginal (92-96% del interior identico).
+   0 = usar siempre el original. */
+#define PORTRAIT_LO_TRIS 6000
+
 static const char *PortraitPathOf(const char *vrmName, char *rel, size_t n)
 {
     if (strchr(vrmName, '.') != NULL)
         snprintf(rel, n, "assets/characters/%s", vrmName);
     else
         snprintf(rel, n, "assets/characters/%s.vrm", vrmName);
+#if PORTRAIT_LO_TRIS > 0
+    {
+        const char *dot = strrchr(vrmName, '.');
+        size_t bl = (dot != NULL) ? (size_t)(dot - vrmName) : strlen(vrmName);
+        char base[96], pick[192];
+        if (bl < sizeof(base)) {
+            memcpy(base, vrmName, bl);
+            base[bl] = '\0';
+            snprintf(pick, sizeof(pick), "assets/characters_opt/%s__lo%d.vrm",
+                     base, PORTRAIT_LO_TRIS);
+            if (FileExists(pick)) snprintf(rel, n, "%s", pick);
+        }
+    }
+#endif
     return rel;
 }
 
