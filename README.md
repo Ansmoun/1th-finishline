@@ -194,6 +194,35 @@ contenga imagenes, en este orden:
 
 El decal se persiste por coche en `save.ini` y reaparece al recargar.
 
+## Tus primeros 20 minutos (el bucle de juego)
+
+El juego es un corredor nocturno estilo touge: la campana avanza por
+capítulos y el dinero se gana corriendo y se gasta en el taller.
+
+1. **Primera vuelta**: empieza en la pista del prólogo. El tutorial en
+   pantalla te enseña a acelerar, frenar, derrapar, usar el nitro y llegar al
+   taller. Al completar 1 vuelta se dispara el prólogo con su escena de
+   historia (retratos y diálogo).
+2. **Tu objetivo**: pulsa ESC en carrera — la pausa muestra siempre el
+   objetivo del capítulo actual (récord que batir, dinero que juntar, rivales
+   de liga que vencer...).
+3. **Eventos**: en el menú principal entra en EXTRAS → [E]: retos de tiempo,
+   entregas (vuelta limpia) y sprints punto-a-punto, cada uno con su pago.
+4. **Duelos**: en la selección de pista, [T] alterna DUELO / CONTRARRELOJ.
+   En duelo hay barras de SP (el que va detrás sangra; SP a 0 se rinde) y el
+   panel de resultados muestra tu tiempo, la vuelta del rival y el cobro.
+5. **Gasta**: con dinero, entra al TALLER (baliza 3D junto a la salida, o
+   desde el menú): motor, neumáticos y frenos en 3 etapas, rines, tinte,
+   alerón y vinilos. Cada etapa cambia la física de verdad.
+6. **Sube la liga**: EXTRAS → [L]: 4 rivales por orden; al vencerlos a todos
+   hay bolsa de campeonato y el capítulo final.
+7. **Códigos**: EXTRAS → [G] acepta códigos secretos (hay uno en este
+   README... casi: TOUGE2026).
+
+Todo el progreso (dinero, capítulos, records, liga, códigos, vinilos) se
+guarda solo. Si tu guardado viene de una versión antigua con capítulos
+marcados en falso, el juego los repara al arrancar.
+
 ## Arquitectura
 
 | Modulo | Responsabilidad |
