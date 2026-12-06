@@ -64,3 +64,4 @@ build portraits_sheet tools/portraits_sheet.c
 echo "Harnesses en build/"
 build uisnap_options tools/uisnap_options.c
 build portrait_debug tools/portrait_debug.c
+build codigos_test tools/codigos_test.c
