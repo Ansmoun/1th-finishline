@@ -33,3 +33,35 @@ nombre = TALLER OGHO
 dx = 14.0
 dz = 4.0
 radio = 5.0
+
+[taller_alpina1]
+pista = Alpina 1 (TORCS)
+tipo = taller
+nombre = TALLER DE LA COLINA
+dx = 9.0
+dz = -8.0
+radio = 5.0
+
+[reunion_alpina1]
+pista = Alpina 1 (TORCS)
+tipo = reunion
+nombre = MIRADOR ALPINA
+dx = -7.0
+dz = 11.0
+radio = 4.0
+
+[taller_alpina2]
+pista = Alpina 2 (TORCS)
+tipo = taller
+nombre = TALLER ALPINA SUR
+dx = 8.0
+dz = 9.0
+radio = 5.0
+
+[reunion_alpina2]
+pista = Alpina 2 (TORCS)
+tipo = reunion
+nombre = CURVA DEL LAGO
+dx = -9.0
+dz = -7.0
+radio = 4.0

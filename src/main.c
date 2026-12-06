@@ -45,6 +45,9 @@ typedef struct {
 
 static LapState s_lap;
 static const char *s_recordCar = "?";
+/* J3: barra de SP estilo TXR - el que va detras sangra. */
+static float s_spPlayer = 100.0f;
+static float s_spRival = 100.0f;
 /* A1: musica procedural (propuesta pendiente de aprobacion). */
 static Music s_musicMenu = { 0 };
 static Music s_musicRace = { 0 };
@@ -148,6 +151,12 @@ static void LapUpdate(Car *car, float dt)
                         bool beatRival = !RivalCarActive()
                                      || rcs->laps == 0
                                      || s_lap.last <= rcs->lastLap;
+                        if (RivalCarActive() && rcs->laps > 0) {
+                            if (s_spRival <= 0.01f && s_spPlayer > 0.01f)
+                                beatRival = true;
+                            else if (s_spPlayer <= 0.01f)
+                                beatRival = false;
+                        }
                         snprintf(s_results.rivalName, sizeof(s_results.rivalName),
                                  "%s", rv->nombre);
                         snprintf(s_results.rivalFrase, sizeof(s_results.rivalFrase),
@@ -339,6 +348,8 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
     car->yaw = TrackStartYaw();
     RivalCarStart(RivalForTrack(TrackName(TrackCurrent())));
     RivalCarReset();
+    s_spPlayer = 100.0f;
+    s_spRival = 100.0f;
     LapReset();
     TutorialReset();
     ChaseCamSnap(cc, car);
@@ -389,7 +400,25 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                     s_crashCd = 0.6f;
                 }
             }
+            float rdist = 0.0f;
+            float ru = TrackProgressAt(car->position.x, car->position.z, &rdist);
+            if (rdist <= 30.0f) {
+                float du = ru - rcs->u;
+                while (du > 0.5f) du -= 1.0f;
+                while (du < -0.5f) du += 1.0f;
+                float gapM = du * TrackLapLength();
+                float mag = fabsf(gapM) / 50.0f;
+                if (mag > 1.0f) mag = 1.0f;
+                float rate = 9.0f * mag;
+                if (gapM > 0.0f)      s_spRival -= rate * dt;
+                else if (gapM < 0.0f) s_spPlayer -= rate * dt;
+                if (s_spRival < 0.0f) s_spRival = 0.0f;
+                if (s_spPlayer < 0.0f) s_spPlayer = 0.0f;
+                if (s_spRival > 100.0f) s_spRival = 100.0f;
+                if (s_spPlayer > 100.0f) s_spPlayer = 100.0f;
+            }
         }
+        HudSetSp(s_spPlayer, s_spRival);
     }
     TrackSetListener(car->position);
 
@@ -654,6 +683,7 @@ int main(void) {
             DrawMoneyHud(SaveGetMoney());
             DrawMinimap(&car.position, car.yaw);
             DrawRivalHud(&car.position);
+            DrawDuelSpHud();
             EventosToastDraw();
             TutorialDraw();
             if (s_results.clock > 0.0f) {

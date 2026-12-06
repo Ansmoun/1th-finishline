@@ -29,6 +29,10 @@ typedef struct {
 
 void DrawCarHUD(const Car *car);
 void DrawTrackStrip(void);
+/* J3: batalla TXR - SP del jugador y del rival (0..100), seteado por
+   main cada frame y dibujado como dos barras centrales en duelo. */
+void HudSetSp(float player, float rival);
+void DrawDuelSpHud(void);
 void DrawLapHud(const LapHudInfo *info);
 void DrawMoneyHud(int money);
 void DrawMinimap(const Vector3 *player, float playerYaw);

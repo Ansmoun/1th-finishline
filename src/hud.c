@@ -387,6 +387,48 @@ void DrawMinimap(const Vector3 *player, float playerYaw)
 }
 
 /* Duelo: panel del rival bajo el minimapa (criterio 1 de PLAN-PRODUCTO). */
+static float s_spPlayer = 100.0f;
+static float s_spRival = 100.0f;
+
+void HudSetSp(float player, float rival)
+{
+    s_spPlayer = player;
+    s_spRival = rival;
+}
+
+void DrawDuelSpHud(void)
+{
+    if (!RivalCarActive()) return;
+    const RivalCarState *rv = RivalCarGet();
+    float s = UIHudS();
+    int sw = GetScreenWidth();
+    int bw = (int)(260 * s);
+    int bx = sw / 2 - bw / 2;
+    int by = (int)(64 * s);
+    int bh = (int)(13 * s);
+    int gap = (int)(7 * s);
+
+    DrawRectangle(bx - (int)(2 * s), by - (int)(2 * s),
+                  bw + (int)(4 * s), bh + (int)(4 * s), Fade(BLACK, 0.55f));
+    DrawRectangle(bx, by, (int)(bw * s_spPlayer / 100.0f), bh, LIME);
+    DrawRectangleLinesEx((Rectangle){ (float)bx, (float)by,
+                          (float)bw, (float)bh }, 1.0f, Fade(RAYWHITE, 0.4f));
+    const char *pl = "TU SP";
+    UIText(pl, bx - UIMeasureText(pl, (int)(12 * s)) - (int)(6 * s),
+           by, (int)(12 * s), LIME);
+
+    int ry = by + bh + gap;
+    DrawRectangle(bx - (int)(2 * s), ry - (int)(2 * s),
+                  bw + (int)(4 * s), bh + (int)(4 * s), Fade(BLACK, 0.55f));
+    DrawRectangle(bx, ry, (int)(bw * s_spRival / 100.0f), bh, ORANGE);
+    DrawRectangleLinesEx((Rectangle){ (float)bx, (float)ry,
+                          (float)bw, (float)bh }, 1.0f, Fade(RAYWHITE, 0.4f));
+    char rl[56];
+    snprintf(rl, sizeof(rl), "SP %s", rv->nombre);
+    UIText(rl, bx - UIMeasureText(rl, (int)(12 * s)) - (int)(6 * s),
+           ry, (int)(12 * s), ORANGE);
+}
+
 void DrawRivalHud(const Vector3 *player)
 {
     if (!RivalCarActive() || !player) return;
