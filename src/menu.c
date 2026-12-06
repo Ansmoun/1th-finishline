@@ -322,7 +322,9 @@ void UpdateExtrasState(GameState *state) {
             s_codeMsgOk = CodigosRedeem(s_codeBuf, s_codeMsg, (int)sizeof(s_codeMsg));
             if (s_codeMsgOk) s_codeBuf[0] = '\0';
         }
-        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_G))
+        /* BACKSPACE solo borra; G es una letra mas del codigo: se sale con
+           ESC (o con G solo si el buffer esta vacio) */
+        if (IsKeyPressed(KEY_ESCAPE) || (IsKeyPressed(KEY_G) && s_codeBuf[0] == '\0'))
             s_codeOpen = false;
         return;
     }
@@ -407,7 +409,13 @@ void DrawExtrasState(void) {
             UIText(buf, (int)(40*s), y, (int)(16*s), e->done ? LIME : RAYWHITE);
             snprintf(buf, sizeof(buf), "%s", e->pista);
             UIText(buf, (int)(260*s), y, (int)(14*s), GRAY);
-            UIText(e->done ? "[VENCIDO]" : "[PENDIENTE]", (int)(470*s), y,
+            float best = SaveGetBestRecordForTrack(e->pista);
+            if (best > 0.0f) {
+                int min = (int)(best / 60.0f);
+                snprintf(buf, sizeof(buf), "%d:%05.2f", min, best - 60.0f * min);
+                UIText(buf, (int)(430*s), y, (int)(14*s), LIGHTGRAY);
+            }
+            UIText(e->done ? "[VENCIDO]" : "[PENDIENTE]", (int)(530*s), y,
                    (int)(14*s), e->done ? LIME : (Color){ 255, 90, 90, 255 });
             y += (int)(28*s);
         }
@@ -575,7 +583,7 @@ void DrawExtrasState(void) {
         if (s_codeMsg[0])
             UIText(s_codeMsg, (int)(24*s), y, (int)(16*s), s_codeMsgOk ? LIME : (Color){ 255, 90, 90, 255 });
         y += (int)(40*s);
-        UIText("ENTER canjear   [G/ESC] Volver", (int)(24*s), y, (int)(14*s), SKYBLUE);
+        UIText("ENTER canjear   [BACKSPACE] borrar   [ESC] Volver", (int)(24*s), y, (int)(14*s), SKYBLUE);
         return;
     }
 
