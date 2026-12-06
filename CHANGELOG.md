@@ -14,6 +14,12 @@ Formato: tipo de tarea + resumen. Ramas de trabajo IA: `vibe/alfa`.
 - U13: barrido de verificación a 5 resoluciones (640x360 → 2560x1440) con `tools/uisnap_multires.c`; sin cortes ni regresiones (`docs/verificacion/UISNAP-U13.md`).
 - J5: puntuación de drift en vivo: el indicador DRIFT del HUD muestra los puntos pendientes creciendo y los retiene 1.5 s al cerrar la cadena.
 
+### MODOS DE JUEGO
+- J2: posicion del duelo (1o/2o) en el panel del rival y en el pago (Economy_OnLapComplete con puesto real).
+- J3: batalla estilo TXR - barras de SP duales en el HUD; el que va detras sangra; SP a 0 decide el veredicto (rendicion).
+- J4: sprint punto-a-punto como tipo de evento data-driven (`meta` en progreso 0..1, armado desde EXTRAS, termina en la meta con panel 'SPRINT COMPLETADO'); 2 eventos en datos.
+- J6 (v1): LIGA NOCTURNA en EXTRAS (L) - orden de rivales con pista, victorias del duelo real persistidas, bolsa de campeon (+$3000 una vez); modulo `src/liga.c` + `liga_test` (7 checks).
+
 ### HISTORIA
 - H3: PROPUESTA de guion completo (intro + cap1–cap5 con nuevas elecciones/flags y 2 finales; `docs/PROPUESTA-H3-GUION.md`); validador permanente `tools/dialogs/dialog_check.c` (6 escenas, 0 errores).
 - H2: los eventos tipo "duelo" se completan con el duelo real (`EventosNotifyDuel`: paga + toast al ganar; `EventosNotifyLap` ya no los evalúa por tiempo estático).
@@ -26,7 +32,9 @@ Formato: tipo de tarea + resumen. Ramas de trabajo IA: `vibe/alfa`.
 
 ### CALIDAD
 - CRÍTICO corregido: heap-buffer-overflow leyendo WAVs estéreo de motor (`FillEngineWav` mezclaba índice de muestra y de frame); reescrito en unidades de frame. ASan del juego completo: 0 errores (antes abortaba a los ~28 s). Barrido ASan de harnesses (rival_snap x4 pistas, dialog_check, uisnap_options): limpio.
-- EXTRAS: navegador de eventos con lanzamiento directo y pantalla de ESTADISTICAS real (dinero, slot, campaña, eventos, records por pista).
+- EXTRAS: navegador de eventos con lanzamiento directo y pantalla de ESTADISTICAS real (dinero, slot, campaña, eventos, liga, codigos, records por pista).
+- A1/A5: jingle de resultados (arpegio ascendente) al completar vuelta o sprint.
+- dialog_check: detecta ids de nodo duplicados y nodos sin texto.
 
 ## [0.4.0-alpha] — sesión de trabajo autónomo ALFA (día 2)
 
