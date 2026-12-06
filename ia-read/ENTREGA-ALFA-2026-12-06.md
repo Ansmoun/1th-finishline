@@ -106,6 +106,14 @@ commit+push cada <= 20 min. Condición única de parada: el reloj.
     larga desbordaria). Captura del menu regenerada sin cambios visuales.
     Tambien el TALLER suena "atras" al salir (src/garage.c).
 
+## Estado final de validacion (cierre)
+
+- Build limpio, smoke 25 s exit 124.
+- ASan/UBSan autoplay 75 s: 0 errores (ultima ejecucion tras TODOS los
+  cambios de la sesion).
+- Tests 9/9 TODO OK + data_check + dialog_check OK.
+- working tree limpio; todo commiteado y pusheado a origin/vibe/alfa.
+
 ## Medias tareas
 
 Ninguna abierta: el consejo de derrota (tarea a medias al cortarse la parte
@@ -136,8 +144,11 @@ anterior) quedó terminado y verificado en esta parte final (commit `7bdbd57`,
 
 ## Primera tarea recomendada de la sesión siguiente
 
-1. Barrido multires del **panel de diálogo** (tools/uisnap_dialogo) a
-   640x360 si no se cubrió ya, o continuar pulido Q6 según CHECKLIST.
+1. Verificar las capturas de la maqueta Q4 (icono/branding) tras los cambios
+   de UI de esta sesion (regenerar las copiadas en su momento si el admin
+   las usa para decidir).
 2. Si hay veredictos del admin sobre las PROPUESTAS: ejecutar el que toque
    (P2 toon F1 o U1 fuente son los de mayor impacto visual).
-3. Continuar pulido Q6 guiándose por `docs/verificacion/CHECKLIST-Q6.md`.
+3. Continuar pulido Q6 según `docs/verificacion/CHECKLIST-Q6.md`: quedan
+   items de playtest manual (HUMANO) y el barrido del HUD en Japon a baja
+   resolucion es el unico modo de pista sin captura dedicada.
