@@ -162,11 +162,14 @@ void EventosArm(const char *id)
     if (!id) { s_armed = false; return; }
     for (int i = 0; i < s_count; i++) {
         if (strcmp(s_evts[i].id, id) != 0) continue;
-        if (strcmp(s_evts[i].tipo, "sprint") != 0 || s_evts[i].done) {
+        /* #16: cualquier evento no completado se puede armar (duelo,
+           tiempo, entrega, sprint): el evento armado define el UNICO modo
+           de la carrera (rival solo en duelo, meta solo en sprint). */
+        if (s_evts[i].done) {
             s_armed = false;
             return;
         }
-        snprintf(s_armedId, sizeof(s_armedId), "%s", s_evts[i].id);
+        snprintf(s_armedId, sizeof(s_armedId), "%.47s", s_evts[i].id);
         s_armed = true;
         return;
     }

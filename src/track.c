@@ -272,7 +272,11 @@ static void GhostRecordUpdate(Vector3 pos)
     bool onRoute = dist < GHOST_ON_ROUTE_MAX;
 
     /* yaw derivado del desplazamiento (forward = (-sin yaw, -cos yaw)) */
-    float yaw = s_gLastValid ? s_gRec[s_gRecN - 1].yaw : 0.0f;
+    /* FIX crash: sin vuelta activa s_gRec es NULL (y tras el wrap s_gRecN es
+   0): leer s_gRec[s_gRecN-1] segfaulteaba en la pista Mundo (spawn fuera
+   de u<0.05). Guard minima, sin cambiar el diseno del ghost. */
+    float yaw = (s_gLastValid && s_gRec != NULL && s_gRecN > 0)
+              ? s_gRec[s_gRecN - 1].yaw : 0.0f;
     if (s_gLastValid) {
         float dx = pos.x - s_gLastPos.x;
         float dz = pos.z - s_gLastPos.z;

@@ -766,6 +766,11 @@ int main(void) {
                 if (getenv("1TH_AUTOPLAY_SPRINT")) {
                     TrackSelect(0);
                     EventosArm("sprint_alpina1_mitad");
+                } else if (getenv("1TH_AUTOPLAY_DUELO")) {
+                    /* Verificacion #16: el evento armado tipo duelo es el
+                       UNICO modo que trae rival y barras SP. */
+                    TrackSelect(2);
+                    EventosArm("duelo_rin_mundo");
                 } else {
                     TrackSelect(3);
                 }
@@ -904,6 +909,32 @@ int main(void) {
         }
 
         UITransitionDraw();
+
+        /* Verificacion headless: 1TH_SHOT="segundos:ruta.png" captura la
+           pantalla cuando el reloj de autoplay llega a ese tiempo. */
+        {
+            static char s_shotPath[256];
+            static float s_shotAt = -1.0f;
+            if (s_shotAt < 0.0f) {
+                const char *sh = getenv("1TH_SHOT");
+                if (sh) {
+                    s_shotAt = (float)atof(sh);
+                    const char *colon = strchr(sh, ':');
+                    if (colon && colon[1]) snprintf(s_shotPath, sizeof(s_shotPath), "%s", colon + 1);
+                    else s_shotAt = 1e9f;
+                } else {
+                    s_shotAt = 1e9f;
+                }
+            }
+            if ((float)GetTime() >= s_shotAt && s_shotPath[0]) {
+                TakeScreenshot(s_shotPath);
+                Image shotImg = LoadImage(s_shotPath);
+                ImageFlipVertical(&shotImg);
+                ExportImage(shotImg, s_shotPath);
+                UnloadImage(shotImg);
+                s_shotPath[0] = '\0';
+            }
+        }
 
         if (devMode) {
             DrawFPS(GetScreenWidth() - 70, 10);
