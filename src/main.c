@@ -832,22 +832,58 @@ int main(void) {
             } else if (state == GAME_STATE_CAR_SELECT && autoT > 9.0f) {
                 state = GAME_STATE_GAMEPLAY;
             } else if (state == GAME_STATE_GAMEPLAY && autoT > 11.0f
-                       && getenv("1TH_AUTOPLAY_DIALOGO")) {
+                       && (getenv("1TH_AUTOPLAY_DIALOGO")
+                           || getenv("1TH_AUTOPLAY_HISTORIA"))) {
                 /* Verificacion del motor de dialogos y de los retratos
-                   (carga escalonada, hablantes, opciones) sin input: abre
-                   la escena mas completa (cap5, 4 retratos + 2 opciones)
-                   y la avanza sola. */
-                DialogUiSetReturnState(GAME_STATE_GAMEPLAY);
-                DialogUiLoad("assets/dialogos/cap5.txt");
-                state = GAME_STATE_DIALOG;
+                   (carga escalonada, hablantes, opciones) sin input.
+                   1TH_AUTOPLAY_DIALOGO: solo la escena mas completa (cap5,
+                   4 retratos + 2 opciones). 1TH_AUTOPLAY_HISTORIA: recorre
+                   la historia entera (intro + cap1..cap5) encadenando la
+                   siguiente escena al volver de cada una. */
+                static const char *histScenes[] = {
+                    "assets/dialogos/intro.txt", "assets/dialogos/cap1.txt",
+                    "assets/dialogos/cap2.txt",  "assets/dialogos/cap3.txt",
+                    "assets/dialogos/cap4.txt",  "assets/dialogos/cap5.txt",
+                };
+                static int histIdx = -1;
+                bool historia = getenv("1TH_AUTOPLAY_HISTORIA") != NULL;
+                if (histIdx < 0) histIdx = 0;
+                else if (historia) histIdx++;
+                if (!historia) histIdx = 5;
+                /* modo DIALOGO: una sola pasada de cap5 (sin el guard, al
+                   terminar volveria a GAMEPLAY y recargaria en bucle) */
+                static bool dlgOnce = false;
+                if (!historia) {
+                    if (dlgOnce) histIdx = (int)(sizeof(histScenes) / sizeof(histScenes[0]));
+                    else dlgOnce = true;
+                }
+                if (histIdx < (int)(sizeof(histScenes) / sizeof(histScenes[0]))) {
+                    double dlgT0 = GetTime();
+                    DialogUiSetReturnState(GAME_STATE_GAMEPLAY);
+                    DialogUiLoad(histScenes[histIdx]);
+                    TraceLog(LOG_INFO, "AUTOPLAY: historia escena %s cargada en %.1f ms (t=%.1fs)",
+                             histScenes[histIdx], (float)(GetTime() - dlgT0) * 1000.0f,
+                             (float)GetTime());
+                    state = GAME_STATE_DIALOG;
+                }
             } else if (state == GAME_STATE_DIALOG
-                       && getenv("1TH_AUTOPLAY_DIALOGO")) {
+                       && (getenv("1TH_AUTOPLAY_DIALOGO")
+                           || getenv("1TH_AUTOPLAY_HISTORIA"))) {
+                /* DialogAdvance externo marca finished pero no saca del
+                   estado (eso lo hace UpdateDialogState con confirm del
+                   jugador): aqui detectamos finished y devolvemos GAMEPLAY
+                   para que la rama anterior encadene la siguiente escena. */
                 static float advT = 0.0f;
-                advT += dt;
-                if (advT > 0.4f) {
+                DialogState *ds = DialogUiState();
+                if (ds != NULL && ds->finished) {
                     advT = 0.0f;
-                    if (DialogUiActive())
-                        DialogAdvance(DialogUiState());
+                    state = GAME_STATE_GAMEPLAY;
+                } else if (ds != NULL) {
+                    advT += dt;
+                    if (advT > 0.4f) {
+                        advT = 0.0f;
+                        DialogAdvance(ds);
+                    }
                 }
             }
         }
