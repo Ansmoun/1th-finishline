@@ -51,5 +51,9 @@ void DrawEventGoalHud(const Vector3 *player);
    t = segundos restantes (fundidos de 0.5 s). */
 void DrawSpFlashHud(bool won, float t);
 void DrawResultsHud(const ResultsInfo *info);
+/* P6: banner con el reto del rival al arrancar un duelo (frase "reto"
+   de rivales.txt); se dibuja arriba-centro y se apaga solo (6.5 s). */
+void HudRivalBanner(const char *nombre, const char *frase);
+void DrawRivalBanner(float dt);
 
 #endif

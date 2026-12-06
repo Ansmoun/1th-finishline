@@ -537,6 +537,9 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
             RenderTexture ptDummy;
             LoadPortraitVrm(rvP->retrato, &ptDummy);
         }
+        /* P6: el reto del rival en pantalla al arrancar el duelo */
+        if (rvP != NULL)
+            HudRivalBanner(rvP->nombre, rvP->reto);
     }
     /* C3: el ghost del record pasa a ser por coche (TrackSetGhostCar fija
        el id; 0 = legado). Se fija aqui, al iniciar cada carrera. */
@@ -940,6 +943,7 @@ int main(void) {
                 }
             }
             EventosToastDraw();
+            DrawRivalBanner(dt);
             DrawWrongWayHud();
             TutorialDraw();
             if (s_results.clock > 0.0f) {

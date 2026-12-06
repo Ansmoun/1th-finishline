@@ -753,3 +753,73 @@ void DrawRivalHud(const Vector3 *player)
            y0 + (int)(24 * s), (int)(14 * s), GRAY);
     (void)gapW;
 }
+
+/* P6: banner del reto del rival al arrancar un duelo. La frase "reto"
+   de rivales.txt era dato muerto (solo victoria/derrota se mostraban);
+   con esto el duelo arranca con la identidad del rival en pantalla y
+   se apaga solo (6.5 s, fundidos de 0.6 s). */
+static char  s_bannerName[48];
+static char  s_bannerFrase[128];
+static float s_bannerT = 0.0f;
+
+void HudRivalBanner(const char *nombre, const char *frase)
+{
+    snprintf(s_bannerName, sizeof(s_bannerName), "%s", nombre ? nombre : "");
+    snprintf(s_bannerFrase, sizeof(s_bannerFrase), "%s", frase ? frase : "");
+    s_bannerT = 6.5f;
+}
+
+void DrawRivalBanner(float dt)
+{
+    if (s_bannerT <= 0.0f || s_bannerFrase[0] == '\0') return;
+    s_bannerT -= dt;
+    if (s_bannerT <= 0.0f) return;
+    float s = UIHudS();
+    float a = s_bannerT > 5.9f ? (6.5f - s_bannerT) / 0.6f
+                               : (s_bannerT < 0.6f ? s_bannerT / 0.6f : 1.0f);
+    if (a > 1.0f) a = 1.0f;
+    if (a < 0.0f) a = 0.0f;
+
+    const int fs = (int)(15 * s), nfs = (int)(17 * s);
+    const int maxW = (int)(560 * s), lh = (int)(fs + 4 * s);
+
+    char lines[3][128];
+    int nLines = 0, start = 0;
+    const char *p = s_bannerFrase;
+    while (p[start] != '\0' && nLines < 3) {
+        int best = 0, end = start, lastSpace = -1;
+        char probe[128];
+        while (p[end] != '\0') {
+            if (p[end] == ' ') lastSpace = end;
+            int len = end + 1 - start;
+            if (len >= (int)sizeof(probe)) break;
+            memcpy(probe, p + start, (size_t)len);
+            probe[len] = '\0';
+            if (UIMeasureText(probe, fs) > maxW) break;
+            best = len;
+            end++;
+        }
+        if (best == 0) break;
+        (void)lastSpace;
+        memcpy(lines[nLines], p + start, (size_t)best);
+        lines[nLines][best] = '\0';
+        start += best;
+        nLines++;
+    }
+
+    int wName = UIMeasureText(s_bannerName, nfs);
+    int wMax = wName;
+    for (int i = 0; i < nLines; i++) {
+        int w = UIMeasureText(lines[i], fs);
+        if (w > wMax) wMax = w;
+    }
+    int h = (int)(10 * s) + nfs + (int)(4 * s) + nLines * lh;
+    int x = GetScreenWidth() / 2 - wMax / 2;
+    int y = (int)(112 * s);
+    Panel((Rectangle){ (float)x - (int)(12 * s), (float)y,
+                       (float)(wMax + (int)(24 * s)), (float)h }, GOLD);
+    UIText(s_bannerName, x, y + (int)(6 * s), nfs, Fade(GOLD, a));
+    for (int i = 0; i < nLines; i++)
+        UIText(lines[i], x, y + (int)(6 * s) + nfs + (int)(4 * s) + i * lh,
+               fs, Fade(WHITE, a));
+}

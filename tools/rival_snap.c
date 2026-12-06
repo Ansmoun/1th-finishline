@@ -38,6 +38,7 @@ int main(int argc, char **argv)
            rv ? rv->nombre : "(ninguno)");
     RivalCarStart(rv);
     RivalCarReset();
+    if (rv != NULL) HudRivalBanner(rv->nombre, rv->reto);
 
     ChaseCam cc;
     ChaseCamInit(&cc);
@@ -69,6 +70,7 @@ int main(int argc, char **argv)
     EndMode3D();
     DrawMinimap(&car.position, car.yaw);
     DrawRivalHud(&car.position);
+    DrawRivalBanner(1.0f);
     EndDrawing();
 
     TakeScreenshot(out);
