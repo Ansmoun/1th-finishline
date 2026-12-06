@@ -1,3 +1,10 @@
+/* HUD v2 (U2/U13): zonas ancladas y escalables a cualquier resolucion.
+   Zonas (base 960x540, escala UIHudS):
+     - arriba-izquierda: dinero, etiqueta de pista
+     - arriba-centro:    panel de vuelta (fusiona el antiguo DrawTrackStrip)
+     - abajo-derecha:    velocimetro circular + marcha/RPM
+     - abajo-izquierda:  nitro
+   El cheat-sheet de controles vive en la pantalla de PAUSA (menu.c). */
 #include "hud.h"
 #include "ui_core.h"
 #include "track.h"
@@ -17,46 +24,78 @@ static void FmtTime(char *buf, size_t cap, float t)
     snprintf(buf, cap, "%d:%05.2f", min, sec);
 }
 
+static void Panel(Rectangle r, Color border)
+{
+    DrawRectangleRec(r, (Color){ 8, 8, 12, 175 });
+    DrawRectangleLinesEx(r, 1.0f, border);
+}
+
 void DrawMoneyHud(int money)
 {
+    float s = UIHudS();
     char buf[32];
     snprintf(buf, sizeof(buf), "$ %d", money);
-    int x = 10, y = 8;
-    DrawRectangle(x - 6, y - 4, (int)MeasureText(buf, 24) + 16, 32,
-                  (Color){ 0, 0, 0, 170 });
-    DrawText(buf, x, y, 24, GOLD);
+    int x, y;
+    UIAnchor(0.0f, 0.0f, 12, 8, &x, &y);
+    int fs = (int)(24 * s);
+    int w = UIMeasureText(buf, fs) + (int)(18 * s);
+    int h = (int)(32 * s);
+    Panel((Rectangle){ (float)x - 6 * s, (float)y - 4 * s, (float)w, (float)h },
+          (Color){ 90, 90, 110, 255 });
+    UIText(buf, x, y, fs, GOLD);
+}
+
+void DrawTrackStrip(void)
+{
+    float s = UIHudS();
+    int x, y;
+    UIAnchor(0.0f, 0.0f, 12, 46, &x, &y);
+    UIText(TextFormat("PISTA %d/%d: %s", TrackCurrent() + 1, TrackCount(),
+                      TrackName(TrackCurrent())),
+           x, y, (int)(16 * s), GREEN);
 }
 
 void DrawLapHud(const LapHudInfo *info)
 {
     if (info == NULL) return;
+    float s = UIHudS();
 
     char cur[16], last[16], best[16];
     FmtTime(cur, sizeof(cur), info->cur);
     FmtTime(last, sizeof(last), info->last);
     FmtTime(best, sizeof(best), info->best);
 
-    int w = 250;
-    int x = (GetScreenWidth() - w) / 2;
-    int y = 8;
-    Rectangle p = { (float)x, (float)y, (float)w, 78.0f };
-    DrawRectangleRec(p, (Color){ 0, 0, 0, 170 });
-    DrawRectangleLinesEx(p, 1.0f, RAYWHITE);
+    int w = (int)(252 * s);
+    int h = (int)(78 * s);
+    int x, y;
+    UIAnchor(0.5f, 0.0f, -w / 2.0f, 8, &x, &y);
+    Panel((Rectangle){ (float)x, (float)y, (float)w, (float)h }, RAYWHITE);
 
-    UIText(TextFormat("VUELTA %d", info->laps + 1), x + 12, y + 8, 16, LIGHTGRAY);
-    UIText(cur, x + w - 118, y + 6, 20, RAYWHITE);
+    int pad = (int)(12 * s);
+    int y0 = y + (int)(8 * s);
+    UIText(TextFormat("VUELTA %d", info->laps + 1), x + pad, y0,
+           (int)(16 * s), LIGHTGRAY);
+    int fsCur = (int)(22 * s);
+    UIText(cur, x + w - pad - UIMeasureText(cur, fsCur), y0 - (int)(2 * s),
+           fsCur, RAYWHITE);
 
-    UIText(TextFormat("ULTIMA %s", last), x + 12, y + 30, 15, LIGHTGRAY);
-    UIText(TextFormat("MEJOR  %s", best), x + 12, y + 48, 15, GOLD);
+    UIText(TextFormat("ULTIMA %s", last), x + pad, y0 + (int)(24 * s),
+           (int)(15 * s), LIGHTGRAY);
+    UIText(TextFormat("MEJOR  %s", best), x + pad, y0 + (int)(42 * s),
+           (int)(15 * s), GOLD);
 
+    int cbSize = (int)(20 * s);
+    int cbX = x + w - pad - 3 * (cbSize + (int)(6 * s)) + (int)(6 * s);
+    int cbY = y0 + (int)(24 * s);
     for (int k = 0; k < 3; k++) {
-        Rectangle c = { (float)(x + w - 92 + k * 26), (float)(y + 32), 20.0f, 20.0f };
+        Rectangle c = { (float)(cbX + k * (cbSize + (int)(6 * s))),
+                        (float)cbY, (float)cbSize, (float)cbSize };
         DrawRectangleRec(c, info->cp[k] ? GREEN : (Color){ 40, 40, 40, 255 });
         DrawRectangleLinesEx(c, 1.0f, RAYWHITE);
-        UIText(TextFormat("%d", k + 1), (int)c.x + 7, (int)c.y + 4, 13,
-                info->cp[k] ? BLACK : GRAY);
+        UIText(TextFormat("%d", k + 1), (int)c.x + cbSize / 2 - 3,
+               (int)c.y + (int)(3 * s), (int)(13 * s),
+               info->cp[k] ? BLACK : GRAY);
     }
-    UIText("CP", x + w - 118, y + 36, 13, LIGHTGRAY);
 }
 
 static Texture2D SpeedoTex(void)
@@ -71,104 +110,134 @@ static Texture2D SpeedoTex(void)
     return tex;
 }
 
-void DrawCarHUD(const Car *car) {
-    if (car == NULL) return;
+/* Velocimetro circular dibujado por codigo (U3): dial con arco de progreso,
+   aguja, marcha y RPM integrados. Reemplaza el PNG de baja resolucion cuando
+   el PNG no esta disponible; el PNG se mantiene como opcion de arte. */
+static void DrawSpeedoCode(const Car *car, int speedKmh, float cx, float cy,
+                           float radius, float s)
+{
+    const float a0 = 135.0f, a1 = 405.0f;
+    float frac = (float)speedKmh / 240.0f;
+    if (frac > 1.0f) frac = 1.0f;
+    if (frac < 0.0f) frac = 0.0f;
 
-    int speedKmh = (int)(fabsf(car->t_vF) * 3.6f);
-    int hudX = GetScreenWidth() - 230;
-    int hudY = GetScreenHeight() - 150;
+    DrawCircleV((Vector2){ cx, cy }, radius + 3.0f * s, (Color){ 8, 8, 12, 200 });
+    DrawRing((Vector2){ cx, cy }, radius * 0.82f, radius, a0, a1, 48,
+             (Color){ 45, 45, 55, 220 });
+    if (frac > 0.002f)
+        DrawRing((Vector2){ cx, cy }, radius * 0.82f, radius, a0,
+                 a0 + (a1 - a0) * frac, 48,
+                 frac > 0.85f ? RED : (frac > 0.65f ? GOLD : SKYBLUE));
 
-    Texture2D speedo = SpeedoTex();
-    if (speedo.id != 0) {
-        int gs = 150;
-        int gx = hudX - gs - 14;
-        int gy = GetScreenHeight() - gs - 12;
-        Rectangle src = { 0, 0, (float)speedo.width, (float)speedo.height };
-        Rectangle dst = { (float)gx, (float)gy, (float)gs, (float)gs };
-        Vector2 org = { 0, 0 };
-        DrawTexturePro(speedo, src, dst, org, 0.0f, WHITE);
-
-        float frac = (float)speedKmh / 240.0f;
-        if (frac > 1.0f) frac = 1.0f;
-        float ang = (135.0f + 270.0f * frac) * DEG2RAD;
-        float cx = (float)gx + gs * 0.5f;
-        float cy = (float)gy + gs * 0.5f;
-        Vector2 tip = { cx + cosf(ang) * gs * 0.36f, cy + sinf(ang) * gs * 0.36f };
-        DrawLineEx((Vector2){ cx, cy }, tip, 5.0f, RED);
-        DrawCircleV((Vector2){ cx, cy }, 6.0f, ORANGE);
-        UIText(TextFormat("%d", speedKmh), gx + gs / 2 - UIMeasureText(TextFormat("%d", speedKmh), 26) / 2,
-               gy + gs - 40, 26, RAYWHITE);
-        const char *k = "km/h";
-        UIText(k, gx + gs / 2 - UIMeasureText(k, 13) / 2, gy + gs - 12, 13, LIGHTGRAY);
+    for (int k = 0; k <= 12; k++) {
+        float a = (a0 + (a1 - a0) * (float)k / 12.0f) * DEG2RAD;
+        float r1 = radius * (k % 3 == 0 ? 0.70f : 0.76f);
+        Vector2 p1 = { cx + cosf(a) * r1, cy + sinf(a) * r1 };
+        Vector2 p2 = { cx + cosf(a) * radius * 0.80f, cy + sinf(a) * radius * 0.80f };
+        DrawLineEx(p1, p2, (k % 3 == 0 ? 2.5f : 1.2f) * s,
+                   k % 3 == 0 ? RAYWHITE : (Color){ 110, 110, 125, 255 });
     }
 
-    DrawRectangle(hudX, hudY, 210, 130, Fade(BLACK, 0.65f));
-    DrawRectangleLines(hudX, hudY, 210, 130, DARKGRAY);
+    float rpmRatio = car->spec.redline > 0.0f ? car->rpm / car->spec.redline : 0.0f;
+    if (rpmRatio > 1.0f) rpmRatio = 1.0f;
+    if (rpmRatio < 0.0f) rpmRatio = 0.0f;
+    float ang = (a0 + (a1 - a0) * frac) * DEG2RAD;
+    Vector2 tip = { cx + cosf(ang) * radius * 0.62f, cy + sinf(ang) * radius * 0.62f };
+    DrawLineEx((Vector2){ cx, cy }, tip, 4.0f * s, RED);
+    DrawCircleV((Vector2){ cx, cy }, 5.0f * s, ORANGE);
 
     char gearStr[2] = "N";
-    float rpm = car->rpm;
-    if (car->t_vF < -0.1f) {
-        gearStr[0] = 'R';
-    } else {
+    if (car->t_vF < -0.1f) gearStr[0] = 'R';
+    else {
         int gear = car->gear;
         if (gear < 1) gear = 1;
         if (gear > car->spec.gearCount) gear = car->spec.gearCount;
         gearStr[0] = (char)('1' + gear - 1);
     }
+    int fsGear = (int)(30 * s);
+    UIText(gearStr, (int)(cx - radius * 0.42f),
+           (int)(cy - fsGear * 0.45f), fsGear, ORANGE);
 
-    UIText(gearStr, hudX + 22, hudY + 22, 52, BLACK);
-    UIText(gearStr, hudX + 20, hudY + 20, 52, ORANGE);
-    UIText(TextFormat("%03d", speedKmh), hudX + 85, hudY + 25, 38, RAYWHITE);
-    UIText("km/h", hudX + 160, hudY + 45, 12, LIGHTGRAY);
+    int fsSpeed = (int)(34 * s);
+    const char *spd = TextFormat("%d", speedKmh);
+    UIText(spd, (int)(cx + radius * 0.02f - UIMeasureText(spd, fsSpeed) * 0.5f),
+           (int)(cy - fsSpeed * 0.45f), fsSpeed, RAYWHITE);
 
-    int barWidth = 170;
-    int barHeight = 10;
-    int barX = hudX + 20;
-    int barY = hudY + 85;
-    DrawRectangle(barX, barY, barWidth, barHeight, GRAY);
+    const char *kmh = "km/h";
+    UIText(kmh, (int)(cx - UIMeasureText(kmh, (int)(13 * s)) * 0.5f),
+           (int)(cy + fsSpeed * 0.55f), (int)(13 * s), LIGHTGRAY);
 
-    float rpmRatio = rpm / car->spec.redline;
-    if (rpmRatio > 1.0f) rpmRatio = 1.0f;
-    if (rpmRatio < 0.0f) rpmRatio = 0.0f;
-    int filledWidth = (int)(barWidth * rpmRatio);
+    /* mini barra de RPM bajo la aguja */
+    float bw = radius * 1.1f, bh = 6.0f * s;
+    float bx = cx - bw * 0.5f, by = cy + radius * 0.30f;
+    DrawRectangle((int)bx, (int)by, (int)bw, (int)bh, (Color){ 40, 40, 48, 220 });
+    Color rc = rpmRatio > 0.85f ? RED : (rpmRatio > 0.65f ? GOLD : GREEN);
+    DrawRectangle((int)bx, (int)by, (int)(bw * rpmRatio), (int)bh, rc);
+}
 
-    Color rpmColor = GREEN;
-    if (rpmRatio > 0.85f) {
-        rpmColor = RED;
-    } else if (rpmRatio > 0.65f) {
-        rpmColor = GOLD;
+void DrawCarHUD(const Car *car)
+{
+    if (car == NULL) return;
+    float s = UIHudS();
+    int speedKmh = (int)(fabsf(car->t_vF) * 3.6f);
+
+    float gs = 150.0f * s;
+    float gx, gy;
+    int ix, iy;
+    UIAnchor(1.0f, 1.0f, -14 - (int)gs, -12 - (int)gs, &ix, &iy);
+    gx = (float)ix;
+    gy = (float)iy;
+
+    Texture2D speedo = SpeedoTex();
+    if (speedo.id != 0) {
+        Rectangle src = { 0, 0, (float)speedo.width, (float)speedo.height };
+        Rectangle dst = { gx, gy, gs, gs };
+        DrawTexturePro(speedo, src, dst, (Vector2){ 0, 0 }, 0.0f, WHITE);
+        float frac = (float)speedKmh / 240.0f;
+        if (frac > 1.0f) frac = 1.0f;
+        float ang = (135.0f + 270.0f * frac) * DEG2RAD;
+        float cx = gx + gs * 0.5f, cy = gy + gs * 0.5f;
+        Vector2 tip = { cx + cosf(ang) * gs * 0.36f, cy + sinf(ang) * gs * 0.36f };
+        DrawLineEx((Vector2){ cx, cy }, tip, 5.0f * s, RED);
+        DrawCircleV((Vector2){ cx, cy }, 6.0f * s, ORANGE);
+        const char *spd = TextFormat("%d", speedKmh);
+        int fs = (int)(26 * s);
+        UIText(spd, (int)(gx + gs * 0.5f - UIMeasureText(spd, fs) * 0.5f),
+               (int)(gy + gs - 40.0f * s), fs, RAYWHITE);
+        const char *k = "km/h";
+        UIText(k, (int)(gx + gs * 0.5f - UIMeasureText(k, (int)(13 * s)) * 0.5f),
+               (int)(gy + gs - 12.0f * s), (int)(13 * s), LIGHTGRAY);
+    } else {
+        DrawSpeedoCode(car, speedKmh, gx + gs * 0.5f, gy + gs * 0.5f,
+                       gs * 0.5f - 4.0f * s, s);
     }
 
-    DrawRectangle(barX, barY, filledWidth, barHeight, rpmColor);
-    DrawRectangleLines(barX, barY, barWidth, barHeight, LIGHTGRAY);
-    UIText(TextFormat("RPM: %d", (int)rpm), barX, barY + 16, 11, LIGHTGRAY);
-
-    if (car->drifting && (((int)(GetTime() * 5.0f)) % 2) == 0) {
-        DrawRectangle(hudX, hudY - 28, 210, 22, RED);
-        UIText("DRIFT", hudX + 82, hudY - 24, 12, RAYWHITE);
-    }
-
-    Rectangle nb = { 10.0f, (float)GetScreenHeight() - 34.0f, 340.0f, 26.0f };
+    /* nitro abajo-izquierda */
+    int nx, ny;
+    UIAnchor(0.0f, 1.0f, 10, -34, &nx, &ny);
+    float nw = 340.0f * s, nh = 26.0f * s;
+    Rectangle nb = { (float)nx, (float)ny, nw, nh };
     DrawRectangleRec(nb, (Color){ 0, 0, 0, 190 });
     DrawRectangleLinesEx(nb, 1.0f, RAYWHITE);
     float frac = car->nitro / 100.0f;
     if (frac < 0.0f) frac = 0.0f;
     Color ncol = car->nitroActive ? SKYBLUE : (frac > 0.25f ? ORANGE : RED);
-    Rectangle fill = { nb.x + 3.0f, nb.y + 3.0f, (nb.width - 6.0f) * frac, nb.height - 6.0f };
+    Rectangle fill = { nb.x + 3.0f * s, nb.y + 3.0f * s,
+                       (nb.width - 6.0f * s) * frac, nb.height - 6.0f * s };
     if (fill.width < 0.0f) fill.width = 0.0f;
     DrawRectangleRec(fill, ncol);
     const char *nlabel = car->nitroActive ? "  [ACTIVO]"
                        : (car->nitro <= 0.5f ? "  [VACIA]" : "");
     UIText(TextFormat("NITRO %3.0f%%%s", car->nitro, nlabel),
-             (int)nb.x + 12, (int)nb.y + 5, 16, RAYWHITE);
-}
+           nx + (int)(12 * s), ny + (int)(5 * s), (int)(16 * s), RAYWHITE);
 
-void DrawTrackStrip(void) {
-    Rectangle ctrl = { 10.0f, 10.0f, 940.0f, 32.0f };
-    DrawRectangleRec(ctrl, (Color){ 0, 0, 0, 160 });
-    DrawRectangleLinesEx(ctrl, 1.0f, RAYWHITE);
-    UIText("W/S A/D ESPACIO-f.mano SHIFT-nitro  R-reset  F1-telemetria  ESC-pausa  TAB-modelo  C-color  1-9 pista  PG-UP/DN escala  HOME/END altura  INS/DEL giro",
-             18, 17, 15, YELLOW);
-    UIText(TextFormat("PISTA %d/%d: %s", TrackCurrent() + 1, TrackCount(), TrackName(TrackCurrent())),
-             18, 46, 16, GREEN);
+    if (car->drifting && (((int)(GetTime() * 5.0f)) % 2) == 0) {
+        int dx, dy;
+        UIAnchor(1.0f, 1.0f, -14 - (int)(210 * s), -12 - (int)(gs + 34 * s),
+                 &dx, &dy);
+        DrawRectangle(dx, dy, (int)(210 * s), (int)(22 * s), RED);
+        const char *d = "DRIFT";
+        UIText(d, dx + (int)(105 * s) - UIMeasureText(d, (int)(12 * s)) / 2,
+               dy + (int)(4 * s), (int)(12 * s), RAYWHITE);
+    }
 }

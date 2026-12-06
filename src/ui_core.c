@@ -57,6 +57,23 @@ float UIGetScale(void) {
     return currentScale;
 }
 
+float UIHudS(void)
+{
+    float sx = (float)GetScreenWidth() / 960.0f;
+    float sy = (float)GetScreenHeight() / 540.0f;
+    float s = (sx < sy) ? sx : sy;
+    if (s < 0.55f) s = 0.55f;
+    if (s > 2.0f) s = 2.0f;
+    return s;
+}
+
+void UIAnchor(float ax, float ay, float dx, float dy, int *outX, int *outY)
+{
+    float s = UIHudS();
+    if (outX) *outX = (int)(ax * (float)GetScreenWidth() + dx * s);
+    if (outY) *outY = (int)(ay * (float)GetScreenHeight() + dy * s);
+}
+
 float UIGetPulse(void) {
     float time = (float)GetTime();
     return (sinf(time * 2.0f) + 1.0f) * 0.5f;

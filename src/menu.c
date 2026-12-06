@@ -185,6 +185,17 @@ void DrawPauseState(void) {
         if (i == pauseLine) UIText(">>", sw/2 - 120, startY + (i * 44), 20, GOLD);
         UIText(labels[i], sw/2 - 90, startY + (i * 44), 20, textColor);
     }
+    /* cheat-sheet de controles (U2): fuera de carrera, vive en pausa */
+    {
+        UIPanel ctrl = { (Rectangle){ sw/2.0f - 260.0f, 396.0f, 520.0f, 118.0f },
+                         Fade(BLACK, 0.70f), (Color){ 90, 90, 110, 255 }, 1.0f };
+        UIDrawPanel(ctrl);
+        int x = sw/2 - 246;
+        UIText("W/S A/D conducir   ESPACIO freno de mano   SHIFT nitro", x, 408, 15, LIGHTGRAY);
+        UIText("R reset   C color   TAB modelo   F7 uv-flip   F1 telemetria", x, 430, 15, LIGHTGRAY);
+        UIText("1-9/0 pista   PG-UP/DN escala   HOME/END altura   INS/DEL giro", x, 452, 15, LIGHTGRAY);
+        UIText("F9 marcar bug   F10 volcar bugs (mundo japon)", x, 474, 15, LIGHTGRAY);
+    }
     UIDrawFooter("[ENTER] Seleccionar    [ESC] Continuar");
 }
 
