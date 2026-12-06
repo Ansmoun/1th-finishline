@@ -52,6 +52,28 @@ void DrawMoneyHud(int money)
     Panel((Rectangle){ (float)x - 6 * s, (float)y - 4 * s, (float)w, (float)h },
           (Color){ 90, 90, 110, 255 });
     UIText(buf, x, y, fs, GOLD);
+
+    /* Pulido (juice del cobro): al subir el dinero, "+$N" flotante que
+       sube y se apaga (1.4 s); al gastar no se anuncia. */
+    static int lastMoney = 0;
+    static float floatT = 0.0f;
+    static int delta = 0;
+    if (money > lastMoney) {
+        delta += money - lastMoney;
+        floatT = 1.4f;
+    }
+    lastMoney = money;
+    if (floatT > 0.0f) {
+        floatT -= GetFrameTime();
+        float k = floatT / 1.4f;
+        if (k < 0.0f) k = 0.0f;
+        char fb[24];
+        snprintf(fb, sizeof(fb), "+ $ %d", delta);
+        int ffs = (int)(16 * s);
+        int fx = x + w + (int)(8 * s);
+        int fy = y - (int)((1.0f - k) * 18.0f * s);
+        UIText(fb, fx, fy, ffs, Fade(LIME, k > 1.0f ? 1.0f : k));
+    }
 }
 
 void DrawTrackStrip(void)
