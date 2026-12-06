@@ -302,6 +302,19 @@ static float UiSample(int kind, int pos)
         float env = expf(-t * 70.0f);
         return (sinf(6.2831853f * 1800.0f * t) * 0.5f + 0.5f) * env * 0.5f;
     }
+    case 7: {                                                    /* jingle de resultados (A1/A5) */
+        static const float nota[3] = { 523.25f, 659.25f, 783.99f };
+        int seg = (int)(t / 0.16f);
+        if (seg > 3) return 0.0f;
+        float lt = t - seg * 0.16f;
+        if (seg < 3) {
+            float env = expf(-lt * 16.0f);
+            return sinf(6.2831853f * nota[seg] * t) * env * 0.55f;
+        }
+        float vib = 1.0f + 0.006f * sinf(6.2831853f * 6.0f * lt);
+        float envF = expf(-lt * 3.5f);
+        return sinf(6.2831853f * nota[2] * vib * t) * envF * 0.5f;
+    }
     default: return 0.0f;
     }
     if (t >= dur) return 0.0f;
@@ -469,6 +482,15 @@ void AudioSysCrash(float strength)
     s_uiKind = 5;
     s_uiPos = 0;
     s_uiAmp = 0.4f + 0.6f * strength;
+}
+
+/* Jingle corto al aparecer el panel de resultados (vuelta o sprint). */
+void AudioSysResultsJingle(void)
+{
+    if (!s_ready) return;
+    s_uiKind = 7;
+    s_uiPos = 0;
+    s_uiAmp = 1.0f;
 }
 
 void AudioSysUiNavigate(void) { AudioSysUi(1); }

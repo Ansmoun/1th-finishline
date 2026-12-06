@@ -140,6 +140,7 @@ static void LapUpdate(Car *car, float dt)
             s_results.best = s_lap.best;
             s_results.sprint = true;
             s_results.clock = 5.0f;
+            AudioSysResultsJingle();
             EventosNotifySprint(TrackName(TrackCurrent()), s_lap.last);
             if (!s_introDone) s_introPending = true;
             return;
@@ -191,6 +192,7 @@ static void LapUpdate(Car *car, float dt)
                     s_results.clean = Economy_LapBase() >= 0 && s_results.pay.clean > 0;
                     s_results.driftPoints = Economy_DriftPending();
                     s_results.clock = 5.0f;
+                    AudioSysResultsJingle();
                     const RivalDef *rv = RivalForTrack(TrackName(TrackCurrent()));
                     if (rv != NULL) {
                         const RivalCarState *rcs = RivalCarGet();
