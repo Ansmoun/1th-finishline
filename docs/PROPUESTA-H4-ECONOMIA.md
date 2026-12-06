@@ -109,3 +109,30 @@ Veredicto necesario del admin: aprobar §4.1, §4.2 y §4.4 (sí/no por punto).
   coche PARADO) — degradaría también el cobro por vuelta en Mundo si el
   salto cruza la meta. Mismo origen que #1/#6 (fusion de corredores).
 
+## 8. Alternativa evaluada (absorbida de docs/ECONOMIA-PROPUESTA-H4.md)
+
+Hubo una primera propuesta de H4 con enfoque distinto: **bases de pago por
+pista** (Mundo 300 / Alpina1 380 / Alpina2 450 / Japón 600) multiplicadas por
+posición (2.0/1.6/1.3/1.15/1.0/0.9/0.8/0.7), repeticiones al 30%, bonus de
+primer record $400 y recompensa de capítulo $500×N.
+
+Se descarta como base y se mantiene esta propuesta (§4) porque:
+
+1. Sus valores "actuales" no coinciden con el código medido: la base por
+   vuelta es $100 (`Economy_LapBase`, economy.c:18), no $300; su tabla de
+   alcanzabilidad parte de ingresos ~3x superiores a los reales.
+2. Multiplicar bases mayores por posición reproduce exactamente el agujero
+   crítico §4.1 (contrarreloj = cajero automático) en versión amplificada.
+3. Es más código (tabla por pista + multiplicador) para el mismo efecto que
+   §4.1+§4.2, que tocan 3 líneas.
+
+Ideas ÚNICAS de esa propuesta que quedan a veredicto del admin como
+complementos opcionales de §4:
+
+- **Recompensa de capítulo $500×N** al completar el cap N (capitulos.c:
+  `SaveAddMoney(500*orden)` tras el trigger). Empuja la campaña; sinergia
+  con el disparador de dinero de cap2 (haría llegar antes a $2500).
+- **Bonus de primer record $400** (variante de §4.1, que propone $250).
+- **"Pintura especial" $300** como ítem nuevo de TALLER (sumidero de dinero
+  barato para el endgame).
+

@@ -67,3 +67,29 @@ malla en las 4 fuentes (análisis por píxeles, capturas RLSW con swap B/R).
 
 Veredicto necesario del admin: ¿Chakra Petch única, combo Russo One +
 Chakra Petch, u otra candidata?
+
+## 5. Jerarquía tipográfica (independiente de la fuente elegida)
+
+Absorbido de docs/U1-TIPOGRAFIA-PROPUESTA.md. Siete roles, uno por contexto;
+los tamaños son la base a 960x540 y escalan con `UIHudS` (U2/U13):
+
+| Rol | Uso | Tamaño | Color |
+|---|---|---|---|
+| DISPLAY | Títulos de pantalla (menú, TALLER, EXTRAS) | 44 | rojo del marco |
+| SUBTITULO | Estado/capítulo bajo el título | 22 | dorado |
+| MENU | Opciones de lista | 26 | blanco/gris |
+| HUD_NÚMEROS | Velocímetro, tiempo | 34 | blanco |
+| HUD_ETIQUETAS | km/h, RPM, G-G | 18 | gris claro |
+| CUERPO | Diálogos, fichas de coche/pista | 20 | blanco |
+| MICRO | Moneda, récord, toasts | 16 | verde/gris |
+
+Regla práctica: 3 tamaños grandes (44/34/26) + 3 pequeños (22/20/16); nada
+entre 27 y 33 salvo HUD. Implementación: `UIText()` ya centraliza todo el
+texto (ui_core.c:32), así que cambiar de fuente toca UN archivo (§4); para
+hacer cumplir la jerarquía se puede añadir `UITextRole(ROL_*, x, y)` que
+resuelva tamaño+color por rol.
+
+Nota sobre el abanico anterior (Orbitron, Teko, Michroma): eran candidatos
+de primera ronda sin render ni verificación de cmap; la ronda de la §2 los
+sustituye por candidatas renderizadas y verificadas. Saira Condensed es la
+única que pasa de una ronda a otra (sigue como opción sobria de datos/tablas).

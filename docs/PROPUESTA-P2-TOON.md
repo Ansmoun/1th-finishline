@@ -55,3 +55,35 @@ decidir F2/F3 con BRAVO, con los mocks de §1 como referencia del objetivo.
 
 Veredicto necesario del admin: ¿F1 sí/no? ¿F2/F3 se consultan con BRAVO o se
 descartan? ¿Se aprueba el look 6 niveles de los mocks como objetivo?
+
+## 5. Anexo (absorbido de docs/P2-TOON-PROPUESTA.md): vía shader para builds GL
+
+El mock de la §1 aproxima con post-proceso lo que en builds GL (PLATFORM_DESKTOP)
+se puede hacer dentro del shader del coche. Diagnóstico medido: el coche usa un
+shader propio minimalista (`kCarFS`, model.c:14-36) con difuso Lambert **continuo**
+`shade = 0.80 + 0.28*diff` → plástico uniforme, sin bandas ni contorno.
+
+Toon ramp de 4 bandas con half-Lambert (evita caras negras de noche), para `kCarFS`:
+
+```glsl
+float ndl  = dot(normalize(vNormal), normalize(vec3(0.3, 0.85, 0.42)));
+float hl   = ndl * 0.5 + 0.5;                 /* half-Lambert */
+float band = hl > 0.82 ? 1.12 : hl > 0.55 ? 0.95
+           : hl > 0.28 ? 0.72 : 0.50;         /* 4 bandas duras */
+finalColor.rgb = texelColor.rgb * band;
+```
+
+- Preserva `uvFlipV` y `colDiffuse`; tinte nocturno opcional al final:
+  `vec3(0.85, 0.88, 1.05)` (coherente con la paleta azul noche de U6).
+- Contorno alternativo al Sobel (§2.3): **inverted hull** — segunda pasada con
+  culling invertido y vértices empujados por la normal (~2 cm):
+  `gl_Position = mvp * vec4(position + normal*0.02, 1.0)`, color plano
+  `vec4(0.05, 0.05, 0.08, 1)`. Duplica draw calls de coches (1-3 en pantalla:
+  asumible; si Q1 reprueba, solo en el coche del jugador).
+- Alternativa de look si el admin prefiere "Gran Turismo 3" a caricatura:
+  paleta (2.1) + `shade` de 2 bandas muy próximas (0.86/0.74), sin toon.
+- Riesgo del half-Lambert: puede lavar ventanas/interior del ae86; excluir
+  sub-meshes por material como ya hace `ModelApplyCarShader`.
+
+Este anexo NO cambia el plan de la §4: F1 es aplicable ya; F2/F3 (y esta vía
+shader) se deciden con BRAVO tras el veredicto.
