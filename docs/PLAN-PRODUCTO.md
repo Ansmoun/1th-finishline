@@ -29,7 +29,10 @@ revise despierto.
    registrando cada pulido en el informe.
 
 **Ramas:** ALFA trabaja en la rama `vibe/alfa`, BRAVO en `vibe/bravo` (ambas desde main actual).
-Push a origin con frecuencia (mínimo cada tarea completada). Las tareas de ALFA y BRAVO NO
+**Commit + push a tu rama cada 20 MINUTOS como máximo** (y siempre al completar cada tarea):
+es la protección contra perder datos; pasar de 20 min sin commitear y pushear es un error.
+Un commit puede ser intermedio (WIP) si la tarea no está cerrada — mejor un WIP subido que
+trabajo perdido. Las tareas de ALFA y BRAVO NO
 tienen correlación: estricta partición de archivos de §2 — tocar un archivo del otro es un
 error grave. `common.h` y `main.c` son de ALFA; si BRAVO necesita un gancho en ellos, lo
 expone como función en su propia cabecera y lo deja anotado en su informe para que ALFA lo
