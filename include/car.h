@@ -109,5 +109,10 @@ void    CarUpdate(Car *c, float dt);
 void    CarSetTerrain(Car *c, float groundY, float slopeFwd, float slopeRight,
                       float terrainPitch, float terrainRoll, bool onRoad);
 void    CarDraw(const Car *c);
+/* ganchos del harness de fisica (C9): inyectar inputs y integrar sin input
+ * de teclado (headless) */
+void    CarTestSetInputs(Car *c, float steer, float throttle, float brake,
+                         float ebrake);
+void    CarTestStep(Car *c, float dt);
 
 #endif

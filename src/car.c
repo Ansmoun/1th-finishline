@@ -387,6 +387,27 @@ static void CarPhysicsStep(Car *c, float dt) {
     c->drifting = c->driftAmount > CAR_DRIFT_THRESH && c->absVel > CAR_DRIFT_MIN_VX;
 }
 
+/* ganchos para el harness de regresion de fisica (C9): inyectan inputs
+ * sin pasar por IsActionDown (headless) */
+void CarTestSetInputs(Car *c, float steer, float throttle, float brake,
+                      float ebrake)
+{
+    c->steer = steer;
+    c->throttleInput = throttle;
+    c->brakeInput = brake;
+    c->ebrakeInput = ebrake;
+}
+
+void CarTestStep(Car *c, float dt)
+{
+    const float h = 1.0f / 120.0f;
+    int steps = (int)ceilf(dt / h);
+    if (steps < 1) steps = 1;
+    if (steps > 8) steps = 8;
+    float sub = dt / (float)steps;
+    for (int i = 0; i < steps; i++) CarPhysicsStep(c, sub);
+}
+
 void CarUpdate(Car *c, float dt) {
     float steerInput = 0.0f;
     if (IsActionDown(INPUT_RIGHT)) steerInput += 1.0f;
