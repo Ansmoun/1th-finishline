@@ -55,5 +55,7 @@ build tuning_restore_test tools/cars/tuning_restore_test.c
 build car_audit tools/cars/car_audit.c
 build carsnap3 tools/cars/carsnap3.c
 build anim_debug tools/chars/anim_debug.c
+build uisnap_road tools/uisnap_road.c
+build fontsnap tools/fontsnap.c
 
 echo "Harnesses en build/"
