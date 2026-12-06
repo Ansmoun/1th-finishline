@@ -79,3 +79,16 @@ sintético (tools/gen_engine_wav.py queda como utilidad histórica).
 - Cada coche mantiene su material de carrocería separado del resto, requisito
   para el futuro sistema de vinilos con PNGs del jugador.
 - Si se añade un coche nuevo aquí, actualizar esta tabla.
+
+Nota: `uvflip.txt` es una nota de conversion propia del proyecto (trabajo
+propio, sin material de terceros).
+
+## Fuentes nativas VDrift (`cars/vd/<id>/`)
+
+Mismos coches y misma licencia que la tabla VDrift de arriba (GPL v3 del
+proyecto VDrift, autores por coche en dicha tabla): `body.joe`,
+`glass.joe`, `interior.joe`, `oem_wheel.joe`, `body.png`, `interior.png`,
+`oem_wheel.png`, `smoked.png`, `tire.png` para `ae86/`, `s2000/`,
+`e30m3/`, `r32/` y `rx7fd/`. Empaquetados por
+`tools/cars/pack_vd_cars.py`. `manifest.txt` es generado por ese script
+(trabajo propio, sin material de terceros).

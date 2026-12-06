@@ -129,6 +129,25 @@ quedan a la espera de veredicto en la siguiente prueba del main:
   (crash P0 del ghost en pista Mundo con s_gRec NULL). Documentado; sin
   ningún otro cambio en archivos de BRAVO.
 
+### Q5 — auditoría de licencias (2026-12-06, sesión activa)
+
+- `tools/licencias_audit.py` en verde: 0 assets sin cobertura (recorre
+  assets/, exige LICENSES.md por directorio con nombre exacto, statement de
+  directorio o prefijo de familia de pack).
+- Docs añadidas/arregladas: `assets/characters/LICENSES.md` (NUEVA),
+  `assets/mundo_japon/LICENSES.md` (NUEVA), secciones de fuentes nativas
+  VDrift en `assets/cars/LICENSES.md`, lista explícita en
+  `assets/tuning/llantas/LICENSES.md` y `assets/characters_opt/LICENSES.md`.
+- **HALLAZGO P0-de-licencias (pendiente del admin, veredicto P4/Q5)**: los
+  21 VRM de `assets/characters/` tienen los metadatos de licencia DENTRO del
+  archivo VACÍOS y sus IDs de archivo no corresponden a ninguna ficha de
+  CREDITS.md/DESCARGAS_ADMIN.md. La cadena posible es file→título
+  (INVENTARIO_21)→ficha (por parecido de título): 19 PROBABLE (2 ambiguos),
+  **2 SIN CADENA** (`3930719021866106395.vrm` "Alan",
+  `7844655845838998885.vrm` sin metadatos). Recomendación registrada: elenco
+  final desde la biblioteca CC0 (119 modelos con licencia verificada dentro
+  del archivo) o re-descarga desde fichas conservando metadatos.
+
 ## MVP definido por el administrador
 
 "Una versión con carreras rápidas en la que me emocione: modificar mi coche,

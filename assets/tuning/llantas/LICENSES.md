@@ -21,3 +21,10 @@ sin coches ni otros assets del pack).
   limitado al de la rueda original) + pivote original del coche.
 - **Integracion:** `TuningCycleWheels` en src/tuning.c (tecla U en el
   garaje; 0 = originales, 1-8 = estos sets).
+
+## Archivos cubiertos
+
+`wheel-default.glb`, `wheel-dark.glb`, `wheel-racing.glb`, `wheel-truck.glb`,
+`wheel-tractor-front.glb`, `wheel-tractor-back.glb`,
+`wheel-tractor-dark-front.glb`, `wheel-tractor-dark-back.glb` y
+`Textures/colormap.png` (textura original del pack Kenney Car Kit, CC0).
