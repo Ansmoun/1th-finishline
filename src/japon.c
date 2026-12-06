@@ -838,6 +838,7 @@ static void PedsTick(float dt);
 static void EffectsTick(float dt);
 static void RivalInit(void);
 static void RivalTick(float dt);
+static float SpWrapGap(float playerS, float rivalS);
 static void RainTick(float dt);
 static void SpTick(float dt, float playerS, float playerSpd);
 static bool s_rivalOn;
@@ -1543,24 +1544,34 @@ static void RivalTick(float dt)
         float steer = -1.4f * ang;
         if (steer > 1.0f) steer = 1.0f;
         if (steer < -1.0f) steer = -1.0f;
-        /* velocidad objetivo por curvatura + skill + rubber-banding */
-        Vector3 pa, pb;
-        TrafficSample(WrapS(s_rivalS[i] - 18.0f), 0, 0.0f, &pa, NULL);
-        TrafficSample(WrapS(s_rivalS[i] + 18.0f), 0, 0.0f, &pb, NULL);
-        Vector3 pc;
-        TrafficSample(s_rivalS[i], 0, 0.0f, &pc, NULL);
-        float v1x = pc.x - pa.x, v1z = pc.z - pa.z;
-        float v2x = pb.x - pc.x, v2z = pb.z - pc.z;
-        float l1 = sqrtf(v1x * v1x + v1z * v1z);
-        float l2 = sqrtf(v2x * v2x + v2z * v2z);
+        /* velocidad objetivo por curvatura + skill + rubber-banding.
+         * Sondas de curvatura anticipadas: la de la posicion pesa entera y
+         * las que estan mas adelante pesan menos (frena ANTES de la curva
+         * en vez de dentro) */
         float vTarget = 19.0f * s_rivalSkill[i];
-        if (l1 > 1e-4f && l2 > 1e-4f) {
-            float dot = (v1x / l1) * (v2x / l2) + (v1z / l1) * (v2z / l2);
-            if (dot < -1.0f) dot = -1.0f;
-            if (dot > 1.0f) dot = 1.0f;
-            float curve = acosf(dot) / 36.0f;
-            vTarget *= 1.0f - 0.75f * (curve > 1.0f ? 1.0f : curve);
+        float curveMax = 0.0f;
+        const float probeOff[4] = { -18.0f, 18.0f, 42.0f, 66.0f };
+        const float probeW[4] = { 1.00f, 0.80f, 0.62f, 0.45f };
+        for (int pr = 0; pr < 4; pr++) {
+            Vector3 qa, qb, qc;
+            TrafficSample(WrapS(s_rivalS[i] + probeOff[pr] - 18.0f), 0, 0.0f, &qa, NULL);
+            TrafficSample(WrapS(s_rivalS[i] + probeOff[pr]), 0, 0.0f, &qb, NULL);
+            TrafficSample(WrapS(s_rivalS[i] + probeOff[pr] + 18.0f), 0, 0.0f, &qc, NULL);
+            float vax = qb.x - qa.x, vaz = qb.z - qa.z;
+            float vbx = qc.x - qb.x, vbz = qc.z - qb.z;
+            float la = sqrtf(vax * vax + vaz * vaz);
+            float lb = sqrtf(vbx * vbx + vbz * vbz);
+            if (la > 1e-4f && lb > 1e-4f) {
+                float dot = (vax / la) * (vbx / lb) + (vaz / la) * (vbz / lb);
+                if (dot < -1.0f) dot = -1.0f;
+                if (dot > 1.0f) dot = 1.0f;
+                float curve = acosf(dot) / 36.0f;
+                if (curve > 1.0f) curve = 1.0f;
+                curve *= probeW[pr];
+                if (curve > curveMax) curveMax = curve;
+            }
         }
+        vTarget *= 1.0f - 0.75f * curveMax;
         float ds = s_rivalS[i] - playerS;
         float half = s_routeLen * 0.5f;
         if (ds > half) ds -= s_routeLen;
@@ -1568,6 +1579,22 @@ static void RivalTick(float dt)
         if (ds < -250.0f) vTarget *= 1.25f;
         else if (ds > 250.0f) vTarget *= 0.90f;
         float th = 0.0f, br = 0.0f;
+        /* evitacion entre rivales: no embestir al de delante; si hay hueco,
+         * intento de adelantamiento con sesgo lateral alterno */
+        for (int k = 0; k < JPN_RIVAL_N; k++) {
+            if (k == i) continue;
+            float gap = SpWrapGap(s_rivalS[i], s_rivalS[k]);
+            if (gap > 0.0f && gap < 16.0f && spd > s_rivalCar[k].absVel - 0.5f) {
+                vTarget = fminf(vTarget, s_rivalCar[k].absVel * 0.95f);
+                steer += (i & 1) ? 0.18f : -0.18f;
+                if (gap < 7.0f) {
+                    th = 0.0f;
+                    br = 0.6f;
+                }
+            }
+        }
+        if (steer > 1.0f) steer = 1.0f;
+        if (steer < -1.0f) steer = -1.0f;
         if (spd < vTarget) th = 1.0f;
         else if (spd > vTarget + 2.5f) br = 1.0f;
         CarTestSetInputs(c, steer, th, br, 0.0f);
