@@ -12,6 +12,10 @@ static CapituloDef s_caps[CAPITULO_MAX];
 static int s_count = 0;
 static bool s_loaded = false;
 
+static void CapitulosRepair(void);
+static bool TriggerMet(const CapituloDef *c);
+static const char *SaveKey(const char *id);
+
 static void TrimSpace(char *s)
 {
     size_t n = strlen(s);
@@ -89,9 +93,34 @@ void CapitulosLoad(void)
         }
     }
     fclose(f);
+    CapitulosRepair();
 }
 
 int CapitulosCount(void) { CapitulosLoad(); return s_count; }
+
+void CapitulosResetForTest(void) { s_loaded = false; s_count = 0; }
+
+/* Reparacion de guardados contaminados por el antiguo bug de triggers
+   (los triggers de 2 tokens parseaban a valor 0 y auto-completaban
+   capitulos al arrancar): un capitulo marcado hecho cuyo disparador
+   monotono no lo justifica (o con trigger sin valor) se invalida en
+   cadena. "dinero" no se verifica: el dinero se gasta y seria falso
+   positivo. */
+static void CapitulosRepair(void)
+{
+    bool roto = false;
+    for (int i = 0; i < CapitulosCount(); i++) {
+        CapituloDef *c = &s_caps[i];
+        if (!CapitulosIsDone(c->id)) continue;
+        bool monotono = strcmp(c->triggerTipo, "dinero") != 0;
+        bool invalido = c->triggerValor <= 0 || (monotono && !TriggerMet(c));
+        if (invalido || roto) {
+            SaveSetOptionInt(SaveKey(c->id), 0);
+            SaveSetVerdict(c->id, 0, "");
+            roto = true;
+        }
+    }
+}
 
 const CapituloDef *CapitulosGet(int i)
 {

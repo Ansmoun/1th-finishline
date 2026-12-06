@@ -99,6 +99,43 @@ int main(void) {
         }
     }
 
+    /* Reparacion de guardados contaminados por el antiguo bug de triggers */
+    SaveResetForTest();
+    SaveInit();
+    CapitulosResetForTest();
+
+    SaveSetOptionInt("cap:prologo", 1);
+    SaveSetVerdict("prologo", 1, "contaminado");
+    CapitulosResetForTest();
+    CapitulosCount();
+    Check("reparacion: prologo falso se invalida (0 vueltas)",
+          !CapitulosIsDone("prologo"));
+
+    SaveSetOptionInt("cap:cap5", 1);
+    SaveSetVerdict("cap5", 1, "contaminado");
+    LigaResetForTest();
+    CapitulosResetForTest();
+    CapitulosCount();
+    Check("reparacion: cap5 falso se invalida (liga 0/4)",
+          !CapitulosIsDone("cap5"));
+
+    SaveSetOptionInt("cap:cap2", 1);
+    SaveSetVerdict("cap2", 1, "dinero gastado no es falso positivo");
+    CapitulosResetForTest();
+    CapitulosCount();
+    Check("reparacion: dinero NO se verifica (cap2 se conserva)",
+          CapitulosIsDone("cap2"));
+
+    SaveSetOptionInt("cap:cap1", 1);
+    SaveSetOptionInt("cap:cap2", 1);
+    CapitulosResetForTest();
+    CapitulosCount();
+    Check("reparacion en cadena: cap1/cap2 caen con el prologo falso",
+          !CapitulosIsDone("cap1") && !CapitulosIsDone("cap2"));
+
+    Check("campana reiniciada tras reparacion (Current == prologo)",
+          CapitulosCurrent() && !strcmp(CapitulosCurrent()->id, "prologo"));
+
     remove("build/save.ini");
     printf(g_fails == 0 ? "\nTODO OK\n" : "\n%d FALLOS\n", g_fails);
     return g_fails == 0 ? 0 : 1;

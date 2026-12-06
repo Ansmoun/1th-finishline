@@ -32,6 +32,9 @@ void CapitulosLoad(void);
 int  CapitulosCount(void);
 const CapituloDef *CapitulosGet(int i);
 
+/* Solo tests: fuerza reparseo + reparacion en el proximo acceso. */
+void CapitulosResetForTest(void);
+
 /* Primer capitulo sin completar (por orden), o NULL si la campana acabo. */
 const CapituloDef *CapitulosCurrent(void);
 bool CapitulosIsDone(const char *id);

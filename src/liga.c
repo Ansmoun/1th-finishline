@@ -45,6 +45,8 @@ int LigaCount(void)
     return s_count;
 }
 
+void LigaResetForTest(void) { s_loaded = false; s_count = 0; }
+
 int LigaDoneCount(void)
 {
     LigaLoad();

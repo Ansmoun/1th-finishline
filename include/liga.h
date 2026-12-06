@@ -15,6 +15,8 @@ typedef struct {
 
 void LigaLoad(void);
 int  LigaCount(void);
+/* Solo tests: fuerza relectura de victorias desde el save. */
+void LigaResetForTest(void);
 int  LigaDoneCount(void);
 const LigaEntry *LigaGet(int i);
 /* Registra el veredicto del duelo real en la pista (victoria = vencido). */
