@@ -4217,6 +4217,7 @@ void JaponDraw(void)
     }
     /* C2: rivales IA */
     if (s_rivalOn && s_rivalMeshMade) {
+        bool rivalNight = nightF > 0.35f;
         for (int i = 0; i < JPN_RIVAL_N; i++) {
             float dx = s_rivalCar[i].position.x - s_listener.x;
             float dz = s_rivalCar[i].position.z - s_listener.z;
@@ -4228,6 +4229,34 @@ void JaponDraw(void)
             Model *m = &s_rivalModel[i % JPN_RIVAL_N];
             m->materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
             DrawMesh(m->meshes[0], m->materials[0], tr);
+            /* C5: luces nocturnas de los rivales (trasera roja + frontal
+             * blanca calida, igual que el trafico) */
+            if (rivalNight) {
+                float sy = sinf(s_rivalCar[i].yaw), cyw = cosf(s_rivalCar[i].yaw);
+                float rx = sy * 2.02f, rz = cyw * 2.02f;
+                Vector3 pr = { s_rivalCar[i].position.x + rx,
+                               s_rivalCar[i].position.y + 0.10f,
+                               s_rivalCar[i].position.z + rz };
+                Vector3 pf = { s_rivalCar[i].position.x - rx,
+                               s_rivalCar[i].position.y + 0.10f,
+                               s_rivalCar[i].position.z - rz };
+                rlPushMatrix();
+                rlTranslatef(pr.x, pr.y, pr.z);
+                rlRotatef(s_rivalCar[i].yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+                DrawCube((Vector3) { 0.60f, 0.0f, 0.0f }, 0.14f, 0.08f, 0.03f,
+                         (Color) { 255, 34, 26, 255 });
+                DrawCube((Vector3) { -0.60f, 0.0f, 0.0f }, 0.14f, 0.08f, 0.03f,
+                         (Color) { 255, 34, 26, 255 });
+                rlPopMatrix();
+                rlPushMatrix();
+                rlTranslatef(pf.x, pf.y, pf.z);
+                rlRotatef(s_rivalCar[i].yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+                DrawCube((Vector3) { 0.58f, 0.0f, 0.0f }, 0.13f, 0.07f, 0.03f,
+                         (Color) { 255, 244, 200, 255 });
+                DrawCube((Vector3) { -0.58f, 0.0f, 0.0f }, 0.13f, 0.07f, 0.03f,
+                         (Color) { 255, 244, 200, 255 });
+                rlPopMatrix();
+            }
         }
     }
     /* C6: marcas de neumatico y polvo */
