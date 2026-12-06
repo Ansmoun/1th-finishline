@@ -5,6 +5,7 @@
 #include "save.h"
 #include "pois.h"
 #include "track.h"
+#include "audio_sys.h"
 #include "raylib.h"
 #include <string.h>
 #include <stdio.h>
@@ -65,6 +66,15 @@ static void TutorialFinish(void)
 {
     s_done = true;
     SaveSetOptionInt("tutorial_done", 1);
+    AudioSysUiCash();
+}
+
+/* A5: cada paso completado del tutorial suena como confirmacion */
+static void StepTo(int step)
+{
+    s_step = step;
+    s_stepClock = 0.0f;
+    AudioSysUiConfirm();
 }
 
 void TutorialUpdate(struct Car *car, float dt)
@@ -79,21 +89,21 @@ void TutorialUpdate(struct Car *car, float dt)
 
     switch (s_step) {
     case 0:
-        if (kmh >= 60.0f) { s_step = 1; s_stepClock = 0.0f; }
+        if (kmh >= 60.0f) StepTo(1);
         break;
     case 1:
         if (kmh >= 40.0f && IsActionDown(INPUT_BRAKE)) {
-            s_step = 2; s_stepClock = 0.0f;
+            StepTo(2);
         }
         break;
     case 2:
-        if (hb && !s_hbWas && kmh > 20.0f) { s_step = 3; s_stepClock = 0.0f; }
+        if (hb && !s_hbWas && kmh > 20.0f) StepTo(3);
         break;
     case 3:
-        if (c && c->nitroActive) { s_step = 4; s_stepClock = 0.0f; }
+        if (c && c->nitroActive) StepTo(4);
         break;
     case 4:
-        if (c && NearPoiTaller(c)) { s_step = 5; s_stepClock = 0.0f; }
+        if (c && NearPoiTaller(c)) StepTo(5);
         break;
     case 5:
         if (s_stepClock > 7.0f) TutorialFinish();

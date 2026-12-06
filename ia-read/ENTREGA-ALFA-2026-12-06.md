@@ -100,7 +100,8 @@ commit+push cada <= 20 min. Condición única de parada: el reloj.
 
 21. **A5 completo**: sonido "atras" en todos los cierres con ESC/BACKSPACE
     (menu, EXTRAS y subpantallas, OPCIONES, seleccion pista/coche, dialogos)
-    y confirmacion al saltar el logo. Build+smoke+ASan verdes.
+    y confirmacion al saltar el logo. Build+smoke+ASan verdes. El tutorial tambien suena: confirmacion al
+    completar cada paso y cobro al acabarlo (src/tutorial.c, helper StepTo).
 
 ## Medias tareas
 
