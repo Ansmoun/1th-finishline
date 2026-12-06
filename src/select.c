@@ -8,6 +8,7 @@
 #include "vinyl.h"
 #include "audio_sys.h"
 #include "rival.h"
+#include "eventos.h"
 #include "raylib.h"
 #include "rlgl.h"
 #include "raymath.h"
@@ -123,6 +124,11 @@ void UpdateTrackSelectState(GameState *state)
     }
     if (IsMenuConfirmPressed()) {
         AudioSysUiConfirm();
+        /* El evento armado es de una sola carrera: si se elige otra pista,
+           se desarma para que el HUD no prometa un objetivo que no existe. */
+        const EventoDef *aev = EventosArmada();
+        if (aev != NULL && strcmp(aev->pista, TrackName(s_sel)) != 0)
+            EventosDisarm();
         TrackSelect(s_sel);
         *state = GAME_STATE_CAR_SELECT;
     }
@@ -342,6 +348,20 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
 
     UIText("SELECCION DE COCHE", sw/2 - UIMeasureText("SELECCION DE COCHE", (int)(36*s))/2,
              (int)(30*s), (int)(36*s), RED);
+
+    /* Continuidad del bucle: recordar el evento armado (sprint) al entrar */
+    const EventoDef *aev = EventosArmada();
+    if (aev != NULL && strcmp(aev->pista, TrackName(TrackCurrent())) == 0) {
+        char d[48];
+        snprintf(d, sizeof(d), "%.44s", aev->desc[0] ? aev->desc : aev->id);
+        if (strlen(aev->desc) > 44) { d[41] = '\0'; strcat(d, "..."); }
+        int mn = (int)(aev->objetivo / 60.0f);
+        float sc = aev->objetivo - 60.0f * mn;
+        UIText(TextFormat("Evento armado: %s  -  objetivo %d:%05.2f", d, mn, sc),
+               sw/2 - UIMeasureText(TextFormat("Evento armado: %s  -  objetivo %d:%05.2f", d, mn, sc),
+                                   (int)(15*s))/2,
+               (int)(74*s), (int)(15*s), GOLD);
+    }
 
     char name[160] = "cubo por defecto";
     if (curSlot >= 0 && slots[curSlot].loaded) {

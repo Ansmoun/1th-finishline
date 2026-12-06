@@ -99,6 +99,9 @@ cambió o se añadió en la sesión día 3. Marcar OK/FALLO + nota.
 - [ ] [NUEVO] Con un sprint armado, el HUD muestra durante toda la carrera
       "SPRINT vas N% - meta M% - objetivo T" con progreso en vivo (captura
       docs/verificacion/uisnap/sprint_hud_1280x720.png).
+- [ ] [NUEVO] La seleccion de coche recuerda el evento armado ("Evento
+      armado: ... - objetivo T" en dorado) y elegir otra pista en
+      seleccion lo desarma (el armado es de una sola carrera).
 - [ ] [NUEVO] Ficha de pista (U8): muestra la longitud de vuelta jugable real
       (medida con tools/track_len_probe) y ya no corta "Record" ni "Te espera"
       en 960x540 (verificado por pixeles a 4 resoluciones, ambos modos).

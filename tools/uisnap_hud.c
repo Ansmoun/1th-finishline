@@ -11,6 +11,7 @@
 #include "rival_car.h"
 #include "hud.h"
 #include "eventos.h"
+#include "select.h"
 #include "ui_core.h"
 #include "save.h"
 #include <stdio.h>
