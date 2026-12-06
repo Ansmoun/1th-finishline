@@ -7,6 +7,53 @@ Wings 3D por el admin), VRM de main intocables como archivos, veredicto visual f
 
 ---
 
+## 0. Mandato de la sesión agéntica (orden del admin — cumplela tal cual)
+
+**Condición ÚNICA de parada: 7 horas y 30 minutos de trabajo efectivo transcurridas.** Cualquier
+otro motivo de parada está DENEGADO y es ERRÓNEO: ni bloqueos percibidos, ni dudas de diseño,
+ni "esperar validación", ni acabar la lista. Si aparece algo que requeriría feedback del admin,
+NO se espera: se decide con este documento como criterio, se implementa la mejor versión
+razonable y se anota en el informe final como DECISIÓN SIN VEREDICTO para que el admin la
+revise despierto.
+
+**El admin estará DORMIDO durante toda la sesión: no esperes su feedback en ningún momento.**
+
+**Orden de ejecución de tareas (dentro de tu área, §3):**
+1. Primero TODAS las marcadas **(IA)**, en orden de tabla.
+2. Después las **(IA+HUMANO)**: produce tú la parte automatizable y deja el lado humano como
+   PROPUESTA documentada (candidatos + capturas) para su veredicto.
+3. Después las **(HUMANO)** de tu área: produce el mejor artefacto posible (propuestas,
+   candidatos, guiones borrador, capturas) etiquetado como PROPUESTA — nunca bloquees por ellas.
+4. Si agotas todas tus tareas y aún queda tiempo: **auto-analiza qué se puede pulir** (guíate
+   por los 6 criterios de §1 y por coherencia con lo ya hecho), elige tú mismo y procede,
+   registrando cada pulido en el informe.
+
+**Ramas:** ALFA trabaja en la rama `vibe/alfa`, BRAVO en `vibe/bravo` (ambas desde main actual).
+Push a origin con frecuencia (mínimo cada tarea completada). Las tareas de ALFA y BRAVO NO
+tienen correlación: estricta partición de archivos de §2 — tocar un archivo del otro es un
+error grave. `common.h` y `main.c` son de ALFA; si BRAVO necesita un gancho en ellos, lo
+expone como función en su propia cabecera y lo deja anotado en su informe para que ALFA lo
+conecte (nunca lo edita BRAVO).
+
+**Primeros pasos obligatorios (ambas IA, en este orden):**
+1. Clonar el repo y leer: `docs/PLAN-PRODUCTO.md` (este documento) + `ia-read/PRIMORDIAL.md` +
+   `ia-read/DIRECCION.md` + `ia-read/BACKLOG-CALIDAD-DE-JUEGO.md` + `docs/HOJA_DE_RUTA.md`.
+2. Instalar raylib con las instrucciones del README (sección "Instalar raylib desde cero"):
+   `git clone --depth 1 https://github.com/raysan5/raylib` + `cd raylib/src &&
+   make PLATFORM=PLATFORM_DESKTOP`. En entorno sin display (sandbox/contenedor) compilar y
+   enlazar con `RAYLIB_PLATFORM=PLATFORM_MEMORY`.
+3. Verificar: `RAYLIB_BASE=<ruta> bash build.sh` compila y el smoke headless de 25 s termina
+   con exit 124. Sin este paso verde NO se empieza a trabajar.
+4. Crear tu rama y empezar por tu primera tarea (IA).
+
+**Cierre obligatorio (independiente de en qué tarea estés al llegar a 7h30m):** commitear y
+push lo que esté estable, y escribir `ia-read/ENTREGA-<ALFA|BRAVO>-<fecha>.md` con: tareas
+hechas, tareas a medio hacer (con file:line de dónde quedó), PROPUESTAS pendientes de
+veredicto del admin, decisiones tomadas sin veredicto, y qué tarea recomiendas como primera
+de la sesión siguiente. Nada sin commitear.
+
+---
+
 ## 1. Etapas del desarrollo y cuándo esto es un "producto"
 
 Etapas estándar de la industria aplicadas a este proyecto:
