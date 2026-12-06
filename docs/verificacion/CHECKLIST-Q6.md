@@ -118,6 +118,7 @@ cambió o se añadió en la sesión día 3. Marcar OK/FALLO + nota.
 - [ ] [NUEVO] Ficha de pista (U8): muestra la longitud de vuelta jugable real
       (medida con tools/track_len_probe) y ya no corta "Record" ni "Te espera"
       en 960x540 (verificado por pixeles a 4 resoluciones, ambos modos).
+- [ ] [NUEVO] TALLER: salir con ESC suena como atras.
 - [ ] [PREVENTIVO] Menu principal: la caja de frase (data-driven
       assets/data/frases.txt) recorta la frase al ancho de pantalla; antes
       una frase larga desbordaria la caja.

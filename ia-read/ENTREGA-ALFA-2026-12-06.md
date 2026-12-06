@@ -104,6 +104,7 @@ commit+push cada <= 20 min. Condición única de parada: el reloj.
     completar cada paso y cobro al acabarlo (src/tutorial.c, helper StepTo). 22. **Frase del menu a prueba de datos**: la caja de frase recorta el
     texto al ancho de pantalla (frases.txt es editable; antes una frase
     larga desbordaria). Captura del menu regenerada sin cambios visuales.
+    Tambien el TALLER suena "atras" al salir (src/garage.c).
 
 ## Medias tareas
 

@@ -179,6 +179,7 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
     if (s_msgClock > 0.0f) s_msgClock -= dt;
 
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
+        AudioSysUiBack();
         if (vinylEdit) { v->editMode = false; PersistVinyl(*curSlot, v); return; }
         *state = GAME_STATE_MENU;
         return;
