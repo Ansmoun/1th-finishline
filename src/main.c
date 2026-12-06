@@ -176,6 +176,13 @@ static void LapUpdate(Car *car, float dt)
                         s_results.beatRival = beatRival;
                         EventosNotifyDuel(TrackName(TrackCurrent()), beatRival);
                         LigaNotifyWin(TrackName(TrackCurrent()), beatRival);
+                        /* J6: bolsa del campeon de la liga (una sola vez) */
+                        if (LigaCount() > 0
+                            && LigaDoneCount() == LigaCount()
+                            && SaveGetOptionInt("liga:bonus", 0) == 0) {
+                            SaveSetOptionInt("liga:bonus", 1);
+                            SaveAddMoney(3000);
+                        }
                     } else {
                         s_results.rivalName[0] = '\0';
                         s_results.rivalFrase[0] = '\0';
