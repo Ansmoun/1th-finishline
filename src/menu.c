@@ -5,6 +5,7 @@
 #include "credits.h"
 #include "capitulos.h"
 #include "eventos.h"
+#include "save.h"
 #include "audio_sys.h"
 #include <stdio.h>
 #include "raylib.h"
@@ -214,12 +215,18 @@ void DrawPauseState(void) {
 static bool s_creditsOpen = false;
 static bool s_eventosOpen = false;
 static int s_eventosSel = 0;
+static bool s_statsOpen = false;
 static int s_creditsTop = 0;
 static float s_creditsRepeat = 0.0f;
 
 #define CREDITS_VISIBLE 18
 
 void UpdateExtrasState(GameState *state) {
+    if (s_statsOpen) {
+        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_S))
+            s_statsOpen = false;
+        return;
+    }
     if (s_eventosOpen) {
         int nev = EventosCount();
         if (nev > 0) {
@@ -253,6 +260,8 @@ void UpdateExtrasState(GameState *state) {
             s_eventosOpen = true;
             s_eventosSel = 0;
         }
+        if (IsKeyPressed(KEY_S))
+            s_statsOpen = true;
         if (IsMenuConfirmPressed()) *state = GAME_STATE_DIALOG;
         return;
     }
@@ -278,6 +287,48 @@ void UpdateExtrasState(GameState *state) {
 
 void DrawExtrasState(void) {
     float s = UIGetScale();
+    if (s_statsOpen) {
+        int sw = GetScreenWidth();
+        int sh = GetScreenHeight();
+        DrawRectangle(0, 0, sw, sh, (Color){ 8, 8, 12, 245 });
+        UIText("ESTADISTICAS",
+               sw/2 - UIMeasureText("ESTADISTICAS", (int)(26*s))/2,
+               (int)(20*s), (int)(26*s), GOLD);
+        int y = (int)(70*s);
+        char buf[160];
+        int nev = EventosCount();
+        int hev = 0;
+        for (int i = 0; i < nev; i++)
+            if (EventosGet(i)->done) hev++;
+        snprintf(buf, sizeof(buf), "Dinero: $%d    Slot: %d/%d",
+                 SaveGetMoney(), SaveGetSlot() + 1, SaveSlotCount());
+        UIText(buf, (int)(24*s), y, (int)(18*s), GOLD);
+        y += (int)(30*s);
+        snprintf(buf, sizeof(buf), "Vueltas totales: %d", CapitulosTotalLaps());
+        UIText(buf, (int)(24*s), y, (int)(16*s), RAYWHITE);
+        y += (int)(24*s);
+        snprintf(buf, sizeof(buf), "Campana: %d/%d capitulos    Eventos: %d/%d",
+                 CapitulosDoneCount(), CapitulosCount(), hev, nev);
+        UIText(buf, (int)(24*s), y, (int)(16*s), RAYWHITE);
+        y += (int)(36*s);
+        UIText("RECORDS POR PISTA", (int)(24*s), y, (int)(16*s), SKYBLUE);
+        y += (int)(26*s);
+        for (int i = 0; i < TrackCount(); i++) {
+            float best = SaveGetBestRecordForTrack(TrackName(i));
+            char tbuf[16];
+            if (best > 0.0f) {
+                int min = (int)(best / 60.0f);
+                snprintf(tbuf, sizeof(tbuf), "%d:%05.2f", min, best - 60.0f * min);
+            } else {
+                snprintf(tbuf, sizeof(tbuf), "--:--");
+            }
+            snprintf(buf, sizeof(buf), "%-24s %s", TrackName(i), tbuf);
+            UIText(buf, (int)(24*s), y, (int)(15*s), best > 0.0f ? LIGHTGRAY : GRAY);
+            y += (int)(22*s);
+        }
+        UIDrawFooter("[S/ESC] Volver");
+        return;
+    }
     if (s_eventosOpen) {
         int sw = GetScreenWidth();
         int sh = GetScreenHeight();
@@ -341,8 +392,9 @@ void DrawExtrasState(void) {
     UIDrawTitle("EXTRAS", "Estadisticas, codigos y mas", 28, 14);
     UIText("HISTORIA (PROTO) - [ENTER]", 100, (int)(180*s), (int)(22*s), GOLD);
     UIText("EVENTOS SANDBOX - [E]", 100, (int)(240*s), (int)(22*s), GOLD);
-    UIText("INGRESAR CODIGO (proximamente)", 100, (int)(300*s), (int)(22*s), LIGHTGRAY);
-    UIText("CREDITOS DE ASSETS - [C]", 100, (int)(360*s), (int)(22*s), LIGHTGRAY);
+    UIText("ESTADISTICAS - [S]", 100, (int)(270*s), (int)(22*s), GOLD);
+    UIText("INGRESAR CODIGO (proximamente)", 100, (int)(330*s), (int)(22*s), LIGHTGRAY);
+    UIText("CREDITOS DE ASSETS - [C]", 100, (int)(390*s), (int)(22*s), LIGHTGRAY);
 
     /* H1/H6: progreso de la campana por capitulos */
     {
