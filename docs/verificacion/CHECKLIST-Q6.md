@@ -1,0 +1,79 @@
+# Q6 — Playtest estructurado (lista de verificación para el admin)
+
+Preparada por ALFA (2026-12-06). Objetivo: validar el BUCLE COMPLETO y los
+6 criterios de §1 del PLAN-PRODUCTO en una sesión manual. Los ítems [NUEVO]
+cambió o se añadió en la sesión día 3. Marcar OK/FALLO + nota.
+
+## 0. Preparación
+
+- [ ] Borrar `save.ini` (empezar campaña limpia) o usar un slot libre desde OPCIONES.
+- [ ] Build fresco: `RAYLIB_BASE=<ruta> bash build.sh` + smoke 25 s (exit 124).
+
+## 1. Primer arranque y prólogo
+
+- [ ] [NUEVO] El prólogo NO se auto-completa al arrancar (fix crítico de
+      triggers): CAMPANA 0/6 en EXTRAS y sigue en "prologo".
+- [ ] Intro del prólogo se lanza tras completar la primera vuelta (no antes).
+- [ ] El tutorial de primera carrera (5 pasos) aparece y es saltable con T.
+
+## 2. Bucle completo (criterio 1)
+
+- [ ] EXTRAS → EVENTOS SANDBOX: cada evento muestra etiqueta de color
+      ([DUELO] salmón, [CRONO] azul, [ENTREGA] naranja, [SPRINT] dorado),
+      pista y objetivo en m:ss.hh.
+- [ ] Correr un CRONO: se paga al bajar el objetivo (toast + $).
+- [ ] [NUEVO] Correr la ENTREGA con un choque: NO se paga; sin choques: se paga.
+- [ ] Cobrar → GARAGE: comprar una etapa de motor y una llanta; stats
+      antes/después visibles.
+- [ ] Cap2 se dispara con $2500 (no antes).
+
+## 3. Modos de carrera
+
+- [ ] [NUEVO] SELECCION DE PISTA: [T] alterna MODO: DUELO/CONTRARRELOJ y
+      persiste tras reiniciar el juego.
+- [ ] [NUEVO] CONTRARRELOJ: sin rival en pista ni barras de SP ni panel
+      1º/2º; resultados dicen "CONTRARRELOJ - a por el record".
+- [ ] [NUEVO] CONTRARRELOJ en una pista con rival (p.ej. Mundo): al ganar
+      la vuelta NO cuenta como victoria de liga ni completa duelos.
+- [ ] [NUEVO] DUELO: barras de SP duales; el que va detrás sangra; SP a 0
+      decide el veredicto; panel muestra 1º/2º y el pago sigue el puesto.
+- [ ] Drift: el indicador DRIFT muestra puntos en vivo y los retiene ~1.5 s.
+- [ ] SPRINT: desde EXTRAS, corre hasta la meta (pilones dorados + punto
+      dorado en minimapa) y muestra "SPRINT COMPLETADO".
+
+## 4. Liga nocturna y códigos
+
+- [ ] [NUEVO] EXTRAS → LIGA NOCTURNA: 4 rivales con su pista y el récord
+      actual de cada pista; estados [VENCIDO]/[PENDIENTE].
+- [ ] Vencer los 4 duelos: bolsa de campeón +$3000 (una sola vez) y cap5
+      FINAL se dispara.
+- [ ] [NUEVO] INGRESAR CODIGO: escribir TOUGE2026 → +$500 una vez (verde);
+      un código inventado → mensaje rojo; BACKSPACE borra sin cerrar;
+      la letra G se puede escribir.
+
+## 5. Historia y personajes
+
+- [ ] EXTRAS → HISTORIA/CAMPANA [ENTER]: repite la intro del último
+      capítulo completado (recap).
+- [ ] cap2/cap4: el retrato hace pose "thinking" durante la escena.
+- [ ] Resultados: el panel muestra el retrato del rival sin tirones.
+- [ ] ESTADISTICAS: dinero, campaña, eventos, liga, códigos y records
+      por pista coinciden con lo jugado.
+
+## 6. Audio
+
+- [ ] Jingle de resultados al completar vuelta/sprint.
+- [ ] Motor sin costuras audibles en las 5 marchas; música de menú y
+      carrera en sus buses; volúmenes separados en OPCIONES.
+
+## 7. UI a cualquier resolución (criterio 6)
+
+- [ ] Ventana a 640x360 y 2560x1440: sin texto cortado en menús, EXTRAS,
+      liga, códigos, eventos ni selección de pista (referencia:
+      docs/verificacion/EXTRAS-SNAPS.md, 36 capturas).
+
+## 8. Save y robustez (Q2)
+
+- [ ] Cambiar de slot en OPCIONES conserva dinero/campaña por slot.
+- [ ] Matar el proceso a mitad de carrera: al reabrir, el autosave (10 s)
+      perdió como mucho la última vuelta.
