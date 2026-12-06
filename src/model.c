@@ -22,15 +22,19 @@ const char *ModelStatus(void) { return g_status; }
 static const char kCarVS[] =
     "#version 330                       \n"
     "in vec3 vertexPosition;            \n"
+    "in vec3 vertexNormal;              \n"
     "in vec2 vertexTexCoord;            \n"
     "in vec4 vertexColor;               \n"
     "out vec2 fragTexCoord;             \n"
     "out vec4 fragColor;                \n"
+    "out vec3 vNormal;                  \n"
     "uniform mat4 mvp;                  \n"
+    "uniform mat4 matModel;             \n"
     "void main()                        \n"
     "{                                  \n"
     "    fragTexCoord = vertexTexCoord; \n"
     "    fragColor = vertexColor;       \n"
+    "    vNormal = (matModel*vec4(vertexNormal, 0.0)).xyz; \n"
     "    gl_Position = mvp*vec4(vertexPosition, 1.0); \n"
     "}                                  \n";
 
@@ -38,6 +42,7 @@ static const char kCarFS[] =
     "#version 330       \n"
     "in vec2 fragTexCoord;              \n"
     "in vec4 fragColor;                 \n"
+    "in vec3 vNormal;                   \n"
     "out vec4 finalColor;               \n"
     "uniform sampler2D texture0;        \n"
     "uniform vec4 colDiffuse;           \n"
@@ -46,7 +51,10 @@ static const char kCarFS[] =
     "{                                  \n"
     "    vec2 uv = vec2(fragTexCoord.x, mix(fragTexCoord.y, 1.0 - fragTexCoord.y, uvFlipV)); \n"
     "    vec4 texelColor = texture(texture0, uv);   \n"
+    "    float diff = max(dot(normalize(vNormal), normalize(vec3(0.3, 0.85, 0.42))), 0.0); \n"
+    "    float shade = 0.80 + 0.28*diff; \n"
     "    finalColor = texelColor*colDiffuse*fragColor;        \n"
+    "    finalColor.rgb *= shade;         \n"
     "}                                  \n";
 
 static Shader g_carShader = { 0 };

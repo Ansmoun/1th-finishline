@@ -856,3 +856,48 @@ renderiza el GLB (mismo camino que evo9/brz: vinilos, tint, tuning wheels,
 ModelSplitWheels). Pendiente de veredicto del admin: extender a los otros 4
 coches y las pasadas emisivas de luces brake/reverse (hoy solo los overlays
 sutiles ya horneados en body.png).
+
+#### 2e. Ruedas fieles a VDrift y sombreado (ae86, fase 2)
+
+Feedback del admin tras aprobar la fase 1: faltan las llantas (gomas
+invisibles, solo rines), falta transparencia en el vidrio (no se ve el
+interior) y el coche se ve plano (sin sombreado), poco profesional comparado
+con el evo 9.
+
+- **Rin sobredimensionado (causa de la goma invisible)**: el pipeline
+  anterior escalaba `oem_wheel.joe` al diametro COMPLETO del neumatico
+  (0.5776 m) y no habia goma: el disco tapaba toda la rueda. VDrift hace
+  otra cosa (`cargraphics.cpp LoadWheel`): al disco le aplica
+  `Translate(-0.375,0,0)` y `Scale(ancho_goma=0.185, diametro_RIN=0.3556,
+  diametro_RIN)` (el disco queda recessed y a escala real de rin de 14"),
+  le CONCATENA un aro generado con `MeshGen::mg_rim`, y la goma es un toro
+  generado con `MeshGen::mg_tire` (no hay .joe de goma).
+- **Port 1:1 en `joe2glb.py`**: `gen_tire()` (8 anillos x 33 verts, 14 tris
+  por segmento, UVs por formula, normales radiales), `gen_rim_ring()`
+  (mg_rim: 6 anillos, 3 tubos, UVs 1.0/0.875/0.75) y `disk_vdrift()`
+  (translate+scale del disco; `VertexArray::Scale` escala normales por
+  componente y normaliza, replicado). La goma se comparte entre las 4
+  ruedas (raylib instancia el mesh por nodo con la translation horneada,
+  verificado en rmodels.c:5574).
+- **Bug de winding degenerado**: los pares de anillos de la goma a x
+  constante producen caras cuyo producto cruz es ortogonal a la normal
+  radial (dot=0, 128/448). `winding_agreement` las contaba como desacuerdo
+  y `fix_winding` volteaba la malla entera -> goma culled (invisible).
+  Fix: las caras con |dot| ~ 0 no votan en el ratio.
+- **Textura de goma**: `tire_touring.png` del SVN (la que apunta el `.car`,
+  `[wheel.*.tire] texture = tire/touring.png, size = 185,60,14`), copiada a
+  `assets/cars/vd/ae86/tire.png` y embebida en el GLB.
+- **Vidrio**: `glass.png` se embebe con alpha reducido 129 -> 72 (mas
+  transparencia, se ve el interior a traves del cristal).
+- **Sombreado**: el shader del coche (`src/model.c`) suma difusa
+  direccional `dot(N, L)` con `L=(0.3,0.85,0.42)`, `shade = 0.80 +
+  0.28*diff`; usa `matModel`/`vertexNormal` (raylib los resuelve por
+  nombre y setea `matModel` por draw, rmodels.c:1543, asi las ruedas giran
+  con su normal correcta). La via nativa .joe siempre rellena normales
+  (model_vd.c:264-339) y el GLB trae NORMAL por vertice.
+- **Limitacion del sandbox**: RLSW no implementa shaders (rlsw.h no tiene
+  ni una referencia): el camino del juego (shader custom) renderiza en
+  blanco en el sandbox. Verificacion de shader solo posible en maquina
+  real; en sandbox se verifico con shader por defecto (carsnap/carcheck:
+  goma negra alrededor de rin mas pequeno en las 4 ruedas, 3.03% de pixeles
+  casi-negros) y por lectura del codigo raylib (rmodels.c/rcore.c).
