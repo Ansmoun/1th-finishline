@@ -141,3 +141,31 @@ Capturas de PAUSA y seleccion con sprint armado: `pausa_sprint_1280x720.png`
 centrado y=74*s). Panel de duelo re-verificado tras cambiar `ResultsInfo`
 (contenido dentro del borde en 3 resoluciones). Maqueta Q4 actualizada con
 las capturas frescas de seleccion/liga/menu.
+
+## Octava pasada (cierre de sesion 2026-12-06): herramientas con escala real
+
+Tres herramientas de captura no aplicaban `UI_SetScale` (misma formula que
+main.c) y sus capturas no reflejaban el juego real en resoluciones pequenas,
+enmascarando bugs de layout:
+
+1. `tools/uisnap_dialogo` (arreglado): al capturar con escala real aparecio
+   un CRITICO: el retrato del panel de dialogo se dibujaba a tamano natural
+   de la textura (`DrawTextureRec`, 256 px) en vez de escalarse al hueco
+   (`portraitSize`), desbordando el panel por debajo en 960x540 y 640x360.
+   Fix en `src/dialog_ui.c` con `DrawTexturePro` escalado. Capturas
+   regeneradas a 4 resoluciones (`dialogo_dialogo_{640,960,1280,1920}*.png`):
+   0 px cortados, todo dentro del panel. Ademas el panel ahora crece con las
+   opciones del nodo (22*s por opcion, capado a pantalla) para que un nodo
+   con 6 lineas + opciones no desborde nunca.
+2. `tools/uisnap_multires` (arreglado): solo PAUSA usaba escala real;
+   EXTRAS/OPCIONES salian a 1.0. Re-barrido completo
+   (`multires/escala_real_*` a 4 resoluciones, 12 capturas): 0 cortes.
+3. Nuevas coberturas: `tools/uisnap_select` (fichas U8 + overlay de coche
+   con "Evento armado", 6 capturas, linea dorada verificada en su ancla
+   74*s), barrido del TALLER (12 capturas, 4 pestañas, gancho
+   `1TH_GARAGE_TAB`) y del MENU principal (3 capturas). En todos los casos
+   los unicos toques de borde son elementos por diseno (cinta deslizante,
+   decoracion de fondo, borde del panel de fichas).
+
+Auditoria adicional: no queda ningun uso de `DrawTextureRec`/`DrawTexture`
+a tamano natural dentro de UI escalada (todo es `DrawTexturePro`).
