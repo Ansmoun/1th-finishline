@@ -16,6 +16,9 @@ Formato: tipo de tarea + resumen. Ramas de trabajo IA: `vibe/alfa`.
 - P6: retrato del rival en el panel de resultados (precarga en ResetRace para evitar tirones).
 
 ### UI / HUD / PANTALLAS
+- Verificacion: nuevo `tools/uisnap_select` (fichas U8 + overlay de coche con
+  evento armado, 6 capturas multires sin cortes; la linea "Evento armado"
+  aparece en las 3 resoluciones).
 - Juice de gasto en el TALLER: la etiqueta de dinero anade un flotante
   "- $ N" naranja (o "+ $ N" lima) al variar el dinero (0.9 s, espejo del
   flotante del HUD de carrera); verificado con captura.

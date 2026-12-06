@@ -118,6 +118,12 @@ cambió o se añadió en la sesión día 3. Marcar OK/FALLO + nota.
 - [ ] [NUEVO] Ficha de pista (U8): muestra la longitud de vuelta jugable real
       (medida con tools/track_len_probe) y ya no corta "Record" ni "Te espera"
       en 960x540 (verificado por pixeles a 4 resoluciones, ambos modos).
+- [ ] [NUEVO] Barrido de SELECCION (nuevo tools/uisnap_select): fichas U8 y
+      overlay de coche con "Evento armado" a 3 resoluciones (6 capturas
+      select_{fichas,coche}_{640,960,1280}*.png): sin cortes nuevos en bordes
+      (los px del borde inferior/izquierdo ya estaban en la captura previa a
+      la sesion: elemento decorativo preexistente) y la linea dorada del
+      evento armado aparece en las 3 resoluciones en su ancla 74*s.
 - [ ] [NUEVO] Barrido del TALLER a 3 resoluciones x 4 pestañas (12 capturas,
       garage_t{0..3}_{640,960,1280}*.png): sin texto cortado en bordes y las
       4 pestañas renderizan contenido distinto. Nuevo gancho de verificacion

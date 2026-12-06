@@ -56,10 +56,13 @@ commit+push cada <= 20 min. Condición única de parada: el reloj.
 13. `1TH_AUTOPLAY_SPRINT` (main.c): autoplay que arma un sprint para validar
     el bucle completo (ASan 75 s limpio). Nota shell: usar `env 1TH_...=1`
     (los nombres de variable no pueden empezar por dígito en sh).
-14. **Barrido del TALLER** (nuevo, esta parte final): 12 capturas
+14. **Barrido de SELECCION** (nuevo `tools/uisnap_select.c`): fichas U8 y
+    overlay de coche con evento armado a 3 resoluciones (6 capturas) sin
+    cortes nuevos; linea "Evento armado" verificada en su ancla 74*s.
+15. **Barrido del TALLER** (nuevo, esta parte final): 12 capturas
     (3 resoluciones x 4 pestañas) sin texto cortado en bordes; gancho de
     verificación `1TH_GARAGE_TAB` en `src/garage.c` (patrón `1TH_*`).
-15. Refresco de capturas viejas de la maqueta Q4 (la ficha de selección no
+16. Refresco de capturas viejas de la maqueta Q4 (la ficha de selección no
     llevaba la línea dorada de U8).
 
 ## Verificación de cierre
@@ -102,10 +105,8 @@ anterior) quedó terminado y verificado en esta parte final (commit `7bdbd57`,
 
 ## Primera tarea recomendada de la sesión siguiente
 
-1. Barrido multires (640x360 y 960x540) del **overlay de selección de coche**
-   (`DrawCarSelectOverlay`, src/select.c) y del **panel de diálogo**
-   (tools/uisnap_dialogo) incluyendo la línea nueva "Evento armado: ..." —
-   es el único texto nuevo de UI sin barrido a resolución base.
+1. Barrido multires del **panel de diálogo** (tools/uisnap_dialogo) a
+   640x360 si no se cubrió ya, o continuar pulido Q6 según CHECKLIST.
 2. Si hay veredictos del admin sobre las PROPUESTAS: ejecutar el que toque
    (P2 toon F1 o U1 fuente son los de mayor impacto visual).
 3. Continuar pulido Q6 guiándose por `docs/verificacion/CHECKLIST-Q6.md`.
