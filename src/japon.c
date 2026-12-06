@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "japon.h"
+#include "parts.h"
 #include "rlgl.h"
 #include "raymath.h"
 #include "../assets/mundo_japon/japon_meta.h"
@@ -833,6 +834,10 @@ static bool s_trafficMeshMade = false;
 static void PedsInit(void);
 static void PedsTick(float dt);
 static void EffectsTick(float dt);
+static void RivalInit(void);
+static void RivalTick(float dt);
+static int RivalCollide(float x, float z, float radius, Vector2 *normal,
+                        float *pen);
 
 static float WrapS(float s)
 {
@@ -998,6 +1003,7 @@ static void TrafficInit(void)
     TrafficBuildMeshes();
     s_trafficOn = true;
     PedsInit();
+    RivalInit();
 }
 
 void JaponTrafficSetGhost(bool ghost)
@@ -1092,6 +1098,7 @@ void JaponTrafficTick(float dt)
     }
     PedsTick(dt);
     EffectsTick(dt);
+    RivalTick(dt);
 }
 
 /* ---- M8: peatones NPC en nucleos urbanos ---- */
@@ -1377,6 +1384,240 @@ static int TrafficCollide(float x, float z, float radius, Vector2 *normal,
             normal->x = 0.0f;
             normal->y = 1.0f;
             *pen = rr;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* ---- C2/C4: rivales IA (fisica real, pure pursuit, rubber-banding) ---- */
+#define JPN_RIVAL_N 3
+#define JPN_RIVAL_R 1.30f
+
+static Car s_rivalCar[JPN_RIVAL_N];
+static float s_rivalS[JPN_RIVAL_N];
+static float s_rivalSkill[JPN_RIVAL_N];
+static float s_rivalStuckT[JPN_RIVAL_N];
+static bool s_rivalOn = false;
+static Model s_rivalModel[JPN_RIVAL_N];
+static bool s_rivalMeshMade = false;
+
+static void RivalBuildMeshes(void)
+{
+    if (s_rivalMeshMade) return;
+    static const unsigned char RC[JPN_RIVAL_N][3] = {
+        { 236, 122, 28 }, { 244, 208, 64 }, { 64, 68, 78 }
+    };
+    for (int v = 0; v < JPN_RIVAL_N; v++) {
+        const int MAXV = 7 * 24;
+        const int MAXI = 7 * 36;
+        float *vt = (float *)malloc(sizeof(float) * 3 * MAXV);
+        float *nt = (float *)malloc(sizeof(float) * 3 * MAXV);
+        float *ct = (float *)malloc(sizeof(float) * 3 * MAXV);
+        unsigned short *it = (unsigned short *)malloc(sizeof(unsigned short) * MAXI);
+        int nv = 0, ni = 0;
+        float r = (float)RC[v][0] / 255.0f;
+        float g = (float)RC[v][1] / 255.0f;
+        float b = (float)RC[v][2] / 255.0f;
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.0f, 0.40f, 0.0f, 1.76f, 0.48f, 4.10f, r, g, b);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.0f, 0.90f, -0.20f, 1.52f, 0.42f, 1.80f,
+                      0.12f, 0.13f, 0.17f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.0f, 0.78f, 1.85f, 1.55f, 0.06f, 0.30f, r * 0.7f, g * 0.7f, b * 0.7f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      -0.72f, 0.19f, -1.30f, 0.24f, 0.38f, 0.64f,
+                      0.10f, 0.10f, 0.11f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.72f, 0.19f, -1.30f, 0.24f, 0.38f, 0.64f,
+                      0.10f, 0.10f, 0.11f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      -0.72f, 0.19f, 1.30f, 0.24f, 0.38f, 0.64f,
+                      0.10f, 0.10f, 0.11f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.72f, 0.19f, 1.30f, 0.24f, 0.38f, 0.64f,
+                      0.10f, 0.10f, 0.11f);
+        Mesh m = { 0 };
+        m.vertexCount = nv;
+        m.triangleCount = ni / 3;
+        m.vertices = vt;
+        m.normals = nt;
+        m.colors = (unsigned char *)malloc((size_t)nv * 4);
+        for (int i = 0; i < nv; i++) {
+            m.colors[i * 4 + 0] = (unsigned char)(ct[i * 3 + 0] * 255.0f + 0.5f);
+            m.colors[i * 4 + 1] = (unsigned char)(ct[i * 3 + 1] * 255.0f + 0.5f);
+            m.colors[i * 4 + 2] = (unsigned char)(ct[i * 3 + 2] * 255.0f + 0.5f);
+            m.colors[i * 4 + 3] = 255;
+        }
+        m.indices = it;
+        UploadMesh(&m, false);
+        s_rivalModel[v] = LoadModelFromMesh(m);
+        free(ct);
+    }
+    s_rivalMeshMade = true;
+}
+
+static void RivalInit(void)
+{
+    s_rivalOn = false;
+    if (!s_dataLoaded || s_routeN < 8) return;
+    RoadHit h0;
+    RoadQuery(s_start.x, s_start.z, &h0);
+    float s0 = (h0.idx >= 0) ? h0.along : 0.0f;
+    for (int i = 0; i < JPN_RIVAL_N; i++) {
+        CarInit(&s_rivalCar[i]);
+        const CarBuild *build = PartsBuildFor(0);
+        if (build) {
+            CarSpec sp;
+            PartsCompose(&sp, build);
+            CarApplySpec(&s_rivalCar[i], &sp);
+        }
+        /* parrilla DELANTE del jugador: con s0 pequeño, el offset negativo
+         * daba la vuelta al bucle y caia en el portillo del mirador */
+        s_rivalS[i] = WrapS(s0 + 14.0f + 12.0f * (float)i);
+        s_rivalSkill[i] = 0.90f + 0.07f * (float)i;
+        s_rivalStuckT[i] = 0.0f;
+        Vector3 p;
+        TrafficSample(s_rivalS[i], 0, 1.2f * (float)((i & 1) ? -1 : 1), &p,
+                      &s_rivalCar[i].yaw);
+        p.y = JapHeightRaw(p.x, p.z) + 0.5f;
+        s_rivalCar[i].position = p;
+    }
+    RivalBuildMeshes();
+    s_rivalOn = true;
+}
+
+static void RivalRespawn(int i)
+{
+    Vector3 p;
+    TrafficSample(s_rivalS[i], 0, 0.0f, &p, &s_rivalCar[i].yaw);
+    p.y = JapHeightRaw(p.x, p.z) + 0.5f;
+    s_rivalCar[i].position = p;
+    s_rivalCar[i].velocity = (Vector3) { 0.0f, 0.0f, 0.0f };
+    s_rivalCar[i].yawRate = 0.0f;
+    s_rivalStuckT[i] = 0.0f;
+}
+
+static void RivalTick(float dt)
+{
+    if (!s_rivalOn || !s_dataLoaded || dt <= 0.0f) return;
+    if (dt > 0.05f) dt = 0.05f;
+    RoadHit lp;
+    RoadQuery(s_listener.x, s_listener.z, &lp);
+    float playerS = (lp.idx >= 0) ? lp.along : 0.0f;
+    for (int i = 0; i < JPN_RIVAL_N; i++) {
+        Car *c = &s_rivalCar[i];
+        RoadHit rh;
+        RoadQuery(c->position.x, c->position.z, &rh);
+        if (rh.idx >= 0 && rh.dist < 15.0f) s_rivalS[i] = rh.along;
+        /* rebase tras respawn o despiste */
+        if (rh.idx < 0 || rh.dist > 40.0f) {
+            RivalRespawn(i);
+            continue;
+        }
+        /* objetivo: pure pursuit sobre la ruta */
+        float spd = c->absVel;
+        float look = 10.0f + 0.9f * spd;
+        if (look > 45.0f) look = 45.0f;
+        Vector3 tp;
+        TrafficSample(WrapS(s_rivalS[i] + look), 0, 0.0f, &tp, NULL);
+        float dx = tp.x - c->position.x;
+        float dz = tp.z - c->position.z;
+        float sy = sinf(c->yaw), cyw = cosf(c->yaw);
+        float lf = -dx * sy - dz * cyw;
+        float lr = dx * cyw - dz * sy;
+        float ang = atan2f(lr, fmaxf(lf, 0.05f));
+        float steer = -1.4f * ang;
+        if (steer > 1.0f) steer = 1.0f;
+        if (steer < -1.0f) steer = -1.0f;
+        /* velocidad objetivo por curvatura + skill + rubber-banding */
+        Vector3 pa, pb;
+        TrafficSample(WrapS(s_rivalS[i] - 18.0f), 0, 0.0f, &pa, NULL);
+        TrafficSample(WrapS(s_rivalS[i] + 18.0f), 0, 0.0f, &pb, NULL);
+        Vector3 pc;
+        TrafficSample(s_rivalS[i], 0, 0.0f, &pc, NULL);
+        float v1x = pc.x - pa.x, v1z = pc.z - pa.z;
+        float v2x = pb.x - pc.x, v2z = pb.z - pc.z;
+        float l1 = sqrtf(v1x * v1x + v1z * v1z);
+        float l2 = sqrtf(v2x * v2x + v2z * v2z);
+        float vTarget = 19.0f * s_rivalSkill[i];
+        if (l1 > 1e-4f && l2 > 1e-4f) {
+            float dot = (v1x / l1) * (v2x / l2) + (v1z / l1) * (v2z / l2);
+            if (dot < -1.0f) dot = -1.0f;
+            if (dot > 1.0f) dot = 1.0f;
+            float curve = acosf(dot) / 36.0f;
+            vTarget *= 1.0f - 0.75f * (curve > 1.0f ? 1.0f : curve);
+        }
+        float ds = s_rivalS[i] - playerS;
+        float half = s_routeLen * 0.5f;
+        if (ds > half) ds -= s_routeLen;
+        if (ds < -half) ds += s_routeLen;
+        if (ds < -250.0f) vTarget *= 1.25f;
+        else if (ds > 250.0f) vTarget *= 0.90f;
+        float th = 0.0f, br = 0.0f;
+        if (spd < vTarget) th = 1.0f;
+        else if (spd > vTarget + 2.5f) br = 1.0f;
+        CarTestSetInputs(c, steer, th, br, 0.0f);
+        CarTestStep(c, dt);
+        /* terreno */
+        float sX, sZ;
+        JaponSlopeAt(c->position.x, c->position.z, &sX, &sZ);
+        Vector3 cf = CarForward(c);
+        Vector3 cr = CarRight(c);
+        float hF = JapHeightRaw(c->position.x + cf.x * 1.3f,
+                                c->position.z + cf.z * 1.3f);
+        float hR = JapHeightRaw(c->position.x - cf.x * 1.3f,
+                                c->position.z - cf.z * 1.3f);
+        float hRt = JapHeightRaw(c->position.x + cr.x * 0.9f,
+                                 c->position.z + cr.z * 0.9f);
+        float hLt = JapHeightRaw(c->position.x - cr.x * 0.9f,
+                                 c->position.z - cr.z * 0.9f);
+        float gY = JapHeightRaw(c->position.x, c->position.z);
+        CarSetTerrain(c, gY, sX * cf.x + sZ * cf.z, sX * cr.x + sZ * cr.z,
+                      atan2f(hF - hR, 2.6f), atan2f(hRt - hLt, 1.8f), true);
+        c->position.y = gY + 0.5f;
+        /* atasco */
+        if (spd < 1.0f) {
+            s_rivalStuckT[i] += dt;
+            if (s_rivalStuckT[i] > 4.0f) RivalRespawn(i);
+        } else {
+            s_rivalStuckT[i] = 0.0f;
+        }
+    }
+}
+
+int JaponRivalCount(void)
+{
+    return (s_rivalOn && s_dataLoaded) ? JPN_RIVAL_N : 0;
+}
+
+Vector3 JaponRivalPos(int i)
+{
+    Vector3 out = { 0.0f, 0.0f, 0.0f };
+    if (!s_rivalOn || !s_dataLoaded || i < 0 || i >= JPN_RIVAL_N) return out;
+    return s_rivalCar[i].position;
+}
+
+float JaponRivalProgress(int i)
+{
+    if (!s_rivalOn || !s_dataLoaded || i < 0 || i >= JPN_RIVAL_N) return 0.0f;
+    return s_rivalS[i];
+}
+
+static int RivalCollide(float x, float z, float radius, Vector2 *normal,
+                        float *pen)
+{
+    for (int i = 0; i < JPN_RIVAL_N; i++) {
+        float dx = x - s_rivalCar[i].position.x;
+        float dz = z - s_rivalCar[i].position.z;
+        float rr = radius + JPN_RIVAL_R;
+        float d2 = dx * dx + dz * dz;
+        if (d2 < rr * rr && d2 > 1e-8f) {
+            float d = sqrtf(d2);
+            normal->x = dx / d;
+            normal->y = dz / d;
+            *pen = rr - d;
             return 1;
         }
     }
@@ -3457,6 +3698,21 @@ void JaponDraw(void)
             DrawMesh(m->meshes[0], m->materials[0], tr);
         }
     }
+    /* C2: rivales IA */
+    if (s_rivalOn && s_rivalMeshMade) {
+        for (int i = 0; i < JPN_RIVAL_N; i++) {
+            float dx = s_rivalCar[i].position.x - s_listener.x;
+            float dz = s_rivalCar[i].position.z - s_listener.z;
+            if (dx * dx + dz * dz > effDist * effDist) continue;
+            Matrix tr = MatrixMultiply(MatrixRotateY(s_rivalCar[i].yaw),
+                                       MatrixTranslate(s_rivalCar[i].position.x,
+                                                       s_rivalCar[i].position.y,
+                                                       s_rivalCar[i].position.z));
+            Model *m = &s_rivalModel[i % JPN_RIVAL_N];
+            m->materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
+            DrawMesh(m->meshes[0], m->materials[0], tr);
+        }
+    }
     /* C6: marcas de neumatico y polvo */
     EffectsDraw();
     s_perfDrawMs += PerfMsSince(tDraw) - (s_perfBuildMs - buildAtStart);
@@ -3491,6 +3747,13 @@ void JaponUnload(void)
             UnloadModel(s_pedModel[v]);
         }
         s_pedMeshMade = false;
+    }
+    if (s_rivalMeshMade) {
+        for (int v = 0; v < JPN_RIVAL_N; v++) {
+            UnloadModel(s_rivalModel[v]);
+        }
+        s_rivalMeshMade = false;
+        s_rivalOn = false;
     }
     free(s_urban);
     s_urban = NULL;
@@ -3689,6 +3952,12 @@ bool JaponWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
     Vector2 tn;
     float tp;
     if (TrafficCollide(pos.x, pos.z, radius, &tn, &tp)) {
+        normal->x = tn.x;
+        normal->y = tn.y;
+        *pen = tp;
+        return true;
+    }
+    if (RivalCollide(pos.x, pos.z, radius, &tn, &tp)) {
         normal->x = tn.x;
         normal->y = tn.y;
         *pen = tp;

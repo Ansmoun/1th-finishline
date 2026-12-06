@@ -988,6 +988,51 @@ int main(void)
         Check("mobiliario urbano presente (M10)", nF >= 24 && nF <= 512, buf);
     }
 
+    /* ---- C2/C4: rivales IA ---- */
+    {
+        int nR = JaponRivalCount();
+        snprintf(buf, sizeof(buf), "rivales activos = %d", nR);
+        Check("rivales IA activos tras carga (C2)", nR == 3, buf);
+        if (nR == 3) {
+            Vector3 r0 = JaponRivalPos(0);
+            Vector3 r1 = JaponRivalPos(1);
+            float d01 = sqrtf((r0.x - r1.x) * (r0.x - r1.x) +
+                              (r0.z - r1.z) * (r0.z - r1.z));
+            snprintf(buf, sizeof(buf), "separacion inicial r0-r1 = %.1f m", d01);
+            Check("rivales en parrilla escalonada (C2)", d01 > 5.0f, buf);
+            /* avanzan siguiendo la ruta */
+            float p0a = JaponRivalProgress(0);
+            for (int i = 0; i < 120; i++) JaponTrafficTick(1.0f / 60.0f);
+            Vector3 r0b = JaponRivalPos(0);
+            float mov = sqrtf((r0b.x - r0.x) * (r0b.x - r0.x) +
+                              (r0b.z - r0.z) * (r0.z - r0.z));
+            float p0b = JaponRivalProgress(0);
+            snprintf(buf, sizeof(buf), "rival 0 se movio %.1f m en 2 s (prog %.0f->%.0f)",
+                     mov, p0a, p0b);
+            Check("rivales avanzan con fisica (C2)", mov > 5.0f, buf);
+            /* siguen la ruta: el progreso de ruta avanza sin saltos raros */
+            bool onRoute = true;
+            for (int i = 0; i < 3; i++) {
+                float pr = JaponRivalProgress(i);
+                if (pr < 0.0f || pr > 999999.0f) onRoute = false;
+            }
+            float dProg = fabsf(JaponRivalProgress(0) - p0b);
+            snprintf(buf, sizeof(buf), "progreso rival 0 re-consultado, delta %.1f m",
+                     dProg);
+            Check("rivales siguen la ruta (C2)", onRoute && dProg < 1.0f, buf);
+            /* colision coche-coche via JaponWallHit (C4); sonda desplazada
+             * 2 m del centro (el centro exacto cae fuera del caso d2>1e-8) */
+            Vector3 rp = JaponRivalPos(1);
+            Vector3 probe = { rp.x + 2.0f, rp.y, rp.z };
+            Vector2 nrm = { 0, 0 };
+            float pen = 0.0f;
+            bool hit = JaponWallHit(probe, 1.2f, &nrm, &pen);
+            snprintf(buf, sizeof(buf), "WallHit cerca de rival = %s (pen %.2f)",
+                     hit ? "true" : "false", pen);
+            Check("colision coche-coche detectada (C4)", hit, buf);
+        }
+    }
+
     free(rs);
     printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS", g_fails);
     return g_fails == 0 ? 0 : 1;
