@@ -116,7 +116,7 @@ int main(void)
         if (ok && !strcmp(c->triggerTipo, "record"))
             ok = TrackExists(c->triggerClave);
         Check("capitulos: trigger valido", ok, det);
-        snprintf(det, sizeof(det), "%.44s intro=%s", c->id, c->intro);
+        snprintf(det, sizeof(det), "%.44s intro=%.100s", c->id, c->intro);
         Check("capitulos: intro existe",
               c->intro[0] != '\0' && FileExists(c->intro), det);
     }
