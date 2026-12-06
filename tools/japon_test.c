@@ -944,6 +944,34 @@ int main(void)
         JaponTrafficSetGhost(false);
     }
 
+    /* ---- M8: peatones NPC ---- */
+    {
+        int nP = JaponPedCount();
+        snprintf(buf, sizeof(buf), "peatones activos=%d (urban zones > 0)", nP);
+        Check("peatones NPC activos (M8)", nP == 12, buf);
+        if (nP > 0) {
+            for (int k = 0; k < 300; k++) JaponTrafficTick(0.02f);
+            bool sidewalk = true;
+            int nearN = 0;
+            for (int i = 0; i < nP; i++) {
+                Vector3 p = JaponPedPos(i);
+                float lx = p.x - sp.x, lz = p.z - sp.z;
+                if (lx * lx + lz * lz > 1200.0f * 1200.0f) continue;
+                nearN++;
+                float best = 1e9f;
+                for (unsigned int j = 0; j < n; j++) {
+                    float ddx = p.x - rs[j].x, ddz = p.z - rs[j].z;
+                    float d = sqrtf(ddx * ddx + ddz * ddz);
+                    if (d < best) best = d;
+                }
+                if (best < 4.2f || best > 8.2f) sidewalk = false;
+            }
+            snprintf(buf, sizeof(buf), "%d peatones cerca, acera %s",
+                     nearN, sidewalk ? "ok" : "MAL");
+            Check("peatones: solo en acera urbana (M8)", sidewalk, buf);
+        }
+    }
+
     free(rs);
     printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS", g_fails);
     return g_fails == 0 ? 0 : 1;

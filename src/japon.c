@@ -817,6 +817,8 @@ static bool s_trafficOn = false;
 static bool s_trafficGhost = false;
 static Model s_trafficModel[JPN_TRAFFIC_VARIANTS];
 static bool s_trafficMeshMade = false;
+static void PedsInit(void);
+static void PedsTick(float dt);
 
 static float WrapS(float s)
 {
@@ -981,6 +983,7 @@ static void TrafficInit(void)
     }
     TrafficBuildMeshes();
     s_trafficOn = true;
+    PedsInit();
 }
 
 void JaponTrafficSetGhost(bool ghost)
@@ -1067,6 +1070,270 @@ void JaponTrafficTick(float dt)
         }
         tc->s = WrapS(tc->s + (tc->rev ? -1.0f : 1.0f) * tc->spd * dt);
         TrafficSample(tc->s, tc->rev, tc->lane, &tc->pos, &tc->yaw);
+    }
+    PedsTick(dt);
+}
+
+/* ---- M8: peatones NPC en nucleos urbanos ---- */
+#define JPN_PED_N 12
+#define JPN_PED_VARIANTS 3
+#define JPN_PED_RECYCLE 900.0f
+
+typedef struct {
+    int   urban;
+    float s0;
+    float s1;
+} UrbanRange;
+
+static UrbanRange *s_urban = NULL;
+static int s_urbanN = 0;
+
+typedef struct {
+    float s;
+    int   range;
+    int   dir;
+    float lane;
+    float spd;
+    float phase;
+    int   variant;
+    Vector3 pos;
+    float yaw;
+} Ped;
+
+static Ped s_peds[JPN_PED_N];
+static Model s_pedModel[JPN_PED_VARIANTS];
+static bool s_pedMeshMade = false;
+
+static void UrbanBuild(void)
+{
+    free(s_urban);
+    s_urban = NULL;
+    s_urbanN = 0;
+    if (s_bldN <= 0 || s_routeN < 8) return;
+    int cellSz = 64;
+    int dim = 1;
+    while (dim * cellSz < 40000) dim++;
+    int cells = dim * dim;
+    int *start = (int *)calloc((size_t)cells + 1, sizeof(int));
+    int *items = (int *)malloc(sizeof(int) * (size_t)s_bldN);
+    float *cx = (float *)malloc(sizeof(float) * (size_t)s_bldN);
+    float *cz = (float *)malloc(sizeof(float) * (size_t)s_bldN);
+    if (!start || !items || !cx || !cz) {
+        free(start); free(items); free(cx); free(cz);
+        return;
+    }
+    for (int b = 0; b < s_bldN; b++) {
+        float mx = 0.0f, mz = 0.0f;
+        for (int k = 0; k < s_blds[b].n; k++) {
+            mx += s_blds[b].poly[k * 2 + 0];
+            mz += s_blds[b].poly[k * 2 + 1];
+        }
+        cx[b] = mx / (float)s_blds[b].n;
+        cz[b] = mz / (float)s_blds[b].n;
+        int ix = (int)(cx[b] / (float)cellSz);
+        int iz = (int)(cz[b] / (float)cellSz);
+        if (ix < 0) ix = 0;
+        if (iz < 0) iz = 0;
+        if (ix >= dim) ix = dim - 1;
+        if (iz >= dim) iz = dim - 1;
+        start[iz * dim + ix + 1]++;
+    }
+    for (int c = 0; c < cells; c++) start[c + 1] += start[c];
+    int *cur = (int *)malloc(sizeof(int) * (size_t)cells);
+    memcpy(cur, start, sizeof(int) * (size_t)cells);
+    for (int b = 0; b < s_bldN; b++) {
+        int ix = (int)(cx[b] / (float)cellSz);
+        int iz = (int)(cz[b] / (float)cellSz);
+        if (ix < 0) ix = 0;
+        if (iz < 0) iz = 0;
+        if (ix >= dim) ix = dim - 1;
+        if (iz >= dim) iz = dim - 1;
+        items[cur[iz * dim + ix]++] = b;
+    }
+    free(cur);
+    int step = 6;
+    int m = s_routeN / step + 1;
+    unsigned char *urb = (unsigned char *)calloc((size_t)m, 1);
+    if (urb) {
+        for (int i = 0; i < s_routeN; i += step) {
+            int ix = (int)(s_routeP[i].x / (float)cellSz);
+            int iz = (int)(s_routeP[i].y / (float)cellSz);
+            int cnt = 0;
+            for (int dz = iz - 1; dz <= iz + 1 && cnt < 10; dz++) {
+                for (int dx = ix - 1; dx <= ix + 1 && cnt < 10; dx++) {
+                    if (dx < 0 || dz < 0 || dx >= dim || dz >= dim) continue;
+                    for (int k = start[dz * dim + dx]; k < start[dz * dim + dx + 1]; k++) {
+                        int b = items[k];
+                        float ddx = cx[b] - s_routeP[i].x;
+                        float ddz = cz[b] - s_routeP[i].y;
+                        if (ddx * ddx + ddz * ddz < 55.0f * 55.0f) cnt++;
+                    }
+                }
+            }
+            urb[i / step] = cnt >= 8;
+        }
+        /* el pueblo del pie (JPN_TOWN) no tiene edificios en OSM pero es el
+         * nucleo que la ruta atraviesa: marcarlo urbano tambien */
+        for (int i = 0; i < s_routeN; i += step) {
+            float ddx = s_routeP[i].x - JPN_TOWN_X;
+            float ddz = s_routeP[i].y - JPN_TOWN_Z;
+            if (ddx * ddx + ddz * ddz < JPN_TOWN_R * JPN_TOWN_R * 0.64f)
+                urb[i / step] = 1;
+        }
+        int cap = 32, n = 0;
+        s_urban = (UrbanRange *)malloc(sizeof(UrbanRange) * (size_t)cap);
+        int i = 0;
+        while (i < m) {
+            if (!urb[i]) { i++; continue; }
+            int j = i;
+            while (j < m && (urb[j] || (j + 4 < m &&
+                   (urb[j + 1] || urb[j + 2] || urb[j + 3])))) j++;
+            if (n >= cap) {
+                cap *= 2;
+                s_urban = (UrbanRange *)realloc(s_urban,
+                                                sizeof(UrbanRange) * (size_t)cap);
+            }
+            if (s_urban) {
+                s_urban[n].s0 = s_routeS[i * step < s_routeN ? i * step : s_routeN - 1];
+                s_urban[n].s1 = s_routeS[(j * step) < s_routeN ? (j * step) : s_routeN - 1];
+                if (s_urban[n].s1 - s_urban[n].s0 > 120.0f) {
+                    s_urban[n].urban = 1;
+                    n++;
+                }
+            }
+            i = j + 1;
+        }
+        s_urbanN = n;
+    }
+    free(urb);
+    free(start);
+    free(items);
+    free(cx);
+    free(cz);
+}
+
+static void PedBuildMeshes(void)
+{
+    if (s_pedMeshMade) return;
+    static const unsigned char COAT[JPN_PED_VARIANTS][3] = {
+        { 52, 60, 96 }, { 148, 148, 152 }, { 168, 62, 52 }
+    };
+    for (int v = 0; v < JPN_PED_VARIANTS; v++) {
+        const int MAXV = 5 * 24;
+        const int MAXI = 5 * 36;
+        float *vt = (float *)malloc(sizeof(float) * 3 * MAXV);
+        float *nt = (float *)malloc(sizeof(float) * 3 * MAXV);
+        float *ct = (float *)malloc(sizeof(float) * 3 * MAXV);
+        unsigned short *it = (unsigned short *)malloc(sizeof(unsigned short) * MAXI);
+        int nv = 0, ni = 0;
+        float cr = (float)COAT[v][0] / 255.0f;
+        float cg = (float)COAT[v][1] / 255.0f;
+        float cb = (float)COAT[v][2] / 255.0f;
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.0f, 0.30f, 0.0f, 0.30f, 0.60f, 0.20f,
+                      0.16f, 0.16f, 0.18f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.0f, 0.92f, 0.0f, 0.40f, 0.66f, 0.26f, cr, cg, cb);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.0f, 1.44f, 0.0f, 0.24f, 0.24f, 0.24f,
+                      0.82f, 0.66f, 0.54f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      -0.24f, 0.98f, 0.0f, 0.12f, 0.50f, 0.16f, cr, cg, cb);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.24f, 0.98f, 0.0f, 0.12f, 0.50f, 0.16f, cr, cg, cb);
+        Mesh m = { 0 };
+        m.vertexCount = nv;
+        m.triangleCount = ni / 3;
+        m.vertices = vt;
+        m.normals = nt;
+        m.colors = (unsigned char *)malloc((size_t)nv * 4);
+        for (int i = 0; i < nv; i++) {
+            m.colors[i * 4 + 0] = (unsigned char)(ct[i * 3 + 0] * 255.0f + 0.5f);
+            m.colors[i * 4 + 1] = (unsigned char)(ct[i * 3 + 1] * 255.0f + 0.5f);
+            m.colors[i * 4 + 2] = (unsigned char)(ct[i * 3 + 2] * 255.0f + 0.5f);
+            m.colors[i * 4 + 3] = 255;
+        }
+        m.indices = it;
+        UploadMesh(&m, false);
+        s_pedModel[v] = LoadModelFromMesh(m);
+        free(ct);
+    }
+    s_pedMeshMade = true;
+}
+
+static void PedsInit(void)
+{
+    UrbanBuild();
+    if (s_urbanN <= 0) return;
+    for (int i = 0; i < JPN_PED_N; i++) {
+        Ped *p = &s_peds[i];
+        int r = i % s_urbanN;
+        p->range = r;
+        float span = s_urban[r].s1 - s_urban[r].s0;
+        p->s = s_urban[r].s0 + span * (float)((i * 29) % 16) / 16.0f;
+        p->dir = (i & 1) ? -1 : 1;
+        p->lane = 5.4f + 1.1f * (float)((i * 13) % 5) / 4.0f;
+        p->spd = 0.9f + 0.5f * (float)((i * 7) % 5) / 4.0f;
+        p->phase = (float)(i % 7);
+        p->variant = i % JPN_PED_VARIANTS;
+        p->yaw = 0.0f;
+        TrafficSample(p->s, p->dir > 0, p->lane, &p->pos, &p->yaw);
+    }
+    PedBuildMeshes();
+}
+
+int JaponPedCount(void)
+{
+    return (s_urbanN > 0 && s_dataLoaded) ? JPN_PED_N : 0;
+}
+
+Vector3 JaponPedPos(int i)
+{
+    Vector3 out = { 0.0f, 0.0f, 0.0f };
+    if (!s_dataLoaded || s_urbanN <= 0 || i < 0 || i >= JPN_PED_N) return out;
+    return s_peds[i].pos;
+}
+
+static void PedsTick(float dt)
+{
+    if (!s_dataLoaded || s_urbanN <= 0) return;
+    RoadHit lh;
+    RoadQuery(s_listener.x, s_listener.z, &lh);
+    float ls = (lh.idx >= 0) ? lh.along : -1.0f;
+    for (int i = 0; i < JPN_PED_N; i++) {
+        Ped *p = &s_peds[i];
+        if (ls >= 0.0f) {
+            float delta = p->s - ls;
+            float half = s_routeLen * 0.5f;
+            if (delta > half) delta -= s_routeLen;
+            if (delta < -half) delta += s_routeLen;
+            if (fabsf(delta) > JPN_PED_RECYCLE) {
+                int r = -1;
+                float bestD = 1e9f;
+                for (int k = 0; k < s_urbanN; k++) {
+                    float mid = 0.5f * (s_urban[k].s0 + s_urban[k].s1);
+                    float d = mid - ls;
+                    if (d > half) d -= s_routeLen;
+                    if (d < -half) d += s_routeLen;
+                    if (fabsf(d) < bestD) {
+                        bestD = fabsf(d);
+                        r = k;
+                    }
+                }
+                if (r < 0 || bestD > JPN_PED_RECYCLE) continue;
+                p->range = r;
+                float span = s_urban[r].s1 - s_urban[r].s0;
+                p->s = s_urban[r].s0 + span * 0.5f;
+                p->dir = (i & 1) ? -1 : 1;
+            }
+        }
+        UrbanRange *ur = &s_urban[p->range];
+        p->s += p->dir * p->spd * dt;
+        if (p->s > ur->s1) { p->s = ur->s1; p->dir = -1; }
+        if (p->s < ur->s0) { p->s = ur->s0; p->dir = 1; }
+        p->phase += p->spd * dt * 3.0f;
+        TrafficSample(p->s, p->dir > 0, p->lane, &p->pos, &p->yaw);
+        p->pos.y += 0.04f * fabsf(sinf(p->phase));
     }
 }
 
@@ -2805,6 +3072,21 @@ void JaponDraw(void)
             DrawMesh(m->meshes[0], m->materials[0], tr);
         }
     }
+    /* M8: peatones en nucleos urbanos */
+    if (s_dataLoaded && s_urbanN > 0 && s_pedMeshMade) {
+        for (int i = 0; i < JPN_PED_N; i++) {
+            float dx = s_peds[i].pos.x - s_listener.x;
+            float dz = s_peds[i].pos.z - s_listener.z;
+            if (dx * dx + dz * dz > JPN_PED_RECYCLE * JPN_PED_RECYCLE) continue;
+            Matrix tr = MatrixMultiply(MatrixRotateY(s_peds[i].yaw),
+                                       MatrixTranslate(s_peds[i].pos.x,
+                                                       s_peds[i].pos.y,
+                                                       s_peds[i].pos.z));
+            Model *m = &s_pedModel[s_peds[i].variant];
+            m->materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
+            DrawMesh(m->meshes[0], m->materials[0], tr);
+        }
+    }
     s_perfDrawMs += PerfMsSince(tDraw) - (s_perfBuildMs - buildAtStart);
 }
 
@@ -2832,6 +3114,15 @@ void JaponUnload(void)
         s_trafficMeshMade = false;
         s_trafficOn = false;
     }
+    if (s_pedMeshMade) {
+        for (int v = 0; v < JPN_PED_VARIANTS; v++) {
+            UnloadModel(s_pedModel[v]);
+        }
+        s_pedMeshMade = false;
+    }
+    free(s_urban);
+    s_urban = NULL;
+    s_urbanN = 0;
     if (s_groundTexLoaded) {
         UnloadTexture(s_groundTex);
         s_groundTexLoaded = false;

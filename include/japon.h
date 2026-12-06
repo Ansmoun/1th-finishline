@@ -48,5 +48,9 @@ void    JaponTrafficSetGhost(bool ghost);
 bool    JaponTrafficGhost(void);
 int     JaponTrafficCount(void);
 Vector3 JaponTrafficPos(int i);
+/* peatones NPC (M8): 12 figuras low-poly en nucleos urbanos (sin colision,
+ * decoracion viva); se actualizan con JaponTrafficTick */
+int     JaponPedCount(void);
+Vector3 JaponPedPos(int i);
 
 #endif
