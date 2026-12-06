@@ -279,6 +279,7 @@ static bool s_elencoOpen = false;
 static int s_elencoIdx = 0;
 static int s_elencoN = 0;
 static char s_elencoIds[64][96];
+static char s_elencoMaps[64][512];
 static char s_elencoDialogs[24][40];
 static int s_elencoDialogN = 0;
 static float s_elencoRepeat = 0.0f;
@@ -300,6 +301,8 @@ static const char *FormatoReloj(float t)
    EXTRAS sin input; para la pantalla de codigos permite prefijar texto
    y mensaje de feedback. screen: 0 menu, 1 eventos, 2 stats, 3 liga,
    4 codigo, 5 creditos. */
+static void ElencoMapping(const char *id, char *buf, size_t cap);
+
 static void ElencoBuildList(void)
 {
     s_elencoN = 0;
@@ -330,6 +333,9 @@ static void ElencoBuildList(void)
         s_elencoDialogN++;
     }
     UnloadDirectoryFiles(dlgs);
+
+    for (int i = 0; i < s_elencoN; i++)
+        ElencoMapping(s_elencoIds[i], s_elencoMaps[i], sizeof(s_elencoMaps[0]));
 }
 
 void MenuElencoOpen(void)
@@ -379,6 +385,7 @@ static void ElencoMapping(const char *id, char *buf, size_t cap)
     }
     if (len == 0) snprintf(buf, cap, "SIN ASIGNAR");
 }
+
 
 void MenuExtrasSnapOpen(int screen, const char *codePrefill, bool codeOk)
 {
@@ -758,7 +765,7 @@ void DrawExtrasState(void) {
         UIText(id, tx, ty, (int)(16*s), RAYWHITE);
         ty += (int)(30*s);
         char map[512];
-        ElencoMapping(id, map, sizeof(map));
+        snprintf(map, sizeof(map), "%s", s_elencoMaps[s_elencoIdx]);
         const int mfs = (int)(14*s);
         const int maxW = sw - tx - (int)(30*s);
         int from = 0;
