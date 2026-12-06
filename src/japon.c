@@ -840,6 +840,7 @@ static void RivalInit(void);
 static void RivalTick(float dt);
 static float SpWrapGap(float playerS, float rivalS);
 static void RainTick(float dt);
+static void SprintGateDraw(void);
 static void SpTick(float dt, float playerS, float playerSpd);
 static bool s_rivalOn;
 static int RivalCollide(float x, float z, float radius, Vector2 *normal,
@@ -1955,6 +1956,50 @@ bool JaponSprintStart(float x, float z, float lenKm)
 void JaponSprintStop(void)
 {
     s_sprintOn = false;
+}
+
+/* puertas de salida/meta del sprint (J4): postes + pancarta sobre la via,
+ * dibujo dinamico mientras el sprint esta activo (barato, ~12 cubos) */
+static void SprintGateDraw(void)
+{
+    if (!s_sprintOn || !s_dataLoaded) return;
+    Vector3 pa, pb;
+    float yawA, yawB;
+    TrafficSample(s_sprintS0, 0, 0.0f, &pa, &yawA);
+    TrafficSample(s_sprintS1, 0, 0.0f, &pb, &yawB);
+    for (int k = 0; k < 2; k++) {
+        Vector3 p = (k == 0) ? pa : pb;
+        float yaw = (k == 0) ? yawA : yawB;
+        float hx = cosf(yaw), hz = -sinf(yaw);
+        float postR = JPN_ROAD_HALF + 0.7f;
+        Color postC = { 228, 230, 234, 255 };
+        for (int side = -1; side <= 1; side += 2) {
+            Vector3 q = { p.x + hx * postR * side,
+                          JapHeightRaw(p.x + hx * postR * side,
+                                       p.z + hz * postR * side),
+                          p.z + hz * postR * side };
+            DrawCube((Vector3) { q.x, q.y + 2.6f, q.z }, 0.22f, 5.2f, 0.22f,
+                     postC);
+        }
+        float bx = p.x, bz = p.z;
+        float by = JapHeightRaw(p.x, p.z) + 5.45f;
+        Color banC = (k == 0) ? (Color) { 40, 190, 220, 255 }
+                              : (Color) { 235, 130, 30, 255 };
+        rlPushMatrix();
+        rlTranslatef(bx, by, bz);
+        rlRotatef(yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+        DrawCube((Vector3) { 0.0f, 0.0f, 0.0f }, 2.0f * postR + 0.5f, 0.75f,
+                 0.10f, banC);
+        if (k == 1) {
+            /* cuadros de meta */
+            for (int sq = 0; sq < 6; sq++) {
+                DrawCube((Vector3) { -postR + 1.0f + 1.1f * (float)sq, 0.0f,
+                                     0.06f }, 0.55f, 0.45f, 0.02f,
+                         (Color) { 20, 20, 24, 255 });
+            }
+        }
+        rlPopMatrix();
+    }
 }
 
 /* progreso 0..1 del sprint para la posicion dada (-1 si no activo) */
@@ -4261,6 +4306,8 @@ void JaponDraw(void)
     }
     /* C6: marcas de neumatico y polvo */
     EffectsDraw();
+    /* J4: puertas del sprint */
+    SprintGateDraw();
     /* M12: lluvia */
     RainTick(GetFrameTime());
     RainDraw();
