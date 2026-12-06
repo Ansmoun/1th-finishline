@@ -338,6 +338,11 @@ void DrawMinimap(const Vector3 *player, float playerYaw)
     Vector3 st = TrackStartPos();
     DrawCircle((int)MMX(st.x), (int)MMY(st.z), 3.0f * s, LIME);
 
+    if (RivalCarActive()) {
+        const RivalCarState *rv = RivalCarGet();
+        DrawCircle((int)MMX(rv->pos.x), (int)MMY(rv->pos.z), 3.0f * s, ORANGE);
+    }
+
     float px = MMX(player->x), py = MMY(player->z);
     float ax = cosf(playerYaw), az = sinf(playerYaw);
     DrawTriangle((Vector2){ px + ax * 6 * s, py + az * 6 * s },
