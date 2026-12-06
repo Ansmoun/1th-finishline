@@ -988,6 +988,20 @@ int main(void)
         Check("mobiliario urbano presente (M10)", nF >= 24 && nF <= 512, buf);
     }
 
+    /* ---- M10: semaforos urbanos ---- */
+    {
+        int nS = JaponSignalCount();
+        snprintf(buf, sizeof(buf), "semaforos en el pueblo = %d", nS);
+        Check("semaforos urbanos presentes (M10)", nS >= 2, buf);
+        Check("fase verde en t=0 sentido +1 (M10)",
+              JaponSignalPhase(0.0f, 1) == 2, "ciclo 16 s");
+        Check("fase roja en t=0 sentido -1 (M10)",
+              JaponSignalPhase(0.0f, -1) == 0, "fases complementarias");
+        Check("amarillo antes del rojo (M10)",
+              JaponSignalPhase(7.5f, 1) == 1 &&
+              JaponSignalPhase(15.5f, -1) == 1, "transiciones");
+    }
+
     /* ---- C2/C4: rivales IA ---- */
     {
         int nR = JaponRivalCount();

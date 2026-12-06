@@ -61,9 +61,42 @@ typedef struct {
 typedef struct {
     float x, z, y;
     int kind;   /* 0 = farola, 1 = tienda/kiosco, 2 = basura, 3 = aviso,
-                 * 4 = marquesina de bus */
+                 * 4 = marquesina de bus, 5 = semaforo */
     int var;
 } FurnDef;
+
+/* M10: semaforos urbanos. El poste/caja van horneados en el chunk; las
+ * lamparas son dinamicas (ciclo rojo/amarillo/verde) en s_signals */
+typedef struct {
+    float x, y, z;
+    float yaw;
+    int dir;
+} SignalDef;
+
+#define JPN_SIGNAL_MAX 32
+static SignalDef s_signals[JPN_SIGNAL_MAX];
+static int s_signalN = 0;
+
+/* fase del semaforo para un sentido: 0 = rojo, 1 = amarillo, 2 = verde.
+ * Ciclo de 16 s con fases complementarias por sentido (dir +1 / -1) */
+int JaponSignalPhase(float t, int dir)
+{
+    float ph = fmodf(t, 16.0f);
+    if (ph < 0.0f) ph += 16.0f;
+    if (dir >= 0) {
+        if (ph < 7.0f) return 2;
+        if (ph < 8.5f) return 1;
+        return 0;
+    }
+    if (ph < 8.5f) return 0;
+    if (ph < 15.0f) return 2;
+    return 1;
+}
+
+int JaponSignalCount(void)
+{
+    return s_signalN;
+}
 
 typedef struct {
     float *verts;
@@ -841,6 +874,7 @@ static void RivalTick(float dt);
 static float SpWrapGap(float playerS, float rivalS);
 static void RainTick(float dt);
 static void SprintGateDraw(void);
+static void SignalDraw(void);
 static void SpTick(float dt, float playerS, float playerSpd);
 static bool s_rivalOn;
 static int RivalCollide(float x, float z, float radius, Vector2 *normal,
@@ -2548,6 +2582,34 @@ static void BuildSigns(void)
     free(cursor);
 }
 
+/* M10: lamparas dinamicas de los semaforos (el ciclo vive en
+ * JaponSignalPhase; solo se dibuja la lampara encendida con brillo) */
+static void SignalDraw(void)
+{
+    if (s_signalN <= 0 || !s_dataLoaded) return;
+    float t = (float)GetTime();
+    for (int i = 0; i < s_signalN; i++) {
+        float dx = s_signals[i].x - s_listener.x;
+        float dz = s_signals[i].z - s_listener.z;
+        if (dx * dx + dz * dz > 350.0f * 350.0f) continue;
+        int ph = JaponSignalPhase(t, s_signals[i].dir);
+        static const Color ON[3] = {
+            { 255, 44, 30, 255 }, { 255, 200, 40, 255 }, { 70, 232, 92, 255 }
+        };
+        static const Color OFF[3] = {
+            { 66, 22, 20, 255 }, { 74, 64, 22, 255 }, { 24, 66, 30, 255 }
+        };
+        float fx = -sinf(s_signals[i].yaw), fz = -cosf(s_signals[i].yaw);
+        float lx = s_signals[i].x + fx * 0.20f;
+        float lz = s_signals[i].z + fz * 0.20f;
+        for (int k = 0; k < 3; k++) {
+            float ly = s_signals[i].y + 4.85f - 0.30f * (float)k;
+            DrawCube((Vector3) { lx, ly, lz }, 0.30f, 0.22f, 0.10f,
+                     (ph == k) ? ON[k] : OFF[k]);
+        }
+    }
+}
+
 /* M10: mobiliario urbano del pueblo del pie (farolas + tiendas) */
 static void FurnitureBuild(void)
 {
@@ -2565,7 +2627,9 @@ static void FurnitureBuild(void)
     float lastLamp = -1e9f;
     float lastShop = -1e9f;
     float lastExtra = -1e9f;
+    float lastSig = -1e9f;
     int side = 0;
+    s_signalN = 0;
     for (int i = 0; i < s_routeN && s_furnN < cap; i++) {
         float ddx = s_routeP[i].x - JPN_TOWN_X;
         float ddz = s_routeP[i].y - JPN_TOWN_Z;
@@ -2628,6 +2692,38 @@ static void FurnitureBuild(void)
                 }
             }
         }
+        /* M10: semaforo urbano cada ~380 m (lamparas dinamicas) */
+        if (s_routeS[i] - lastSig >= 380.0f && s_signalN < JPN_SIGNAL_MAX) {
+            int a3 = i > 2 ? i - 2 : 0;
+            int b3 = i + 2 < s_routeN ? i + 2 : s_routeN - 1;
+            float tx3 = s_routeP[b3].x - s_routeP[a3].x;
+            float tz3 = s_routeP[b3].y - s_routeP[a3].y;
+            float ln3 = sqrtf(tx3 * tx3 + tz3 * tz3);
+            if (ln3 > 1e-6f) {
+                tx3 /= ln3;
+                tz3 /= ln3;
+                float lat3 = JPN_ROAD_HALF + 0.9f;
+                float x3 = s_routeP[i].x + tz3 * lat3;
+                float z3 = s_routeP[i].y - tx3 * lat3;
+                float dd3x = x3 - JPN_TOWN_X, dd3z = z3 - JPN_TOWN_Z;
+                if (dd3x * dd3x + dd3z * dd3z <
+                    JPN_TOWN_R * JPN_TOWN_R * 0.81f) {
+                    s_furn[s_furnN].x = x3;
+                    s_furn[s_furnN].z = z3;
+                    s_furn[s_furnN].y = JapHeightRaw(x3, z3);
+                    s_furn[s_furnN].kind = 5;
+                    s_furn[s_furnN].var = s_signalN & 1;
+                    s_furnN++;
+                    s_signals[s_signalN].x = x3;
+                    s_signals[s_signalN].y = s_furn[s_furnN - 1].y;
+                    s_signals[s_signalN].z = z3;
+                    s_signals[s_signalN].yaw = atan2f(-tx3, -tz3);
+                    s_signals[s_signalN].dir = (s_signalN & 1) ? -1 : 1;
+                    s_signalN++;
+                    lastSig = s_routeS[i];
+                }
+            }
+        }
         if (s_routeS[i] - lastShop >= 165.0f) {
             unsigned int h = (unsigned int)(s_routeS[i] * 0.37f);
             float r0 = (float)((h >> 4) & 0xFF) / 255.0f;
@@ -2665,6 +2761,7 @@ static void FurnitureBuild(void)
     if (s_furnN == 0) {
         free(s_furn);
         s_furn = NULL;
+        s_signalN = 0;
         return;
     }
     s_furnChunkStart = (int *)malloc(sizeof(int) * (size_t)(JPN_SLOT_N + 1));
@@ -3530,6 +3627,15 @@ static bool BuildFurnitureChunk(int ci, int cj, Model *out)
                       0.0f, 0.0f, marco);
             MB_AddBox(&mb, fd->x, fd->y + 1.55f, fd->z + 0.045f, 0.70f, 0.50f,
                       0.02f, 0.0f, 0.0f, panel);
+        } else if (fd->kind == 5) {
+            /* semaforo: poste + caja con 3 pozos de lampara (las lamparas
+             * encendidas las pinta SignalDraw, dinamicas) */
+            MB_AddBox(&mb, fd->x, fd->y + 2.10f, fd->z, 0.12f, 4.20f, 0.12f,
+                      0.0f, 0.0f, pole);
+            MB_AddBox(&mb, fd->x, fd->y + 4.55f, fd->z, 0.52f, 1.30f, 0.36f,
+                      0.0f, 0.0f, (Color) { 34, 38, 44, 255 });
+            MB_AddBox(&mb, fd->x, fd->y + 5.25f, fd->z, 0.58f, 0.10f, 0.42f,
+                      0.0f, 0.0f, (Color) { 28, 30, 36, 255 });
         } else if (fd->kind == 4) {
             /* marquesina de bus: postes + techo + banco + panel horario */
             MB_AddBox(&mb, fd->x - 1.55f, fd->y + 1.10f, fd->z, 0.09f, 2.20f,
@@ -4315,6 +4421,8 @@ void JaponDraw(void)
     EffectsDraw();
     /* J4: puertas del sprint */
     SprintGateDraw();
+    /* M10: lamparas de los semaforos (dinamicas) */
+    SignalDraw();
     /* M12: lluvia */
     RainTick(GetFrameTime());
     RainDraw();
