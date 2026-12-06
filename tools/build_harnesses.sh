@@ -57,5 +57,6 @@ build carsnap3 tools/cars/carsnap3.c
 build anim_debug tools/chars/anim_debug.c
 build uisnap_road tools/uisnap_road.c
 build fontsnap tools/fontsnap.c
+build rival_snap tools/rival_snap.c
 
 echo "Harnesses en build/"

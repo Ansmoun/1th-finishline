@@ -42,8 +42,10 @@ int main(int argc, char **argv)
     for (int i = 0; i < 240; i++)
         RivalCarUpdate(&car.position, 1.0f / 60.0f);
     const RivalCarState *rc = RivalCarGet();
-    printf("rival tras 4 s: speed=%.1f m/s laps=%d u=%.3f\n",
-           rc->speed, rc->laps, rc->u);
+    printf("rival tras 4 s: speed=%.1f m/s laps=%d u=%.3f pos=(%.1f,%.1f)\n",
+           rc->speed, rc->laps, rc->u, rc->pos.x, rc->pos.z);
+    printf("jugador pos=(%.1f,%.1f) active=%d\n", car.position.x, car.position.z,
+           RivalCarActive());
 
     BeginDrawing();
     ClearBackground((Color){ 12, 12, 18, 255 });
