@@ -43,6 +43,48 @@ typedef struct {
 
 static LapState s_lap;
 static const char *s_recordCar = "?";
+/* A1: musica procedural (propuesta pendiente de aprobacion). */
+static Music s_musicMenu = { 0 };
+static Music s_musicRace = { 0 };
+static int s_musicWhich = 0;   /* 0 = nada, 1 = menu, 2 = carrera */
+static float s_musicVol = 0.0f;
+
+static void MusicUpdate(GameState state, float dt)
+{
+    if (!IsAudioDeviceReady()) return;
+    int want = 0;
+    if (state == GAME_STATE_GAMEPLAY || state == GAME_STATE_PAUSE
+        || state == GAME_STATE_DIALOG)
+        want = 2;
+    else if (state != GAME_STATE_QUIT)
+        want = 1;
+    float target = OptionsGetMusicVolume();
+    s_musicVol += (target - s_musicVol) * (1.0f - expf(-6.0f * dt));
+    if (want != s_musicWhich) {
+        Music *cur = (s_musicWhich == 1) ? &s_musicMenu
+                   : (s_musicWhich == 2) ? &s_musicRace : NULL;
+        if (cur && IsMusicStreamPlaying(*cur)) StopMusicStream(*cur);
+        s_musicWhich = want;
+        Music *nxt = (want == 1) ? &s_musicMenu : (want == 2) ? &s_musicRace : NULL;
+        if (nxt) {
+            PlayMusicStream(*nxt);
+            SeekMusicStream(*nxt, 0.0f);
+        }
+    }
+    if (s_musicWhich == 1) { SetMusicVolume(s_musicMenu, s_musicVol); UpdateMusicStream(s_musicMenu); }
+    else if (s_musicWhich == 2) { SetMusicVolume(s_musicRace, s_musicVol); UpdateMusicStream(s_musicRace); }
+}
+
+static void MusicUnload(void)
+{
+    if (IsMusicStreamPlaying(s_musicMenu)) StopMusicStream(s_musicMenu);
+    if (IsMusicStreamPlaying(s_musicRace)) StopMusicStream(s_musicRace);
+    if (s_musicMenu.frameCount > 0) UnloadMusicStream(s_musicMenu);
+    if (s_musicRace.frameCount > 0) UnloadMusicStream(s_musicRace);
+    s_musicMenu.frameCount = 0;
+    s_musicRace.frameCount = 0;
+}
+
 static bool s_introPending = false;
 static bool s_introDone = false;
 static ResultsInfo s_results;
@@ -393,6 +435,16 @@ int main(void) {
     }
     AudioSysInit();
     OptionsApplyPersisted();
+    if (IsAudioDeviceReady()) {
+        if (FileExists("assets/audio/menu_loop.wav"))
+            s_musicMenu = LoadMusicStream("assets/audio/menu_loop.wav");
+        if (FileExists("assets/audio/race_loop.wav"))
+            s_musicRace = LoadMusicStream("assets/audio/race_loop.wav");
+        if (s_musicMenu.frameCount > 0)
+            TRACELOG(LOG_INFO, "AUDIO: musica de menu cargada (%.1f s)", (float)s_musicMenu.frameCount / s_musicMenu.sampleRate);
+        if (s_musicRace.frameCount > 0)
+            TRACELOG(LOG_INFO, "AUDIO: musica de carrera cargada (%.1f s)", (float)s_musicRace.frameCount / s_musicRace.sampleRate);
+    }
 
     Car car; CarInit(&car);
     {
@@ -493,6 +545,7 @@ int main(void) {
         PortraitsSetAnimated(state == GAME_STATE_DIALOG);
         if (state == GAME_STATE_DIALOG) PortraitsUpdate(dt);
         if (state != prevState && state != GAME_STATE_QUIT) UITransitionReset();
+        MusicUpdate(state, dt);
         if (s_introPending && state == GAME_STATE_GAMEPLAY) {
             s_introPending = false;
             s_introDone = true;
@@ -575,6 +628,7 @@ int main(void) {
         EndDrawing();
     }
 
+    MusicUnload();
     ModelUnloadAll(slots);
     TrackUnload();
     JaponDebugUnload();

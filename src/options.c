@@ -26,6 +26,7 @@ typedef enum {
     OPT_FULLSCREEN,
     OPT_VSYNC,
     OPT_VOLUME,
+    OPT_VOL_MUSICA,
     OPT_VOL_MOTOR,
     OPT_VOL_SFX,
     OPT_FOV,
@@ -58,6 +59,7 @@ static const char *kVolumeNames[] = { "0%", "25%", "50%", "75%", "100%" };
 static int selectedVolumeIdx = 4;
 static int selectedMotorIdx = 4;
 static int selectedSfxIdx = 4;
+static int selectedMusicaIdx = 4;
 
 static const int kFovLevels[] = { 50, 60, 70, 80, 90 };
 static const char *kFovNames[] = { "50 (cerrado)", "60", "70", "80", "90 (abierto)" };
@@ -71,6 +73,8 @@ static int selectedBrilloIdx = 2;
 /* U11: aplica los buses de volumen con el master existente */
 static void ApplyVolumes(void)
 {
+    if (selectedMusicaIdx < 0) selectedMusicaIdx = 0;
+    if (selectedMusicaIdx >= VOLUME_N) selectedMusicaIdx = VOLUME_N - 1;
     AudioSysSetVolumes(kVolumeLevels[selectedVolumeIdx],
                        kVolumeLevels[selectedMotorIdx],
                        kVolumeLevels[selectedSfxIdx]);
@@ -113,6 +117,8 @@ void OptionsApplyPersisted(void) {
     if (vm >= 0 && vm < VOLUME_N) selectedMotorIdx = vm;
     int vs = SaveGetOptionInt("vol_sfx", VOLUME_N - 1);
     if (vs >= 0 && vs < VOLUME_N) selectedSfxIdx = vs;
+    int vmus = SaveGetOptionInt("vol_musica", 4);
+    if (vmus >= 0 && vmus < VOLUME_N) selectedMusicaIdx = vmus;
     int fov = SaveGetOptionInt("fov", 1);
     if (fov >= 0 && fov < FOV_N) selectedFovIdx = fov;
     int br = SaveGetOptionInt("brillo", 2);
@@ -186,6 +192,19 @@ void UpdateOptionsMenu(GameState *state) {
                 selectedVolumeIdx = (selectedVolumeIdx - 1 + VOLUME_N) % VOLUME_N;
                 ApplyVolume();
                 SaveSetOptionInt("volume", selectedVolumeIdx);
+            }
+            break;
+
+        case OPT_VOL_MUSICA:
+            if (IsMenuRightPressed()) {
+                selectedMusicaIdx = (selectedMusicaIdx + 1) % VOLUME_N;
+                SaveSetOptionInt("vol_musica", selectedMusicaIdx);
+                AudioSysUiNavigate();
+            }
+            if (IsMenuLeftPressed()) {
+                selectedMusicaIdx = (selectedMusicaIdx - 1 + VOLUME_N) % VOLUME_N;
+                SaveSetOptionInt("vol_musica", selectedMusicaIdx);
+                AudioSysUiNavigate();
             }
             break;
 
@@ -296,6 +315,7 @@ void DrawOptionsMenu(void) {
         "Pantalla Completa:",
         "V-Sync:",
         "Volumen:",
+        "Volumen musica:",
         "Volumen motor:",
         "Volumen efectos:",
         "FOV de camara:",
@@ -338,6 +358,10 @@ void DrawOptionsMenu(void) {
             case OPT_VOLUME:
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
                                             kVolumeNames[selectedVolumeIdx]));
+                break;
+            case OPT_VOL_MUSICA:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kVolumeNames[selectedMusicaIdx]));
                 break;
             case OPT_VOL_MOTOR:
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
@@ -400,4 +424,12 @@ int OptionsGetFov(void)
 int OptionsGetBrillo(void)
 {
     return selectedBrilloIdx - 2;
+}
+
+float OptionsGetMusicVolume(void)
+{
+    if (selectedMusicaIdx < 0) selectedMusicaIdx = SaveGetOptionInt("vol_musica", 4);
+    if (selectedMusicaIdx < 0) selectedMusicaIdx = 0;
+    if (selectedMusicaIdx >= VOLUME_N) selectedMusicaIdx = VOLUME_N - 1;
+    return kVolumeLevels[selectedMusicaIdx];
 }
