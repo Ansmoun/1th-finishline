@@ -22,6 +22,8 @@ typedef struct {
     bool  clean;
     float driftPoints;
     float clock;
+    char  rivalName[48];
+    char  rivalFrase[128];
 } ResultsInfo;
 
 void DrawCarHUD(const Car *car);

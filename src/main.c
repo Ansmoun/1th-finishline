@@ -20,7 +20,9 @@
 #include "audio_sys.h"
 #include "decor.h"
 #include "save.h"
+#include <stdio.h>
 #include "economy.h"
+#include "rival.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -90,6 +92,16 @@ static void LapUpdate(Car *car, float dt)
                     s_results.clean = Economy_LapBase() >= 0 && s_results.pay.clean > 0;
                     s_results.driftPoints = Economy_DriftPending();
                     s_results.clock = 5.0f;
+                    const RivalDef *rv = RivalForTrack(TrackName(TrackCurrent()));
+                    if (rv != NULL) {
+                        snprintf(s_results.rivalName, sizeof(s_results.rivalName),
+                                 "%s", rv->nombre);
+                        snprintf(s_results.rivalFrase, sizeof(s_results.rivalFrase),
+                                 "%s", s_wasRecord ? rv->derrota : rv->victoria);
+                    } else {
+                        s_results.rivalName[0] = '\0';
+                        s_results.rivalFrase[0] = '\0';
+                    }
                     if (!s_introDone) s_introPending = true;
                 }
                 s_lap.cur = 0.0f;
