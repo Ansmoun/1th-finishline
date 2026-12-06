@@ -144,6 +144,7 @@ static void LapUpdate(Car *car, float dt)
             memset(&s_results, 0, sizeof(s_results));
             s_results.time = s_lap.last;
             s_results.best = s_lap.best;
+            s_results.deltaBest = s_lap.last - s_lap.best;
             s_results.sprint = true;
             s_results.clock = 5.0f;
             AudioSysResultsJingle();
@@ -197,7 +198,13 @@ static void LapUpdate(Car *car, float dt)
                     Economy_LastPayout(&s_results.pay);
                     s_results.time = s_lap.last;
                     s_results.best = s_lap.best;
+                    s_results.deltaBest = s_lap.last - s_lap.best;
                     s_results.isRecord = s_wasRecord;
+                    {
+                        const RivalCarState *rcsT = RivalCarGet();
+                        if (RivalCarActive() && rcsT->laps > 0)
+                            s_results.rivalTime = rcsT->lastLap;
+                    }
                     s_results.clean = Economy_LapBase() >= 0 && s_results.pay.clean > 0;
                     s_results.driftPoints = Economy_DriftPending();
                     s_results.clock = 5.0f;

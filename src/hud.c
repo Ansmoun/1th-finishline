@@ -274,7 +274,11 @@ void DrawResultsHud(const ResultsInfo *info)
     }
     yy += (int)(40 * s);
     FmtTime(t, sizeof(t), info->best);
-    UIText(TextFormat("MEJOR %s", t), x + pad, yy, (int)(14 * s), LIGHTGRAY);
+    if (info->deltaBest > 0.05f)
+        UIText(TextFormat("MEJOR %s  (+%.2f)", t, info->deltaBest),
+               x + pad, yy, (int)(14 * s), LIGHTGRAY);
+    else
+        UIText(TextFormat("MEJOR %s", t), x + pad, yy, (int)(14 * s), LIGHTGRAY);
     yy += (int)(22 * s);
 
     const EconomyPayout *pay = &info->pay;
@@ -303,6 +307,13 @@ void DrawResultsHud(const ResultsInfo *info)
                yy, (int)(14 * s), SKYBLUE);
         yy += (int)(19 * s);
         UIText(info->rivalFrase, x + pad, yy, (int)(13 * s), LIGHTGRAY);
+        if (info->rivalTime > 0.0f) {
+            char rt[16];
+            FmtTime(rt, sizeof(rt), info->rivalTime);
+            yy += (int)(19 * s);
+            UIText(TextFormat("SU VUELTA %s", rt), x + pad, yy,
+                   (int)(13 * s), LIGHTGRAY);
+        }
         /* P6: retrato del rival (cache de portrait.c; estatico en carrera) */
         if (info->rivalRetrato[0] != '\0') {
             RenderTexture pt;

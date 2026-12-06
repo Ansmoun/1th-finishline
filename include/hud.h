@@ -18,6 +18,8 @@ typedef struct {
     float time;
     float best;
     bool  isRecord;
+    float deltaBest;    /* U7: +X.XX sobre el mejor previo (0 = record) */
+    float rivalTime;    /* P6: vuelta del rival en el duelo (0 = n/d) */
     EconomyPayout pay;
     bool  clean;
     float driftPoints;
