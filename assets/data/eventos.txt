@@ -23,7 +23,7 @@ tipo = entrega
 pista = Mundo (prototipo)
 objetivo = 80.0
 recompensa = 700
-desc = Entrega nocturna: una vuelta en 80 s
+desc = Entrega nocturna: una vuelta LIMPIA en 80 s
 
 [duelo_kai_alpina2]
 tipo = duelo

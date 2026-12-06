@@ -180,7 +180,8 @@ static void LapUpdate(Car *car, float dt)
                     s_lap.laps++;
                     SaveSetRecord(TrackName(TrackCurrent()), s_recordCar, s_lap.last);
                     CapitulosNotifyLap();
-                    EventosNotifyLap(TrackName(TrackCurrent()), s_lap.last);
+                    EventosNotifyLap(TrackName(TrackCurrent()), s_lap.last,
+                                     Economy_LapBase() >= 0);
                     /* J2: en duelo el puesto sale del veredicto real */
                     int pos = 1;
                     {

@@ -38,8 +38,9 @@ bool EventosIsDone(const char *id);
 
 /* Evalua al completar una vuelta; si completa un evento devuelve su
    def (para el toast) y NULL si no hay novedad. Los eventos tipo
-   "duelo" se ignoran aqui: se completan con EventosNotifyDuel. */
-const EventoDef *EventosNotifyLap(const char *trackName, float lapTime);
+   "duelo" se ignoran aqui: se completan con EventosNotifyDuel.
+   "clean" = vuelta sin choques (la entrega lo exige). */
+const EventoDef *EventosNotifyLap(const char *trackName, float lapTime, bool clean);
 
 /* Veredicto del duelo real contra el rival de la pista: completa los
    eventos tipo "duelo" de esa pista al ganarlos (paga + toast). */

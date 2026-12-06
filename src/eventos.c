@@ -106,7 +106,7 @@ bool EventosIsDone(const char *id)
     return id && SaveGetOptionInt(SaveKey(id), 0) != 0;
 }
 
-const EventoDef *EventosNotifyLap(const char *trackName, float lapTime)
+const EventoDef *EventosNotifyLap(const char *trackName, float lapTime, bool clean)
 {
     EventosLoad();
     if (!trackName || lapTime <= 0.0f) return NULL;
@@ -116,6 +116,9 @@ const EventoDef *EventosNotifyLap(const char *trackName, float lapTime)
         if (strcmp(e->pista, trackName) != 0) continue;
         if (!strcmp(e->tipo, "duelo") || !strcmp(e->tipo, "sprint")) continue;
         if (lapTime > e->objetivo) continue;
+        /* H2: la entrega es trabajo del mensajero: la mercancia llega
+           intacta o no se paga (vuelta sin choques). */
+        if (!strcmp(e->tipo, "entrega") && !clean) continue;
         e->done = true;
         SaveSetOptionInt(SaveKey(e->id), 1);
         SaveAddMoney(e->recompensa);
