@@ -126,6 +126,11 @@ static RaceMode RaceModeResolve(void)
     return RACE_MODE_TIEMPO;
 }
 
+/* Aviso de sentido contrario (estado compartido con LapReset) */
+static float s_wrongWayT = 0.0f;
+static float s_wwPrevU = 0.0f;
+static bool  s_wwPrevValid = false;
+
 static void LapReset(void)
 {
     TrackProgressReset();
@@ -137,6 +142,8 @@ static void LapReset(void)
     s_lap.prevU = 0.0f;
     memset(s_lap.cp, 0, sizeof(s_lap.cp));
     s_lap.best = SaveGetRecord(TrackName(TrackCurrent()), s_recordCar);
+    s_wrongWayT = 0.0f;
+    s_wwPrevValid = false;
 }
 
 /* Progreso por tipo de pista: TrackProgressAt no cubre el Mundo
@@ -146,6 +153,42 @@ static float RaceProgressAny(float x, float z, float *dist)
     if (!TrackIsJaponTrack() && !TrackIsModelTrack())
         return WorldProgressAt(x, z, dist);
     return TrackProgressAt(x, z, dist);
+}
+
+/* Aviso de sentido contrario: progreso u retrocediendo > 1.2 s con el
+   coche en marcha (legibilidad de conduccion; evita vueltas trampa). */
+static void WrongWayUpdate(const Car *car, float dt)
+{
+    float dist = 0.0f;
+    float u = RaceProgressAny(car->position.x, car->position.z, &dist);
+    if (dist > 30.0f || car->absVel < 4.0f) {
+        s_wrongWayT = 0.0f;
+        s_wwPrevValid = false;
+        return;
+    }
+    if (s_wwPrevValid) {
+        float d = fmodf(u - s_wwPrevU + 1.0f, 1.0f);
+        if (d > 0.5f) d -= 1.0f;
+        if (d < -1e-5f) s_wrongWayT += dt;
+        else s_wrongWayT = 0.0f;
+    }
+    s_wwPrevU = u;
+    s_wwPrevValid = true;
+}
+
+static void DrawWrongWayHud(void)
+{
+    if (s_wrongWayT < 1.2f) return;
+    float s = UIHudS();
+    if ((((int)(GetTime() * 3.0f)) % 2) != 0) return;
+    const char *msg = "SENTIDO CONTRARIO";
+    int fs = (int)(22 * s);
+    int w = UIMeasureText(msg, fs);
+    int x = GetScreenWidth() / 2 - w / 2;
+    int y = (int)(96 * s);
+    DrawRectangle(x - (int)(12 * s), y - (int)(6 * s), w + (int)(24 * s),
+                  fs + (int)(12 * s), (Color){ 120, 20, 20, 200 });
+    UIText(msg, x, y, fs, RAYWHITE);
 }
 
 static void LapUpdate(Car *car, float dt)
@@ -658,6 +701,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     }
     if (IsKeyPressed(KEY_R)) ResetRace(car, cc, *curSlot);
     LapUpdate(car, dt);
+    WrongWayUpdate(car, dt);
     TutorialUpdate(car, dt);
     {
         const PoiDef *poi = PoisDrawOverlay(car->position.x, car->position.z);
@@ -896,6 +940,7 @@ int main(void) {
                 }
             }
             EventosToastDraw();
+            DrawWrongWayHud();
             TutorialDraw();
             if (s_results.clock > 0.0f) {
                 s_results.clock -= dt;
