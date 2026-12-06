@@ -19,8 +19,8 @@ static char      s_loadedPath[128] = "";
 static RivalCarState s_rc;
 static float     s_prevU = 0.0f;
 static bool      s_lineCrossed = false;   /* el primer cruce de linea ARRANCA la vuelta 1, no la completa */
+static float     s_latOff = 0.0f;         /* C2: desvio lateral suave (linea de carrera) */
 
-#define RIVAL_LOOKAHEAD 16.0f
 #define RIVAL_VMAX      27.0f   /* m/s base; se escala con el "ritmo" del rivales.txt */
 
 static float s_ritmo = 1.0f;
@@ -142,15 +142,48 @@ void RivalCarReset(void)
 
 void RivalCarUpdate(const Vector3 *playerPos, float dt)
 {
-    (void)playerPos;
     if (!s_rc.active || !s_slotReady) return;
     Vector3 nearP;
     float nearYaw = 0.0f;
     if (CenterlineNear(s_rc.pos, &nearP, &nearYaw)) {
+        /* C2: lookahead con la velocidad (a mas velocidad, mas lejos) y
+           curvatura ANTESEDIDA ~22 m: frena antes de la curva, no dentro. */
+        float look = 10.0f + 0.9f * s_rc.speed;
+        int n = 0;
+        float yawAhead = nearYaw;
+        if (TrackIsModelTrack() && RouteActive()) {
+            n = RouteCount();
+        } else if (!TrackIsJaponTrack() && !TrackIsModelTrack()) {
+            n = WorldRouteCount();
+        }
+        if (n > 2) {
+            float d = 0.0f;
+            float uNow = TrackIsModelTrack()
+                ? RouteProgressAt(s_rc.pos.x, s_rc.pos.z, &d)
+                : WorldProgressAt(s_rc.pos.x, s_rc.pos.z, &d);
+            float lapLen = TrackLapLength() > 1.0f ? TrackLapLength() : 1000.0f;
+            float uAhead = uNow + 22.0f / lapLen;
+            int ia = (int)(uAhead * (float)n + 0.5f) % n;
+            if (ia < 0) ia += n;
+            Vector3 a = TrackIsModelTrack() ? RoutePointAt(ia)
+                                            : WorldRoutePoint(ia);
+            Vector3 b = TrackIsModelTrack() ? RoutePointAt((ia + 1) % n)
+                                            : WorldRoutePoint((ia + 1) % n);
+            yawAhead = atan2f(-(b.x - a.x), -(b.z - a.z));
+            float turn = WrapAngle(yawAhead - nearYaw);
+            /* linea de carrera: hacia el interior de la curva venidera,
+               con transicion suave (nada de zigzag) */
+            float latTgt = (fabsf(turn) > 0.06f)
+                ? -0.9f * (turn / fabsf(turn))
+                  * fminf(1.0f, fabsf(turn) / 0.5f) * 2.2f
+                : 0.0f;
+            s_latOff += (latTgt - s_latOff) * (1.0f - expf(-1.8f * dt));
+        }
         Vector3 rfwd = { -sinf(nearYaw), 0.0f, -cosf(nearYaw) };
-        Vector3 tgt = { nearP.x + rfwd.x * RIVAL_LOOKAHEAD,
+        Vector3 rrgt = { -rfwd.z, 0.0f, rfwd.x };
+        Vector3 tgt = { nearP.x + rfwd.x * look + rrgt.x * s_latOff,
                         nearP.y,
-                        nearP.z + rfwd.z * RIVAL_LOOKAHEAD };
+                        nearP.z + rfwd.z * look + rrgt.z * s_latOff };
 
         float desired = atan2f(-(tgt.x - s_rc.pos.x), -(tgt.z - s_rc.pos.z));
         float diff = WrapAngle(desired - s_rc.yaw);
@@ -159,9 +192,24 @@ void RivalCarUpdate(const Vector3 *playerPos, float dt)
         if (diff < -maxSteer) diff = -maxSteer;
         s_rc.yaw += diff;
 
+        /* velocidad: curva en curso y venidera (la peor manda) */
         float roadDiff = fabsf(WrapAngle(nearYaw - s_rc.yaw));
+        float aheadDiff = fabsf(WrapAngle(yawAhead - s_rc.yaw));
+        float worst = (roadDiff > aheadDiff) ? roadDiff : aheadDiff;
         float vTgt = RIVAL_VMAX * s_ritmo
-                   * (0.35f + 0.65f * (1.0f - fminf(1.0f, roadDiff / 1.1f)));
+                   * (0.35f + 0.65f * (1.0f - fminf(1.0f, worst / 1.1f)));
+        /* C2 goma sutil: si el jugador va muy lejos, el rival se acerca
+           (hasta +18%); si el rival escapa, afloja (hasta -12%). El duelo
+           se mantiene a la vista sin ser tramposo. */
+        if (playerPos != NULL) {
+            float pu = CenterlineU(*playerPos);
+            float du = fmodf(pu - s_rc.u + 1.0f, 1.0f);
+            if (du > 0.5f) du -= 1.0f;
+            float lapLen = TrackLapLength() > 1.0f ? TrackLapLength() : 1000.0f;
+            float gapM = du * lapLen;
+            if (gapM > 0.0f) vTgt *= 1.0f + 0.18f * fminf(1.0f, gapM / 120.0f);
+            else              vTgt *= 1.0f - 0.12f * fminf(1.0f, -gapM / 120.0f);
+        }
         float k = 1.0f - expf(-2.5f * dt);
         s_rc.speed += (vTgt - s_rc.speed) * k;
         s_rc.pos.x += -sinf(s_rc.yaw) * s_rc.speed * dt;
