@@ -326,10 +326,9 @@ void DrawMinimap(const Vector3 *player, float playerYaw)
             const EventoDef *sevJ = EventosArmada();
             if (sevJ != NULL && !strcmp(sevJ->tipo, "sprint") && sevJ->meta > 0.0f
                 && !strcmp(sevJ->pista, TrackName(TrackCurrent()))) {
-                int nJ = TrackSampleCount();
-                if (nJ > 2) {
-                    int idxJ = (int)(sevJ->meta * (float)nJ) % nJ;
-                    Vector3 mp = TrackSamplePoint(idxJ);
+                Vector3 mp;
+                float myYaw;
+                if (EventosSprintMeta(&mp, &myYaw)) {
                     float mxJ = (mp.x - JPN_WIN_X0) / JPN_WIN_SIZE;
                     float myJ = (mp.z - JPN_WIN_Z0) / JPN_WIN_SIZE;
                     if (mxJ < 0.0f) mxJ = 0.0f;
@@ -493,7 +492,10 @@ void DrawRivalHud(const Vector3 *player)
     int x0 = sw - box - (int)(14 * s);
     int y0 = (int)(64 * s) + box + (int)(8 * s);
 
-    float uPlayer = TrackProgressAt(player->x, player->z, NULL);
+    float dP = 0.0f;
+    float uPlayer = (!TrackIsJaponTrack() && !TrackIsModelTrack())
+        ? WorldProgressAt(player->x, player->z, &dP)
+        : TrackProgressAt(player->x, player->z, &dP);
     float du = uPlayer - rv->u;
     while (du > 0.5f) du -= 1.0f;
     while (du < -0.5f) du += 1.0f;

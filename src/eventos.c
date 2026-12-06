@@ -1,7 +1,12 @@
 #include "eventos.h"
 #include "ui_core.h"
 #include "save.h"
+#include "track.h"
+#include "route.h"
+#include "world.h"
+#include "japon.h"
 #include "raylib.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -196,6 +201,66 @@ const EventoDef *EventosNotifySprint(const char *trackName, float time)
         return e;
     }
     return NULL;
+}
+
+/* J4: punto y rumbo de la meta del sprint armado. En pistas modelo y
+   Mundo sale por indice de centerline; en Japon se camina la carretera
+   desde la salida (una vez por evento, cacheado). */
+static Vector3 s_metaPos;
+static float s_metaYaw = 0.0f;
+static bool s_metaValid = false;
+static char s_metaId[EVENTO_ID_MAX] = "";
+
+bool EventosSprintMeta(Vector3 *outPos, float *outYaw)
+{
+    const EventoDef *sev = EventosArmada();
+    if (sev == NULL || strcmp(sev->tipo, "sprint") != 0 || sev->meta <= 0.0f)
+        return false;
+    if (strcmp(s_metaId, sev->id) != 0) {
+        s_metaValid = false;
+        snprintf(s_metaId, sizeof(s_metaId), "%s", sev->id);
+        if (!TrackIsJaponTrack() && !TrackIsModelTrack()) {
+            int n = WorldRouteCount();
+            if (n > 2) {
+                int idx = (int)(sev->meta * (float)n) % n;
+                if (idx < 0) idx += n;
+                s_metaPos = WorldRoutePoint(idx);
+                Vector3 b = WorldRoutePoint((idx + 1) % n);
+                s_metaYaw = atan2f(-(b.x - s_metaPos.x), -(b.z - s_metaPos.z));
+                s_metaValid = true;
+            }
+        } else if (TrackIsModelTrack()) {
+            int n = RouteCount();
+            if (RouteActive() && n > 2) {
+                int idx = (int)(sev->meta * (float)n) % n;
+                if (idx < 0) idx += n;
+                s_metaPos = RoutePointAt(idx);
+                Vector3 b = RoutePointAt(idx + 1);
+                s_metaYaw = atan2f(-(b.x - s_metaPos.x), -(b.z - s_metaPos.z));
+                s_metaValid = true;
+            }
+        } else {
+            Vector3 p = TrackStartPos();
+            for (int iter = 0; iter < 9000 && !s_metaValid; iter++) {
+                float d = 0.0f;
+                if (JaponProgressAt(p.x, p.z, &d) >= sev->meta) {
+                    s_metaPos = p;
+                    s_metaValid = true;
+                    break;
+                }
+                float yw = 0.0f;
+                Vector3 rp = JaponRespawnNearest(p.x, p.z, &yw);
+                if (rp.y < -999.0f) break;
+                p.x += -sinf(yw) * 6.0f;
+                p.z += -cosf(yw) * 6.0f;
+                s_metaYaw = yw;
+            }
+        }
+    }
+    if (!s_metaValid) return false;
+    if (outPos) *outPos = s_metaPos;
+    if (outYaw) *outYaw = s_metaYaw;
+    return true;
 }
 
 void EventosToastDraw(void)

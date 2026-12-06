@@ -1,6 +1,7 @@
 #ifndef EVENTOS_H
 #define EVENTOS_H
 
+#include "raylib.h"
 #include <stdbool.h>
 
 /*
@@ -52,6 +53,9 @@ void EventosDisarm(void);
 /* Evalua el sprint armado al cruzar su meta: completa si bate el
    objetivo (paga + toast) y desarma en cualquier caso. */
 const EventoDef *EventosNotifySprint(const char *trackName, float time);
+/* J4: punto (y rumbo) de la meta del sprint armado, cacheado por
+   evento. false si no hay sprint armado o no se pudo calcular. */
+bool EventosSprintMeta(Vector3 *outPos, float *outYaw);
 
 /* Toast de recompensa (4 s), dibujado por el HUD en carrera. */
 void EventosToastDraw(void);

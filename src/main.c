@@ -15,6 +15,7 @@
 #include "camera.h"
 #include "model.h"
 #include "track.h"
+#include "world.h"
 #include "japon.h"
 #include "japon_debug.h"
 #include "audio_sys.h"
@@ -109,6 +110,15 @@ static void LapReset(void)
     s_lap.best = SaveGetRecord(TrackName(TrackCurrent()), s_recordCar);
 }
 
+/* Progreso por tipo de pista: TrackProgressAt no cubre el Mundo
+   (RouteProgressAt sin ruta cargada); ahi manda WorldProgressAt. */
+static float RaceProgressAny(float x, float z, float *dist)
+{
+    if (!TrackIsJaponTrack() && !TrackIsModelTrack())
+        return WorldProgressAt(x, z, dist);
+    return TrackProgressAt(x, z, dist);
+}
+
 static void LapUpdate(Car *car, float dt)
 {
     static const float kCp[3] = { 0.25f, 0.50f, 0.75f };
@@ -119,7 +129,7 @@ static void LapUpdate(Car *car, float dt)
     if (sev != NULL && !strcmp(sev->tipo, "sprint") && sev->meta > 0.0f
         && strcmp(sev->pista, TrackName(TrackCurrent())) == 0) {
         float distS = 0.0f;
-        float u = TrackProgressAt(car->position.x, car->position.z, &distS);
+        float u = RaceProgressAny(car->position.x, car->position.z, &distS);
         if (distS > 30.0f) return;
         static const float kCpS[3] = { 0.25f, 0.50f, 0.75f };
         bool cpOk = true;
@@ -376,23 +386,14 @@ static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {
 
 /* J4: pilones y banda dorados en la meta del sprint armado. */
 static void DrawSprintMeta3D(void) {
-    const EventoDef *sev = EventosArmada();
-    if (sev == NULL || strcmp(sev->tipo, "sprint") != 0 || sev->meta <= 0.0f)
-        return;
-    if (strcmp(sev->pista, TrackName(TrackCurrent())) != 0) return;
-    int n = TrackSampleCount();
-    if (n <= 2) return;
-    int idx = (int)(sev->meta * (float)n) % n;
-    Vector3 p = TrackSamplePoint(idx);
+    Vector3 p;
+    float yaw = 0.0f;
+    if (!EventosSprintMeta(&p, &yaw)) return;
+    if (strcmp(EventosArmada()->pista, TrackName(TrackCurrent())) != 0) return;
     float gy = TrackHeightAt(p.x, p.z);
     if (gy < -999.0f) return;
-    Vector3 p2 = TrackSamplePoint((idx + 1) % n);
-    float tx = p2.x - p.x, tz = p2.z - p.z;
-    float tl = sqrtf(tx * tx + tz * tz);
-    if (tl < 1e-4f) return;
-    tx /= tl; tz /= tl;
-    float nx = -tz, nz = tx;
-    float hw = TrackHalfWidth() * 0.9f;
+    float nx = -cosf(yaw), nz = sinf(yaw);
+    float hw = 4.5f;
     float t = (float)GetTime();
     float h = 3.0f + 0.3f * sinf(t * 3.0f);
     for (int side = -1; side <= 1; side += 2) {
@@ -494,7 +495,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                 }
             }
             float rdist = 0.0f;
-            float ru = TrackProgressAt(car->position.x, car->position.z, &rdist);
+            float ru = RaceProgressAny(car->position.x, car->position.z, &rdist);
             if (rdist <= 30.0f) {
                 float du = ru - rcs->u;
                 while (du > 0.5f) du -= 1.0f;
