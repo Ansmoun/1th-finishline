@@ -11,12 +11,16 @@
 #include "rival_car.h"
 #include "hud.h"
 #include <stdio.h>
+#include <stdlib.h>
 
 int main(int argc, char **argv)
 {
     const char *out = (argc > 1) ? argv[1] : "rival_snap.png";
+    int pista = (argc > 2) ? atoi(argv[2]) : -1;
     InitWindow(960, 540, "rival_snap");
 
+    if (pista >= 0 && pista < TrackCount())
+        TrackSelect(pista);
     TrackBuild();
     Car car;
     CarInit(&car);

@@ -12,6 +12,7 @@
 #include "world.h"
 #include "japon_debug.h"
 #include "rival_car.h"
+#include "../assets/mundo_japon/japon_meta.h"
 #include "raylib.h"
 #include <math.h>
 #include <stdio.h>
@@ -282,6 +283,18 @@ void DrawMinimap(const Vector3 *player, float playerYaw)
 {
     if (TrackIsJaponTrack()) {
         JaponDebugMinimapDraw(*player);
+        if (RivalCarActive()) {
+            const RivalCarState *rv = RivalCarGet();
+            float mx = (rv->pos.x - JPN_WIN_X0) / JPN_WIN_SIZE;
+            float my = (rv->pos.z - JPN_WIN_Z0) / JPN_WIN_SIZE;
+            if (mx < 0.0f) mx = 0.0f;
+            if (my < 0.0f) my = 0.0f;
+            if (mx > 1.0f) mx = 1.0f;
+            if (my > 1.0f) my = 1.0f;
+            float jx = (float)GetScreenWidth() - 220.0f - 12.0f;
+            DrawCircleV((Vector2){ jx + 220.0f * mx, 12.0f + 220.0f * my },
+                        4.0f, ORANGE);
+        }
         return;
     }
     int n = TrackIsModelTrack() ? RouteCount() : WorldRouteCount();
