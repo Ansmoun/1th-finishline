@@ -217,20 +217,20 @@ static void FillEngineWav(float rpm, float vol)
         pitch = WAV_MAX_PITCH + (pitch - WAV_MAX_PITCH) * 0.25f;
     if (pitch < WAV_MIN_PITCH)
         pitch = WAV_MIN_PITCH - (WAV_MIN_PITCH - pitch) * 0.25f;
-    float inc = pitch * (float)s_wavCh;
-    int total = s_wavFrames * s_wavCh;
+    float inc = pitch;
+    int frames = s_wavFrames;
     float v = vol * 0.9f;
     for (int i = 0; i < BUF_FRAMES; i++) {
         s_wavPos += inc;
-        while (s_wavPos >= (float)total) s_wavPos -= (float)total;
-        int idx = (int)s_wavPos;
-        if (idx >= total - s_wavCh) idx = total - s_wavCh;
-        float frac = s_wavPos - (float)idx;
-        int nxt = idx + s_wavCh;
-        if (nxt >= total) nxt = idx;
+        while (s_wavPos >= (float)frames) s_wavPos -= (float)frames;
+        int idxF = (int)s_wavPos;
+        if (idxF >= frames - 1) idxF = frames - 1;
+        float frac = s_wavPos - (float)idxF;
+        int nxtF = idxF + 1;
+        if (nxtF >= frames) nxtF = idxF;
         for (int c = 0; c < s_wavCh; c++) {
-            float a = (float)s_wavData[idx + c];
-            float b = (float)s_wavData[nxt + c];
+            float a = (float)s_wavData[idxF * s_wavCh + c];
+            float b = (float)s_wavData[nxtF * s_wavCh + c];
             s_bufEngine[i * s_wavCh + c] = (short)((a + (b - a) * frac) * v);
         }
         if (s_wavCh == 1) s_bufEngine[i * 2 + 1] = s_bufEngine[i * 2];
