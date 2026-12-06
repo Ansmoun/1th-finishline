@@ -13,11 +13,13 @@
 #include "japon_debug.h"
 #include "rival_car.h"
 #include "portrait.h"
+#include "eventos.h"
 #include "../assets/mundo_japon/japon_meta.h"
 #include "raylib.h"
 #include "economy.h"
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 #include <stddef.h>
 
 static void FmtTime(char *buf, size_t cap, float t)
@@ -386,6 +388,21 @@ void DrawMinimap(const Vector3 *player, float playerYaw)
 
     Vector3 st = TrackStartPos();
     DrawCircle((int)MMX(st.x), (int)MMY(st.z), 3.0f * s, LIME);
+
+    /* J4: meta del sprint armado en el minimapa */
+    {
+        const EventoDef *sev = EventosArmada();
+        if (sev != NULL && !strcmp(sev->tipo, "sprint") && sev->meta > 0.0f
+            && !strcmp(sev->pista, TrackName(TrackCurrent()))) {
+            int nS = TrackIsModelTrack() ? RouteCount() : WorldRouteCount();
+            if (nS > 2) {
+                int idxS = (int)(sev->meta * (float)nS) % nS;
+                Vector3 mp = TrackIsModelTrack() ? RoutePointAt(idxS)
+                                                 : WorldRoutePoint(idxS);
+                DrawCircle((int)MMX(mp.x), (int)MMY(mp.z), 4.0f * s, GOLD);
+            }
+        }
+    }
 
     if (RivalCarActive()) {
         const RivalCarState *rv = RivalCarGet();
