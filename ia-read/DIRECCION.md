@@ -193,16 +193,17 @@ pistas TORCS: úsalas como banco de pruebas.
 > son **ALFA y BRAVO** definidos en `docs/PLAN-PRODUCTO.md` §2 (ALFA = cara y progresión,
 > BRAVO = mundo y máquinas; ramas `vibe/alfa` / `vibe/bravo`; misión = PLAN-PRODUCTO §3;
 > sin presupuestos horarios por tarea; parada ÚNICA a 7h30m, §0). El par ALFA/BETA de esta
-> sección y sus documentos (`ia-read/ALFA.md`, `ia-read/BETA.md`) son HISTÓRICOS.
+> sección y sus documentos (`ia-read/ALFA.md`, `ia-read/BETA.md`) son HISTÓRICOS y
+> fueron ELIMINADOS del repo (2026-12-05).
 
 Solo existen **DOS roles** de agente, elegidos por logística:
 
 - **ALFA** — assets, coches, texturas, sonido, personalización visual
-  (vinilos, presets, piezas visuales). Doc: `ia-read/ALFA.md`.
+  (vinilos, presets, piezas visuales). Doc original eliminado (2026-12-05).
 - **BETA** — sistemas y mundo: economía con propósito (garaje, tienda,
   piezas comprables, vinilos, apuestas), modo historia, y el mundo abierto
   (hereda el trabajo que hizo BRAVO: `src/world.c`,
-  `docs/MUNDO_ABIERTO.md`). Doc: `ia-read/BETA.md`.
+  `docs/MUNDO_ABIERTO.md`). Doc original eliminado (2026-12-05).
 
 OMEGA y BRAVO como roles NO existen. BRAVO fue un rol de la primera noche
 (noche real de trabajo ya integrada en main); su alcance pertenece a BETA.

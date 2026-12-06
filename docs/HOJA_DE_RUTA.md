@@ -14,7 +14,7 @@ cámara 4.1 (b4af1b9) — pendiente de TU prueba in-game.
 juegos; los coches nuevos nacen en Wings 3D. La próxima sesión agéntica (7.5 h) está
 especificada en `docs/PLAN-PRODUCTO.md` (§0 mandato de sesión, §2 reparto ALFA/BRAVO,
 §3 lista maestra, §4 hitos) — ese documento manda. `ia-read/ORDEN-7.5H-UI-Y-MUNDO.md`
-quedó SUPERSEDIDO (banner en el propio archivo).
+quedó SUPERSEDIDO y ELIMINADO.
 
 ---
 

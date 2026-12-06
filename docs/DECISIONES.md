@@ -51,7 +51,7 @@ del administrador (2026-12-04). El historial técnico vive en
 - **VEREDICTO 2026-12-05: NO se portea ni se reemplaza coche alguno de otros juegos.**
   Los coches nuevos se modelan en Wings 3D por el admin (pipeline Wings→obj→GLB+anclas,
   en construcción). El catálogo actual (14) queda CONGELADO tal cual. Investigación
-  antigua (INFORME_CARS_MIDPOLY, CARS_PIEZAS, TUNING_PACKS) = solo referencia histórica.
+  antigua (INFORME_CARS_MIDPOLY, CARS_PIEZAS, TUNING_PACKS) = ELIMINADOS del repo (2026-12-05).
 - Fuente de modelos: `INFORME_CARS_MIDPOLY.md` (HISTÓRICO, ver veredicto anterior).
 
 ## Pistas TORCS — estado

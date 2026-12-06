@@ -1,7 +1,7 @@
 # Sistemas persistentes y economía
 
 Documento de referencia de los sistemas no-gráficos añadidos en la sesión
-nocturna de BRAVO (ver `ia-read/BRAVO.md`). Todo lo aquí descrito está
+nocturna de la primera generación de agentes, ya integrada en main). Todo lo aquí descrito está
 ejercitado por los harness `tools/save_test.c` (28 aserciones) y
 `tools/economy_test.c` (13 aserciones).
 
@@ -144,7 +144,7 @@ muestra en `docs/verificacion/tuning/`.
 ### 3.3 Modo vinilo en el garaje (`src/vinyl.c`, `src/select.c`)
 
 Edición de decals sobre el albedo del coche (bake CPU + `UpdateTexture`;
-detalles del pipeline y patologías en `docs/CARS_PIEZAS.md` §6.1).
+detalles del pipeline y patologías en `docs/TECNICAS.md` §2-§3).
 
 - Teclas de edición: flechas mueven el decal, **S/A** escala, **R** rota
   (pasos de 90°), **F** refleja horizontalmente.

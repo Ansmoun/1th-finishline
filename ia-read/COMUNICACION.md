@@ -73,3 +73,21 @@ trabajo, no un temporizador.
   UV"), se marca en el título `coord-BLOCKER:` y la acción por defecto es
   detener esa línea y avanzar la siguiente tarea no dependiente. Nunca
   quemar horas de sesión en espera activa.
+
+## Apéndice (2026-12-05) — Canal admin→sandbox para assets pesados (VIGENTE)
+
+La conexión del admin es de 26-56 KiB/s con cortes: JAMÁS hacer que suba o descargue algo
+grande por git. Canal validado:
+
+1. El admin sube un 7z/zip a Google Drive compartido como "cualquiera con el enlace" (la
+   subida de Drive se reanuda sola).
+2. El agente lo baja con Python (curl/wget BLOQUEADOS en el sandbox; Python tiene internet
+   abierto): `GET https://drive.google.com/uc?export=download&id=<ID>` → página "Virus scan
+   warning" → extraer `id/export/confirm=t/uuid` del form → reconstruir URL de
+   `drive.usercontent.google.com/download?...` → descargar con reintentos + reanudación por
+   cabecera `Range`.
+3. Mediafire bloquea IPs de datacenter (403) — no insistir. `gh release download` también
+   funciona como alternativa.
+
+Inventario y licencias de los 21 VRM: `docs/personajes/INVENTARIO_21.md` +
+`docs/personajes/vroid_hub/`.

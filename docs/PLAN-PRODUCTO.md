@@ -1,6 +1,6 @@
 # PLAN-PRODUCTO — Todo lo que falta para el juego acabado (v2, 2026-12-05)
 
-Sustituye a `ORDEN-7.5H-UI-Y-MUNDO.md` en alcance. Sin presupuestos de tiempo: la unidad es la
+Sustituye (y elimina) a la antigua `ia-read/ORDEN-7.5H-UI-Y-MUNDO.md`. Sin presupuestos de tiempo: la unidad es la
 tarea, cada una etiquetada y asignada. Reglas inmutables de `PRIMORDIAL.md`/`DIRECCION.md`
 siguen vigentes; en particular: **porteo de coches PROHIBIDO** (los coches nuevos nacen en
 Wings 3D por el admin), VRM de main intocables como archivos, veredicto visual final = admin.
