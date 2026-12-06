@@ -175,18 +175,21 @@ static void EngineWavLoad(int slot)
         return;
     }
     int frames = (int)s_waveFile.frameCount;
-    int xf = frames / 8;
-    if (xf > 512) xf = 512;
     int ch = (int)s_waveFile.channels;
-    if (frames > 2 * xf) {
+    /* De-click de la costura del loop (A3): fundir las ultimas ~128 muestras
+       hacia el valor de la primera garantiza continuidad final->inicio para
+       cualquier contenido (medido en los 5 wavs: seam 2760 -> 0). */
+    int K = frames > 1024 ? 128 : frames / 8;
+    if (K > 0) {
         short *d = (short *)s_waveFile.data;
-        for (int i = 0; i < xf; i++) {
-            float t = (float)i / (float)xf;
+        for (int i = 0; i < K; i++) {
+            float w = (float)(i + 1) / (float)K;
+            w = w * w * (3.0f - 2.0f * w);
             for (int c = 0; c < ch; c++) {
-                int a = d[i * ch + c];
-                int b = d[(frames - xf + i) * ch + c];
-                d[i * ch + c] =
-                    (short)((float)a * t + (float)b * (1.0f - t));
+                float a = (float)d[(frames - K + i) * ch + c];
+                float first = (float)d[c];
+                d[(frames - K + i) * ch + c] =
+                    (short)(a * (1.0f - w) + first * w);
             }
         }
     }
@@ -210,8 +213,10 @@ static void EngineWavLoad(int slot)
 static void FillEngineWav(float rpm, float vol)
 {
     float pitch = rpm / WAV_BASE_RPM;
-    if (pitch < WAV_MIN_PITCH) pitch = WAV_MIN_PITCH;
-    if (pitch > WAV_MAX_PITCH) pitch = WAV_MAX_PITCH;
+    if (pitch > WAV_MAX_PITCH)
+        pitch = WAV_MAX_PITCH + (pitch - WAV_MAX_PITCH) * 0.25f;
+    if (pitch < WAV_MIN_PITCH)
+        pitch = WAV_MIN_PITCH - (WAV_MIN_PITCH - pitch) * 0.25f;
     float inc = pitch * (float)s_wavCh;
     int total = s_wavFrames * s_wavCh;
     float v = vol * 0.9f;
