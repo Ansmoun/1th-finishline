@@ -118,6 +118,9 @@ cambió o se añadió en la sesión día 3. Marcar OK/FALLO + nota.
 - [ ] [NUEVO] Ficha de pista (U8): muestra la longitud de vuelta jugable real
       (medida con tools/track_len_probe) y ya no corta "Record" ni "Te espera"
       en 960x540 (verificado por pixeles a 4 resoluciones, ambos modos).
+- [ ] [VERIFICADO] HUD sprint regenerado a 4 resoluciones (640/960/1280/1920,
+      hud/sprint_hud_*.png): dinero (filas 4-21*s), etiqueta de pista y panel
+      dorado del objetivo sin solapes incluso a 640x360.
 - [ ] [NUEVO] TALLER: salir con ESC suena como atras.
 - [ ] [PREVENTIVO] Menu principal: la caja de frase (data-driven
       assets/data/frases.txt) recorta la frase al ancho de pantalla; antes
