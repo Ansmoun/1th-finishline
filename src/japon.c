@@ -3312,6 +3312,42 @@ void JaponDraw(void)
             DrawMesh(m->meshes[0], m->materials[0], tr);
         }
     }
+    /* C5: luces de los coches del trafico de noche (trasera roja, delantera
+     * blanca calida); la trasera siempre visible como luz de posicion tenue */
+    if (s_trafficOn) {
+        bool nightLights = nightF > 0.35f;
+        if (nightLights) {
+            for (int i = 0; i < JPN_TRAFFIC_N; i++) {
+                float dx = s_traffic[i].pos.x - s_listener.x;
+                float dz = s_traffic[i].pos.z - s_listener.z;
+                if (dx * dx + dz * dz > JPN_TRAFFIC_RECYCLE * JPN_TRAFFIC_RECYCLE)
+                    continue;
+                float sy = sinf(s_traffic[i].yaw), cy = cosf(s_traffic[i].yaw);
+                float rx = sy * 2.02f, rz = cy * 2.02f;
+                float fx = -rx, fz = -rz;
+                Vector3 pr = { s_traffic[i].pos.x + rx, s_traffic[i].pos.y + 0.10f,
+                               s_traffic[i].pos.z + rz };
+                Vector3 pf = { s_traffic[i].pos.x + fx, s_traffic[i].pos.y + 0.10f,
+                               s_traffic[i].pos.z + fz };
+                rlPushMatrix();
+                rlTranslatef(pr.x, pr.y, pr.z);
+                rlRotatef(s_traffic[i].yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+                DrawCube((Vector3) { 0.60f, 0.0f, 0.0f }, 0.14f, 0.08f, 0.03f,
+                         (Color) { 255, 34, 26, 255 });
+                DrawCube((Vector3) { -0.60f, 0.0f, 0.0f }, 0.14f, 0.08f, 0.03f,
+                         (Color) { 255, 34, 26, 255 });
+                rlPopMatrix();
+                rlPushMatrix();
+                rlTranslatef(pf.x, pf.y, pf.z);
+                rlRotatef(s_traffic[i].yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+                DrawCube((Vector3) { 0.58f, 0.0f, 0.0f }, 0.13f, 0.07f, 0.03f,
+                         (Color) { 255, 244, 200, 255 });
+                DrawCube((Vector3) { -0.58f, 0.0f, 0.0f }, 0.13f, 0.07f, 0.03f,
+                         (Color) { 255, 244, 200, 255 });
+                rlPopMatrix();
+            }
+        }
+    }
     /* M8: peatones en nucleos urbanos */
     if (s_dataLoaded && s_urbanN > 0 && s_pedMeshMade) {
         for (int i = 0; i < JPN_PED_N; i++) {

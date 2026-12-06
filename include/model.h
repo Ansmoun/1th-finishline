@@ -82,6 +82,12 @@ void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt);
 void ModelUnloadAll(ModelSlot *slots);
 bool ModelSplitWheels(ModelSlot *slot);
 void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint);
+/* C5: luces emisivas (cola/freno/marcha atras + faros de noche). Llamar
+ * DENTRO de la transformacion del coche en DrawCarSlot (main.c) tras
+ * ModelDrawWheels: ModelDrawCarLights(s, car->brakeInput > 0.5f,
+ * car->reversing, JaponIsNight()); PENDIENTE conectar por ALFA. */
+void ModelDrawCarLights(const ModelSlot *slot, bool braking, bool reversing,
+                        bool headlights);
 void ModelDrawWheels(ModelSlot *slot, Vector3 offset, float steerAngle, float spinAngle);
 const char *ModelStatus(void);
 
