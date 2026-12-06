@@ -166,6 +166,7 @@ void DrawMenuState(void) {
 
 void UpdatePauseState(GameState *state, bool *restart) {
     if (IsGameplayExitPressed()) {
+        AudioSysUiConfirm();
         *state = GAME_STATE_GAMEPLAY;
         return;
     }
