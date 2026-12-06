@@ -4,6 +4,7 @@
 # assets/characters/; "pista" = nombre de pista al que reta (TrackName).
 
 [r_akagi]
+ritmo = 0.92
 nombre = Rin Akatsuki
 coche = assets/cars/ae86.glb
 retrato = 8861982719771861728
@@ -13,6 +14,7 @@ victoria = Ni el freno te salvara. Otra vez sera.
 derrota = ?! Mis neumaticos... esta vez contaste con la cuesta.
 
 [r_alpina1]
+ritmo = 0.97
 nombre = Kaito Serizawa
 coche = assets/cars/evo9.glb
 retrato = 1483167862239011394
@@ -22,6 +24,7 @@ victoria = La traccion total no perdona. Vuelve cuando aprendas.
 derrota = Tsk. Disfrutalo, que la revancha es mia.
 
 [r_alpina2]
+ritmo = 0.95
 nombre = Mao Kirishima
 coche = assets/cars/s2000.glb
 retrato = 1620000625477528222
@@ -31,6 +34,7 @@ victoria = Vieja escuela, nuevas reglas. Adios.
 derrota = Bien girado... mi mecanico me cobrara por esto.
 
 [r_mundo]
+ritmo = 0.90
 nombre = Ren Ozaki
 coche = assets/cars/r32.glb
 retrato = 1671762933147905481
@@ -40,6 +44,7 @@ victoria = El horizonte es mio. Tu ni lo ves.
 derrota = Asi que el mito tenia razon sobre ti...
 
 [r_extras]
+ritmo = 0.93
 nombre = Yuna Hazuki
 coche = assets/cars/rx7fd.glb
 retrato = 1747537329115334711
@@ -49,6 +54,7 @@ victoria = El triangulo nunca falla.
 derrota = ¡Otra vez! Ni un dudoso, ni una excusa.
 
 [r_ciudad]
+ritmo = 0.93
 nombre = Jun Maekawa
 coche = assets/cars/e30m3.glb
 retrato = 2531419525577818593

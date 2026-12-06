@@ -20,6 +20,7 @@ typedef struct {
     char reto[RIVAL_STR];
     char victoria[RIVAL_STR];
     char derrota[RIVAL_STR];
+    float ritmo;   /* multiplicador de velocidad del rival en pista (1.0 = base) */
 } RivalDef;
 
 bool RivalLoad(const char *path);

@@ -21,7 +21,9 @@ static float     s_prevU = 0.0f;
 static bool      s_lineCrossed = false;   /* el primer cruce de linea ARRANCA la vuelta 1, no la completa */
 
 #define RIVAL_LOOKAHEAD 16.0f
-#define RIVAL_VMAX      27.0f
+#define RIVAL_VMAX      27.0f   /* m/s base; se escala con el "ritmo" del rivales.txt */
+
+static float s_ritmo = 1.0f;
 
 static float MaxDim3(float a, float b, float c)
 {
@@ -111,6 +113,7 @@ bool RivalCarStart(const RivalDef *rv)
     s_slot.loaded = true;
     snprintf(s_loadedPath, sizeof(s_loadedPath), "%s", rv->coche);
     snprintf(s_rc.nombre, sizeof(s_rc.nombre), "%.47s", rv->nombre);
+    s_ritmo = (rv->ritmo > 0.2f && rv->ritmo < 2.0f) ? rv->ritmo : 1.0f;
     s_slotReady = true;
     s_rc.active = true;
     TRACELOG(LOG_INFO, "RIVAL: %s listo (%s)", s_rc.nombre, rv->coche);
@@ -157,7 +160,8 @@ void RivalCarUpdate(const Vector3 *playerPos, float dt)
         s_rc.yaw += diff;
 
         float roadDiff = fabsf(WrapAngle(nearYaw - s_rc.yaw));
-        float vTgt = RIVAL_VMAX * (0.35f + 0.65f * (1.0f - fminf(1.0f, roadDiff / 1.1f)));
+        float vTgt = RIVAL_VMAX * s_ritmo
+                   * (0.35f + 0.65f * (1.0f - fminf(1.0f, roadDiff / 1.1f)));
         float k = 1.0f - expf(-2.5f * dt);
         s_rc.speed += (vTgt - s_rc.speed) * k;
         s_rc.pos.x += -sinf(s_rc.yaw) * s_rc.speed * dt;

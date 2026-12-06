@@ -4,6 +4,7 @@
 #include "rival.h"
 #include "raylib.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static RivalDef s_rivales[RIVAL_MAX];
@@ -24,6 +25,7 @@ static void ApplyKey(RivalDef *r, const char *k, const char *v)
     else if (strcmp(k, "reto") == 0) CopyStr(r->reto, sizeof(r->reto), v);
     else if (strcmp(k, "victoria") == 0) CopyStr(r->victoria, sizeof(r->victoria), v);
     else if (strcmp(k, "derrota") == 0) CopyStr(r->derrota, sizeof(r->derrota), v);
+    else if (strcmp(k, "ritmo") == 0) r->ritmo = (float)atof(v);
 }
 
 bool RivalLoad(const char *path)
@@ -35,6 +37,7 @@ bool RivalLoad(const char *path)
 
     RivalDef cur;
     memset(&cur, 0, sizeof(cur));
+    cur.ritmo = 1.0f;
     bool inSection = false;
     char *p = txt;
     while (*p != '\0') {
