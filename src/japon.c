@@ -212,6 +212,8 @@ static Texture2D s_wallTex;
 static bool s_wallTexLoaded = false;
 static Texture2D s_treeTex;
 static bool s_treeTexLoaded = false;
+static Texture2D s_vegTex;
+static bool s_vegTexLoaded = false;
 static Texture2D s_signTex;
 static bool s_signTexLoaded = false;
 static Shader s_cutout;
@@ -2925,24 +2927,67 @@ static bool BuildChunk(int ci, int cj, int lod)
         float sB = JapHeightRaw(x, z + 4.0f) - JapHeightRaw(x, z - 4.0f);
         float slope = sqrtf(sA * sA + sB * sB) / 8.0f;
         if (slope > 0.55f) continue;
-        float th = 1.1f + r3 * 1.2f;
-        MB_AddBox(&mb, x, y + th * 0.5f, z, 0.11f + r3 * 0.05f, th * 0.5f,
-                  0.11f + r3 * 0.05f, 0.95f, 0.10f, WHITE);
-        float fw = 2.4f + r0 * 2.6f;
-        float fh = 3.0f + r1 * 2.8f;
-        float cy = y + th + fh * 0.42f;
+        /* M9: vegetacion variada por altitud (atlas veg.png 2x2:
+         * q0 sugi, q1 frondoso, q2 arbusto, q3 bambu) */
+        float px01 = r1;
+        int q;
+        if (y > 1180.0f) {
+            q = 0;
+        } else if (y < 620.0f) {
+            if (px01 < 0.34f) q = 1;
+            else if (px01 < 0.60f) q = 2;
+            else if (px01 < 0.80f) q = 3;
+            else q = 1;
+        } else {
+            if (px01 < 0.55f) q = 0;
+            else if (px01 < 0.85f) q = 1;
+            else q = 2;
+        }
+        int qx = q & 1, qy = q >> 1;
+        float u0 = (float)qx * 0.5f;
+        float v0 = (float)qy * 0.5f;
+        float ya = r2 * 3.14159f;
         unsigned char tv = (unsigned char)(200.0f + r3 * 55.0f);
         Color tint = { tv, tv, tv, 255 };
-        float ya = r2 * 3.14159f;
+        if (q == 2) {
+            float fw = 2.0f + r0 * 2.2f;
+            float fh = 1.3f + r1 * 1.1f;
+            float cy = y + fh * 0.5f;
+            MB_AddFace(&mb, x, z, cy - fh * 0.5f, cy + fh * 0.5f, ya,
+                       fw * 0.5f, u0 + 0.005f, u0 + 0.455f, v0 + 0.005f,
+                       v0 + 0.455f, tint);
+            MB_AddFace(&mb, x, z, cy - fh * 0.42f, cy + fh * 0.42f, ya + 1.5708f,
+                       fw * 0.42f, u0 + 0.005f, u0 + 0.455f, v0 + 0.005f,
+                       v0 + 0.455f, tint);
+            continue;
+        }
+        float th = (q == 3) ? (1.6f + r3 * 1.6f) : (1.1f + r3 * 1.2f);
+        float tw = (q == 3) ? (0.045f + r0 * 0.02f) : (0.11f + r3 * 0.05f);
+        MB_AddBox(&mb, x, y + th * 0.5f, z, tw, th * 0.5f, tw,
+                  u0 + 0.475f, v0 + 0.475f, WHITE);
+        float fw, fh;
+        if (q == 0) {
+            fw = 2.4f + r0 * 2.6f;
+            fh = 3.0f + r1 * 2.8f;
+        } else if (q == 1) {
+            fw = 2.8f + r0 * 2.4f;
+            fh = 2.8f + r1 * 2.2f;
+        } else {
+            fw = 1.6f + r0 * 1.2f;
+            fh = 3.2f + r1 * 2.4f;
+        }
+        float cy = y + th + fh * 0.42f;
         MB_AddFace(&mb, x, z, cy - fh * 0.5f, cy + fh * 0.5f, ya,
-                   fw * 0.5f, 0.0f, 0.8125f, 0.0f, 1.0f, tint);
+                   fw * 0.5f, u0 + 0.005f, u0 + 0.455f, v0 + 0.005f,
+                   v0 + 0.455f, tint);
         MB_AddFace(&mb, x, z, cy - fh * 0.42f, cy + fh * 0.42f, ya + 1.5708f,
-                   fw * 0.42f, 0.0f, 0.8125f, 0.0f, 1.0f, tint);
+                   fw * 0.42f, u0 + 0.005f, u0 + 0.455f, v0 + 0.005f,
+                   v0 + 0.455f, tint);
     }
     if (!MB_Build(&mb, &s_decor[slot])) {
         s_decor[slot] = (Model) { 0 };
     } else {
-        s_decor[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = s_treeTex;
+        s_decor[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = s_vegTexLoaded ? s_vegTex : s_treeTex;
         if (s_cutoutLoaded) s_decor[slot].materials[0].shader = s_cutout;
     }
     s_chunkBuilt[slot] = true;
@@ -3071,6 +3116,11 @@ bool JaponBuild(void)
         s_treeTex = LoadTexture(JPN_ASSET_DIR "tree.png");
         SetTextureFilter(s_treeTex, TEXTURE_FILTER_BILINEAR);
         s_treeTexLoaded = true;
+    }
+    if (!s_vegTexLoaded) {
+        s_vegTex = LoadTexture(JPN_ASSET_DIR "veg.png");
+        SetTextureFilter(s_vegTex, TEXTURE_FILTER_BILINEAR);
+        s_vegTexLoaded = true;
     }
     if (!s_signTexLoaded) {
         s_signTex = LoadTexture(JPN_ASSET_DIR "signs.png");
@@ -3328,6 +3378,10 @@ void JaponUnload(void)
     if (s_wallTexLoaded) {
         UnloadTexture(s_wallTex);
         s_wallTexLoaded = false;
+    }
+    if (s_vegTexLoaded) {
+        UnloadTexture(s_vegTex);
+        s_vegTexLoaded = false;
     }
     if (s_treeTexLoaded) {
         UnloadTexture(s_treeTex);
