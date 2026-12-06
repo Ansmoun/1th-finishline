@@ -2919,6 +2919,48 @@ static bool FrustumSphere(float x, float y, float z, float r)
 
 static void SideNormal(int i, float *nx, float *nz);
 
+/* M3: tinte de la cinta por vertice. Variacion por region (hormigon claro
+ * en los dos pueblos, asfalto neutro en montana, grava calida en rural) y
+ * rotura de la repeticion de la textura (manchas de repavimentacion a baja
+ * frecuencia de s, deterministas por lo que los chunks empalman) */
+static Color RibbonTint(float x, float z, float s)
+{
+    float dxT = x - JPN_TOWN_X, dzT = z - JPN_TOWN_Z;
+    float d2T = dxT * dxT + dzT * dzT;
+    float dx2 = x - JPN_TOWN2_X, dz2 = z - JPN_TOWN2_Z;
+    float d22 = dx2 * dx2 + dz2 * dz2;
+    float town = 0.0f;
+    if (d2T < JPN_TOWN_R * JPN_TOWN_R) town = 1.0f - d2T / (JPN_TOWN_R * JPN_TOWN_R);
+    if (d22 < JPN_TOWN2_R * JPN_TOWN2_R) {
+        float t2 = 1.0f - d22 / (JPN_TOWN2_R * JPN_TOWN2_R);
+        if (t2 > town) town = t2;
+    }
+    /* parches de repavimentacion: seno lento + hash por tramo de 24 m */
+    int seg = (int)(s / 24.0f);
+    float h = (float)((seg * 2654435761u) & 0xFFFF) / 65535.0f;
+    float patch = 0.06f * sinf(s * 0.011f) + 0.05f * (h - 0.5f);
+    float r, g, b;
+    if (town > 0.02f) {
+        /* hormigon urbano: mas claro y menos saturado */
+        r = 236.0f + 14.0f * town + patch * 60.0f;
+        g = 234.0f + 14.0f * town + patch * 60.0f;
+        b = 228.0f + 14.0f * town + patch * 60.0f;
+    } else {
+        /* rural/montana: asfalto con un punto calido y los parches */
+        r = 244.0f + patch * 60.0f;
+        g = 241.0f + patch * 60.0f;
+        b = 234.0f + patch * 60.0f;
+    }
+    if (r < 0.0f) r = 0.0f;
+    if (g < 0.0f) g = 0.0f;
+    if (b < 0.0f) b = 0.0f;
+    if (r > 255.0f) r = 255.0f;
+    if (g > 255.0f) g = 255.0f;
+    if (b > 255.0f) b = 255.0f;
+    Color c = { (unsigned char)r, (unsigned char)g, (unsigned char)b, 255 };
+    return c;
+}
+
 static void RibbonRow(MeshBuilder *mb, int i, float t, int *v0, int *v1)
 {
     int j = i < s_routeN - 1 ? i + 1 : i;
@@ -2932,8 +2974,10 @@ static void RibbonRow(MeshBuilder *mb, int i, float t, int *v0, int *v1)
     float vx1 = x + nx * JPN_ROAD_HALF, vz1 = z + nz * JPN_ROAD_HALF;
     float y0 = JapHeightRaw(vx0, vz0) + JPN_RIBBON_LIFT;
     float y1 = JapHeightRaw(vx1, vz1) + JPN_RIBBON_LIFT;
-    *v0 = MB_VertUV(mb, vx0, y0, vz0, 0.0f, vv, WHITE);
-    *v1 = MB_VertUV(mb, vx1, y1, vz1, 1.0f, vv, WHITE);
+    Color c0 = RibbonTint(vx0, vz0, s);
+    Color c1 = RibbonTint(vx1, vz1, s);
+    *v0 = MB_VertUV(mb, vx0, y0, vz0, 0.0f, vv, c0);
+    *v1 = MB_VertUV(mb, vx1, y1, vz1, 1.0f, vv, c1);
 }
 
 static bool BuildRibbonChunk(int ci, int cj, Model *out)
