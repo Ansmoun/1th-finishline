@@ -94,6 +94,10 @@ commit+push cada <= 20 min. Condición única de parada: el reloj.
     EXTRAS/OPCIONES salian a escala 1.0. Arreglado y re-barrido
     (12 capturas escala_real_* a 4 resoluciones): 0 cortes.
 
+20. **Menu principal barrido** (640/960/1280, capturas
+    menu_principal_*.png): sin cortes de texto; toques de borde = cinta
+    deslizante y decoracion (por diseno).
+
 ## Medias tareas
 
 Ninguna abierta: el consejo de derrota (tarea a medias al cortarse la parte
