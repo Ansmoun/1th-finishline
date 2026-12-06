@@ -237,6 +237,7 @@ static Vector3 s_start;
 static float s_startYaw;
 static float s_progressHint;
 static Vector3 s_listener;
+static float s_listenerSpd = 0.0f;
 
 static float HmDecode(unsigned short v)
 {
@@ -838,6 +839,8 @@ static void EffectsTick(float dt);
 static void RivalInit(void);
 static void RivalTick(float dt);
 static void RainTick(float dt);
+static void SpTick(float dt, float playerS, float playerSpd);
+static bool s_rivalOn;
 static int RivalCollide(float x, float z, float radius, Vector2 *normal,
                         float *pen);
 
@@ -1102,6 +1105,13 @@ void JaponTrafficTick(float dt)
     EffectsTick(dt);
     RivalTick(dt);
     RainTick(dt);
+    if (s_rivalOn && s_dataLoaded) {
+        RoadHit spq;
+        RoadQuery(s_listener.x, s_listener.z, &spq);
+        float pS = (spq.idx >= 0) ? spq.along : 0.0f;
+        float pSpd = s_listenerSpd;
+        SpTick(dt, pS, pSpd);
+    }
 }
 
 /* ---- M8: peatones NPC en nucleos urbanos ---- */
@@ -1401,7 +1411,6 @@ static Car s_rivalCar[JPN_RIVAL_N];
 static float s_rivalS[JPN_RIVAL_N];
 static float s_rivalSkill[JPN_RIVAL_N];
 static float s_rivalStuckT[JPN_RIVAL_N];
-static bool s_rivalOn = false;
 static Model s_rivalModel[JPN_RIVAL_N];
 static bool s_rivalMeshMade = false;
 
@@ -1692,6 +1701,256 @@ static void RainDraw(void)
         if (dx * dx + dz * dz > 48.0f * 48.0f) continue;
         DrawCube((Vector3) { d->x, d->y, d->z }, 0.025f, 0.85f, 0.025f, rain);
     }
+}
+
+
+/* ---- J2/J3/J6: posiciones de carrera, duelo SP (TXR) y liga nocturna ----
+ *
+ * Todo autocontenido en japon.c: JaponSetListener ya recibe la posicion del
+ * jugador cada frame, asi que el progreso del jugador se calcula aqui.
+ * Ganchos para ALFA (documentados en japon.h):
+ *   - J2: en el fin de vuelta de main.c, pasar
+ *     Economy_OnLapComplete(lapTime, JaponRaceRank(pos.x, pos.z)).
+ *   - J3/J6: dibujar las barras SP con JaponSpPlayer/JaponSpRival; la liga
+ *     nocturna encadena duelos sola (resultado via JaponSpResult).
+ */
+static int s_spActive = 0;
+static int s_spRivalIdx = -1;
+static float s_spPlayer = 0.0f;
+static float s_spRival = 0.0f;
+static int s_spResult = 0;        /* 0 nada, 1 victoria, -1 derrota */
+static float s_spCooldown = 0.0f;
+static float s_spCloseT = 0.0f;
+static int s_spLeague = 0;        /* duelos ganados en la liga */
+static bool s_spNightBoost = false;
+
+int JaponRaceTotal(void)
+{
+    return JPN_RIVAL_N + 1;
+}
+
+int JaponRaceRank(float x, float z)
+{
+    if (!s_rivalOn || !s_dataLoaded) return 1;
+    RoadHit ph;
+    RoadQuery(x, z, &ph);
+    if (ph.idx < 0) return 1;
+    float ps = ph.along;
+    int rank = 1;
+    float half = s_routeLen * 0.5f;
+    for (int i = 0; i < JPN_RIVAL_N; i++) {
+        float d = ps - s_rivalS[i];
+        if (d > half) d -= s_routeLen;
+        if (d < -half) d += s_routeLen;
+        if (d < 0.0f) rank++;
+    }
+    return rank;
+}
+
+static float SpWrapGap(float playerS, float rivalS)
+{
+    float d = rivalS - playerS;
+    float half = s_routeLen * 0.5f;
+    if (d > half) d -= s_routeLen;
+    if (d < -half) d += s_routeLen;
+    return d;
+}
+
+static void SpStart(int idx)
+{
+    s_spActive = 1;
+    s_spRivalIdx = idx;
+    s_spPlayer = 100.0f;
+    s_spRival = 100.0f;
+    s_spResult = 0;
+    s_spCloseT = 0.0f;
+}
+
+void JaponSpReset(void)
+{
+    s_spActive = 0;
+    s_spRivalIdx = -1;
+    s_spResult = 0;
+    s_spCooldown = 0.0f;
+    s_spLeague = 0;
+}
+
+bool JaponSpActive(void)
+{
+    return s_spActive && s_dataLoaded;
+}
+
+float JaponSpPlayer(void)
+{
+    return s_spPlayer;
+}
+
+float JaponSpRival(void)
+{
+    return s_spRival;
+}
+
+int JaponSpRivalIdx(void)
+{
+    return s_spRivalIdx;
+}
+
+/* 0 = sin resultado nuevo, 1 = duelo ganado, -1 = perdido (se consume) */
+int JaponSpResult(void)
+{
+    int r = s_spResult;
+    s_spResult = 0;
+    return r;
+}
+
+int JaponSpLeagueWins(void)
+{
+    return s_spLeague;
+}
+
+static void SpTick(float dt, float playerS, float playerSpd)
+{
+    if (s_spCooldown > 0.0f) s_spCooldown -= dt;
+    if (!s_rivalOn || !s_dataLoaded) {
+        s_spActive = 0;
+        return;
+    }
+    if (!s_spActive) {
+        /* J6: liga nocturna — entre 21:00 y 24:00 los rivales empujan mas
+         * y los duelos se encadenan con skill creciente */
+        float hours = JaponGetTimeOfDay();
+        s_spNightBoost = hours >= 21.0f;
+        if (s_spCooldown <= 0.0f && playerSpd > 8.0f) {
+            int best = -1;
+            float bestGap = 1e9f;
+            for (int i = 0; i < JPN_RIVAL_N; i++) {
+                float gap = SpWrapGap(playerS, s_rivalS[i]);
+                if (gap < 0.0f) gap = -gap;
+                if (gap < 45.0f && gap < bestGap) {
+                    bestGap = gap;
+                    best = i;
+                }
+            }
+            if (best >= 0) SpStart(best);
+        }
+        return;
+    }
+    float gap = SpWrapGap(playerS, s_rivalS[s_spRivalIdx]);
+    float rate = 3.0f + 0.10f * fabsf(gap);
+    if (s_spNightBoost) rate *= 1.35f;
+    if (gap > 0.0f) {
+        /* rival delante: si la brecha crece, el jugador pierde SP */
+        s_spPlayer -= rate * dt;
+        s_spRival += 1.2f * dt;
+    } else {
+        /* jugador delante: el rival cede SP */
+        s_spRival -= rate * dt;
+        s_spPlayer += 1.2f * dt;
+    }
+    if (s_spRival > 100.0f) s_spRival = 100.0f;
+    if (s_spPlayer > 100.0f) s_spPlayer = 100.0f;
+    if (fabsf(gap) < 8.0f) s_spCloseT += dt;
+    else s_spCloseT = 0.0f;
+    /* huida: >130 m de ventaja termina el duelo (gana el que escapa) */
+    if (gap > 130.0f) {
+        s_spPlayer = 0.0f;
+    } else if (gap < -130.0f) {
+        s_spRival = 0.0f;
+    }
+    if (s_spRival <= 0.0f || s_spPlayer <= 0.0f) {
+        s_spResult = (s_spRival <= 0.0f) ? 1 : -1;
+        if (s_spResult > 0) {
+            s_spLeague++;
+            if (s_spNightBoost && s_spLeague < 3) {
+                /* el siguiente retador de la liga es mas rapido */
+                s_rivalSkill[(s_spRivalIdx + 1) % JPN_RIVAL_N] += 0.04f;
+            }
+        }
+        s_spActive = 0;
+        s_spRivalIdx = -1;
+        s_spCooldown = 8.0f;
+    }
+}
+
+/* ---- J4: sprint punto-a-punto sobre la ruta ---- */
+static bool s_sprintOn = false;
+static float s_sprintS0 = 0.0f;
+static float s_sprintS1 = 0.0f;
+
+bool JaponSprintActive(void)
+{
+    return s_sprintOn && s_dataLoaded;
+}
+
+/* arranca un sprint de lenKm kilometros desde la posicion actual */
+bool JaponSprintStart(float x, float z, float lenKm)
+{
+    if (!s_dataLoaded || s_routeN < 8) return false;
+    RoadHit h;
+    RoadQuery(x, z, &h);
+    if (h.idx < 0) return false;
+    s_sprintS0 = h.along;
+    s_sprintS1 = WrapS(s_sprintS0 + lenKm * 1000.0f);
+    s_sprintOn = true;
+    return true;
+}
+
+void JaponSprintStop(void)
+{
+    s_sprintOn = false;
+}
+
+/* progreso 0..1 del sprint para la posicion dada (-1 si no activo) */
+float JaponSprintProgress(float x, float z)
+{
+    if (!s_sprintOn || !s_dataLoaded) return -1.0f;
+    RoadHit h;
+    RoadQuery(x, z, &h);
+    if (h.idx < 0) return -1.0f;
+    float d = SpWrapGap(s_sprintS0, h.along);
+    float total = SpWrapGap(s_sprintS0, s_sprintS1);
+    if (total <= 0.0f) return -1.0f;
+    float p = d / total;
+    if (p < 0.0f) p = 0.0f;
+    if (p > 1.0f) p = 1.0f;
+    return p;
+}
+
+/* ---- J5: puntuacion de drift (muestreo desde main.c, gancho documentado) ---- */
+static float s_driftCur = 0.0f;
+static float s_driftTotal = 0.0f;
+static float s_driftChainT = 0.0f;
+
+void JaponDriftSample(float driftAmount, float dt)
+{
+    if (dt <= 0.0f) return;
+    if (driftAmount > 0.25f) {
+        s_driftCur += driftAmount * 12.0f * dt;
+        s_driftChainT += dt;
+    } else if (s_driftCur > 0.0f) {
+        float combo = 1.0f + 0.15f * (s_driftChainT > 10.0f ? 10.0f
+                                                            : s_driftChainT);
+        s_driftTotal += s_driftCur * combo;
+        s_driftCur = 0.0f;
+        s_driftChainT = 0.0f;
+    }
+}
+
+float JaponDriftScore(void)
+{
+    return s_driftTotal;
+}
+
+float JaponDriftCurrent(void)
+{
+    return s_driftCur;
+}
+
+void JaponDriftReset(void)
+{
+    s_driftCur = 0.0f;
+    s_driftTotal = 0.0f;
+    s_driftChainT = 0.0f;
 }
 
 /* ---- C6: efectos del coche (marcas de neumatico + polvo) ---- */
@@ -3647,8 +3906,16 @@ bool JaponBuild(void)
 
 void JaponSetListener(Vector3 pos)
 {
+    float ldt = GetFrameTime();
+    if (ldt <= 0.0f || ldt < 0.001f) ldt = 1.0f / 60.0f;
+    {
+        float vx = (pos.x - s_listener.x) / ldt;
+        float vz = (pos.z - s_listener.z) / ldt;
+        float sp = sqrtf(vx * vx + vz * vz);
+        if (sp < 400.0f) s_listenerSpd = sp;
+    }
     s_listener = pos;
-    JaponTrafficTick(GetFrameTime());
+    JaponTrafficTick(ldt);
     if (s_multi && s_tileSize > 0.0f) {
         float nearR = s_tileSize * 1.5f;
         JaponEnsureTiles(pos.x, pos.z, nearR < s_drawDist ? nearR : s_drawDist);

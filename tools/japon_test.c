@@ -1033,6 +1033,86 @@ int main(void)
         }
     }
 
+    /* ---- J2-J6: capa de modos ---- */
+    {
+        snprintf(buf, sizeof(buf), "total corredores = %d", JaponRaceTotal());
+        Check("total de corredores (J2)", JaponRaceTotal() == 4, buf);
+        int rank = JaponRaceRank(sp.x, sp.z);
+        snprintf(buf, sizeof(buf), "rank del jugador en meta = %d", rank);
+        Check("rank de carrera en rango (J2)", rank >= 1 && rank <= 4, buf);
+
+        JaponDriftReset();
+        JaponDriftSample(0.8f, 1.0f);
+        float dcur = JaponDriftCurrent();
+        JaponDriftSample(0.0f, 0.5f);
+        float dtot = JaponDriftScore();
+        snprintf(buf, sizeof(buf), "cadena %.1f pts, banco %.1f pts", dcur, dtot);
+        Check("drift acumula y banca (J5)", dcur > 0.0f && dtot > 0.0f, buf);
+
+        bool sok = JaponSprintStart(sp.x, sp.z, 3.0f);
+        float sprog = sok ? JaponSprintProgress(sp.x, sp.z) : -2.0f;
+        snprintf(buf, sizeof(buf), "activo %d, progreso %.3f", (int)sok, sprog);
+        Check("sprint punto-a-punto arranca (J4)",
+              sok && JaponSprintActive() && sprog >= 0.0f && sprog < 0.05f, buf);
+        JaponSprintStop();
+
+        /* SP: oyente junto a un rival y en movimiento -> auto-arranque */
+        Vector3 rp0 = JaponRivalPos(0);
+        JaponSetListener(rp0);
+        Vector3 pn = { rp0.x + 2.0f, rp0.y, rp0.z };
+        JaponSetListener(pn);
+        JaponTrafficTick(1.0f / 60.0f);
+        snprintf(buf, sizeof(buf), "SP activo %d, jugador %.0f rival %.0f",
+                 (int)JaponSpActive(), JaponSpPlayer(), JaponSpRival());
+        Check("duelo SP auto-arranca con rival cerca (J3)", JaponSpActive(),
+              buf);
+        if (JaponSpActive()) {
+            /* escapar 150 m POR DELANTE (s creciente) del rival -> victoria
+             * por huida; se camina el gradiente de progreso de la ruta */
+            float len = JaponRoadLength();
+            float rs = JaponRivalProgress(0);
+            Vector3 wp = rp0;
+            bool placed = false;
+            for (int k = 0; k < 300 && !placed; k++) {
+                float wyaw = 0.0f;
+                JaponRespawnNearest(wp.x, wp.z, &wyaw);
+                float sy = sinf(wyaw), cy = cosf(wyaw);
+                Vector3 cA = { wp.x - sy * 2.0f, wp.y, wp.z - cy * 2.0f };
+                Vector3 cB = { wp.x + sy * 2.0f, wp.y, wp.z + cy * 2.0f };
+                float bestDs = -1e9f;
+                Vector3 bestP = wp;
+                const Vector3 cs[2] = { cA, cB };
+                for (int c = 0; c < 2; c++) {
+                    float dd = 0.0f;
+                    float uu = JaponProgressAt(cs[c].x, cs[c].z, &dd);
+                    if (dd > 20.0f) continue;
+                    float ds = uu * len - rs;
+                    float half = len * 0.5f;
+                    while (ds > half) ds -= len;
+                    while (ds < -half) ds += len;
+                    if (ds > bestDs) {
+                        bestDs = ds;
+                        bestP = cs[c];
+                    }
+                }
+                if (bestDs > 130.0f) {
+                    JaponSetListener(bestP);
+                    placed = true;
+                } else if (bestDs > -1e8f) {
+                    wp = bestP;
+                } else {
+                    break;
+                }
+            }
+            for (int i = 0; i < 5; i++) JaponTrafficTick(1.0f / 60.0f);
+            int res = JaponSpResult();
+            snprintf(buf, sizeof(buf), "huida colocada %d, resultado duelo = %d",
+                     (int)placed, res);
+            Check("huida 150 m gana el duelo (J3)", placed && res == 1, buf);
+        }
+        JaponSpReset();
+    }
+
     free(rs);
     printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS", g_fails);
     return g_fails == 0 ? 0 : 1;

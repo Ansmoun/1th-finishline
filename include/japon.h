@@ -69,5 +69,30 @@ float   JaponRainLevel(void);
 int     JaponRivalCount(void);
 Vector3 JaponRivalPos(int i);
 float   JaponRivalProgress(int i);
+/* J2: posiciones de carrera. Gancho ALFA: en el fin de vuelta de main.c,
+ * llamar Economy_OnLapComplete(lapTime, JaponRaceRank(pos.x, pos.z)) */
+int     JaponRaceRank(float x, float z);
+int     JaponRaceTotal(void);
+/* J3/J6: duelo SP estilo TXR (auto-arranca con un rival a <45 m a >8 m/s;
+ * liga nocturna 21-24 h encadena duelos con skill creciente). Gancho ALFA:
+ * dibujar barras con JaponSpPlayer/JaponSpRival; resultado por polling */
+void    JaponSpReset(void);
+bool    JaponSpActive(void);
+float   JaponSpPlayer(void);
+float   JaponSpRival(void);
+int     JaponSpRivalIdx(void);
+int     JaponSpResult(void);
+int     JaponSpLeagueWins(void);
+/* J4: sprint punto-a-punto sobre la ruta */
+bool    JaponSprintStart(float x, float z, float lenKm);
+void    JaponSprintStop(void);
+bool    JaponSprintActive(void);
+float   JaponSprintProgress(float x, float z);
+/* J5: puntuacion de drift. Gancho ALFA: cada frame en main.c llamar
+ * JaponDriftSample(car->driftAmount, dt) y pintar JaponDriftScore() */
+void    JaponDriftSample(float driftAmount, float dt);
+float   JaponDriftScore(void);
+float   JaponDriftCurrent(void);
+void    JaponDriftReset(void);
 
 #endif
