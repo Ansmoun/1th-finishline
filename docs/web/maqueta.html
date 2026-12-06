@@ -20,7 +20,10 @@
   .card p { color:#b9b3c9; font-size:.92rem; line-height:1.5; }
   .screens { max-width:900px; margin:8px auto 24px; padding:0 24px; display:grid;
     grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; }
-  .shot { aspect-ratio:16/9; border:1px solid #2c2040; border-radius:8px;
+  figure.shot { margin:0; display:flex; flex-direction:column; }
+figure.shot img { width:100%; height:auto; display:block; border-radius:8px 8px 0 0; }
+figure.shot figcaption { font-size:12px; color:#9a8fb8; padding:6px 8px; }
+.shot { aspect-ratio:16/9; border:1px solid #2c2040; border-radius:8px;
     background:linear-gradient(135deg,#141020 60%,#241a38);
     display:flex; align-items:center; justify-content:center; color:#554a70; }
   .cta { text-align:center; margin:32px 0 64px; }
@@ -75,10 +78,26 @@
 </section>
 
 <section class="screens">
-  <div class="shot">[captura: carrera nocturna]</div>
-  <div class="shot">[captura: taller]</div>
-  <div class="shot">[captura: diálogo]</div>
-  <div class="shot">[captura: liga nocturna]</div>
+  <figure class="shot">
+    <img src="../verificacion/uisnap/hud/duelo_hud_1280x720.png"
+         alt="Duelo nocturno: barras de SP, minimapa y panel de vuelta">
+    <figcaption>Duelo con barras de SP y velocímetro propio</figcaption>
+  </figure>
+  <figure class="shot">
+    <img src="../verificacion/uisnap/multires/extras_liga_1280x720.png"
+         alt="Liga nocturna en EXTRAS">
+    <figcaption>LIGA NOCTURNA: 4 rivales por orden, récords y bolsa</figcaption>
+  </figure>
+  <figure class="shot">
+    <img src="../verificacion/uisnap/multires/extras_menu_1280x720.png"
+         alt="Menú EXTRAS con campaña">
+    <figcaption>EXTRAS: campaña, eventos, códigos y estadísticas</figcaption>
+  </figure>
+  <figure class="shot">
+    <img src="../verificacion/uisnap/multires/extras_select_duelo_1280x720.png"
+         alt="Selección de pista en modo duelo">
+    <figcaption>Selección de pista con modo DUELO / CONTRARRELOJ</figcaption>
+  </figure>
 </section>
 
 <section class="cta">
