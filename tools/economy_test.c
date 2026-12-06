@@ -43,12 +43,6 @@ int main(void)
     Economy_AddDrift(-3.0f);
     Check("drift acumula y rechaza negativos", (int)Economy_DriftPending(), 10);
 
-    /* H4: techo de puntos de drift por vuelta (5000) - 5000 pts = $10.000
-       en una vuelta: es el agujero documentado en PROPUESTA-H4-ECONOMIA */
-    Economy_AddDrift(99999.0f);
-    Check("drift con techo de 5000 pts", (int)Economy_DriftPending(), 5000);
-    Economy_ResetLap();
-
     Economy_NoteWallHit();
     Economy_OnLapComplete(64.5f, 1);
     Check("vuelta sucia: base+p1+drift", SaveGetMoney(), 870);
@@ -61,6 +55,11 @@ int main(void)
     Economy_ResetLap();
     Economy_OnLapComplete(70.0f, 1);
     Check("vuelta limpia sin drift", SaveGetMoney(), 1880);
+
+    /* H4: techo duro de puntos de drift por vuelta (5000) - a $2/pt son
+       $10.000 en una vuelta: el agujero documentado en PROPUESTA-H4-ECONOMIA */
+    Economy_AddDrift(99999.0f);
+    Check("drift con techo duro de 5000 pts", (int)Economy_DriftPending(), 5000);
 
     remove("build/save.ini");
     printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS", g_fails);

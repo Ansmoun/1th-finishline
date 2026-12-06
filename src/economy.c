@@ -57,7 +57,12 @@ void Economy_NoteWallHit(void)
 void Economy_AddDrift(float points)
 {
     if (points <= 0.0f) return;
-    if (s_driftPoints > 5000.0f) return;
+    /* H4: techo duro de puntos pendientes (antes solo bloqueaba cuando ya
+       se habia pasado, y una adicion grande lo saltaba) */
+    if (s_driftPoints + points > 5000.0f) {
+        s_driftPoints = 5000.0f;
+        return;
+    }
     s_driftPoints += points;
 }
 
