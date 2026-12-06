@@ -2,6 +2,7 @@
    para el formato. El parser es deliberadamente simple: bloques [x],
    clave = valor, opciones "etiqueta -> objetivo". */
 #include "dialog.h"
+#include "save.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -136,7 +137,9 @@ bool DialogFlagActive(const DialogState *d, const char *flag)
     if (flag[0] == '\0') return true;
     for (int i = 0; i < d->flagCount; i++)
         if (strcmp(d->flags[i], flag) == 0) return true;
-    return false;
+    /* H6: los hitos narrativos persisten (SaveVerdict): una cond de otra
+       escena (o de otra sesion) puede leer decisiones anteriores. */
+    return SaveGetVerdict(flag) > 0;
 }
 
 static void DialogSetFlag(DialogState *d, const char *flag)
@@ -146,6 +149,7 @@ static void DialogSetFlag(DialogState *d, const char *flag)
     if (tmp[0] == '\0' || DialogFlagActive(d, tmp)) return;
     if (d->flagCount < DIALOG_MAX_FLAGS)
         snprintf(d->flags[d->flagCount++], DIALOG_MAX_ID, "%s", tmp);
+    SaveSetVerdict(tmp, 1, NULL);
 }
 
 const DialogNode *DialogCurrent(const DialogState *d)
