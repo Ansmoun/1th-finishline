@@ -1,0 +1,18 @@
+# Capitulo 2: dinero para el motor (contenido provisional hasta el guion H3)
+[escena cap2]
+
+[retrato rio]
+vrm = 1017081504982463872
+
+[retrato megumi]
+vrm = 1620000625477528222
+
+[inicio]
+hablante = megumi
+texto = Con lo que has ganado ya puedes ir al taller. Un motor etapa 1 cuesta 1200 y no le hace mal a nadie.
+siguiente = consejo
+
+[consejo]
+hablante = rio
+texto = Prefiero ahorrar para el turbo. Pero tienes razon: sin neumaticos sport, la montana me come.
+siguiente = fin

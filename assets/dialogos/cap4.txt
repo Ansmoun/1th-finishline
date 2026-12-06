@@ -1,0 +1,19 @@
+# Capitulo 4: nieve en Alpina (contenido provisional hasta el guion H3)
+[escena cap4]
+
+[retrato rio]
+vrm = 1017081504982463872
+
+[retrato rin]
+vrm = 1483167862239011394
+
+[inicio]
+hablante = rin
+texto = Alpina nevada. Ni tu ni yo hemos corrido con esto. Quien baje primero manda en la montana.
+siguiente = cierre
+
+[cierre]
+hablante = rio
+texto = Entonces bajemos juntos. Que decida el cronometro.
+set = rin_rivalidad
+siguiente = fin

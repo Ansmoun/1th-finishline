@@ -25,6 +25,7 @@
 #include "rival.h"
 #include "garage.h"
 #include "tutorial.h"
+#include "capitulos.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -86,6 +87,7 @@ static void LapUpdate(Car *car, float dt)
                         s_lap.best = s_lap.last;
                     s_lap.laps++;
                     SaveSetRecord(TrackName(TrackCurrent()), s_recordCar, s_lap.last);
+                    CapitulosNotifyLap();
                     Economy_OnLapComplete(s_lap.last, 1);
                     Economy_LastPayout(&s_results.pay);
                     s_results.time = s_lap.last;
@@ -362,6 +364,15 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     if (IsKeyPressed(KEY_R)) ResetRace(car, cc, *curSlot);
     LapUpdate(car, dt);
     TutorialUpdate(car, dt);
+    {
+        const CapituloDef *capDone = CapitulosCheckTriggers();
+        if (capDone && capDone->intro[0] && FileExists(capDone->intro)) {
+            DialogUiSetReturnState(GAME_STATE_GAMEPLAY);
+            DialogUiLoad(capDone->intro);
+            *state = GAME_STATE_DIALOG;
+            return;
+        }
+    }
     if (IsGameplayExitPressed()) *state = GAME_STATE_PAUSE;
 }
 

@@ -3,6 +3,8 @@
 #include "track.h"
 #include "ui_core.h"
 #include "credits.h"
+#include "capitulos.h"
+#include <stdio.h>
 #include "raylib.h"
 #include <math.h>
 #include <string.h>
@@ -279,5 +281,25 @@ void DrawExtrasState(void) {
     UIText("ESTADISTICAS (proximamente)", 100, (int)(240*s), (int)(22*s), LIGHTGRAY);
     UIText("INGRESAR CODIGO (proximamente)", 100, (int)(300*s), (int)(22*s), LIGHTGRAY);
     UIText("CREDITOS DE ASSETS - [C]", 100, (int)(360*s), (int)(22*s), LIGHTGRAY);
+
+    /* H1/H6: progreso de la campana por capitulos */
+    {
+        CapitulosLoad();
+        const CapituloDef *cur = CapitulosCurrent();
+        char buf[160];
+        snprintf(buf, sizeof(buf), "CAMPANA: %d/%d capitulos",
+                 CapitulosDoneCount(), CapitulosCount());
+        UIText(buf, 100, (int)(410*s), (int)(18*s), GOLD);
+        if (cur) {
+            snprintf(buf, sizeof(buf), "OBJETIVO ACTUAL: %s", cur->titulo);
+            UIText(buf, 100, (int)(436*s), (int)(14*s), RAYWHITE);
+            snprintf(buf, sizeof(buf), "vueltas totales: %d", CapitulosTotalLaps());
+            UIText(buf, 100, (int)(456*s), (int)(13*s), LIGHTGRAY);
+        } else {
+            UIText("CAMPANA COMPLETADA. La montana es tuya.", 100,
+                   (int)(436*s), (int)(14*s), LIME);
+        }
+    }
+
     UIDrawFooter("[ESC] Volver");
 }

@@ -1,0 +1,18 @@
+# Capitulo 3: el touge de Akagi (contenido provisional hasta el guion H3)
+[escena cap3]
+
+[retrato rio]
+vrm = 1017081504982463872
+
+[retrato kai]
+vrm = 1483167862239011394
+
+[inicio]
+hablante = kai
+texto = Seis vueltas ya. Te ves distinto al volante: calmado. Es hora de la Maebashi-Akagi.
+siguiente = aviso
+
+[aviso]
+hablante = kai
+texto = Quince kilometros de subida real. Ahí no perdonan ni los muros ni la niebla. Lleva el motor preparado.
+siguiente = fin

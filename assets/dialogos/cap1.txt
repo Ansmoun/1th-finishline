@@ -1,0 +1,31 @@
+# Capitulo 1: el reto de Rin (contenido provisional hasta el guion H3)
+[escena cap1]
+
+[retrato rio]
+vrm = 1017081504982463872
+
+[retrato rin]
+vrm = 1483167862239011394
+
+[inicio]
+hablante = rin
+texto = Vaya. El novato de la tarde batio el tiempo de la montana. Soy Rin Akatsuki, y esa marca era mia.
+siguiente = desafio
+
+[desafio]
+hablante = rin
+texto = Baja dos segundos mas y te considero rival. Si no, vuelves a casa en el autobus de las once.
+opcion = Acepto el reto -> acepta
+opcion = No tengo tiempo para esto -> rechaza
+
+[acepta]
+hablante = rio
+texto = Dos segundos... La trazada de la horquilla aun me sobra. Esta noche vuelvo.
+set = rin_desafiada
+siguiente = fin
+
+[rechaza]
+hablante = rin
+texto = Miedoso. Te estare esperando igualmente.
+set = rin_desafiada
+siguiente = fin
