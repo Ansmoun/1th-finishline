@@ -41,6 +41,12 @@ static bool s_talking = false;
 /* #14: gate de visibilidad — solo el retrato que la UI dibuja este frame
    se re-renderiza (UpdateModelAnimation + BeginTextureMode son lo caro). */
 static float s_visibleT[PORTRAIT_CACHE_MAX] = { 0 };
+/* #14: precarga escalonada — cargar un VRM cuesta ~0.6 s; en vez de clavarse
+   al cambiar de hablante, se encola al abrir la escena y se carga UNO por
+   frame dentro de PortraitsUpdate (el hitch queda al inicio del dialogo). */
+#define PORTRAIT_PRELOAD_MAX 16
+static char s_preloadQ[PORTRAIT_PRELOAD_MAX][96];
+static int s_preloadN = 0;
 
 static bool PortraitLoadClip(const char *rel, const char *fallback, VrmClip *out,
                              bool *tried, bool *loaded)
@@ -64,6 +70,33 @@ void PortraitsMarkVisible(const char *vrmName)
     if (vrmName == NULL) return;
     PortraitEntry *e = PortraitFind(vrmName);
     if (e != NULL) s_visibleT[e - s_cache] = 0.25f;
+}
+
+void PortraitsPreload(const char *const *vrmNames, int count)
+{
+    if (vrmNames == NULL) return;
+    for (int i = 0; i < count; i++) {
+        const char *nm = vrmNames[i];
+        if (nm == NULL || nm[0] == '\0') continue;
+        if (PortraitFind(nm) != NULL) continue;
+        bool dup = false;
+        for (int j = 0; j < s_preloadN; j++)
+            if (strcmp(s_preloadQ[j], nm) == 0) { dup = true; break; }
+        if (!dup && s_preloadN < PORTRAIT_PRELOAD_MAX)
+            snprintf(s_preloadQ[s_preloadN++], 96, "%s", nm);
+    }
+}
+
+static void PreloadPop(void)
+{
+    if (s_preloadN == 0) return;
+    char name[96];
+    snprintf(name, sizeof(name), "%s", s_preloadQ[0]);
+    for (int i = 1; i < s_preloadN; i++)
+        memcpy(s_preloadQ[i - 1], s_preloadQ[i], sizeof(s_preloadQ[0]));
+    s_preloadN--;
+    RenderTexture tmp;
+    LoadPortraitVrm(name, &tmp);
 }
 
 static const char *PortraitPathOf(const char *vrmName, char *rel, size_t n)
@@ -195,6 +228,7 @@ void PortraitsSetTalking(bool talking)
 
 void PortraitsUpdate(float dt)
 {
+    PreloadPop();
     if (!s_animated) return;
     for (int i = 0; i < s_count; i++) {
         PortraitEntry *e = &s_cache[i];

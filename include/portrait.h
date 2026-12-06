@@ -20,6 +20,10 @@ void PortraitsSetTalking(bool talking);
 /* #14: la UI marca el retrato que dibuja este frame; PortraitsUpdate solo
    re-renderiza los marcados (el resto queda congelado en su textura). */
 void PortraitsMarkVisible(const char *vrmName);
+/* #14: encola VRMs de la escena; PortraitsUpdate carga uno por frame para
+   repartir el coste (~0.6 s por VRM) en vez de clavar el juego al cambiar
+   de hablante. */
+void PortraitsPreload(const char *const *vrmNames, int count);
 void PortraitsUpdate(float dt);
 void PortraitsUnloadAll(void);
 

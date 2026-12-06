@@ -69,6 +69,16 @@ void DialogUiLoad(const char *sceneRel)
             DialogJump(&s_dlg, s_dlg.scene.nodes[0].id);
         s_loaded = !s_dlg.finished;
         PortraitsSetClip(s_dlg.scene.anim);
+        /* #14: precarga escalonada de los retratos de la escena (1 VRM por
+           frame en PortraitsUpdate) para no clavar el juego al cambiar de
+           hablante (~0.6 s por carga). */
+        {
+            const char *vrmQ[DIALOG_MAX_PORTRAITS];
+            for (int i = 0; i < s_dlg.scene.portraitCount
+                            && i < DIALOG_MAX_PORTRAITS; i++)
+                vrmQ[i] = s_dlg.scene.portraits[i].vrm;
+            PortraitsPreload(vrmQ, s_dlg.scene.portraitCount);
+        }
     }
 }
 
