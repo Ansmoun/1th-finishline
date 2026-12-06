@@ -65,3 +65,23 @@ Verificacion por pixeles (PIL, con swap B/R de RLSW): en las 5 resoluciones,
   2560x1440 (s=1.0), confirmando que el escalado ya no es codigo muerto.
 
 Veredicto: 10/10 capturas OK; escalado activo verificado.
+
+## Tercera pasada: stack completo de HUD en carrera (uisnap_hud)
+
+`tools/uisnap_hud.c <w> <h> <prefix>` renderiza un frame de duelo real (pista,
+coche, rival tras 4 s de simulacion) con TODO el stack de HUD: strip de pista,
+panel de vuelta, dinero, minimapa, caja del rival, barras SP, speedo y panel
+de resultados con datos de duelo (el caso mas alto: frase, SU VUELTA, retrato).
+
+Capturas: `docs/verificacion/uisnap/hud/duelo_hud_<res>.png`
+(640x360, 1280x720, 1920x1080, 2560x1440), con UI_SetScale activo.
+
+Hallazgo y fix: por geometria, el panel de resultados de duelo (y=96*s..362*s)
+solapaba la caja del rival (y0=64*s+box+8*s) durante los 5 s que dura el
+panel. Fix en main.c: mientras s_results.clock > 0 no se dibuja DrawRivalHud
+ni DrawDuelSpHud (la info es redundante: el panel ya muestra SU VUELTA y el
+veredicto).
+
+Verificacion de bordes por pxeles (con swap B/R de RLSW): 0 px de panel/HUD
+en los 4 bordes a las 4 resoluciones (las unicas coincidencias de borde eran
+el cielo de la escena 3D).

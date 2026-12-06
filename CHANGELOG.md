@@ -58,7 +58,15 @@ Formato: tipo de tarea + resumen. Ramas de trabajo IA: `vibe/alfa`.
 - Verificación EXTRAS/SELECCION: `tools/uisnap_extras` barre 9 pantallas x 4 resoluciones (36 capturas verificadas por píxeles, `docs/verificacion/EXTRAS-SNAPS.md`); `japon_test` registrado en build_harnesses (pasa, 0 fallos).
 - Q5: licencias de `assets/data` y `assets/dialogos` (trabajo propio, CC0).
 - Q4: maqueta de página web al día (SP duels, liga, sprint, contrarreloj, códigos, drift); README con teclas de selección de pista y EXTRAS.
+- H1/Q2: reparación automática de guardados contaminados por el bug de triggers (capítulos marcados hechos que su trigger monótono no justifica se invalidan en cadena; `dinero` no se verifica porque se gasta); +6 checks en `capitulos_test` (TODO OK).
+- U10: gamepad en los últimos puntos de menú con teclas crudas (logo, confirmación de salida, redeem de código, scroll de créditos usan los wrappers `IsMenu*`).
+- U7/Q6: el HUD del duelista (caja de rival y barras SP) se oculta mientras el panel de resultados está en pantalla (se solapaban); nuevo harness `uisnap_hud` del stack completo de HUD en carrera a 4 resoluciones, sin cortes.
 - Q6/Q1: validador `tools/data_check.c` de integridad referencial de `assets/data/*.txt` (triggers/intros de capítulos, tipos/pistas/objetivos de eventos, coches y frases de rivales, pistas de liga, pois, códigos); 0 avisos, registrado en build_harnesses.
+
+### PROPUESTAS (pendientes de veredicto del admin)
+- H4: economía balanceada — curva precios/pagos por capítulo, agujero de farmeo en contrarreloj (paga 1º siempre) y techo de drift $10.000/vuelta documentados (`docs/PROPUESTA-H4-ECONOMIA.md`).
+- U1: fuente con identidad — 4 candidatas OFL renderizadas sobre texto real del juego y verificadas por cmap/píxeles; recomendada Chakra Petch Bold (`docs/PROPUESTA-U1-FUENTE.md`, capturas en `docs/verificacion/u1_fuentes/`).
+- P2: estilo toon/cel-shading — mocks sobre frames reales de `rival_snap` (posterización 6/4 niveles + contorno Sobel, ~10% de píxeles de contorno medidos) y 3 fases de aplicación respetando el presupuesto Celeron 847 (`docs/PROPUESTA-P2-TOON.md`).
 - ASan/UBSan del juego completo y harnesses de lógica: 0 errores.
 
 ## [0.4.0-alpha] — sesión de trabajo autónomo ALFA (día 2)
