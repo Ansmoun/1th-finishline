@@ -24,6 +24,8 @@ static void Check(const char *name, bool ok, const char *detail)
 typedef struct {
     float x, z, y, s;
     unsigned char wall;
+    unsigned char flags;
+    float halfL, halfR;
 } RSample;
 
 static float s_hbuf[JPN_HM_DIM * JPN_HM_DIM];
@@ -303,14 +305,18 @@ int main(void)
 
     FILE *f = fopen("assets/mundo_japon/roads.bin", "rb");
     unsigned int n = 0;
+    unsigned int version = 0;
     if (f) {
-        if (fread(&n, 4, 1, f) != 1) n = 0;
+        if (fread(&n, 4, 1, f) != 1 || fread(&version, 4, 1, f) != 1) n = 0;
     }
     RSample *rs = (RSample *)malloc(sizeof(RSample) * (n ? n : 1));
     for (unsigned int i = 0; i < n; i++) {
         float rec[4];
+        unsigned char meta[2];
+        float halves[2];
         if (fread(rec, sizeof(float), 4, f) != 4 ||
-            fread(&rs[i].wall, 1, 1, f) != 1) {
+            fread(meta, 1, 2, f) != 2 ||
+            fread(halves, sizeof(float), 2, f) != 2) {
             n = 0;
             break;
         }
@@ -318,10 +324,36 @@ int main(void)
         rs[i].z = rec[1];
         rs[i].y = rec[2];
         rs[i].s = rec[3];
+        rs[i].wall = meta[0];
+        rs[i].flags = meta[1];
+        rs[i].halfL = halves[0];
+        rs[i].halfR = halves[1];
     }
     if (f) fclose(f);
     snprintf(buf, sizeof(buf), "%u muestras", n);
-    Check("ruta cargada", n > 1500, buf);
+    Check("ruta cargada (roads.bin v2)", n > 1500 && version == 2002u, buf);
+
+    if (n > 0) {
+        float minHalf = 1e9f, maxHalf = 0.0f;
+        unsigned int escN = 0;
+        float maxAsym = 0.0f;
+        for (unsigned int i = 0; i < n; i++) {
+            if (rs[i].halfL < minHalf) minHalf = rs[i].halfL;
+            if (rs[i].halfR < minHalf) minHalf = rs[i].halfR;
+            if (rs[i].halfL > maxHalf) maxHalf = rs[i].halfL;
+            if (rs[i].halfR > maxHalf) maxHalf = rs[i].halfR;
+            if (rs[i].flags & 1u) {
+                escN++;
+                float asym = fabsf(rs[i].halfR - rs[i].halfL);
+                if (asym > maxAsym) maxAsym = asym;
+            }
+        }
+        snprintf(buf, sizeof(buf),
+                 "half min %.2f max %.2f, %u pts escape, asimetria %.2f m",
+                 minHalf, maxHalf, escN, maxAsym);
+        Check("ancho variable: base ~10 m, horquillas mas anchas, bolsas de escape",
+              minHalf > 4.5f && maxHalf > 6.0f && escN > 20u && maxAsym > 2.0f, buf);
+    }
 
     float len = JaponRoadLength();
     snprintf(buf, sizeof(buf), "longitud %.1f m", len);
@@ -958,13 +990,36 @@ int main(void)
                 float lx = p.x - sp.x, lz = p.z - sp.z;
                 if (lx * lx + lz * lz > 1200.0f * 1200.0f) continue;
                 nearN++;
+                int bj = -1;
                 float best = 1e9f;
                 for (unsigned int j = 0; j < n; j++) {
                     float ddx = p.x - rs[j].x, ddz = p.z - rs[j].z;
-                    float d = sqrtf(ddx * ddx + ddz * ddz);
-                    if (d < best) best = d;
+                    float d = ddx * ddx + ddz * ddz;
+                    if (d < best) { best = d; bj = (int)j; }
                 }
-                if (best < 4.2f || best > 8.2f) sidewalk = false;
+                /* distancia lateral real al segmento mas cercano: la acera
+                 * vive a half(del lado) + margen 0.9-2.0 m del eje */
+                float lat = sqrtf(best);
+                float side = 0.0f;
+                for (int k = bj - 1; k <= bj && k + 1 < (int)n; k++) {
+                    if (k < 0) continue;
+                    float ax = rs[k].x, az = rs[k].z;
+                    float ex = rs[k + 1].x - ax, ez = rs[k + 1].z - az;
+                    float l2 = ex * ex + ez * ez;
+                    if (l2 < 1e-9f) continue;
+                    float tt = ((p.x - ax) * ex + (p.z - az) * ez) / l2;
+                    tt = tt < 0.0f ? 0.0f : (tt > 1.0f ? 1.0f : tt);
+                    float cx2 = ax + ex * tt, cz2 = az + ez * tt;
+                    float dx2 = p.x - cx2, dz2 = p.z - cz2;
+                    float dl = sqrtf(dx2 * dx2 + dz2 * dz2);
+                    if (dl < lat) {
+                        lat = dl;
+                        float cr = ex * dz2 - ez * dx2;
+                        side = cr >= 0.0f ? 1.0f : -1.0f;
+                    }
+                }
+                float half = side > 0.0f ? rs[bj].halfR : rs[bj].halfL;
+                if (lat < half + 0.4f || lat > half + 2.6f) sidewalk = false;
             }
             snprintf(buf, sizeof(buf), "%d peatones cerca, acera %s",
                      nearN, sidewalk ? "ok" : "MAL");
@@ -1082,41 +1137,26 @@ int main(void)
               buf);
         if (JaponSpActive()) {
             /* escapar 150 m POR DELANTE (s creciente) del rival -> victoria
-             * por huida; se camina el gradiente de progreso de la ruta */
+             * por huida; se coloca al oyente en la muestra de ruta a +150 m
+             * (el paseo por gradiente era fragil con la trazada nueva) */
             float len = JaponRoadLength();
-            float rs = JaponRivalProgress(0);
-            Vector3 wp = rp0;
+            float rS = JaponRivalProgress(0);
+            float sT = rS + 150.0f;
+            while (sT >= len) sT -= len;
+            int bi = -1;
+            float bd = 1e9f;
+            for (unsigned int j = 0; j < n; j++) {
+                float ds = fabsf(rs[j].s - sT);
+                if (ds < bd) {
+                    bd = ds;
+                    bi = (int)j;
+                }
+            }
             bool placed = false;
-            for (int k = 0; k < 300 && !placed; k++) {
-                float wyaw = 0.0f;
-                JaponRespawnNearest(wp.x, wp.z, &wyaw);
-                float sy = sinf(wyaw), cy = cosf(wyaw);
-                Vector3 cA = { wp.x - sy * 2.0f, wp.y, wp.z - cy * 2.0f };
-                Vector3 cB = { wp.x + sy * 2.0f, wp.y, wp.z + cy * 2.0f };
-                float bestDs = -1e9f;
-                Vector3 bestP = wp;
-                const Vector3 cs[2] = { cA, cB };
-                for (int c = 0; c < 2; c++) {
-                    float dd = 0.0f;
-                    float uu = JaponProgressAt(cs[c].x, cs[c].z, &dd);
-                    if (dd > 20.0f) continue;
-                    float ds = uu * len - rs;
-                    float half = len * 0.5f;
-                    while (ds > half) ds -= len;
-                    while (ds < -half) ds += len;
-                    if (ds > bestDs) {
-                        bestDs = ds;
-                        bestP = cs[c];
-                    }
-                }
-                if (bestDs > 130.0f) {
-                    JaponSetListener(bestP);
-                    placed = true;
-                } else if (bestDs > -1e8f) {
-                    wp = bestP;
-                } else {
-                    break;
-                }
+            if (bi >= 0) {
+                Vector3 wp2 = { rs[bi].x, rs[bi].y, rs[bi].z };
+                JaponSetListener(wp2);
+                placed = true;
             }
             for (int i = 0; i < 5; i++) JaponTrafficTick(1.0f / 60.0f);
             int res = JaponSpResult();

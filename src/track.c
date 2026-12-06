@@ -18,13 +18,23 @@ static void SectorReset(void);
 typedef struct {
     const char *name;
     int glbIdx;
+    float sFrac;
 } TrackDef;
 
+/* sFrac: fraccion del bucle japon donde arranca la seccion (-1 = bucle
+ * completo, salida por defecto). Las secciones comparten el mismo mundo;
+ * solo mueven la salida para depurar tramos aislados. */
 static const TrackDef kTracks[] = {
-    { "Alpina 1 (TORCS)", 1 },
-    { "Alpina 2 (TORCS)", 2 },
-    { "Mundo (prototipo)", 0 },
-    { "Japon (Akagi)", -1 },
+    { "Alpina 1 (TORCS)", 1, -1.0f },
+    { "Alpina 2 (TORCS)", 2, -1.0f },
+    { "Mundo (prototipo)", 0, -1.0f },
+    { "Japon (Akagi)", -1, -1.0f },
+    { "Japon S1 salida", -1, 0.0f },
+    { "Japon S2 subida", -1, 1.0f / 6.0f },
+    { "Japon S3 cima", -1, 2.0f / 6.0f },
+    { "Japon S4 bajada", -1, 3.0f / 6.0f },
+    { "Japon S5 Onuma", -1, 4.0f / 6.0f },
+    { "Japon S6 regreso", -1, 5.0f / 6.0f },
 };
 #define TRACK_N ((int)(sizeof(kTracks) / sizeof(kTracks[0])))
 
@@ -577,6 +587,7 @@ void TrackSelect(int idx)
     if (idx >= TRACK_N) idx = TRACK_N - 1;
     if (idx == s_cur && TrackModelActive()) return;
     s_cur = idx;
+    if (IsJaponTrack()) JaponSetSectionFrac(kTracks[idx].sFrac);
     TrackBuild();
 }
 

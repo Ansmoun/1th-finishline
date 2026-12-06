@@ -2,12 +2,23 @@
 import glob
 import json
 import math
+import multiprocessing
 import os
 import random
+import time
 import xml.etree.ElementTree as ET
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+
+_T0 = time.time()
+_LAST = [_T0]
+
+
+def phase(label):
+    t = time.time()
+    print("[fase +%.1fs] %s" % (t - _LAST[0], label), flush=True)
+    _LAST[0] = t
 
 DATA_DIR = os.environ.get("JPN_DATA_DIR", "/tmp/akagi")
 OUT_DIR = os.environ.get("JPN_OUT_DIR", os.path.join(
@@ -26,6 +37,10 @@ TILE_DIM = int(TILE_SIZE / HM_PX)
 OVERVIEW_PX = 64.0
 
 ROAD_HALF = 4.0
+ROAD_HALF_MAIN = 5.0
+HAIRPIN_EXTRA = 2.5
+ESCAPE_EXTRA = 3.5
+ROADS_VERSION = 2002
 SHOULDER = 9.0
 CARVE_HALF = ROAD_HALF + SHOULDER
 GRADE_MAX = 0.12
@@ -212,23 +227,26 @@ def write_overview(u16, hmdim, wx0, wy0, win, hmpx, hmin, hmax, out_dir):
     return ovdim
 
 
-def fuse_shared_corridor(px, py, zs, sres, match_r=24.0, s_gap=300.0,
-                         min_run=8, blend=10):
+def fuse_shared_corridor(px, py, zs, sres, match_r=64.0, s_gap=300.0,
+                         iters=60):
     """Fusion topologica de pases que comparten corredor (12.2).
 
-    Donde un pase posterior (s mayor) queda a < match_r en planta de un pase
-    anterior con s-gap > s_gap, el lecho es el mismo (calzada bidireccional):
-    la cota del pase posterior adopta la del anterior (interp de vecinos) y
-    los extremos del tramo se mezclan con smoothstep de `blend` muestras
-    (60 m). Sin esto, dos lechos paralelos a 9-19 m con dz 3-8 m se filtran
-    por el gaussiano del tallado y crean un escalon (pendiente fisica local
-    ~22% y ribbon 1.5 m en la cara norte de la caldera).
+    Donde un pase queda a < match_r en planta de otro con s-gap > s_gap, el
+    lecho es el mismo (calzada bidireccional o cruce apilado del bucle
+    consigo mismo): el heightmap es 2.5D y no puede sostener dos lechos a
+    distinta cota en el mismo sitio. Relajacion iterativa: cada par
+    conflictivo atrae a ambas cotas hacia su media (peso por distancia,
+    smoothstep), con clamp_grade en cada iteracion -> las transiciones
+    emergen de la geometria y la pendiente queda acotada. Sustituye al
+    mecanismo de runs+rampas por indice, cuyo ma5 mezclaba cotas de cruces
+    distintos pegados por indice (checkerboard de pendiente 50-150%).
     """
     n = len(zs)
-    Z = np.asarray(zs, dtype=np.float64)
+    Z = np.asarray(zs, dtype=np.float64).copy()
     P = np.asarray(list(zip(px, py)), dtype=np.float64)
     S = np.asarray(sres, dtype=np.float64)
-    target = np.full(n, np.nan)
+    Z0 = Z.copy()
+    jl, kl, wl = [], [], []
     for j in range(n):
         cand = np.where(S[:j] < S[j] - s_gap)[0]
         if len(cand) == 0:
@@ -236,73 +254,82 @@ def fuse_shared_corridor(px, py, zs, sres, match_r=24.0, s_gap=300.0,
         d = np.sqrt(((P[cand] - P[j]) ** 2).sum(-1))
         k = int(d.argmin())
         if d[k] < match_r and abs(Z[cand[k]] - Z[j]) > 0.5:
-            target[j] = Z[cand[k]]
-    have = ~np.isnan(target)
-    runs = []
-    j = 0
-    while j < n:
-        if have[j]:
-            k = j
-            while k + 1 < n and have[k + 1]:
-                k += 1
-            runs.append((j, k))
-            j = k + 1
-        else:
-            j += 1
-    runs = [(a, b) for a, b in runs if b - a + 1 >= min_run]
-    if not runs:
+            t = np.clip((match_r - d[k]) / (0.5 * match_r), 0.0, 1.0)
+            jl.append(j)
+            kl.append(int(cand[k]))
+            wl.append(float(t * t * (3.0 - 2.0 * t)))
+    if not jl:
         print('fusion corredores: sin tramos compartidos')
         return zs
-    out = Z.copy()
-    n_merged = 0
-    lo_all, hi_all = n, 0
-    for a, b in runs:
-        # objetivo suavizado a lo largo del tramo (ma5) + relleno de huecos
-        seg = target[a:b + 1].copy()
-        for q in range(len(seg)):
-            if np.isnan(seg[q]):
-                seg[q] = seg[q - 1] if q > 0 else Z[a]
-        k = 5
-        seg = np.asarray(moving_avg(list(seg), k))
-        dzmax = float(np.max(np.abs(seg - Z[a:b + 1])))
-        # rampa adaptativa: longitud para salvar dzmax a GRADE_MAX
-        E = int(min(40, math.ceil(dzmax / (GRADE_MAX * PROFILE_STEP)) + 4))
-        lo, hi = max(0, a - E), min(n, b + E + 1)
-        lo_all, hi_all = min(lo_all, lo), max(hi_all, hi)
-        for q in range(lo, hi):
-            if q < a:
-                w = 1.0 - (a - q) / float(max(1, E))
-            elif q > b:
-                w = 1.0 - (q - b) / float(max(1, E))
-            else:
-                w = 1.0
-            w = w * w * (3.0 - 2.0 * w)
-            tq = seg[min(max(q - a, 0), len(seg) - 1)]
-            out[q] = (1.0 - w) * Z[q] + w * tq
-            n_merged += 1
-        print('  tramo s=%.0f-%.0f m: dzmax %.1f m, rampa %d muestras'
-              % (S[a], S[b], dzmax, E))
-    # limitador de grado en las zonas tocadas: |dz| por muestra <= GRADE_MAX
-    lim = GRADE_MAX * PROFILE_STEP
-    for _ in range(2):
-        for q in range(max(1, lo_all), hi_all):
-            d = out[q] - out[q - 1]
-            if d > lim:
-                out[q] = out[q - 1] + lim
-            elif d < -lim:
-                out[q] = out[q - 1] - lim
-        for q in range(min(n - 2, hi_all - 2), lo_all - 2, -1):
-            if q < 0:
-                break
-            d = out[q] - out[q + 1]
-            if d > lim:
-                out[q] = out[q + 1] + lim
-            elif d < -lim:
-                out[q] = out[q + 1] - lim
-    print('fusion corredores: %d tramos, %d muestras, dz max eliminado %.2f m'
-          % (len(runs), n_merged,
-             float(np.max(np.abs(out[have] - Z[have]))) if n_merged else 0.0))
-    return list(out)
+    jl = np.asarray(jl)
+    kl = np.asarray(kl)
+    wl = np.asarray(wl)
+    for _ in range(iters):
+        acc = np.zeros(n)
+        cnt = np.zeros(n)
+        pull = 0.5 * wl
+        np.add.at(acc, jl, pull * (Z[kl] - Z[jl]))
+        np.add.at(cnt, jl, pull)
+        np.add.at(acc, kl, pull * (Z[jl] - Z[kl]))
+        np.add.at(cnt, kl, pull)
+        upd = cnt > 1e-9
+        Z[upd] += (acc[upd] / cnt[upd]) * np.minimum(cnt[upd], 1.0)
+        Z = np.asarray(clamp_grade(px, py, list(Z), GRADE_MAX), dtype=np.float64)
+    touched = np.zeros(n, dtype=bool)
+    touched[jl] = True
+    touched[kl] = True
+    print('fusion corredores: %d pares conflictivos, %d muestras tocadas, '
+          'dz max eliminado %.2f m'
+          % (len(jl), int(touched.sum()),
+             float(np.max(np.abs(Z[touched] - Z0[touched])))))
+    return list(Z)
+
+def carve_secondary(pr, td2, tz, ctx):
+    """Tallado del lecho de una via secundaria sobre (td2, tz): por celda se
+    queda el segmento mas cercano. Es el camino no-main de carve(); separado
+    para poder paralelizarlo (reduccion min, determinista)."""
+    wx0, wy0, node_x, node_y = ctx
+    bed = pr["half"] + 2.0
+    corridor = bed + pr["shoulder"]
+    rpx = (np.asarray([p[0] for p in pr["pts"]], dtype=np.float64) - wx0) / HM_PX - 0.5
+    rpy = (np.asarray([p[1] for p in pr["pts"]], dtype=np.float64) - wy0) / HM_PX - 0.5
+    rpz = np.asarray(pr["z"], dtype=np.float64)
+    reach = corridor / HM_PX + 1.0
+    for i in range(len(rpx) - 1):
+        ax, ay, az = rpx[i], rpy[i], rpz[i]
+        bx, by, bz = rpx[i + 1], rpy[i + 1], rpz[i + 1]
+        ex, ey = bx - ax, by - ay
+        seg2 = ex * ex + ey * ey
+        if seg2 < 1e-12:
+            continue
+        ix0 = int(max(0, math.floor(min(ax, bx) - reach)))
+        ix1 = int(min(HM_DIM - 1, math.ceil(max(ax, bx) + reach)))
+        iy0 = int(max(0, math.floor(min(ay, by) - reach)))
+        iy1 = int(min(HM_DIM - 1, math.ceil(max(ay, by) + reach)))
+        if ix1 < ix0 or iy1 < iy0:
+            continue
+        SX, SY = np.meshgrid(node_x[ix0:ix1 + 1], node_y[iy0:iy1 + 1])
+        t = ((SX - (wx0 + ax * HM_PX)) * (ex * HM_PX) +
+             (SY - (wy0 + ay * HM_PX)) * (ey * HM_PX)) / (seg2 * HM_PX * HM_PX)
+        t = np.clip(t, 0.0, 1.0)
+        pxw = wx0 + (ax + ex * t) * HM_PX
+        pyw = wy0 + (ay + ey * t) * HM_PX
+        d2 = (SX - pxw) ** 2 + (SY - pyw) ** 2
+        zv = az + (bz - az) * t
+        sub = td2[iy0:iy1 + 1, ix0:ix1 + 1]
+        updz = tz[iy0:iy1 + 1, ix0:ix1 + 1]
+        upd = d2 < sub
+        sub[upd] = d2[upd]
+        updz[upd] = zv[upd]
+
+
+def _carve_chunk_worker(job):
+    prs, ctx = job
+    best_d2 = np.full((HM_DIM, HM_DIM), 1e18, dtype=np.float32)
+    best_z = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
+    for pr in prs:
+        carve_secondary(pr, best_d2, best_z, ctx)
+    return best_d2, best_z
 
 
 def main():
@@ -385,16 +412,21 @@ def main():
     ys = [p[1] for p in main_pts]
     bx0, bx1 = min(xs), max(xs)
     by0, by1 = min(ys), max(ys)
-    city_nodes = {}
-    city_blds_raw = []
+    # ciudades por partes: cada celda se procesa y se conserva aislada
+    # (vias, edificios, centro y bbox propios); la fusion en listas globales
+    # se hace al final, solo en el punto de uso
+    city_parts = []
     city_bounds = None
     cbx0 = cby0 = 1e18
     cbx1 = cby1 = -1e18
     for cf in sorted(glob.glob(os.path.join(DATA_DIR, "city_cell*.json"))):
         cel = json.load(open(cf))
+        cell_nodes = {}
         for el in cel.get("elements", []):
             if el.get("type") == "node":
-                city_nodes[el["id"]] = (float(el["lon"]), float(el["lat"]))
+                cell_nodes[el["id"]] = (float(el["lon"]), float(el["lat"]))
+        roads_part = []
+        blds_part = []
         for el in cel.get("elements", []):
             if el.get("type") != "way":
                 continue
@@ -405,18 +437,18 @@ def main():
                 cls = tags["highway"]
                 if (cls in ROAD_CLASSES or cls in ("service", "living_street")) \
                         and wid not in seen:
-                    pts = [lonlat_to_local(*city_nodes[r]) for r in refs if r in city_nodes]
+                    pts = [lonlat_to_local(*cell_nodes[r]) for r in refs if r in cell_nodes]
                     if len(pts) >= 2:
                         seen.add(wid)
-                        roads.append({"id": wid, "cls": cls, "pts": pts})
+                        roads_part.append({"id": wid, "cls": cls, "pts": pts})
             elif "building" in tags and len(refs) >= 4 and refs[0] == refs[-1]:
-                pts = [city_nodes[r] for r in refs[:-1] if r in city_nodes]
+                pts = [cell_nodes[r] for r in refs[:-1] if r in cell_nodes]
                 if len(pts) >= 3:
                     try:
                         lv = float(tags.get("building:levels", 2))
                     except ValueError:
                         lv = 2.0
-                    city_blds_raw.append((pts, max(1.0, min(6.0, lv)) * 3.1))
+                    blds_part.append((pts, max(1.0, min(6.0, lv)) * 3.1))
         cb = cel.get("bounds")
         if cb:
             x0, y0 = lonlat_to_local(cb["minlon"], cb["maxlat"])
@@ -434,27 +466,51 @@ def main():
             cby0 = min(cby0, y0)
             cby1 = max(cby1, y1)
             city_bounds = True
-    print('DEBUG celdas ciudad: %d nodos, %d edificios' % (len(city_nodes), len(city_blds_raw)))
+        center = None
+        if blds_part:
+            sx = sy = 0.0
+            n_b = 0
+            for pts, _h in blds_part:
+                for lo, la in pts:
+                    sx += lo
+                    sy += la
+                n_b += len(pts)
+            center = lonlat_to_local(sx / n_b, sy / n_b)
+        city_parts.append({
+            "name": os.path.basename(cf),
+            "roads": roads_part,
+            "blds": blds_part,
+            "nodes": len(cell_nodes),
+            "center": center,
+        })
+        print('DEBUG parte ciudad %s: %d nodos, %d vias, %d edificios%s'
+              % (city_parts[-1]["name"], len(cell_nodes), len(roads_part),
+                 len(blds_part),
+                 '' if center is None else ' centro (%.0f, %.0f)' % center))
+    # fusion (punto de uso unico): vias y edificios globales
+    for part in city_parts:
+        roads.extend(part["roads"])
+    city_blds_raw = [b for part in city_parts for b in part["blds"]]
+    phase('ciudades por partes: %d partes, %d edificios'
+          % (len(city_parts), len(city_blds_raw)))
     town_centers = [(foot[0], foot[1], TOWN_R)]
     TOWN2_R = 0.0
     TOWN2_X = TOWN2_Z = 0.0
-    if city_blds_raw:
-        sx = sy = 0.0
-        for pts, _h in city_blds_raw:
-            for lo, la in pts:
-                sx += lo
-                sy += la
-        n_b = sum(len(pts) for pts, _h in city_blds_raw)
-        TOWN2_X, TOWN2_Z = lonlat_to_local(sx / n_b, sy / n_b)
+    # centro urbano 2: el de la parte con mas edificios (nucleo real), no
+    # el centroid de todas las partes mezcladas
+    biggest = max(city_parts, key=lambda p: len(p["blds"]), default=None)
+    if biggest and biggest["blds"]:
+        TOWN2_X, TOWN2_Z = biggest["center"]
         TOWN2_R = 1600.0
         town_centers.append((TOWN2_X, TOWN2_Z, TOWN2_R))
-        print('DEBUG centro urbano 2: (%.0f, %.0f) r=%.0f m (%d edificios)'
-              % (TOWN2_X, TOWN2_Z, TOWN2_R, len(city_blds_raw)))
+        print('DEBUG centro urbano 2: (%.0f, %.0f) r=%.0f m (%s, %d edificios)'
+              % (TOWN2_X, TOWN2_Z, TOWN2_R, biggest["name"], len(biggest["blds"])))
     MARGIN = 160.0
     min_win = float(os.environ.get("JPN_MIN_WINDOW", 9216.0))
     side = int(math.ceil(max(bx1 - bx0 + 2 * MARGIN,
                              by1 - by0 + 2 * MARGIN, min_win) / 256.0)) * 256
     WIN_SIZE = float(side)
+    global HM_DIM
     HM_DIM = side // 8
     cx = (bx0 + bx1) / 2
     cy = (by0 + by1) / 2
@@ -510,6 +566,7 @@ def main():
     town_roads = [r for r in town_roads if not r["dup"]]
     mountain_roads = [r for r in mountain_roads if not r["dup"]]
     print('DEBUG duplicatas de la cadena eliminadas: %d' % ndup)
+    phase('vias OSM: %d tras filtro/dedup' % len(roads))
 
     gx = wx0 + (np.arange(HM_DIM) + 0.5) * HM_PX
     gy = wy0 + (np.arange(HM_DIM) + 0.5) * HM_PX
@@ -562,7 +619,7 @@ def main():
     npr = len(P)
     sres = np.arange(npr) * PROFILE_STEP
     disp = np.zeros((npr, 2))
-    for _ in range(6):
+    for _ in range(14):
         P2 = P + disp
         push = np.zeros((npr, 2))
         for i0 in range(0, npr, 256):
@@ -582,21 +639,31 @@ def main():
                 push[i0 + idx] += (((need[idx] - dm[idx]) / ln)[:, None] * vec)
         disp = disp + push
         mag = np.sqrt((disp ** 2).sum(-1))
-        over = mag > 60.0
+        over = mag > 90.0
         if over.any():
-            disp[over] *= (60.0 / mag[over])[:, None]
-        disp[:, 0] = moving_avg(list(disp[:, 0]), 21)
-        disp[:, 1] = moving_avg(list(disp[:, 1]), 21)
+            disp[over] *= (90.0 / mag[over])[:, None]
+        disp[:, 0] = moving_avg(list(disp[:, 0]), 11)
+        disp[:, 1] = moving_avg(list(disp[:, 1]), 11)
     px = list(P[:, 0] + disp[:, 0])
     py = list(P[:, 1] + disp[:, 1])
     rp = list(zip(px, py))
+    phase('perfil principal')
     print('perfil principal: %d pts, %.1f km tras auto-distancia (suavizado ma21 por iteracion)'
           % (len(rp), sum(math.hypot(rp[i+1][0]-rp[i][0], rp[i+1][1]-rp[i][1])
                           for i in range(len(rp)-1)) / 1000))
     zs = [dem_at(x, y) or 500.0 for x, y in rp]
     zs = moving_avg(zs, int(round(150.0 / PROFILE_STEP)))
     zs = clamp_grade(px, py, zs, GRADE_MAX)
+    dump_pre = os.environ.get("JPN_DUMP_PROFILES")
+    if dump_pre:
+        json.dump({"px": px, "py": py, "z": zs},
+                  open(dump_pre + ".pre.json", "w"), default=float)
     zs = fuse_shared_corridor(px, py, zs, sres)
+    # la fusion mezcla los dos pases del bucle; sobre terreno muy quebrado
+    # (barrancos del DEM real) puede dejar zigzag de +/-8 m por muestra que
+    # el clamp previo no vio. Se re-suaviza y se re-fija la pendiente.
+    zs = moving_avg(zs, 9)
+    zs = clamp_grade(px, py, zs, GRADE_MAX)
     profiles.append({"cls": "main", "pts": rp, "z": zs, "half": ROAD_HALF,
                      "shoulder": 18.0})
 
@@ -653,6 +720,7 @@ def main():
         pr['z'] = [float(a * (1.0 - b) + c * b)
                    for a, b, c in zip(sz, t, zmain)]
         n_ajust += int((dmin < 24.0).sum())
+    phase('cruces con vias secundarias')
     print('cruces: %d pts de vias secundarias ajustados a la cota del lecho principal'
           % n_ajust)
 
@@ -701,7 +769,10 @@ def main():
             sub[upd] = d2[upd]
             updz[upd] = zv[upd]
             if is_main:
-                wseg = np.exp(-d2 / 18.0)
+                # sigma ~10 m: las ramas de una horquilla (12-30 m entre
+                # si, dz 8-20 m) se mezclan suave; con sigma 3 m el
+                # nearest-wins alternaba por celda (checkerboard)
+                wseg = np.exp(-d2 / 200.0)
                 twz[iy0:iy1 + 1, ix0:ix1 + 1] += wseg * zv
                 tws[iy0:iy1 + 1, ix0:ix1 + 1] += wseg
                 tks[iy0:iy1 + 1, ix0:ix1 + 1][upd] = i
@@ -733,18 +804,42 @@ def main():
                 d2 = (SX - pxw) ** 2 + (SY - pyw) ** 2
                 zv = az + (bz - az) * t
                 far = np.abs(i - tks[iy0:iy1 + 1, ix0:ix1 + 1]) * PROFILE_STEP > 40.0
-                w2 = np.where(far, np.exp(-d2 / 18.0), 0.0)
+                w2 = np.where(far, np.exp(-d2 / 200.0), 0.0)
                 fwz[iy0:iy1 + 1, ix0:ix1 + 1] += w2 * zv
                 fws[iy0:iy1 + 1, ix0:ix1 + 1] += w2
-            wnear = np.exp(-td2 / 18.0)
+            # donde tramos lejanos en arco se solapan (cruce del bucle consigo
+            # mismo, horquillas apiladas), el nearest-wins alterna por celda
+            # entre pasadas con perfiles distintos: checkerboard de 1-2 px.
+            # Sustituir por el promedio gaussiano de TODOS los segmentos
+            # (twz/tws, ya acumulado arriba), suave por construccion
+            wnear = np.exp(-td2 / 200.0)
             den = wnear + fws
             ok = den > 1e-9
-            tz[ok] = ((tz[ok] * wnear[ok] + fwz[ok]) / den[ok]).astype(tz.dtype)
+            zall = twz / np.maximum(tws, 1e-9)
+            blend = fws > 1e-9
+            tz[ok] = np.where(blend[ok], zall[ok], tz[ok]).astype(tz.dtype)
 
-    for pr in profiles:
-        if pr is main_pr:
-            continue
-        carve(pr, best_d2, best_z)
+    # tallado de secundarias en paralelo: cada worker lleva su reduccion min
+    # local y el padre fusiona con min elementwise (determinista, mismo
+    # resultado que el bucle secuencial)
+    sec_profiles = [pr for pr in profiles if pr is not main_pr]
+    nproc = max(1, (os.cpu_count() or 2) - 1)
+    t_carve = time.time()
+    if nproc > 1 and len(sec_profiles) > 32:
+        chunk_n = (len(sec_profiles) + nproc - 1) // nproc
+        chunks = [sec_profiles[k:k + chunk_n]
+                  for k in range(0, len(sec_profiles), chunk_n)]
+        jobs = [(chunk, (wx0, wy0, node_x, node_y)) for chunk in chunks]
+        with multiprocessing.Pool(len(chunks)) as pool:
+            for d2p, zp in pool.imap_unordered(_carve_chunk_worker, jobs):
+                upd = d2p < best_d2
+                best_d2[upd] = d2p[upd]
+                best_z[upd] = zp[upd]
+        print('carve paralelo: %d vias en %d workers, %.1f s'
+              % (len(sec_profiles), len(chunks), time.time() - t_carve), flush=True)
+    else:
+        for pr in sec_profiles:
+            carve_secondary(pr, best_d2, best_z, (wx0, wy0, node_x, node_y))
     dnode = np.sqrt(np.maximum(best_d2, 0.0))
     weight = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
     for pr in profiles:
@@ -752,10 +847,26 @@ def main():
             continue
         bed = pr["half"] + 2.0
         corridor = bed + pr["shoulder"]
-        zone = dnode <= corridor
-        u = np.clip((corridor - dnode[zone]) / pr["shoulder"], 0.0, 1.0)
+        # bbox local: solo celdas a menos de corridor de algun punto de la
+        # via pueden pesar; recorrer el mapa completo por via (20380 vias x
+        # 2752^2) costaba ~10 min por si solo
+        pxs = np.asarray([p[0] for p in pr["pts"]], dtype=np.float64)
+        pys = np.asarray([p[1] for p in pr["pts"]], dtype=np.float64)
+        reach = corridor / HM_PX + 2.0
+        x0 = int(max(0, math.floor((pxs.min() - wx0) / HM_PX - reach)))
+        x1 = int(min(HM_DIM - 1, math.ceil((pxs.max() - wx0) / HM_PX + reach)))
+        y0 = int(max(0, math.floor((pys.min() - wy0) / HM_PX - reach)))
+        y1 = int(min(HM_DIM - 1, math.ceil((pys.max() - wy0) / HM_PX + reach)))
+        if x1 < x0 or y1 < y0:
+            continue
+        dn = dnode[y0:y1 + 1, x0:x1 + 1]
+        zone = dn <= corridor
+        if not zone.any():
+            continue
+        u = np.clip((corridor - dn[zone]) / pr["shoulder"], 0.0, 1.0)
         wgt = u * u * (3.0 - 2.0 * u)
-        weight[zone] = np.maximum(weight[zone], wgt)
+        wz = weight[y0:y1 + 1, x0:x1 + 1]
+        wz[zone] = np.maximum(wz[zone], wgt)
     hmap = hnat * (1.0 - weight) + best_z * weight
     carve(main_pr, main_d2, main_z)
     dm = np.sqrt(np.maximum(main_d2, 0.0))
@@ -776,7 +887,12 @@ def main():
         dist = np.sqrt(dx * dx + dy * dy)
         t = np.clip(1.0 - dist / tr, 0.0, 1.0)
         tw = np.maximum(tw, (t * t * (3.0 - 2.0 * t)).astype(np.float32))
+    # el lecho de las carreteras no se aplana: el pueblo del pie esta
+    # centrado en la salida y la malla 24x24 (celdas de ~917 m) sustituia
+    # el lecho tallado por el promedio de la ladera (+30 m en la meta)
+    tw *= 1.0 - np.maximum(weight, mw)
     hmap = hmap * (1.0 - tw * 0.85) + low * (tw * 0.85)
+    phase('terreno tallado')
 
     town_files = sorted(glob.glob(os.path.join(DATA_DIR, "town*.osm")))
     root = ET.parse(town_files[0]).getroot() if town_files else ET.Element("osm")
@@ -834,6 +950,7 @@ def main():
     road_w = np.maximum(weight, mw)
     pw = pw * (1.0 - road_w)
     hmap = hmap * (1.0 - pw) + padarr * pw
+    phase('aplanado de %d edificios' % len(osm_blds))
 
     mpts = list(zip([p[0] for p in main_pr["pts"]],
                     [p[1] for p in main_pr["pts"]],
@@ -888,7 +1005,7 @@ def main():
     # las vallas de una via cortan la otra y trancan el paso. Se usa para
     # suprimir valla (visual + colision) a menos de RAIL_CLEAR_R de cualquier
     # OTRA via (perfil distinto).
-    RAIL_CLEAR_R = 13.0
+    RAIL_CLEAR_R = 16.0
     RAIL_CELL = 16.0
     _gx, _gy, _gro = [], [], []
     for _k, _pr in enumerate(profiles):
@@ -940,16 +1057,81 @@ def main():
     gln = math.hypot(gdx, gdz) or 1.0
     gdx, gdz = gdx / gln, gdz / gln
 
+    # --- ancho variable de la ruta principal (roads.bin v2): base por clase
+    # real (prefectural ~10-11 m), ensanche en horquillas por curvatura y
+    # bolsas de escape (v3 del backlog #19: el sistema solo extraia la FORMA,
+    # no el ancho). El lecho tallado (17 m) ya cubre el ensanche maximo.
+    n_route = len(route)
+    heading = []
+    for i in range(n_route):
+        a = route[max(0, i - 3)]
+        b = route[min(n_route - 1, i + 3)]
+        heading.append(math.atan2(b[1] - a[1], b[0] - a[0]))
+    turn = [0.0] * n_route
+    for i in range(n_route):
+        da = heading[min(n_route - 1, i + 6)] - heading[max(0, i - 6)]
+        while da > math.pi:
+            da -= 2.0 * math.pi
+        while da < -math.pi:
+            da += 2.0 * math.pi
+        turn[i] = da
+    turn_s = list(turn)
+    for _ in range(3):
+        turn_s = moving_avg(turn_s, 5)
+
+    def sstep(e0, e1, v):
+        t = max(0.0, min(1.0, (v - e0) / (e1 - e0)))
+        return t * t * (3.0 - 2.0 * t)
+
+    halfL = [ROAD_HALF_MAIN] * n_route
+    halfR = [ROAD_HALF_MAIN] * n_route
+    esc = [0] * n_route
+    for i in range(n_route):
+        extra = HAIRPIN_EXTRA * sstep(0.55, 1.35, abs(turn_s[i]))
+        halfL[i] += extra
+        halfR[i] += extra
+    peaks = []
+    for i in range(12, n_route - 12):
+        if abs(turn_s[i]) < 1.55:
+            continue
+        if abs(turn_s[i]) < abs(turn_s[i - 1]) or abs(turn_s[i]) < abs(turn_s[i + 1]):
+            continue
+        if peaks and i - peaks[-1] < 50:
+            continue
+        peaks.append(i)
+    peaks.sort(key=lambda i: -abs(turn_s[i]))
+    peaks = sorted(peaks[:6])
+    for pi in peaks:
+        s_out = -1 if turn_s[pi] > 0 else 1
+        for i in range(max(0, pi - 9), min(n_route, pi + 10)):
+            w = ESCAPE_EXTRA * (1.0 - sstep(0.0, 1.0, abs(i - pi) / 10.0))
+            if s_out < 0:
+                halfL[i] += w
+            else:
+                halfR[i] += w
+            esc[i] = 1
+    if peaks:
+        phase('ancho variable (roads.bin v2)')
+        print('ancho: %d bolsas de escape en s = %s m (half exterior +%.1f)'
+              % (len(peaks), ['%.0f' % sarr[i] for i in peaks], ESCAPE_EXTRA))
+
+    wallbits = [0] * n_route
+    for i in range(n_route):
+        if sarr[i] >= wall_s and not near_other_road(route[i][0], route[i][1], 0):
+            wallbits[i] = 3
+
     with open(os.path.join(OUT_DIR, "roads.bin"), "wb") as f:
         f.write(len(route).to_bytes(4, "little"))
+        f.write(ROADS_VERSION.to_bytes(4, "little"))
         for i in range(len(route)):
             f.write(np.float32(rx[i]).tobytes())
             f.write(np.float32(ryy[i]).tobytes())
             f.write(np.float32(rz[i]).tobytes())
             f.write(np.float32(sarr[i]).tobytes())
-            wall = 1 if sarr[i] >= wall_s and \
-                not near_other_road(route[i][0], route[i][1], 0) else 0
-            f.write(bytes([wall]))
+            f.write(bytes([wallbits[i]]))
+            f.write(bytes([esc[i]]))
+            f.write(np.float32(halfL[i]).tobytes())
+            f.write(np.float32(halfR[i]).tobytes())
 
     def bh_rail(x, y):
         fx = (x - wx0) / HM_PX
@@ -1010,6 +1192,7 @@ def main():
                 f.write(np.float32(y).tobytes())
                 f.write(np.float32(z).tobytes())
                 f.write(bytes([m]))
+    phase('rails de montana')
     print('rails: %d vias de montana con parapeto (%d pts, %d con valla)'
           % (len(rails_roads), sum(len(r[1]) for r in rails_roads),
              sum(bin(m).count('1') for r in rails_roads for m in r[3])))
@@ -1079,7 +1262,7 @@ def main():
     hdr += "#define JPN_START_Y %.2ff\n" % start_y
     hdr += "#define JPN_START_Z %.2ff\n" % sy0
     hdr += "#define JPN_START_YAW %.4ff\n" % yaw
-    hdr += "#define JPN_ROAD_HALF %.2ff\n" % ROAD_HALF
+    hdr += "#define JPN_ROAD_HALF %.2ff\n" % ROAD_HALF_MAIN
     hdr += "#define JPN_WALL_MARGIN 1.15f\n"
     hdr += "#define JPN_TOWN_X %.2ff\n" % foot[0]
     hdr += "#define JPN_TOWN_Z %.2ff\n" % foot[1]
@@ -1112,6 +1295,12 @@ def main():
         "edificios": {"osm": len(osm_blds), "procedurales": len(proc_blds),
                       "total": len(all_blds)},
         "muro_desde_m": wall_s,
+        "roads_v2": {"version": ROADS_VERSION, "half_base_m": ROAD_HALF_MAIN,
+                     "ensanche_horquilla_m": HAIRPIN_EXTRA,
+                     "bolsas_escape": len(peaks),
+                     "formato": "u32 n + u32 version; por punto x,z,y,s f32 + "
+                                "u8 muro(bit1=-n,bit2=+n) + u8 flags(bit0=escape) "
+                                "+ f32 halfL + f32 halfR"},
         "tiles": {"n": len(tiles), "lado_m": TILE_SIZE, "dim_nodos": TILE_DIM,
                   "apron_nodos": 1, "overview_px_m": OVERVIEW_PX},
         "inicio": {"x": sx0, "z": sy0, "y": start_y, "yaw": yaw},
@@ -1136,6 +1325,7 @@ def main():
                  fill=(220, 60, 50), width=2)
     prev.save(os.path.join(OUT_DIR, "preview.png"))
 
+    phase('escritura de assets')
     print("ventana origen m: %.0f, %.0f | h %.0f-%.0f m" % (wx0, wy0, hmin, hmax))
     print("ruta: %d pts, %.1f km, %.0f -> %.0f m, muro desde %.0f m"
           % (len(route), sarr[-1] / 1000, rz[0], rz[-1], wall_s))

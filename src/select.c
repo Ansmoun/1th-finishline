@@ -21,7 +21,7 @@
 #define PATH_MAX 4096
 #endif
 
-#define SELECT_TRACK_N 4
+#define SELECT_TRACK_N 10
 #define SELECT_THUMB_W 400.0f
 #define SELECT_THUMB_H 220.0f
 
@@ -59,6 +59,44 @@ static const TrackCard kCards[SELECT_TRACK_N] = {
         "Trazada real de la Maebashi-Akagi: 15.0 km",
         "Subida 598 -> 1428 m  -  pendiente <= 12%",
         "Pueblo de Ogo  -  heightmap 1:1" } },
+    /* secciones de depuracion: mismo mundo, solo mueven la salida; cada
+       una con ghost y records propios (TrackCurrent distinto) */
+    { "JAPON S1 SALIDA", "assets/mundo_japon/preview.png", "Dificultad: DIFICIL",
+      { "Seccion de depuracion: inicio del bucle (0 km)",
+        "Salida por defecto del mundo japon",
+        "Pueblo de Ogo  -  heightmap 1:1",
+        "Ghost y records propios por seccion",
+        "Asfalto seco" } },
+    { "JAPON S2 SUBIDA", "assets/mundo_japon/preview.png", "Dificultad: DIFICIL",
+      { "Seccion de depuracion: arranca a 1/6 del bucle (~7.7 km)",
+        "Tramo de subida hacia la cima",
+        "Ghost y records propios por seccion",
+        "Mismo mundo que Japon (Akagi)",
+        "Asfalto seco" } },
+    { "JAPON S3 CIMA", "assets/mundo_japon/preview.png", "Dificultad: DIFICIL",
+      { "Seccion de depuracion: arranca a 2/6 del bucle (~15.4 km)",
+        "Horquillas de la cima",
+        "Ghost y records propios por seccion",
+        "Mismo mundo que Japon (Akagi)",
+        "Asfalto seco" } },
+    { "JAPON S4 BAJADA", "assets/mundo_japon/preview.png", "Dificultad: DIFICIL",
+      { "Seccion de depuracion: arranca a 3/6 del bucle (~23.1 km)",
+        "Descenso hacia Onuma",
+        "Ghost y records propios por seccion",
+        "Mismo mundo que Japon (Akagi)",
+        "Asfalto seco" } },
+    { "JAPON S5 ONUMA", "assets/mundo_japon/preview.png", "Dificultad: DIFICIL",
+      { "Seccion de depuracion: arranca a 4/6 del bucle (~30.8 km)",
+        "Zona del lago Onuma",
+        "Ghost y records propios por seccion",
+        "Mismo mundo que Japon (Akagi)",
+        "Asfalto seco" } },
+    { "JAPON S6 REGRESO", "assets/mundo_japon/preview.png", "Dificultad: DIFICIL",
+      { "Seccion de depuracion: arranca a 5/6 del bucle (~38.5 km)",
+        "Regreso rural hacia Ogo",
+        "Ghost y records propios por seccion",
+        "Mismo mundo que Japon (Akagi)",
+        "Asfalto seco" } },
 };
 
 static Color DiffColor(const char *diff)

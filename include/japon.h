@@ -21,6 +21,9 @@ bool    JaponOnRoad(float x, float z);
 bool    JaponWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen);
 Vector3 JaponStartPos(void);
 float   JaponStartYaw(void);
+/* seccion de salida (TrackSelect): fraccion 0..1 del bucle donde arranca
+ * la salida; frac < 0 = bucle completo con la salida por defecto */
+void    JaponSetSectionFrac(float frac);
 /* acceso de lectura al eje de la ruta principal (gancho ALFA: minimapa,
  * colocacion de rivales/eventos); y = altura del terreno en el punto */
 int     JaponRouteCount(void);

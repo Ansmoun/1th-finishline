@@ -319,6 +319,105 @@ Si terminas la cola principal, ataca esto en orden (cada uno con commit+push):
 7. **Conexión touge-ciudad y bucle de regreso** (§8 del doc): la región actual
    es punto a punto; el mundo completo necesita rutas con retorno.
 
+## 9c. Hecho 2026-12-06 (BRAVO): ancho variable + barreras + secciones
+
+- **roads.bin v2** (backlog #19 parcial: el sistema solo extraía la FORMA,
+  no el tamaño): cada muestra lleva `wall` (bits por lado), `flags` (bit0
+  bolsa de escape) y `halfL/halfR` por lado. Base por clase (~5 m half
+  prefectural), ensanche por curvatura en horquillas (+2.5 m half) y 6
+  bolsas de escape (+3.5 m half exterior). El C lo consume: ribbon, bordes,
+  curbs, señales, farolas, mobiliario, cebras, postes de sprint, `JaponOnRoad`
+  y `JaponWallHit` (por lado). Lectores: `japon_test.c` (check de anchos),
+  `valida_cruces.py` y `chain_from_roads.py` (registro de 26 bytes).
+- **Barrera W-beam flotante** (bug gráfico de z-fighting resuelto): banda
+  continua por muestra (sin tramos de 15 m), postes detrás de la banda cada
+  2 muestras, sin cajas coplanares. El parapeto de hormigón de secundarias
+  también perdió sus postes coplanares. `RAIL_CLEAR_R` 13→16 m en el pipeline.
+- **Carriles de escape pintados**: franjas rojas/blancas sobre el asfalto en
+  las bolsas (flags bit0), dentro de `BuildCurbsChunk`.
+- **Secciones de depuración**: `kTracks` con S1-S6 (fracciones 0..5/6 del
+  bucle), `JaponSetSectionFrac` mueve la salida; tarjetas en `select.c`.
+  Ghost/records propios por sección (TrackCurrent distinto). "Japon (Akagi)"
+  conserva su nombre exacto (lo referencia `assets/data/eventos.txt`).
+- **Perfil re-fijado tras fusión de corredores**: sobre el DEM real (barrancos)
+  la fusión dejaba zigzag de ±8 m/16 m (50% pendiente). Ahora se re-suaviza
+  (ma9) y se re-aplica `clamp_grade` tras `fuse_shared_corridor`.
+- **Pipeline instrumentado**: `phase()` imprime tiempo por fase; ciudades
+  procesadas POR PARTES (cada celda con sus vías/edificios/centro; fusión
+  solo en el punto de uso; TOWN2 = centro de la parte más grande).
+- **Peatones**: invariant de acera RELATIVO AL BORDE (`PedSample`: half del
+  lado + margen 0.9-2.0 m), aplicado en `PedsInit` Y `PedsTick` (antes el
+  tick lo deshacía con `TrafficSample`, que escala el carril con el ancho).
+  El check M8 de `japon_test` mide distancia lateral al segmento con banda
+  [half+0.4, half+2.6].
+
+### 9c.1 Hecho 2026-12-06 (BRAVO): tallado del terreno — 571 s → segundos
+
+- **Causa del zigzag de pendiente (50.7% en s≈13680)**: NO era el umbral
+  far-blend. El bucle se cruza a sí mismo (s≈13684 vs s≈16884, Δarco ≈3200 m)
+  a solo 2.4 m de distancia con Δelev 14-30 m. En `carve()` el nearest-wins
+  por celda alterna entre pasadas (checkerboard 1-2 px) y el far-blend
+  conservaba ese valor con peso wnear/(wnear+fws) ≈ 59% de la diferencia →
+  oscilación ±5-9 m por píxel que `rz = bh_at(...)` hereda en roads.bin.
+- **Fix**: donde hay solape de tramos lejanos (`fws > 1e-9`), la cota se
+  sustituye por el promedio gaussiano de TODOS los segmentos (`twz/tws`,
+  ya acumulado en el primer bucle), suave por construcción.
+- **Tallado de secundarias en paralelo**: `carve_secondary` + Pool con
+  reducción min elementwise (validado byte-idéntico al secuencial).
+- **Bug de scope**: `HM_DIM = side // 8` era local de `main()`; los workers
+  veían la global del módulo (864) y el merge explotaba con shapes
+  (864,864) vs (2752,2752). Ahora `global HM_DIM`.
+- **Medición**: `carve paralelo: 20380 vías en 4 workers, 5.8 s` (antes la
+  fase completa de tallado era ~571 s del ~600 s del build).
+
+### 9c.2 Contrato 2026-12-06 (BRAVO, sesion 2): build optimizado + diagnostico de pendiente — estado EXACTO
+
+Este es el estado real al cerrar la sesion. Nada de esto estaba commiteado
+hasta ahora; esta seccion es el contrato para no perderlo.
+
+**Logrado (verificado):**
+- **Build ~600 s -> ~50 s**: carve de secundarias en paralelo (Pool 4
+  workers, reduccion min elementwise, validado byte-identico al secuencial:
+  `carve paralelo: 20380 vias en 4 workers, 5.9 s`) + bucle `weight`
+  restringido al bbox local de cada via (resultado identico, eran ~10 min
+  solo en `zone = dnode <= corridor` sobre el mapa 2752^2 x 20380 veces).
+- **Pendiente fisica 149.9% -> 43.8%** (p95=12.8%, p99=16.2%; solo picos
+  aislados). Cadena de causas encontradas y arregladas:
+  1. Far-blend del carve conservaba el checkerboard del nearest-wins ->
+     ahora promedio gaussiano `twz/tws` donde `fws > 1e-9`.
+  2. Gaussiana sigma=3 m demasiado estrecha para mezclar ramas de horquilla
+     -> `exp(-d2/200)` (sigma~10 m) en las 3 ocurrencias de `carve()`.
+  3. **El aplanado urbano destruia el lecho en la salida/meta**: el pueblo
+     del pie (`foot = main_pts[0]`, TOWN_R=820) esta centrado en la meta y
+     la mezcla 85% hacia malla 24x24 subia el lecho +30 m en la salida ->
+     `tw *= 1.0 - np.maximum(weight, mw)` (el aplanado no toca el corredor).
+  4. `fuse_shared_corridor` REESCRITA completa como relajacion iterativa
+     simetrica (pares por distancia en planta, atraccion a cota comun con
+     clamp_grade, 60 iter). La version runs/union-find anterior fallaba.
+- **Peatones fijos a la acera por construccion**: `PedSample()` en
+  `japon.c` posiciona respecto al BORDE de calzada en init Y tick; el check
+  M8 mide distancia lateral real (banda [half+0.4, half+2.6]).
+- **Instrumentacion util que queda**: `JPN_DUMP_PROFILES=<path>` escribe el
+  perfil post-fusion y `<path>.pre.json` con el perfil PRE-fusion (para
+  comparar lecho vs fusion sin re-hacer el diagnostico).
+- **Ciudades por partes y secciones S1-S6**: intactas y verificadas en el
+  build 23 (5 partes, 8671 edificios).
+
+**Lo que SIGUE estorbando (contrato de la proxima sesion):**
+- **Pendiente 43.8% en s~14532** (objetivo <=22%). La relajacion de fusion
+  se ESTANCA en dz~16.6 m: hay pases apilados a 6-40 m en planta con
+  dz 16-29 m (la ruta se cruza a si misma en s~13680, delta arco ~3200 m).
+  Ninguna fusion de perfil 2.5D puede unirlos sin violar 22%. La solucion
+  correcta es SEPARAR LOS PASES EN PLANTA: auto-distancia mas agresiva
+  (hoy: 14 iter, cap 90 m, ma11 — solo bajo 46.2->43.8%) para que los
+  corredores de tallado (~35 m de semiancho total: bed 17 + shoulder 18)
+  no se solapen; la relajacion queda solo para residuales. Alternativa:
+  reducir el corredor de tallado del pase principal.
+- **Verificacion pendiente**: `japon_test` COMPLETO (~3-4 min) y
+  `valida_cruces.py` sobre los assets nuevos (build 23). Harnesses ya
+  recompilados con el fix de peatones.
+- **Preview**: revisar visualmente `preview.png` (checkerboard del cruce).
+
 ## 10. Cosas que NO debes hacer
 
 - No rompas los invariantes de §5 (auto-distancia y tautología): son la razón
