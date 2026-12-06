@@ -9,6 +9,7 @@
 #include "liga.h"
 #include "save.h"
 #include "audio_sys.h"
+#include "dialog_ui.h"
 #include <stdio.h>
 #include "raylib.h"
 #include <math.h>
@@ -345,7 +346,24 @@ void UpdateExtrasState(GameState *state) {
             s_codeBuf[0] = '\0';
             s_codeMsg[0] = '\0';
         }
-        if (IsMenuConfirmPressed()) *state = GAME_STATE_DIALOG;
+        if (IsMenuConfirmPressed()) {
+            /* H6: repite la intro del ultimo capitulo completado (recap);
+               si no hay ninguno, la intro general. */
+            char escena[160] = "assets/dialogos/intro.txt";
+            const CapituloDef *cur = CapitulosCurrent();
+            if (cur != NULL) {
+                int idx = (int)(cur - CapitulosGet(0));
+                if (idx > 0 && CapitulosGet(idx - 1)->intro[0] != '\0')
+                    snprintf(escena, sizeof(escena), "%s",
+                             CapitulosGet(idx - 1)->intro);
+            } else if (CapitulosCount() > 0) {
+                snprintf(escena, sizeof(escena), "%s",
+                         CapitulosGet(CapitulosCount() - 1)->intro);
+            }
+            DialogUiSetReturnState(GAME_STATE_EXTRAS);
+            DialogUiLoad(escena);
+            *state = GAME_STATE_DIALOG;
+        }
         return;
     }
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_C)) {
@@ -530,7 +548,7 @@ void DrawExtrasState(void) {
     }
     UIDrawOptionsBackground();
     UIDrawTitle("EXTRAS", "Estadisticas, codigos y mas", 28, 14);
-    UIText("HISTORIA / CAMPANA - [ENTER]", 100, (int)(180*s), (int)(22*s), GOLD);
+    UIText("HISTORIA / CAMPANA - [ENTER] (repite la ultima intro)", 100, (int)(180*s), (int)(22*s), GOLD);
     UIText("EVENTOS SANDBOX - [E]", 100, (int)(240*s), (int)(22*s), GOLD);
     UIText("ESTADISTICAS - [S]", 100, (int)(270*s), (int)(22*s), GOLD);
     UIText("LIGA NOCTURNA - [L]", 100, (int)(300*s), (int)(22*s), GOLD);
