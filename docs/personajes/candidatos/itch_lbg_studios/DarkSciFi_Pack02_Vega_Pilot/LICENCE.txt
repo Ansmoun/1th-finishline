@@ -1,0 +1,9 @@
+LBG Studios — Avatar Pack : DarkSciFi_Pack02_Vega_Pilot
+Base : Base_Vita_CC0.vrm
+Licence : CC0 1.0 Public Domain (100% usage commercial, revente, jeux, streaming & VTubing autorisés)
+
+Contenu du pack :
+- DarkSciFi_Pack02_Vega_Pilot.vrm : Avatar prêt pour VTubing (VSeeFace, Warudo, VRChat/UniVRM, Three-VRM).
+- DarkSciFi_Pack02_Vega_Pilot_godot.glb : Export glTF 2.0 binaire prêt pour Godot 4.x / Unity / Blender.
+- thumbnail.png : Aperçu studio haute définition.
+- FICHE_BOUTIQUE.md : Description FR/EN prête pour BOOTH, Gumroad et itch.io.

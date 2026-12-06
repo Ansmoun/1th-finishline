@@ -77,6 +77,32 @@ en pruebas, revisar aquí primero.
   los coches de VDrift recursivamente vía listado HTML de directorios.
 - No hay binario `svn` ni permisos para instalar paquetes (sin root).
 
+##### Descargas de itch.io desde sandbox (receta verificada 2026-12-06)
+
+Los packs GRATIS de itch.io se pueden bajar sin cuenta desde Python, con
+`urllib` + `CookieJar` y UA de navegador. El endpoint correcto NO es el
+`/download/<token>` que devuelve `/download_url` (ese camino da errores
+tipicos `action: expected "accept_nda"` / `missing download key`). El flujo
+real (reconstruido del JS `static.itch.io/game.min.js`, funcion `Or`):
+
+1. `GET https://<autor>.itch.io/<slug>` -> extraer
+   `<input name="csrf_token" value="...">` y los `data-upload_id` del HTML.
+2. `POST https://<autor>.itch.io/<slug>/file/<upload_id>?source=view_game&as_props=1`
+   con cuerpo `csrf_token=<token>` (form-urlencoded) y cabeceras
+   `X-Requested-With: XMLHttpRequest` + `Referer`.
+3. La respuesta es JSON `{"url": "https://itchio-mirror...r2.cloudflarestorage.com/..."}`
+   (URL firmada S3/R2 con ~60 s de vida): descargarla INMEDIATAMENTE.
+4. Si el upload tiene NDA, la respuesta pide `action=accept_nda`:
+   reenviar el POST anadiendo `action=accept_nda` al cuerpo.
+
+Verificado bajando los 2 zips de 55 MB de
+`sdesharches.itch.io/cyber-fantasy-avatar-pack-1` (ver
+`docs/personajes/candidatos/itch_lbg_studios/`). `itchiodl` (pip) NO sirve sin
+cuenta: usa `api.itch.io` que devuelve 401 anonimo. La busqueda por estetica
+en itch.io se hace combinando tags en la URL:
+`https://itch.io/game-assets/free/tag-vrm/tag-anime`
+(un tag por segmento `tag-<nombre>`; tambien `tag-cc0`, `tag-3d`, `tag-low-poly`).
+
 #### 5. Herramientas ausentes
 
 - Sin `svn`, sin `assimp` binario, sin `blender`. Las conversiones de formato

@@ -40,3 +40,21 @@ null). Sin licencia es "todos los derechos reservados": NO se puede vendorizar
 en el juego GPL. Estos renders son solo material de decision visual. Si esta
 via se elige, hay que pedir permiso/licitencia al autor o encontrar un pack
 modular equivalente con licencia libre (CC0/CC-BY).
+
+## Ronda 3 (2026-12-06): dos fuentes externas descargadas en sandbox
+
+### `cc0_100avatars/` — 100Avatars de Polygonal Mind (CC-BY 4.0)
+
+12 VRMs de muestra + 49 previews + hojas de contacto, de un catalogo de 500.
+Veredicto IA: low-poly memorico/absurdo, encaje estetico BAJO con mid-poly
+anime PS2; valor real como banco de pruebas del pipeline VRM (P4 #14).
+Detalle en su README.
+
+### `itch_lbg_studios/` — LBG Studios via itch.io (CC0 1.0)
+
+8 avatares anime cyber-fantasy/dark sci-fi (docs + thumbnails de los 8,
+2 VRMs de muestra completos, hoja de contacto). Primera descarga itch.io
+exitosa desde sandbox; receta documentada en `docs/TECNICAS.md` §1.5.
+Veredicto IA: encaje estetico PARCIAL (estilo anime mid-poly compatible,
+tematica ajena al touge). Mejor banco de pruebas VRM disponible hasta ahora.
+
