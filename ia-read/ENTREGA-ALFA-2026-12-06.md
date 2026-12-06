@@ -103,7 +103,9 @@ commit+push cada <= 20 min. Condición única de parada: el reloj.
     y confirmacion al saltar el logo. Build+smoke+ASan verdes. El tutorial tambien suena: confirmacion al
     completar cada paso y cobro al acabarlo (src/tutorial.c, helper StepTo). 22. **Frase del menu a prueba de datos**: la caja de frase recorta el
     texto al ancho de pantalla (frases.txt es editable; antes una frase
-    larga desbordaria). Captura del menu regenerada sin cambios visuales.
+    larga desbordaria). Captura del menu regenerada sin cambios visuales. 23. **Tiempo dorado con record**: el tiempo del panel de resultados se
+    tine de dorado cuando hay NUEVO RECORD (parpadeo del cartel ya existia).
+    Verificado por pixeles (duelo_record_1280x720.png).
     Tambien el TALLER suena "atras" al salir (src/garage.c).
 
 ## Verificacion de la maqueta Q4 (fin de sesion)

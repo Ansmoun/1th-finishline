@@ -118,6 +118,10 @@ cambió o se añadió en la sesión día 3. Marcar OK/FALLO + nota.
 - [ ] [NUEVO] Ficha de pista (U8): muestra la longitud de vuelta jugable real
       (medida con tools/track_len_probe) y ya no corta "Record" ni "Te espera"
       en 960x540 (verificado por pixeles a 4 resoluciones, ambos modos).
+- [ ] [NUEVO] Resultados: el tiempo grande se tine de DORADO cuando es
+      NUEVO RECORD (coherente con el parpadeo del cartel); verificado por
+      pixeles (duelo_record_1280x720.png: tiempo dorado filas 184-203;
+      duelo_perdido_1280x720.png: tiempo blanco sin record).
 - [ ] [VERIFICADO] HUD sprint regenerado a 4 resoluciones (640/960/1280/1920,
       hud/sprint_hud_*.png): dinero (filas 4-21*s), etiqueta de pista y panel
       dorado del objetivo sin solapes incluso a 640x360.

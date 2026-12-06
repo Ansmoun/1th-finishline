@@ -293,7 +293,7 @@ void DrawResultsHud(const ResultsInfo *info)
            x + pad, yy, (int)(17 * s), GOLD);
     yy += (int)(26 * s);
     int fs = (int)(30 * s);
-    UIText(t, x + pad, yy, fs, RAYWHITE);
+    UIText(t, x + pad, yy, fs, info->isRecord ? GOLD : RAYWHITE);
     if (info->isRecord) {
         const char *rec = "NUEVO RECORD";
         int blink = (((int)(GetTime() * 4.0f)) % 2) == 0;
