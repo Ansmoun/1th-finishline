@@ -284,7 +284,7 @@ void DrawOptionsMenu(void) {
         "Volumen efectos:",
         "FOV de camara:",
         "Brillo:",
-        "Distancia de dibujo:
+        "Distancia de dibujo:",
         "Acelerar:",
         "Frenar / Reversa:",
         "Girar Izquierda:",
@@ -338,55 +338,7 @@ void DrawOptionsMenu(void) {
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
                                             kBrilloNames[selectedBrilloIdx]));
                 break;
-            case OPT_VOL_MOTOR:
-            if (IsMenuRightPressed()) {
-                selectedMotorIdx = (selectedMotorIdx + 1) % VOLUME_N;
-                ApplyVolume();
-                SaveSetOptionInt("vol_motor", selectedMotorIdx);
-            }
-            if (IsMenuLeftPressed()) {
-                selectedMotorIdx = (selectedMotorIdx - 1 + VOLUME_N) % VOLUME_N;
-                ApplyVolume();
-                SaveSetOptionInt("vol_motor", selectedMotorIdx);
-            }
-            break;
-
-        case OPT_VOL_SFX:
-            if (IsMenuRightPressed()) {
-                selectedSfxIdx = (selectedSfxIdx + 1) % VOLUME_N;
-                ApplyVolume();
-                SaveSetOptionInt("vol_sfx", selectedSfxIdx);
-            }
-            if (IsMenuLeftPressed()) {
-                selectedSfxIdx = (selectedSfxIdx - 1 + VOLUME_N) % VOLUME_N;
-                ApplyVolume();
-                SaveSetOptionInt("vol_sfx", selectedSfxIdx);
-            }
-            break;
-
-        case OPT_FOV:
-            if (IsMenuRightPressed()) {
-                selectedFovIdx = (selectedFovIdx + 1) % FOV_N;
-                SaveSetOptionInt("fov", selectedFovIdx);
-            }
-            if (IsMenuLeftPressed()) {
-                selectedFovIdx = (selectedFovIdx - 1 + FOV_N) % FOV_N;
-                SaveSetOptionInt("fov", selectedFovIdx);
-            }
-            break;
-
-        case OPT_BRILLO:
-            if (IsMenuRightPressed()) {
-                selectedBrilloIdx = (selectedBrilloIdx + 1) % BRILLO_N;
-                SaveSetOptionInt("brillo", selectedBrilloIdx);
-            }
-            if (IsMenuLeftPressed()) {
-                selectedBrilloIdx = (selectedBrilloIdx - 1 + BRILLO_N) % BRILLO_N;
-                SaveSetOptionInt("brillo", selectedBrilloIdx);
-            }
-            break;
-
-        case OPT_DRAW_DIST:
+            case OPT_DRAW_DIST:
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
                                             kDrawDistNames[selectedDrawDistIdx]));
                 break;
