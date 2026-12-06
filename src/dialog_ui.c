@@ -205,7 +205,10 @@ void DrawDialogState(void)
         return;
     }
 
-    int panelH = (int)(210*s);
+    /* U13: el panel crece con las opciones para que el texto + opciones
+       no desborden por debajo (capado al alto de pantalla). */
+    int panelH = (int)(210*s) + n->optionCount * (int)(22*s);
+    if (panelH > sh - (int)(60*s)) panelH = sh - (int)(60*s);
     int panelY = sh - panelH - (int)(30*s);
     int panelX = (int)(40*s);
     int panelW = sw - 2 * panelX;

@@ -118,6 +118,10 @@ cambió o se añadió en la sesión día 3. Marcar OK/FALLO + nota.
 - [ ] [NUEVO] Ficha de pista (U8): muestra la longitud de vuelta jugable real
       (medida con tools/track_len_probe) y ya no corta "Record" ni "Te espera"
       en 960x540 (verificado por pixeles a 4 resoluciones, ambos modos).
+- [ ] [PREVENTIVO] Panel de dialogo: crece con el numero de opciones del nodo
+      (22*s por opcion, capado al alto de pantalla) para que texto + opciones
+      no desborden nunca por debajo; capturas a 3 res sin cambio visual en el
+      nodo inicial (sin opciones).
 - [ ] [CRITICO] Fix del retrato del dialogo: se dibujaba a tamano natural
       (256 px) y desbordaba el panel por debajo en 960x540 y 640x360;
       ahora escalado al hueco (DrawTexturePro). Capturas regeneradas a 4

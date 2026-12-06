@@ -85,6 +85,11 @@ commit+push cada <= 20 min. Condición única de parada: el reloj.
     enmascaraban el bug). Verificado por pixeles a 4 resoluciones: 0 px
     cortados, contenido dentro del panel.
 
+18. **Panel de dialogo anti-desborde (preventivo)**: el panel ahora crece
+    con las opciones del nodo (22*s por opcion, capado a pantalla); antes un
+    nodo con 6 lineas + opciones habria dibujado las opciones fuera del
+    panel. Sin cambio visual en el nodo inicial (verificado a 3 res).
+
 ## Medias tareas
 
 Ninguna abierta: el consejo de derrota (tarea a medias al cortarse la parte
