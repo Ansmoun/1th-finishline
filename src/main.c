@@ -718,7 +718,15 @@ int main(void) {
             } else if (state == GAME_STATE_MENU && autoT > 4.5f) {
                 state = GAME_STATE_TRACK_SELECT;
             } else if (state == GAME_STATE_TRACK_SELECT && autoT > 5.5f) {
-                TrackSelect(3);
+                /* Con 1TH_AUTOPLAY_SPRINT arma un sprint (valida el bucle
+                   del evento: recordatorio en seleccion, HUD de objetivo en
+                   carrera y panel de resultados con recompensa). */
+                if (getenv("1TH_AUTOPLAY_SPRINT")) {
+                    TrackSelect(0);
+                    EventosArm("sprint_alpina1_mitad");
+                } else {
+                    TrackSelect(3);
+                }
                 state = GAME_STATE_CAR_SELECT;
             } else if (state == GAME_STATE_CAR_SELECT && autoT > 6.0f && autoT < 9.0f) {
                 static float cycT = 0.0f;

@@ -102,6 +102,9 @@ cambió o se añadió en la sesión día 3. Marcar OK/FALLO + nota.
 - [ ] [NUEVO] La seleccion de coche recuerda el evento armado ("Evento
       armado: ... - objetivo T" en dorado) y elegir otra pista en
       seleccion lo desarma (el armado es de una sola carrera).
+- [ ] [NUEVO] Validacion end-to-end: 1TH_AUTOPLAY con 1TH_AUTOPLAY_SPRINT
+      arma un sprint y recorre seleccion->carrera->resultados con el HUD
+      de objetivo activo; ASan/UBSan 75 s sin errores.
 - [ ] [NUEVO] Duelo (feedback TXR): al romperse una SP aparece al momento
       un cartel centrado ("SP DEL RIVAL ROTA" lima / "TU SP SE ROTO"
       naranja, 3.5 s con fundidos) sin esperar al fin de la vuelta.
