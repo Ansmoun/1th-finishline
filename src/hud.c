@@ -98,18 +98,6 @@ void DrawLapHud(const LapHudInfo *info)
     }
 }
 
-static Texture2D SpeedoTex(void)
-{
-    static Texture2D tex = { 0 };
-    static bool tried = false;
-    if (!tried) {
-        tried = true;
-        if (FileExists("assets/hud/speedometer.png"))
-            tex = LoadTexture("assets/hud/speedometer.png");
-    }
-    return tex;
-}
-
 /* Velocimetro circular dibujado por codigo (U3): dial con arco de progreso,
    aguja, marcha y RPM integrados. Reemplaza el PNG de baja resolucion cuando
    el PNG no esta disponible; el PNG se mantiene como opcion de arte. */
@@ -188,29 +176,11 @@ void DrawCarHUD(const Car *car)
     gx = (float)ix;
     gy = (float)iy;
 
-    Texture2D speedo = SpeedoTex();
-    if (speedo.id != 0) {
-        Rectangle src = { 0, 0, (float)speedo.width, (float)speedo.height };
-        Rectangle dst = { gx, gy, gs, gs };
-        DrawTexturePro(speedo, src, dst, (Vector2){ 0, 0 }, 0.0f, WHITE);
-        float frac = (float)speedKmh / 240.0f;
-        if (frac > 1.0f) frac = 1.0f;
-        float ang = (135.0f + 270.0f * frac) * DEG2RAD;
-        float cx = gx + gs * 0.5f, cy = gy + gs * 0.5f;
-        Vector2 tip = { cx + cosf(ang) * gs * 0.36f, cy + sinf(ang) * gs * 0.36f };
-        DrawLineEx((Vector2){ cx, cy }, tip, 5.0f * s, RED);
-        DrawCircleV((Vector2){ cx, cy }, 6.0f * s, ORANGE);
-        const char *spd = TextFormat("%d", speedKmh);
-        int fs = (int)(26 * s);
-        UIText(spd, (int)(gx + gs * 0.5f - UIMeasureText(spd, fs) * 0.5f),
-               (int)(gy + gs - 40.0f * s), fs, RAYWHITE);
-        const char *k = "km/h";
-        UIText(k, (int)(gx + gs * 0.5f - UIMeasureText(k, (int)(13 * s)) * 0.5f),
-               (int)(gy + gs - 12.0f * s), (int)(13 * s), LIGHTGRAY);
-    } else {
-        DrawSpeedoCode(car, speedKmh, gx + gs * 0.5f, gy + gs * 0.5f,
-                       gs * 0.5f - 4.0f * s, s);
-    }
+    /* U3: velocimetro por codigo como UNICO (el PNG antiguo duplicaba la
+       velocidad en un panel separado y era de baja resolucion). La variante
+       PNG queda en assets/hud/ como arte alternativo, sin usarse. */
+    DrawSpeedoCode(car, speedKmh, gx + gs * 0.5f, gy + gs * 0.5f,
+                   gs * 0.5f - 4.0f * s, s);
 
     /* nitro abajo-izquierda */
     int nx, ny;
