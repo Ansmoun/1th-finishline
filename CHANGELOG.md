@@ -16,6 +16,7 @@ Formato: tipo de tarea + resumen. Ramas de trabajo IA: `vibe/alfa`.
 - P6: retrato del rival en el panel de resultados (precarga en ResetRace para evitar tirones).
 
 ### UI / HUD / PANTALLAS
+- Feedback TXR en duelo (J3): cartel instantaneo al romperse una SP (lima/naranja, 3.5 s) via nuevo `DrawSpFlashHud`; antes el veredicto solo llegaba al completar la vuelta.
 - Juice del cobro: "+ $ N" flotante en lima junto al HUD de dinero al ganar dinero (sube y se apaga en 1.4 s, cobros consecutivos se acumulan); verificado con captura.
 - Sprint en el panel de resultados (U7/J4): muestra "+ $ N RECOMPENSA DEL EVENTO" y "OBJETIVO m:ss.hh - TU m:ss.hh" en lima/naranja en vez del desglose de pago de vuelta (que es 0 en sprint); la recompensa ya no vive solo en el toast de 4 s.
 - Pulido del bucle: nuevo `DrawEventGoalHud` (hud.c) — el objetivo del evento armado (sprint) es visible durante TODA la carrera: "SPRINT vas N% - meta M% - objetivo m:ss.hh" con progreso en vivo hacia la meta (antes solo se veia en EXTRAS y en el toast de 4 s al cobrar). Panel anclado bajo la etiqueta de pista, sin solapes (verificado por pixeles con `tools/uisnap_hud ... sprint`).

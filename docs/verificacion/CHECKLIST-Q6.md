@@ -102,6 +102,9 @@ cambió o se añadió en la sesión día 3. Marcar OK/FALLO + nota.
 - [ ] [NUEVO] La seleccion de coche recuerda el evento armado ("Evento
       armado: ... - objetivo T" en dorado) y elegir otra pista en
       seleccion lo desarma (el armado es de una sola carrera).
+- [ ] [NUEVO] Duelo (feedback TXR): al romperse una SP aparece al momento
+      un cartel centrado ("SP DEL RIVAL ROTA" lima / "TU SP SE ROTO"
+      naranja, 3.5 s con fundidos) sin esperar al fin de la vuelta.
 - [ ] [NUEVO] Al cobrar, "+ $ N" flotante en lima junto al HUD de dinero
       (sube y se apaga en 1.4 s; los cobros consecutivos se acumulan).
 - [ ] [NUEVO] PAUSA recuerda el sprint armado ("RETO ARMADO: ... - objetivo

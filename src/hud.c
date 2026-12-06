@@ -421,6 +421,32 @@ void DrawEventGoalHud(const Vector3 *player)
     UIText(goal, x, y, fs, GOLD);
 }
 
+/* J3 (feedback TXR): aviso instantaneo al romperse una SP en el duelo;
+   t = segundos restantes del aviso (3.5 al disparar), con fundidos de
+   entrada/salida de 0.5 s. */
+void DrawSpFlashHud(bool won, float t)
+{
+    if (t <= 0.0f) return;
+    float s = UIHudS();
+    const char *msg = won
+        ? "\u00a1SP DEL RIVAL ROTA! - aguanta hasta la meta"
+        : "\u00a1TU SP SE ROTO! - recupera posicion";
+    int fs = (int)(16 * s);
+    int bw = UIMeasureText(msg, fs) + (int)(24 * s);
+    int x = GetScreenWidth() / 2 - bw / 2;
+    int y = (int)(178 * s);
+    float a = t > 3.0f ? (3.5f - t) / 0.5f
+                       : (t < 0.5f ? t / 0.5f : 1.0f);
+    if (a > 1.0f) a = 1.0f;
+    if (a < 0.0f) a = 0.0f;
+    DrawRectangle(x, y, bw, (int)(26 * s), Fade(BLACK, 0.75f * a));
+    DrawRectangleLinesEx((Rectangle){ (float)x, (float)y,
+                          (float)bw, (float)(26 * s) }, 1.0f,
+                         Fade(won ? LIME : ORANGE, a));
+    UIText(msg, x + (int)(12 * s), y + (int)(4 * s), fs,
+           Fade(won ? LIME : ORANGE, a));
+}
+
 void DrawMinimap(const Vector3 *player, float playerYaw)
 {
     if (TrackIsJaponTrack()) {

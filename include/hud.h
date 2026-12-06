@@ -47,6 +47,9 @@ void DrawRivalHud(const Vector3 *player);
 /* Pulido del bucle: objetivo del evento armado siempre visible en carrera
    (sprint: progreso en vivo hacia la meta). */
 void DrawEventGoalHud(const Vector3 *player);
+/* J3: aviso instantaneo al romperse una SP (won = la del rival);
+   t = segundos restantes (fundidos de 0.5 s). */
+void DrawSpFlashHud(bool won, float t);
 void DrawResultsHud(const ResultsInfo *info);
 
 #endif

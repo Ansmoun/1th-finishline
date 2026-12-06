@@ -50,6 +50,15 @@ static const char *s_recordCar = "?";
 /* J3: barra de SP estilo TXR - el que va detras sangra. */
 static float s_spPlayer = 100.0f;
 static float s_spRival = 100.0f;
+/* J3 (feedback TXR): aviso instantaneo al romperse una SP. */
+static float s_spMsgT = 0.0f;
+static bool s_spMsgWon = false;
+
+static void SpFlashMsg(bool won)
+{
+    s_spMsgT = 3.5f;
+    s_spMsgWon = won;
+}
 /* A1: musica procedural (propuesta pendiente de aprobacion). */
 static Music s_musicMenu = { 0 };
 static Music s_musicRace = { 0 };
@@ -527,12 +536,19 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                 float mag = fabsf(gapM) / 50.0f;
                 if (mag > 1.0f) mag = 1.0f;
                 float rate = 9.0f * mag;
+                float rPrev = s_spRival, pPrev = s_spPlayer;
                 if (gapM > 0.0f)      s_spRival -= rate * dt;
                 else if (gapM < 0.0f) s_spPlayer -= rate * dt;
                 if (s_spRival < 0.0f) s_spRival = 0.0f;
                 if (s_spPlayer < 0.0f) s_spPlayer = 0.0f;
                 if (s_spRival > 100.0f) s_spRival = 100.0f;
                 if (s_spPlayer > 100.0f) s_spPlayer = 100.0f;
+                /* J3 (feedback TXR): al romperse una SP el duelo se anuncia
+                   al momento, no solo al completar la vuelta. */
+                if (rPrev > 0.01f && s_spRival <= 0.01f && s_spPlayer > 0.01f)
+                    SpFlashMsg(true);
+                else if (pPrev > 0.01f && s_spPlayer <= 0.01f && s_spRival > 0.01f)
+                    SpFlashMsg(false);
             }
         }
         HudSetSp(s_spPlayer, s_spRival);
@@ -819,6 +835,10 @@ int main(void) {
                 DrawMinimap(&car.position, car.yaw);
                 DrawRivalHud(&car.position);
                 DrawDuelSpHud();
+                if (s_spMsgT > 0.0f) {
+                    DrawSpFlashHud(s_spMsgWon, s_spMsgT);
+                    s_spMsgT -= dt;
+                }
             }
             EventosToastDraw();
             TutorialDraw();

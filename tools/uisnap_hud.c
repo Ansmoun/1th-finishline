@@ -107,6 +107,7 @@ int main(int argc, char **argv)
     DrawMoneyHud(12500);
     if (sprintMode) {
         DrawEventGoalHud(&car.position);
+        DrawSpFlashHud(true, 3.0f);
         res.sprint = true;
         res.objetivo = 95.0f;
         res.evWon = true;
