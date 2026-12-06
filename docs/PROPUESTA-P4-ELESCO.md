@@ -4,8 +4,12 @@ P4 es tarea (HUMANO). ALFA deja material de decision verificado:
 
 - **Hoja de contactos con los 21 retratos renderizados** (todos con textura,
   verificado por pixeles): `docs/verificacion/retratos/contact_sheet.png`.
-- Regenerable con `build/portraits_sheet <id-vrm> <out.png>` (un proceso por
-  VRM; ver nota de RLSW abajo) + el compositor en Python de la sesion.
+- **ACTUALIZACION (sesion activa 2026-12-06, tarde)**: hoja regenerada con la
+  variante de retrato que ahora usa el juego (lo6000, P1/#14):
+  `docs/verificacion/retratos/contact_sheet_lo6000.png` — es la calidad REAL
+  que vera el admin en dialogos. Regenerable con
+  `python3 tools/chars/portraits_sheet_regen.py` (un proceso por VRM; ver nota
+  de RLSW abajo).
 
 ## Candidatos propuestos (8) y sus roles
 
