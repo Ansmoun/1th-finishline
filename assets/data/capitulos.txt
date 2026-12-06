@@ -30,3 +30,9 @@ trigger = vueltas 6
 titulo = Capitulo 4: nieve en Alpina
 intro = assets/dialogos/cap4.txt
 trigger = record Alpina 2 (TORCS) 300.0
+
+# Capitulo 5 (FINAL) - escena de la PROPUESTA H3; trigger ajustable por el admin.
+[cap5]
+titulo = Capitulo 5: la liga nocturna
+intro = assets/dialogos/cap5.txt
+trigger = vueltas 12

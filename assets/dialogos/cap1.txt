@@ -1,31 +1,51 @@
-# Capitulo 1: el reto de Rin (contenido provisional hasta el guion H3)
+# Capitulo 1: el reto de Rin (PROPUESTA H3, pendiente de veredicto)
 [escena cap1]
 
 [retrato rio]
 vrm = 1017081504982463872
 
 [retrato rin]
-vrm = 1483167862239011394
+vrm = 8861982719771861728
+
+[retrato yuna]
+vrm = 1747537329115334711
 
 [inicio]
 hablante = rin
-texto = Vaya. El novato de la tarde batio el tiempo de la montana. Soy Rin Akatsuki, y esa marca era mia.
-siguiente = desafio
+texto = Vaya. El novato de la tarde batio el tiempo del prototipo. Soy Rin Akatsuki, y esa marca era mia desde hace dos temporadas.
+siguiente = rin2
 
-[desafio]
+[rin2]
 hablante = rin
-texto = Baja dos segundos mas y te considero rival. Si no, vuelves a casa en el autobus de las once.
-opcion = Acepto el reto -> acepta
+texto = La bajada de Akagi es mia: cada horquilla, cada piano de asfalto. Baja dos segundos mas y te considero rival.
+opcion = Dos segundos... acepto el reto -> acepta
+opcion = La marca era tuya. Ahora es del cronometro -> accepta2
 opcion = No tengo tiempo para esto -> rechaza
 
 [acepta]
 hablante = rio
-texto = Dos segundos... La trazada de la horquilla aun me sobra. Esta noche vuelvo.
+texto = Dos segundos... La trazada de la horquilla aun me sobra. Esta noche vuelvo a Akagi.
 set = rin_desafiada
-siguiente = fin
+siguiente = yuna
+
+[accepta2]
+hablante = rin
+texto = Palabra de corredor. Me gustas, novato: arrogancia con fundamentos. Akagi, esta noche.
+set = rin_desafiada
+siguiente = yuna
 
 [rechaza]
 hablante = rin
-texto = Miedoso. Te estare esperando igualmente.
+texto = Miedoso. Te estare esperando igualmente... los record se pagan aqui.
 set = rin_desafiada
+siguiente = yuna
+
+[yuna]
+hablante = yuna
+texto = Psst. Yuna, del taller de las afueras. Si vas a enfrentarla, revisa frenos: la segunda horquilla se come a los valientes.
+siguiente = yuna2
+
+[yuna2]
+hablante = yuna
+texto = Traeme el coche cuando quieras. El taller abre toda la noche y ganar vueltas paga las piezas.
 siguiente = fin

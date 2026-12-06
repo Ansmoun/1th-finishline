@@ -1,0 +1,47 @@
+# Capitulo 5: la liga nocturna - FINAL (PROPUESTA H3, pendiente de veredicto)
+[escena cap5]
+
+[retrato rio]
+vrm = 1017081504982463872
+
+[retrato jun]
+vrm = 2531419525577818593
+
+[retrato rin]
+vrm = 8861982719771861728
+
+[retrato megumi]
+vrm = 1620000625477528222
+
+[inicio]
+hablante = jun
+texto = Estamos todos: la liga nocturna, ultima manga de la temporada. El ganador se lleva la bolsa y el nombre de la temporada.
+siguiente = rin_final
+
+[rin_final]
+hablante = rin
+texto = Empezo con un record mio y termina donde empezo. Esta vez no hay revancha que valga: baja como sabes y la montana sera tuya.
+siguiente = megumi_final
+
+[megumi_final]
+hablante = megumi
+texto = Todo el meet apuesta por ti, novato. El taller dono la bolsa... asi que no la desperdicies en el guardarraíl.
+opcion = Por la montana -> final1
+opcion = Por el taller y los que confiaron -> final2
+
+[final1]
+hablante = rio
+texto = Esta bajada empieza en una horquilla y termina en mi nombre. Por la montana.
+set = liga_ganada
+siguiente = cierre
+
+[final2]
+hablante = rio
+texto = Por Yuna y su llave inglesa, por Megumi y su bolsa, por cada noche que me trajeron aqui. Vamos.
+set = liga_ganada
+siguiente = cierre
+
+[cierre]
+hablante = jun
+texto = Senores... ultima salida de la temporada. Que gane el asfalto.
+siguiente = fin

@@ -1,6 +1,5 @@
-# M4 - escena prototipo de dialogos (formato: ver src/dialog.c)
-# Los retratos mapean hablante -> archivo .vrm de assets/characters/
-# (assets de main SIN modificar; el remapeo fino de personajes es del admin).
+# PROLOGO - escena expandida (PROPUESTA H3 de ALFA, pendiente de veredicto)
+# El guion definitivo lo escribe el admin; este borrador demuestra el arco completo.
 [escena intro]
 
 [retrato rio]
@@ -14,17 +13,17 @@ vrm = 1620000625477528222
 
 [inicio]
 hablante = rio
-texto = Ultima clase del semestre terminada... y ya me esperan en el aparcamiento. Dicen que hay una noche especial en la montana.
+texto = Ultima clase del semestre terminada... y el telefono no deja de vibrar. En el grupo del aparcamiento hablan de una noche especial en la montana.
 siguiente = kai_aparece
 
 [kai_aparece]
 hablante = kai
-texto = Oye! Tu ese es el que apura el cambio de marcha en las bajadas, no? Me han hablado de ti. Kai.
+texto = Oye! Tu, ese es el que apura el cambio de marcha en las bajadas, no? Me han hablado de ti. Kai. Hoy traigo el Evo preparado.
 siguiente = reto
 
 [reto]
 hablante = kai
-texto = Esta noche corren los de la ciudad contra los de aqui. Nos falta un piloto en la segunda manga. Te apuntas?
+texto = Esta noche corren los de la ciudad contra los de aqui, en el pie de montana. Nos falta un piloto en la segunda manga. Te apuntas?
 opcion = Vamos. Cuenta conmigo -> acepta
 opcion = Solo a mirar -> mira
 
@@ -41,5 +40,15 @@ siguiente = megumi
 
 [megumi]
 hablante = megumi
-texto = Entonces presentate en el pie de montana a las once. Y no llegues tarde: aqui la puntualidad tambien se puntua.
+texto = Megumi. Organizo el meet de esta noche. El que gana su manga se lleva la bolsa chica... y una reputacion que aqui se paga bien.
+siguiente = megumi2
+
+[megumi2]
+hablante = megumi
+texto = El taller de la entrada abre de noche: piezas, vinilos, llantas. Empezar sin dinero es normal. Ganar vueltas tambien paga.
+siguiente = cierre
+
+[cierre]
+hablante = rio
+texto = Once de la noche, pie de montana. Que decida el asfalto.
 siguiente = fin

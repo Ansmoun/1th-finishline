@@ -1,18 +1,44 @@
-# Capitulo 3: el touge de Akagi (contenido provisional hasta el guion H3)
+# Capitulo 3: el touge de Akagi (PROPUESTA H3, pendiente de veredicto)
 [escena cap3]
 
 [retrato rio]
 vrm = 1017081504982463872
 
-[retrato kai]
-vrm = 1483167862239011394
+[retrato rin]
+vrm = 8861982719771861728
+
+[retrato yuna]
+vrm = 1747537329115334711
 
 [inicio]
-hablante = kai
-texto = Seis vueltas ya. Te ves distinto al volante: calmado. Es hora de la Maebashi-Akagi.
-siguiente = aviso
+hablante = rin
+texto = Llegaste. Akagi por la noche: once vueltas de calentamiento y luego la bajada que importa. Gana y la montana tiene dueño nuevo.
+siguiente = apuesta
 
-[aviso]
-hablante = kai
-texto = Quince kilometros de subida real. Ahí no perdonan ni los muros ni la niebla. Lleva el motor preparado.
+[apuesta]
+hablante = rin
+texto = Mi apuesta: si ganas, te dejo mi placas del meet. Si pierdes, corre con mi nombre hasta que me lo ganes de vuelta.
+opcion = Trato. Bajemos -> trato
+opcion = Sin apuestas: solo quiero el cronometro -> crono
+
+[trato]
+hablante = rio
+texto = Trato. Que decidan los neumaticos.
+set = rin_duelo
+siguiente = yuna_tips
+
+[crono]
+hablante = rio
+texto = Sin apuestas. El cronometro ya es apuesta suficiente.
+set = rin_duelo
+siguiente = yuna_tips
+
+[yuna_tips]
+hablante = yuna
+texto = Ultimo consejo, gratis: entra largo a la horquilla tres y usa el interior. Rin frena tarde; castigale la salida de curva, no la entrada.
+siguiente = cierre
+
+[cierre]
+hablante = rio
+texto = Horquilla a horquilla. Esta bajada se escribe con gas.
 siguiente = fin

@@ -58,6 +58,7 @@ build anim_debug tools/chars/anim_debug.c
 build uisnap_road tools/uisnap_road.c
 build fontsnap tools/fontsnap.c
 build rival_snap tools/rival_snap.c
+build dialog_check tools/dialogs/dialog_check.c
 
 echo "Harnesses en build/"
 build uisnap_options tools/uisnap_options.c
