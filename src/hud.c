@@ -262,10 +262,14 @@ void DrawResultsHud(const ResultsInfo *info)
     yy += (int)(20 * s);
     UIText(TextFormat("+ $ %d", pay->total), x + pad, yy, (int)(20 * s), GOLD);
 
-    /* P6: identidad del rival de la pista */
+    /* P6/duelo: veredicto e identidad del rival de la pista */
     if (info->rivalName[0] != '\0' && info->rivalFrase[0] != '\0') {
         yy += (int)(26 * s);
-        UIText(info->rivalName, x + pad, yy, (int)(14 * s), SKYBLUE);
+        UIText(info->beatRival ? "DUELO GANADO" : "DUELO PERDIDO",
+               x + pad, yy, (int)(14 * s), info->beatRival ? LIME : ORANGE);
+        UIText(info->rivalName,
+               x + pad + UIMeasureText("DUELO GANADO", (int)(14 * s)) + (int)(10 * s),
+               yy, (int)(14 * s), SKYBLUE);
         yy += (int)(19 * s);
         UIText(info->rivalFrase, x + pad, yy, (int)(13 * s), LIGHTGRAY);
     }

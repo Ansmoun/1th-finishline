@@ -152,6 +152,7 @@ static void LapUpdate(Car *car, float dt)
                                  "%s", rv->nombre);
                         snprintf(s_results.rivalFrase, sizeof(s_results.rivalFrase),
                                  "%s", beatRival ? rv->derrota : rv->victoria);
+                        s_results.beatRival = beatRival;
                     } else {
                         s_results.rivalName[0] = '\0';
                         s_results.rivalFrase[0] = '\0';
