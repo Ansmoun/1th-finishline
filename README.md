@@ -101,6 +101,21 @@ git fetch origin && git checkout main && git pull origin main
 ./build.sh && ./build/1th-finishline
 ```
 
+### Instalar el juego (release)
+
+`install.sh` actualiza el repo, compila y lanza. Los releases se etiquetan
+con tags `vX.Y.Z` (actual: `v0.5.0`); para jugar un release concreto:
+
+```sh
+git fetch --tags origin && git checkout v0.5.0
+REPO_DIR=$PWD RAYLIB_BASE=/ruta/a/raylib sh install.sh
+```
+
+En Void Linux necesita `sudo xbps-install -S glu libglvnd-devel libX11-devel
+mesa-devel` para el enlace de escritorio; `install.sh` avisa con ese comando
+si faltan las cabeceras, y `RAYLIB_PLATFORM=PLATFORM_MEMORY sh install.sh`
+funciona sin display.
+
 ### Instalar raylib desde cero
 
 ```sh
