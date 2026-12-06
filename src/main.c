@@ -106,6 +106,26 @@ static bool s_introDone = false;
 static ResultsInfo s_results;
 static bool s_wasRecord = false;
 
+/* #16: exclusion mutua de modos — un solo modo activo por carrera, dictado
+ * por el evento armado en EXTRAS; sin evento = carrera libre sin modos
+ * (sin rival, sin barras SP, sin liga, sin contrarreloj). */
+typedef enum {
+    RACE_MODE_LIBRE = 0,
+    RACE_MODE_DUELO,
+    RACE_MODE_TIEMPO,
+    RACE_MODE_SPRINT,
+} RaceMode;
+
+static RaceMode RaceModeResolve(void)
+{
+    const EventoDef *ev = EventosArmada();
+    if (ev == NULL || strcmp(ev->pista, TrackName(TrackCurrent())) != 0)
+        return RACE_MODE_LIBRE;
+    if (!strcmp(ev->tipo, "sprint")) return RACE_MODE_SPRINT;
+    if (!strcmp(ev->tipo, "duelo"))  return RACE_MODE_DUELO;
+    return RACE_MODE_TIEMPO;
+}
+
 static void LapReset(void)
 {
     TrackProgressReset();
@@ -409,6 +429,7 @@ static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {
     rlScalef(s->scale, s->scale, s->scale);
     ModelDrawBody(s, (Vector3){ s->ox, s->oy, s->oz }, WHITE);
     ModelDrawWheels((ModelSlot *)s, (Vector3){ s->ox, s->oy, s->oz }, car->steerAngle, car->wheelSpin);
+    ModelDrawCarLights(s, car->brakeInput > 0.5f, car->reversing, JaponIsNight());
     TuningDraw(s);
     rlPopMatrix();
 }
@@ -461,12 +482,12 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
     }
     car->position = TrackStartPos();
     car->yaw = TrackStartYaw();
-    /* J1: modo contrarreloj (opcion "modo" = 1, toggle en seleccion de
-       pista) corre sin rival: solo el cronometro y el record. */
-    bool crono = SaveGetOptionInt("modo", 0) == 1;
-    RivalCarStart(crono ? NULL : RivalForTrack(TrackName(TrackCurrent())));
+    /* #16: el rival de la pista SOLO corre en modo DUELO (evento armado
+       tipo "duelo"); en libre/tiempo/sprint no hay rival ni barras SP. */
+    bool duel = (RaceModeResolve() == RACE_MODE_DUELO);
+    RivalCarStart(duel ? RivalForTrack(TrackName(TrackCurrent())) : NULL);
     RivalCarReset();
-    if (!crono) {
+    if (duel) {
         /* P6: precargar el retrato del rival fuera de la carrera */
         const RivalDef *rvP = RivalForTrack(TrackName(TrackCurrent()));
         if (rvP != NULL && rvP->retrato[0] != '\0') {
@@ -474,6 +495,11 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
             LoadPortraitVrm(rvP->retrato, &ptDummy);
         }
     }
+    /* C3: el ghost del record pasa a ser por coche (TrackSetGhostCar fija
+       el id; 0 = legado). Se fija aqui, al iniciar cada carrera. */
+    TrackSetGhostCar(curSlot + 1);
+    /* M12: clima automatico de la ruta (seco/ligero/medio). */
+    JaponSetRainAuto(true);
     s_spPlayer = 100.0f;
     s_spRival = 100.0f;
     LapReset();
@@ -592,6 +618,22 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     }
 
     if (car->drifting) Economy_AddDrift(car->driftAmount * fabsf(car->t_vF) * dt);
+
+    /* C6: marcas de derrape en pista y polvo fuera del asfalto. */
+    {
+        static float s_fxCd = 0.0f;
+        s_fxCd -= dt;
+        if (s_fxCd <= 0.0f) {
+            s_fxCd = 0.05f;
+            float spd = sqrtf(car->velocity.x * car->velocity.x
+                            + car->velocity.z * car->velocity.z);
+            if (car->drifting && car->driftAmount > 0.15f)
+                TrackSkidMark(car->position.x, car->position.z,
+                              car->driftAmount * 2.0f);
+            if (spd > 6.0f && !TrackOnRoad(car->position.x, car->position.z))
+                TrackDustPuff(car->position.x, car->position.z);
+        }
+    }
 
     float gndY = TrackHeightAt(car->position.x, car->position.z);
     if (gndY > -999.0f) car->position.y = gndY + 0.5f;

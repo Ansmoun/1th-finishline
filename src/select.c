@@ -121,11 +121,6 @@ void UpdateTrackSelectState(GameState *state)
         *state = GAME_STATE_MENU;
         return;
     }
-    /* J1: modo DUELO (con rival) / CONTRARRELOJ (solo record), persistente */
-    if (IsKeyPressed(KEY_T)) {
-        SaveSetOptionInt("modo", SaveGetOptionInt("modo", 0) == 1 ? 0 : 1);
-        AudioSysUiNavigate();
-    }
     if (IsMenuConfirmPressed()) {
         AudioSysUiConfirm();
         /* El evento armado es de una sola carrera: si se elige otra pista,
@@ -148,12 +143,21 @@ void DrawTrackSelectState(void)
              (int)(28*s), (int)(40*s), RED);
     UIText("Carrera rapida", sw/2 - UIMeasureText("Carrera rapida", (int)(15*s))/2,
              (int)(78*s), (int)(15*s), LIGHTGRAY);
-    /* J1: modo de carrera */
-    bool crono = SaveGetOptionInt("modo", 0) == 1;
-    UIText(TextFormat("MODO: %s  [T] cambiar", crono ? "CONTRARRELOJ" : "DUELO"),
-           sw/2 - UIMeasureText(TextFormat("MODO: %s  [T] cambiar",
-                                 crono ? "CONTRARRELOJ" : "DUELO"), (int)(16*s))/2,
-           (int)(100*s), (int)(16*s), crono ? SKYBLUE : GOLD);
+    /* #16: el modo de carrera lo dicta el evento armado en EXTRAS;
+       sin evento = carrera libre sin modos. */
+    {
+        const EventoDef *aev = EventosArmada();
+        if (aev != NULL) {
+            const char *msg = TextFormat("EVENTO ARMADO: %s  (una carrera)",
+                                         aev->desc);
+            UIText(msg, sw/2 - UIMeasureText(msg, (int)(16*s))/2,
+                   (int)(100*s), (int)(16*s), GOLD);
+        } else {
+            const char *msg = "CARRERA LIBRE - arma un evento en EXTRAS";
+            UIText(msg, sw/2 - UIMeasureText(msg, (int)(16*s))/2,
+                   (int)(100*s), (int)(16*s), LIGHTGRAY);
+        }
+    }
 
     float pulse = UIGetPulse();
     int listX = (int)(60*s), listY = (int)(130*s);
