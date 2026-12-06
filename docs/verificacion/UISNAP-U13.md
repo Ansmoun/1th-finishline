@@ -121,3 +121,23 @@ jugable real (medida con `tools/track_len_probe`) y se compacto el layout:
 (solo eran visibles a partir de 720p). Verificacion por pixeles: 8/8 filas de
 texto visibles en duelo y contrarreloj a 640x360, 1024x576, 1280x720 y
 1920x1080.
+
+## Septima pasada: HUD del bucle de eventos (pulidos de la sesion)
+
+Tres HUD nuevos verificados por pixeles con `tools/uisnap_hud` (nuevo modo
+`sprint`, 4o argumento, que arma `sprint_alpina1_mitad` y dibuja el HUD sin
+panel de resultados; captura `sprint_hud_1280x720.png`):
+
+- `DrawEventGoalHud`: objetivo del sprint armado siempre visible bajo la
+  etiqueta de pista, con progreso en vivo ("SPRINT vas N% - meta M% -
+  objetivo T"); texto dorado denso en y=97-105 (a 720p), sin solapes.
+- `DrawSpFlashHud`: cartel instantaneo al romperse una SP en duelo (lima/
+  naranja, fundidos 0.5 s); borde lima y=237 y texto 247-253.
+- Flotante de cobro en `DrawMoneyHud` ("+ $ N" lima, captura
+  `money_float_960x540.png`, 146 px lima a la derecha del panel).
+
+Capturas de PAUSA y seleccion con sprint armado: `pausa_sprint_1280x720.png`
+(RETO ARMADO en y=375-380) y `sprint_hud_1280x720.png` (Evento armado
+centrado y=74*s). Panel de duelo re-verificado tras cambiar `ResultsInfo`
+(contenido dentro del borde en 3 resoluciones). Maqueta Q4 actualizada con
+las capturas frescas de seleccion/liga/menu.
