@@ -1,6 +1,7 @@
 #include "ui_core.h"
 #include <math.h>
 #include <string.h>
+#include <stdlib.h>
 
 static float currentScale = 1.0f;
 
@@ -110,25 +111,204 @@ void UIDrawOptionsBackground(void) {
         DrawLineEx((Vector2){0, y}, (Vector2){(float)GetScreenWidth(), y}, 1.0f, Fade(WHITE, 0.04f));
 }
 
+static void UIDrawNightRoad(void);
+
 void UIDrawMenuBackground(void) {
+    UIDrawNightRoad();
+}
+
+static float PRand(int i) {
+    float x = sinf((float)i * 127.1f) * 43758.5453f;
+    return x - floorf(x);
+}
+
+/* U6: carretera nocturna en pseudo-3D por codigo (sin assets, barata:
+   ~120 rects/lineas por frame). */
+static void UIDrawNightRoad(void) {
+    int sw = GetScreenWidth(), sh = GetScreenHeight();
     float time = (float)GetTime();
-    int bands = 20, bandHeight = GetScreenHeight() / bands;
-    for (int i = 0; i < bands; i++) {
-        float t = (float)i / (float)bands;
-        DrawRectangle(0, i * bandHeight, GetScreenWidth(), bandHeight + 1,
-            (Color){(unsigned char)(15+t*25), (unsigned char)(5+t*10), (unsigned char)(35+t*45), 255});
+    float s = UIHudS();
+    float hY = sh * 0.58f;
+    float vpX = sw * 0.16f;
+
+    for (int i = 0; i < 14; i++) {
+        float t = (float)i / 14.0f;
+        unsigned char r = (unsigned char)(6 + t * 34);
+        unsigned char g = (unsigned char)(5 + t * 12);
+        unsigned char b = (unsigned char)(18 + t * 34);
+        DrawRectangle(0, (int)(i * hY / 14), sw, (int)(hY / 14) + 1, (Color){r, g, b, 255});
     }
-    float offset = fmodf(time * 30.0f, 80.0f);
-    for (float d = -GetScreenHeight(); d < GetScreenWidth() + GetScreenHeight(); d += 40.0f) {
-        float x1 = d - GetScreenHeight() + offset, y1 = 0.0f;
-        float x2 = d + offset, y2 = (float)GetScreenHeight();
-        if (x2 >= 0 && x1 <= GetScreenWidth()) DrawLineEx((Vector2){x1,y1}, (Vector2){x2,y2}, 1.0f, Fade(WHITE, 0.04f));
+    for (int k = 0; k < 42; k++) {
+        float x = PRand(k) * (float)sw;
+        float y = PRand(k + 50) * hY * 0.85f;
+        float tw = 0.35f + 0.45f * PRand(k + 100)
+                 + 0.2f * sinf(time * (1.0f + PRand(k + 7)) + k);
+        if (tw < 0.05f) continue;
+        DrawPixel((int)x, (int)y, Fade(RAYWHITE, tw));
     }
-    for (float d = -GetScreenHeight(); d < GetScreenWidth() + GetScreenHeight(); d += 40.0f) {
-        float x1 = d + offset, y1 = 0.0f;
-        float x2 = d - GetScreenHeight() + offset, y2 = (float)GetScreenHeight();
-        if (x2 >= 0 && x1 <= GetScreenWidth()) DrawLineEx((Vector2){x1,y1}, (Vector2){x2,y2}, 1.0f, Fade(WHITE, 0.04f));
+    {
+        float mx = sw * 0.78f, my = hY * 0.28f, mr = 16.0f * s;
+        DrawCircle((int)mx, (int)my, mr * 2.4f, Fade((Color){200, 210, 255, 255}, 0.05f));
+        DrawCircle((int)mx, (int)my, mr * 1.6f, Fade((Color){200, 210, 255, 255}, 0.07f));
+        DrawCircle((int)mx, (int)my, mr, (Color){222, 228, 245, 255});
+        DrawCircle((int)(mx - mr * 0.35f), (int)(my - mr * 0.25f), mr * 0.22f, Fade((Color){160, 170, 200, 255}, 0.7f));
+        DrawCircle((int)(mx + mr * 0.3f), (int)(my + mr * 0.3f), mr * 0.16f, Fade((Color){160, 170, 200, 255}, 0.7f));
     }
+    {
+        float bx = 0.0f;
+        int i = 0;
+        while (bx < (float)sw && i < 48) {
+            float w = (26.0f + PRand(i) * 64.0f) * s;
+            float hgt = (26.0f + PRand(i + 40) * 96.0f) * s;
+            DrawRectangle((int)bx, (int)(hY - hgt), (int)w + 1, (int)hgt + 1,
+                          (Color){11, 9, 22, 255});
+            if (PRand(i + 80) > 0.45f) {
+                int wins = 2 + (int)(PRand(i + 120) * 3.0f);
+                for (int wn = 0; wn < wins; wn++) {
+                    float wx = bx + 3.0f * s + PRand(i + 160 + wn) * (w - 8.0f * s);
+                    float wy = hY - hgt + 3.0f * s + PRand(i + 200 + wn) * (hgt - 10.0f * s);
+                    DrawRectangle((int)wx, (int)wy, (int)(3 * s), (int)(4 * s),
+                                  Fade((Color){255, 205, 90, 255}, 0.55f));
+                }
+            }
+            bx += w + 2.0f * s;
+            i++;
+        }
+    }
+    DrawRectangle(0, (int)hY, sw, sh - (int)hY, (Color){9, 9, 13, 255});
+    {
+        float botHalf = sw * 0.62f;
+        DrawTriangle((Vector2){vpX, hY},
+                     (Vector2){vpX - botHalf, (float)sh},
+                     (Vector2){vpX + botHalf, (float)sh},
+                     (Color){26, 26, 31, 255});
+        DrawLineEx((Vector2){vpX, hY}, (Vector2){vpX - botHalf, (float)sh}, 2.0f, Fade(WHITE, 0.35f));
+        DrawLineEx((Vector2){vpX, hY}, (Vector2){vpX + botHalf, (float)sh}, 2.0f, Fade(WHITE, 0.35f));
+        float frac = fmodf(time * 1.4f, 1.0f);
+        for (int k = 0; k < 13; k++) {
+            float z = (float)k + 1.0f - frac;
+            if (z < 0.14f) continue;
+            float y = hY + (float)(sh - (int)hY) / z;
+            if (y > (float)sh) continue;
+            float halfw = (sw * 0.018f) / z;
+            float dhh = ((float)sh - hY) * 0.14f / z;
+            if (dhh > sh * 0.2f) dhh = sh * 0.2f;
+            unsigned char a = (unsigned char)(200.0f / (1.0f + z * 0.25f));
+            DrawRectangle((int)(vpX - halfw), (int)(y - dhh), (int)(halfw * 2.0f) + 1,
+                          (int)dhh + 1, (Color){228, 226, 190, a});
+            float postH = ((float)sh - hY) * 0.07f / z;
+            if (postH > sh * 0.1f) postH = sh * 0.1f;
+            float ex = (sw * 0.42f) / z;
+            DrawRectangle((int)(vpX - ex), (int)(y - postH), (int)(3.0f / z) + 1,
+                          (int)postH + 1, (Color){70, 74, 84, 255});
+            DrawRectangle((int)(vpX + ex), (int)(y - postH), (int)(3.0f / z) + 1,
+                          (int)postH + 1, (Color){70, 74, 84, 255});
+        }
+    }
+    {
+        float bob = sinf(time * 9.0f) * 1.5f * s;
+        float cx = vpX;
+        float cy = sh * 0.87f + bob;
+        float bw = sw * 0.17f, bh = sw * 0.030f;
+        DrawTriangle((Vector2){cx - bw * 0.30f, cy - bh * 1.15f},
+                     (Vector2){cx + bw * 0.30f, cy - bh * 1.15f},
+                     (Vector2){cx + bw * 0.24f, cy}, Fade(BLACK, 0.85f));
+        DrawTriangle((Vector2){cx - bw * 0.30f, cy - bh * 1.15f},
+                     (Vector2){cx + bw * 0.24f, cy},
+                     (Vector2){cx - bw * 0.24f, cy}, Fade(BLACK, 0.85f));
+        DrawRectangle((int)(cx - bw / 2), (int)cy, (int)bw, (int)bh + 1,
+                      (Color){16, 14, 20, 255});
+        for (int d = 0; d < 2; d++) {
+            float lx = cx + (d == 0 ? -bw * 0.34f : bw * 0.34f);
+            DrawRectangle((int)(lx - 5 * s), (int)(cy + bh * 0.25f),
+                          (int)(10 * s), (int)(4 * s), (Color){255, 46, 46, 255});
+            DrawRectangle((int)(lx - 9 * s), (int)(cy + bh * 0.1f),
+                          (int)(18 * s), (int)(10 * s), Fade((Color){255, 40, 40, 255}, 0.16f));
+        }
+        DrawTriangle((Vector2){cx - bw * 0.18f, cy},
+                     (Vector2){cx + bw * 0.18f, cy},
+                     (Vector2){vpX + sw * 0.05f, hY + 6.0f * s},
+                     Fade((Color){255, 244, 200, 255}, 0.05f));
+        DrawTriangle((Vector2){cx - bw * 0.18f, cy},
+                     (Vector2){vpX + sw * 0.05f, hY + 6.0f * s},
+                     (Vector2){vpX + sw * 0.10f, hY + 6.0f * s},
+                     Fade((Color){255, 244, 200, 255}, 0.05f));
+    }
+}
+
+void UIDrawIcon(UIIcon kind, int x, int y, int size, Color c) {
+    float f = (float)size;
+    switch (kind) {
+    case UI_ICON_FLAG:
+        DrawRectangle(x, y, (int)(f * 0.10f), size, c);
+        DrawTriangle((Vector2){(float)x + f * 0.10f, (float)y},
+                     (Vector2){(float)x + f, (float)y + f * 0.18f},
+                     (Vector2){(float)x + f * 0.10f, (float)y + f * 0.42f}, c);
+        break;
+    case UI_ICON_WRENCH:
+        DrawLineEx((Vector2){(float)x + f * 0.2f, (float)y + f * 0.8f},
+                   (Vector2){(float)x + f * 0.7f, (float)y + f * 0.3f}, f * 0.18f, c);
+        DrawCircle((int)(x + f * 0.75f), (int)(y + f * 0.25f), f * 0.24f, c);
+        DrawCircle((int)(x + f * 0.75f), (int)(y + f * 0.25f), f * 0.10f, Fade(BLACK, 0.0f));
+        DrawCircleLines((int)(x + f * 0.75f), (int)(y + f * 0.25f), f * 0.11f, Fade(BLACK, 0.55f));
+        break;
+    case UI_ICON_CHART:
+        DrawRectangle(x, y + (int)(f * 0.55f), (int)(f * 0.22f), (int)(f * 0.45f), c);
+        DrawRectangle(x + (int)(f * 0.36f), y + (int)(f * 0.3f), (int)(f * 0.22f), (int)(f * 0.7f), c);
+        DrawRectangle(x + (int)(f * 0.72f), y, (int)(f * 0.22f), size, c);
+        break;
+    case UI_ICON_GEAR:
+        DrawCircle((int)(x + f / 2), (int)(y + f / 2), f * 0.30f, c);
+        for (int k = 0; k < 6; k++) {
+            float ang = (float)k * 60.0f * DEG2RAD;
+            float px = (float)x + f / 2 + cosf(ang) * f * 0.42f;
+            float py = (float)y + f / 2 + sinf(ang) * f * 0.42f;
+            DrawCircle((int)px, (int)py, f * 0.10f, c);
+        }
+        DrawCircle((int)(x + f / 2), (int)(y + f / 2), f * 0.12f, Fade(BLACK, 0.65f));
+        break;
+    case UI_ICON_EXIT:
+        DrawRectangleLinesEx((Rectangle){(float)x, (float)y, f * 0.6f, (float)size},
+                             f * 0.08f, c);
+        DrawLineEx((Vector2){(float)x + f * 0.25f, (float)y + f * 0.5f},
+                   (Vector2){(float)x + f * 0.95f, (float)y + f * 0.5f}, f * 0.10f, c);
+        DrawTriangle((Vector2){(float)x + f * 0.95f, (float)y + f * 0.5f},
+                     (Vector2){(float)x + f * 0.7f, (float)y + f * 0.32f},
+                     (Vector2){(float)x + f * 0.7f, (float)y + f * 0.68f}, c);
+        break;
+    case UI_ICON_CAR:
+        DrawRectangle(x, y + (int)(f * 0.45f), size, (int)(f * 0.3f), c);
+        DrawRectangle(x + (int)(f * 0.2f), y + (int)(f * 0.2f), (int)(f * 0.6f),
+                      (int)(f * 0.28f), c);
+        DrawCircle((int)(x + f * 0.25f), (int)(y + f * 0.8f), f * 0.13f, c);
+        DrawCircle((int)(x + f * 0.75f), (int)(y + f * 0.8f), f * 0.13f, c);
+        break;
+    case UI_ICON_PAINT:
+        DrawRectangle(x + (int)(f * 0.3f), y + (int)(f * 0.25f), (int)(f * 0.4f),
+                      (int)(f * 0.7f), c);
+        DrawRectangle(x + (int)(f * 0.4f), y + (int)(f * 0.05f), (int)(f * 0.2f),
+                      (int)(f * 0.2f), c);
+        DrawCircle((int)(x + f * 0.12f), (int)(y + f * 0.15f), f * 0.06f, c);
+        DrawCircle((int)(x + f * 0.08f), (int)(y + f * 0.4f), f * 0.05f, c);
+        DrawCircle((int)(x + f * 0.16f), (int)(y + f * 0.62f), f * 0.045f, c);
+        break;
+    default:
+        break;
+    }
+}
+
+static float s_trans = -1.0f;
+
+void UITransitionReset(void) {
+    s_trans = 0.0f;
+}
+
+void UITransitionDraw(void) {
+    if (s_trans < 0.0f) return;
+    s_trans += GetFrameTime();
+    float a = 1.0f - s_trans / 0.35f;
+    if (a <= 0.0f) { s_trans = -1.0f; return; }
+    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, a));
 }
 
 void UIDrawGarageBackground(void) {

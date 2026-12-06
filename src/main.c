@@ -476,6 +476,7 @@ int main(void) {
 
         PortraitsSetAnimated(state == GAME_STATE_DIALOG);
         if (state == GAME_STATE_DIALOG) PortraitsUpdate(dt);
+        if (state != prevState && state != GAME_STATE_QUIT) UITransitionReset();
         if (s_introPending && state == GAME_STATE_GAMEPLAY) {
             s_introPending = false;
             s_introDone = true;
@@ -540,6 +541,8 @@ int main(void) {
                 DrawPauseState();
             }
         }
+
+        UITransitionDraw();
 
         if (devMode) {
             DrawFPS(GetScreenWidth() - 70, 10);

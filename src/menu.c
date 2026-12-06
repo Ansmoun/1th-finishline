@@ -132,6 +132,11 @@ void DrawMenuState(void) {
             UIText(">>", panelX+20+arrowOff, y, (int)(24*s), GOLD);
         }
         Color c = sel ? RAYWHITE : LIGHTGRAY;
+        static const UIIcon icons[MAIN_MENU_COUNT] = {
+            UI_ICON_FLAG, UI_ICON_WRENCH, UI_ICON_CHART, UI_ICON_GEAR, UI_ICON_EXIT
+        };
+        UIDrawIcon(icons[i], panelX+(int)(30*s), y+(int)(2*s), (int)(20*s),
+                   sel ? GOLD : Fade(GRAY, 0.9f));
         UIText(labels[i], panelX+(int)(55*s), y, (int)(22*s), c);
         UIText(descs[i], panelX+(int)(55*s), y+(int)(20*s), (int)(11*s), Fade(GRAY, 0.7f));
     }

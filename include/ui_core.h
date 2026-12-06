@@ -33,6 +33,25 @@ void UIDrawBackground(void);
 void UIDrawOptionsBackground(void);
 void UIDrawMenuBackground(void);
 void UIDrawGarageBackground(void);
+
+/* U6: iconografia geometrica (sin assets) para menus. */
+typedef enum {
+    UI_ICON_FLAG = 0,
+    UI_ICON_WRENCH,
+    UI_ICON_CHART,
+    UI_ICON_GEAR,
+    UI_ICON_EXIT,
+    UI_ICON_CAR,
+    UI_ICON_PAINT,
+    UI_ICON_COUNT
+} UIIcon;
+void UIDrawIcon(UIIcon kind, int x, int y, int size, Color c);
+
+/* U6: transicion de fundido al cambiar de estado. UITransitionReset()
+   arranca un fundido desde negro; UITransitionDraw() lo pinta y lo
+   avanza. No-op si no hay transicion activa. */
+void UITransitionReset(void);
+void UITransitionDraw(void);
 void UIDrawPanel(UIPanel panel);
 void UIDrawTitle(const char *mainTitle, const char *subtitle, int titleFontSize, int subtitleFontSize);
 void UIDrawFooter(const char *helpText);
