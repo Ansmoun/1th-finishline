@@ -27,5 +27,16 @@ float   TrackHalfWidth(void);
 float   TrackProgressAt(float x, float z, float *distOut);
 void    TrackProgressReset(void);
 float   TrackLapLength(void);
+/* efectos del coche (C6): main.c debe llamarlos cuando el coche derrapa
+ * fuera del asfalto/derapa; TrackSkidMark solo pinta en pista japon */
+void    TrackSkidMark(float x, float z, float strength);
+void    TrackDustPuff(float x, float z);
+/* ghost del record (C3): sistema autocontenido en track.c. Graba la mejor
+ * vuelta por circuito (build/ghost_<track>.bin) a partir de TrackSetListener
+ * y la reproduce translucida en TrackDraw. Para HUD (ALFA, opcional):
+ * TrackGhostActive() indica que hay fantasma en pista y TrackGhostBestTime()
+ * su tiempo de referencia */
+bool    TrackGhostActive(void);
+float   TrackGhostBestTime(void);
 
 #endif

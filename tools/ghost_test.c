@@ -1,0 +1,200 @@
+/* C3: test headless del ghost del record.
+ *
+ * Camina la polilinea de la ruta (roads.bin, misma fuente que carga
+ * japon.c) llamando TrackSetListener en cada paso, igual que main.c hace
+ * cada frame con el coche del jugador. Verifica:
+ *   - la vuelta genera build/ghost_3.bin
+ *   - TrackGhostActive() y TrackGhostBestTime() tras el commit
+ *   - una vuelta MAS LENTA no sobreescribe la traza
+ *
+ * Uso: ./ghost_test   (desde un directorio con assets/ y build/)
+ */
+#include "../include/track.h"
+#include "../include/japon.h"
+#include "raylib.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int g_fails = 0;
+
+static void Check(const char *name, int ok, const char *detail)
+{
+    printf("%s: %s (%s)\n", ok ? "OK  " : "FAIL", name, detail);
+    if (!ok) g_fails++;
+}
+
+static long GhostFileSize(void)
+{
+    FILE *f = fopen("build/ghost_3.bin", "rb");
+    if (!f) return -1;
+    fseek(f, 0, SEEK_END);
+    long sz = ftell(f);
+    fclose(f);
+    return sz;
+}
+
+static float GhostFileBest(void)
+{
+    FILE *f = fopen("build/ghost_3.bin", "rb");
+    if (!f) return 0.0f;
+    char magic[8];
+    int ver = 0;
+    float best = 0.0f;
+    int cnt = 0;
+    if (fread(magic, 1, 8, f) == 8 && fread(&ver, 4, 1, f) == 1 &&
+        fread(&best, 4, 1, f) == 1 && fread(&cnt, 4, 1, f) == 1) {
+        if (memcmp(magic, "JPGHOST1", 8) != 0 || ver != 1) best = 0.0f;
+    }
+    fclose(f);
+    return best;
+}
+
+typedef struct {
+    float x, z, y, s;
+} RoutePt;
+
+static RoutePt *LoadRoute(int *nOut)
+{
+    FILE *f = fopen("assets/mundo_japon/roads.bin", "rb");
+    if (!f) return NULL;
+    unsigned int cnt = 0;
+    if (fread(&cnt, 4, 1, f) != 1 || cnt == 0 || cnt > 200000u) {
+        fclose(f);
+        return NULL;
+    }
+    RoutePt *pts = (RoutePt *)malloc(sizeof(RoutePt) * (size_t)cnt);
+    if (!pts) {
+        fclose(f);
+        return NULL;
+    }
+    for (unsigned int i = 0; i < cnt; i++) {
+        float rec[4];
+        unsigned char wall;
+        if (fread(rec, sizeof(float), 4, f) != 4 || fread(&wall, 1, 1, f) != 1) {
+            free(pts);
+            fclose(f);
+            return NULL;
+        }
+        pts[i].x = rec[0];
+        pts[i].z = rec[1];
+        pts[i].y = rec[2];
+        pts[i].s = rec[3];
+    }
+    fclose(f);
+    *nOut = (int)cnt;
+    return pts;
+}
+
+/* recorre la ruta ciclicamente con pasos de ~stepMeters; devuelve el
+ * tiempo simulado al cruzar la meta (s) o -1 si no cerro */
+static float RunLap(const RoutePt *pts, int n, float stepMeters, int maxSteps)
+{
+    int seg = 0;
+    float t = 0.0f;
+    float carry = stepMeters;
+    float prevU = -1.0f;
+    float yaw0 = 0.0f;
+    for (int i = 0; i < maxSteps; i++) {
+        float ax = pts[seg].x, az = pts[seg].z;
+        float bx = pts[seg + 1].x, bz = pts[seg + 1].z;
+        float segLen = sqrtf((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+        if (segLen < 1e-4f) {
+            seg = (seg + 1) % (n - 1);
+            continue;
+        }
+        if (carry >= segLen) {
+            carry -= segLen;
+            seg = (seg + 1) % (n - 1);
+            continue;
+        }
+        float k = carry / segLen;
+        Vector3 pos = { ax + (bx - ax) * k, 0.0f, az + (bz - az) * k };
+        pos.y = JaponHeightAt(pos.x, pos.z) + 0.5f;
+        yaw0 = atan2f(-(bx - ax), -(bz - az));
+        TrackSetListener(pos);
+        t += 1.0f / 60.0f;
+        carry += stepMeters;
+
+        float d = 0.0f;
+        float u = TrackProgressAt(pos.x, pos.z, &d);
+        if (d < 25.0f) {
+            if (prevU >= 0.0f && i > 100 &&
+                ((prevU > 0.85f && u < 0.15f) ||
+                 (prevU < 0.15f && u > 0.85f))) {
+                /* el ghost muestrea a 10 Hz: el commit puede tardar unos
+                 * pasos en materializarse tras el cruce */
+                for (int k = 0; k < 20 && GhostFileSize() < 0; k++) {
+                    Vector3 p2 = pos;
+                    p2.x += -sinf(yaw0) * stepMeters * (float)(k + 1);
+                    p2.z += -cosf(yaw0) * stepMeters * (float)(k + 1);
+                    p2.y = JaponHeightAt(p2.x, p2.z) + 0.5f;
+                    TrackSetListener(p2);
+                    t += 1.0f / 60.0f;
+                }
+                return t;
+            }
+            prevU = u;
+        }
+    }
+    return -1.0f;
+}
+
+int main(void)
+{
+    char buf[256];
+    int n = 0;
+    RoutePt *pts = LoadRoute(&n);
+    if (!pts || n < 100) {
+        printf("FAIL: roads.bin no legible (%d pts)\n", n);
+        return 1;
+    }
+    snprintf(buf, sizeof(buf), "%d puntos, s final %.0f m", n, pts[n - 1].s);
+    Check("ruta cargada del asset", n > 1000, buf);
+
+    if (!JaponLoadData()) {
+        printf("FAIL: no se pudieron cargar los datos japon\n");
+        return 1;
+    }
+    TrackSelect(3);
+    Check("pista japon seleccionada", TrackIsJaponTrack(), "TrackSelect(3)");
+
+    remove("build/ghost_3.bin");
+    Check("sin traza previa", GhostFileSize() < 0, "remove ok");
+
+    float lap1 = RunLap(pts, n, 4.0f, 40000);
+    snprintf(buf, sizeof(buf), "vuelta cerrada a los %.1f s", lap1);
+    Check("vuelta completa recorrida (C3)", lap1 > 100.0f, buf);
+    Check("traza presente justo tras el cruce (C3)", GhostFileSize() > 400,
+          "commit en el wrap");
+
+    long sz = GhostFileSize();
+    snprintf(buf, sizeof(buf), "ghost_3.bin = %ld bytes", sz);
+    Check("traza guardada tras la vuelta (C3)", sz > 400, buf);
+    float best = GhostFileBest();
+    snprintf(buf, sizeof(buf), "mejor tiempo %.1f s", best);
+    Check("cabecera con tiempo valido (C3)", best > 100.0f && best < 5000.0f, buf);
+    /* la recarga de la traza es perezosa (proximo frame en juego) */
+    TrackSetListener((Vector3) { pts[0].x, pts[0].y + 0.5f, pts[0].z });
+    Check("ghost activo para el HUD (C3)", TrackGhostActive(), "TrackGhostActive");
+    snprintf(buf, sizeof(buf), "TrackGhostBestTime %.1f s",
+             TrackGhostBestTime());
+    Check("tiempo de referencia accesible (C3)",
+          fabsf(TrackGhostBestTime() - best) < 0.5f, buf);
+
+    /* segunda vuelta mas lenta (pasos de 2 m = el doble de frames): la
+     * traza no debe sobreescribirse (el fichero conserva la vuelta 1) */
+    float lap2 = RunLap(pts, n, 2.0f, 90000);
+    float best2 = GhostFileBest();
+    long sz2 = GhostFileSize();
+    snprintf(buf, sizeof(buf), "vuelta 2 %.1f s vs best %.1f s, traza %ld B",
+             lap2, best2, sz2);
+    Check("vuelta lenta no sobreescribe (C3)",
+          lap2 > lap1 && fabsf(best2 - best) < 0.5f && sz2 == sz, buf);
+
+    free(pts);
+    printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS",
+           g_fails);
+    return g_fails == 0 ? 0 : 1;
+}
