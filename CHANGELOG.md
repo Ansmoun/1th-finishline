@@ -18,7 +18,11 @@ Formato: tipo de tarea + resumen. Ramas de trabajo IA: `vibe/alfa`.
 ### UI / HUD / PANTALLAS
 - U10: INGRESAR CODIGO en EXTRAS (tecla G): códigos data-driven (`assets/data/codigos.txt`), input A-Z/0-9, recompensa única persistida (`cod:<id>`), feedback verde/rojo; test permanente `codigos_test` (12 checks).
 - U12+: el punto naranja del rival ya se dibuja también en el minimapa de Japón (mapeo `japon_meta.h`).
+- U13 (2ª pasada): CRÍTICO — `UI_SetScale()` nunca se llamaba, todo el escalado de UI era código muerto; ahora por frame `UI_SetScale(clamp(min(w/960, h/540), 0.55, 1.0))` (solo encoge bajo la base 960x540). OPCIONES y PAUSA reescaladas (la lista de 19 filas se salía incluso de 960x540); capturas multires de OPCIONES/PAUSA verificadas por píxeles 10/10 (`docs/verificacion/UISNAP-U13.md`).
 - U13: barrido de verificación a 5 resoluciones (640x360 → 2560x1440) con `tools/uisnap_multires.c`; sin cortes ni regresiones (`docs/verificacion/UISNAP-U13.md`).
+- U11: nueva opción "Calidad de decorado" (BAJA/MEDIA/ALTA, persiste `decorq`, por defecto ALTA) lista para que BRAVO la consuma con `SaveGetOptionInt("decorq", 2)`.
+- U7/P6: panel de resultados con `+X.XX` de delta contra el MEJOR tiempo y "SU VUELTA m:ss.hh" del rival en duelos; altura del panel dinámica (fix de desborde del contenido de duelo).
+- H1/UX: PAUSA muestra el objetivo de campaña vigente (título del capítulo actual o "CAMPAÑA COMPLETADA").
 - J4: sprint punto-a-punto como tipo de evento data-driven (`meta` en progreso 0..1, armado desde EXTRAS, termina en la meta con panel 'SPRINT COMPLETADO'); 2 eventos en datos.
 - J4 CRITICO corregido: el bloque de sprint estaba tras el retorno de pistas no-modelo y el sprint de Akagi nunca se disparaba; movido antes del guard (`if (TrackIsJaponTrack()) return;`) y checkpoints exigidos solo en pistas modelo.
 - J4: meta de sprint en cualquier tipo de pista: `EventosSprintMeta()` (indice de centerline en modelo/Mundo; caminata por la carretera cacheada en Japon con JaponRespawnNearest), marcador 3D (pilones dorados) y punto dorado en los 3 minimapas.
@@ -31,6 +35,7 @@ Formato: tipo de tarea + resumen. Ramas de trabajo IA: `vibe/alfa`.
 - J3: batalla estilo TXR - barras de SP duales en el HUD; el que va detras sangra; SP a 0 decide el veredicto (rendicion).
 - J4: sprint punto-a-punto como tipo de evento data-driven (`meta` en progreso 0..1, armado desde EXTRAS, termina en la meta con panel 'SPRINT COMPLETADO'); 2 eventos en datos.
 - J6 (v1): LIGA NOCTURNA en EXTRAS (L) - orden de rivales con pista, récord de cada pista junto al rival, victorias del duelo real persistidas, bolsa de campeon (+$3000 una vez); modulo `src/liga.c` + `liga_test` (7 checks).
+- J6 (v2): la LIGA permite elegir rival con flechas (marcador `>`) y lanzar su duelo con ENTER desde la propia pantalla.
 - H1/J6: nuevo disparador de capitulo `liga <N>` en capitulos.c; cap5 FINAL se dispara al vencer 4 rivales de la liga (antes por vueltas).
 - CRITICO corregido: las vueltas en "Mundo (prototipo)" nunca se completaban (guard `TrackIsModelTrack()` excluye ese tipo); el duelo de Rin y el trigger del cap1 (record en Mundo) eran inalcanzables; ahora el Mundo usa `RaceProgressAny()`/`WorldProgressAt`; test permanente `worldprog_test` (monotonia y cierre de vuelta sobre la ruta).
 
@@ -53,6 +58,7 @@ Formato: tipo de tarea + resumen. Ramas de trabajo IA: `vibe/alfa`.
 - Verificación EXTRAS/SELECCION: `tools/uisnap_extras` barre 9 pantallas x 4 resoluciones (36 capturas verificadas por píxeles, `docs/verificacion/EXTRAS-SNAPS.md`); `japon_test` registrado en build_harnesses (pasa, 0 fallos).
 - Q5: licencias de `assets/data` y `assets/dialogos` (trabajo propio, CC0).
 - Q4: maqueta de página web al día (SP duels, liga, sprint, contrarreloj, códigos, drift); README con teclas de selección de pista y EXTRAS.
+- Q6/Q1: validador `tools/data_check.c` de integridad referencial de `assets/data/*.txt` (triggers/intros de capítulos, tipos/pistas/objetivos de eventos, coches y frases de rivales, pistas de liga, pois, códigos); 0 avisos, registrado en build_harnesses.
 - ASan/UBSan del juego completo y harnesses de lógica: 0 errores.
 
 ## [0.4.0-alpha] — sesión de trabajo autónomo ALFA (día 2)
