@@ -256,11 +256,18 @@ static const char *kWheelNames[TUNING_WHEELSET_COUNT] = {
 static Model g_wheelCache[TUNING_WHEELSET_COUNT];
 static bool  g_wheelTried[TUNING_WHEELSET_COUNT];
 
+/* C8: total de sets de rueda = 8 Kenney + 3 rines procedurales (_model.c). */
+static int WheelSetTotal(void)
+{
+    return TUNING_WHEELSET_COUNT + ModelRimStyleCount();
+}
+
 const char *TuningWheelName(int v)
 {
     if (v <= 0) return "originales";
-    if (v > TUNING_WHEELSET_COUNT) return "?";
-    return kWheelNames[v - 1];
+    if (v <= TUNING_WHEELSET_COUNT) return kWheelNames[v - 1];
+    if (v > WheelSetTotal()) return "?";
+    return ModelRimName(v - TUNING_WHEELSET_COUNT - 1);
 }
 
 static Model *WheelSetBase(int idx)
@@ -385,6 +392,40 @@ void TuningResetWheels(ModelSlot *slot)
 
 static bool ApplyWheelSet(ModelSlot *slot, int set)
 {
+    /* C8: rines procedurales (set > TUNING_WHEELSET_COUNT): malla por
+       codigo escalada a la medida de CADA rueda, color por vertico con el
+       tinte del coche y shader del coche (multiplica fragColor). */
+    if (set > TUNING_WHEELSET_COUNT) {
+        int style = set - TUNING_WHEELSET_COUNT - 1;
+        TuningState *t = &slot->tuning;
+        Model tmp[CAR_MAX_WHEEL_MESHES];
+        int made = 0;
+        for (int k = 0; k < slot->wheelCount; k++) {
+            if (!ModelRimMake(style, t->wheelDia[k], t->wheelWid[k],
+                              slot->tint, &tmp[k])) {
+                for (int j = 0; j < made; j++) {
+                    UnloadModel(tmp[j]);
+                }
+                return false;
+            }
+            /* La malla del rin no trae texcoords y el shader del coche
+               muestrea la textura: sin UV cae a negro. Neutralizamos a 0.5. */
+            {
+                Mesh *m = &tmp[k].meshes[0];
+                if (m->texcoords == NULL) {
+                    m->texcoords = (float *)MemAlloc(m->vertexCount * 2 * sizeof(float));
+                    for (int v = 0; v < m->vertexCount * 2; v++) m->texcoords[v] = 0.5f;
+                    UpdateMeshBuffer(*m, 1, m->texcoords,
+                                     m->vertexCount * 2 * sizeof(float), 0);
+                }
+            }
+            ModelApplyCarShader(&tmp[k]);
+            made++;
+        }
+        for (int k = 0; k < made; k++)
+            slot->wheelM[k] = tmp[k];
+        return true;
+    }
     Model *base = WheelSetBase(set - 1);
     if (base == NULL) return false;
     TuningState *t = &slot->tuning;
@@ -427,7 +468,7 @@ void TuningRestore(ModelSlot *slot, const char *carId)
     SaveGetCarTuning(carId, &sp, &sc, &ws);
     if (sp < 0 || sp > TUNING_SPOILER_COUNT) sp = 0;
     if (sc < 0 || sc >= SPOILER_COL_COUNT) sc = 0;
-    if (ws < 0 || ws > TUNING_WHEELSET_COUNT) ws = 0;
+    if (ws < 0 || ws > WheelSetTotal()) ws = 0;
     t->spoiler = sp;
     t->colorIdx = sc;
     t->wheelSet = 0;
@@ -446,7 +487,7 @@ void TuningCycleWheels(ModelSlot *slot)
     MeasureWheels(slot);
 
     if (t->wheelSet != 0) FreeBakedWheels(slot);
-    t->wheelSet = (t->wheelSet + 1) % (TUNING_WHEELSET_COUNT + 1);
+    t->wheelSet = (t->wheelSet + 1) % (WheelSetTotal() + 1);
 
     if (t->wheelSet == 0) {
         memcpy(slot->wheelM, slot->wheelOrig, sizeof(Model) * slot->wheelCount);
