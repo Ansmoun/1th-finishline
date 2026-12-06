@@ -59,6 +59,10 @@ Formato: tipo de tarea + resumen. Ramas de trabajo IA: `vibe/alfa`.
 - Q5: licencias de `assets/data` y `assets/dialogos` (trabajo propio, CC0).
 - Q4: maqueta de página web al día (SP duels, liga, sprint, contrarreloj, códigos, drift); README con teclas de selección de pista y EXTRAS.
 - H1/Q2: reparación automática de guardados contaminados por el bug de triggers (capítulos marcados hechos que su trigger monótono no justifica se invalidan en cadena; `dinero` no se verifica porque se gasta); +6 checks en `capitulos_test` (TODO OK).
+- U9: el tutorial guía el bucle completo — nuevo paso TALLER (proximidad al POI, todas las pistas tienen uno junto a la salida) y cierre apuntando a EXTRAS (eventos/liga/códigos).
+- U12/U7/Q6: el minimapa se oculta junto al HUD del duelista mientras el panel de resultados está en pantalla, y la caja del rival en Japón se coloca debajo del mapa fijo de 220 px (lo pisaba a 640x360).
+- U2/J3 fix: las barras SP del duelo se dibujan debajo del panel de vuelta (antes tapaban las filas ULTIMA/MEJOR en todas las resoluciones).
+- A5: sonidos de UI en los diálogos (navegación de opciones y confirmar/avanzar).
 - U10: gamepad en los últimos puntos de menú con teclas crudas (logo, confirmación de salida, redeem de código, scroll de créditos usan los wrappers `IsMenu*`).
 - U7/Q6: el HUD del duelista (caja de rival y barras SP) se oculta mientras el panel de resultados está en pantalla (se solapaban); nuevo harness `uisnap_hud` del stack completo de HUD en carrera a 4 resoluciones, sin cortes.
 - Q6/Q1: validador `tools/data_check.c` de integridad referencial de `assets/data/*.txt` (triggers/intros de capítulos, tipos/pistas/objetivos de eventos, coches y frases de rivales, pistas de liga, pois, códigos); 0 avisos, registrado en build_harnesses.
