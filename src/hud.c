@@ -8,6 +8,7 @@
 #include "hud.h"
 #include "ui_core.h"
 #include "track.h"
+#include "rival_car.h"
 #include "raylib.h"
 #include <math.h>
 #include <stdio.h>
@@ -333,4 +334,39 @@ void DrawMinimap(const Vector3 *player, float playerYaw)
                  (Vector2){ px - ax * 4 * s + az * 3.5f * s,
                             py - az * 4 * s - ax * 3.5f * s },
                  (Color){ 255, 60, 60, 255 });
+}
+
+/* Duelo: panel del rival bajo el minimapa (criterio 1 de PLAN-PRODUCTO). */
+void DrawRivalHud(const Vector3 *player)
+{
+    if (!RivalCarActive() || !player) return;
+    const RivalCarState *rv = RivalCarGet();
+    float s = UIHudS();
+    int sw = GetScreenWidth();
+    int box = (int)(150 * s);
+    int x0 = sw - box - (int)(14 * s);
+    int y0 = (int)(64 * s) + box + (int)(8 * s);
+
+    float uPlayer = TrackProgressAt(player->x, player->z, NULL);
+    float du = uPlayer - rv->u;
+    while (du > 0.5f) du -= 1.0f;
+    while (du < -0.5f) du += 1.0f;
+    float gap = du * TrackLapLength();
+    bool ahead = gap > 0.0f;
+
+    char lapTxt[20];
+    snprintf(lapTxt, sizeof(lapTxt), "V%d  %.2f", rv->laps + 1, rv->lapTime);
+
+    DrawRectangle(x0, y0, box, (int)(44 * s), Fade(BLACK, 0.5f));
+    DrawRectangleLinesEx((Rectangle){ (float)x0, (float)y0,
+                          (float)box, 44.0f * s }, 1.0f, Fade(ahead ? GREEN : RED, 0.6f));
+    UIText(rv->nombre, x0 + (int)(6 * s), y0 + (int)(4 * s), (int)(15 * s), RAYWHITE);
+    char gapTxt[20];
+    snprintf(gapTxt, sizeof(gapTxt), "%+.0f m", gap);
+    UIText(gapTxt, x0 + (int)(6 * s), y0 + (int)(23 * s), (int)(16 * s),
+           ahead ? LIME : ORANGE);
+    int gapW = UIMeasureText(gapTxt, (int)(16 * s));
+    UIText(lapTxt, x0 + box - (int)(6 * s) - UIMeasureText(lapTxt, (int)(14 * s)),
+           y0 + (int)(24 * s), (int)(14 * s), GRAY);
+    (void)gapW;
 }

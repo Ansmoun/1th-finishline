@@ -17,6 +17,9 @@ static void Check(const char *name, int got, int want)
 int main(void)
 {
     remove("build/save.ini");
+    remove("build/save.1.ini");
+    remove("build/save.2.ini");
+    remove("build/save.meta");
     remove("build/cars_verdicts.txt");
     SaveResetForTest();
     SaveInit();

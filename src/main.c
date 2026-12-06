@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include "economy.h"
 #include "rival.h"
+#include "rival_car.h"
 #include "garage.h"
 #include "tutorial.h"
 #include "capitulos.h"
@@ -143,10 +144,12 @@ static void LapUpdate(Car *car, float dt)
                     s_results.clock = 5.0f;
                     const RivalDef *rv = RivalForTrack(TrackName(TrackCurrent()));
                     if (rv != NULL) {
+                        bool beatRival = !RivalCarActive()
+                                     || s_lap.last <= RivalCarGet()->lastLap;
                         snprintf(s_results.rivalName, sizeof(s_results.rivalName),
                                  "%s", rv->nombre);
                         snprintf(s_results.rivalFrase, sizeof(s_results.rivalFrase),
-                                 "%s", s_wasRecord ? rv->derrota : rv->victoria);
+                                 "%s", beatRival ? rv->derrota : rv->victoria);
                     } else {
                         s_results.rivalName[0] = '\0';
                         s_results.rivalFrase[0] = '\0';
@@ -313,6 +316,7 @@ static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const M
     DecorDraw(cc->cam.position);
     PoisDraw3D();
     DrawCarSlot(car, curSlot, slots);
+    RivalCarDraw();
     EndMode3D();
 }
 
@@ -329,6 +333,8 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
     }
     car->position = TrackStartPos();
     car->yaw = TrackStartYaw();
+    RivalCarStart(RivalForTrack(TrackName(TrackCurrent())));
+    RivalCarReset();
     LapReset();
     TutorialReset();
     ChaseCamSnap(cc, car);
@@ -353,6 +359,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                   TrackOnRoad(car->position.x, car->position.z));
 
     CarUpdate(car, dt);
+    RivalCarUpdate(&car->position, dt);
     TrackSetListener(car->position);
 
     if (TrackIsJaponTrack()) {
@@ -615,6 +622,7 @@ int main(void) {
             });
             DrawMoneyHud(SaveGetMoney());
             DrawMinimap(&car.position, car.yaw);
+            DrawRivalHud(&car.position);
             EventosToastDraw();
             TutorialDraw();
             if (s_results.clock > 0.0f) {
@@ -643,6 +651,7 @@ int main(void) {
     }
 
     MusicUnload();
+    RivalCarUnload();
     ModelUnloadAll(slots);
     TrackUnload();
     JaponDebugUnload();
