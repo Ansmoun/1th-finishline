@@ -70,3 +70,4 @@ build codigos_test tools/codigos_test.c
 build liga_test tools/liga_test.c
 build worldprog_test tools/worldprog_test.c
 build japon_test tools/japon_test.c
+build capitulos_test tools/capitulos_test.c

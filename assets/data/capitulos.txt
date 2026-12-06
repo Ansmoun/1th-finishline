@@ -1,8 +1,9 @@
 # H1: campana por capitulos (formato: [id] clave=valor).
-# trigger = <tipo> <clave> <valor>
+# trigger = <tipo> <valor>  |  trigger = record <pista> <seg>
 #   vueltas <N>            : N vueltas totales completadas (stat persistente)
 #   dinero <N>             : dinero acumulado >= N
-#   record <pista> <seg>   : mejor tiempo en esa pista <= seg
+#   liga <N>               : N rivales de la liga nocturna vencidos (J6)
+#   record <pista> <seg>   : mejor tiempo en esa pista <= seg (3 tokens)
 #   (pistas: "Alpina 1 (TORCS)" "Alpina 2 (TORCS)" "Mundo (prototipo)" "Japon (Akagi)")
 # intro = escena de dialogo que se lanza una vez al completar (si existe).
 

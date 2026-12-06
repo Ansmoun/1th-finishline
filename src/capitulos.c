@@ -24,7 +24,10 @@ static void TrimSpace(char *s)
 
 static bool ParseTrigger(const char *val, CapituloDef *c)
 {
-    /* formato: <tipo> <clave...> <valor> */
+    /* formatos:
+       record <pista...> <valor>                       (3 tokens, la pista
+        puede tener espacios: record Mundo (prototipo) 75)
+       vueltas <valor> | dinero <valor> | liga <valor> (2 tokens) */
     char buf[160];
     snprintf(buf, sizeof(buf), "%.159s", val);
     char *sp1 = strchr(buf, ' ');
@@ -32,13 +35,19 @@ static bool ParseTrigger(const char *val, CapituloDef *c)
     *sp1 = '\0';
     snprintf(c->triggerTipo, sizeof(c->triggerTipo), "%.15s", buf);
     char *rest = sp1 + 1;
-    char *sp2 = strrchr(rest, ' ');
-    if (!sp2) return false;
-    *sp2 = '\0';
-    snprintf(c->triggerClave, sizeof(c->triggerClave), "%.63s", rest);
-    TrimSpace(c->triggerClave);
-    c->triggerValor = atoi(sp2 + 1);
-    return c->triggerValor > 0 || strcmp(c->triggerTipo, "record") == 0;
+    while (*rest == ' ') rest++;
+    if (!strcmp(c->triggerTipo, "record")) {
+        char *sp2 = strrchr(rest, ' ');
+        if (!sp2) return false;
+        *sp2 = '\0';
+        snprintf(c->triggerClave, sizeof(c->triggerClave), "%.63s", rest);
+        TrimSpace(c->triggerClave);
+        c->triggerValor = atoi(sp2 + 1);
+    } else {
+        c->triggerClave[0] = '\0';
+        c->triggerValor = atoi(rest);
+    }
+    return c->triggerValor > 0;
 }
 
 void CapitulosLoad(void)
@@ -130,6 +139,8 @@ void CapitulosNotifyLap(void)
 
 static bool TriggerMet(const CapituloDef *c)
 {
+    /* un trigger sin valor parseado (0) nunca se considera cumplido */
+    if (c->triggerValor <= 0) return false;
     if (!strcmp(c->triggerTipo, "vueltas"))
         return CapitulosTotalLaps() >= c->triggerValor;
     if (!strcmp(c->triggerTipo, "dinero"))
