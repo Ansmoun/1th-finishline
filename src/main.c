@@ -209,6 +209,8 @@ static void LapUpdate(Car *car, float dt)
                                  "%s", rv->nombre);
                         snprintf(s_results.rivalFrase, sizeof(s_results.rivalFrase),
                                  "%s", beatRival ? rv->derrota : rv->victoria);
+                        snprintf(s_results.rivalRetrato, sizeof(s_results.rivalRetrato),
+                                 "%s", rv->retrato);
                         s_results.beatRival = beatRival;
                         EventosNotifyDuel(TrackName(TrackCurrent()), beatRival);
                         LigaNotifyWin(TrackName(TrackCurrent()), beatRival);
@@ -404,6 +406,14 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
     car->yaw = TrackStartYaw();
     RivalCarStart(RivalForTrack(TrackName(TrackCurrent())));
     RivalCarReset();
+    {
+        /* P6: precargar el retrato del rival fuera de la carrera */
+        const RivalDef *rvP = RivalForTrack(TrackName(TrackCurrent()));
+        if (rvP != NULL && rvP->retrato[0] != '\0') {
+            RenderTexture ptDummy;
+            LoadPortraitVrm(rvP->retrato, &ptDummy);
+        }
+    }
     s_spPlayer = 100.0f;
     s_spRival = 100.0f;
     LapReset();

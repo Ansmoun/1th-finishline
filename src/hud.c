@@ -12,6 +12,7 @@
 #include "world.h"
 #include "japon_debug.h"
 #include "rival_car.h"
+#include "portrait.h"
 #include "../assets/mundo_japon/japon_meta.h"
 #include "raylib.h"
 #include "economy.h"
@@ -294,6 +295,20 @@ void DrawResultsHud(const ResultsInfo *info)
                yy, (int)(14 * s), SKYBLUE);
         yy += (int)(19 * s);
         UIText(info->rivalFrase, x + pad, yy, (int)(13 * s), LIGHTGRAY);
+        /* P6: retrato del rival (cache de portrait.c; estatico en carrera) */
+        if (info->rivalRetrato[0] != '\0') {
+            RenderTexture pt;
+            if (LoadPortraitVrm(info->rivalRetrato, &pt) && pt.texture.id != 0) {
+                int ps = (int)(72 * s);
+                Rectangle src = { 0.0f, 0.0f,
+                                  (float)pt.texture.width, (float)-pt.texture.height };
+                Rectangle dst = { (float)(x + w - ps - (int)(10 * s)),
+                                  (float)(y + (int)(34 * s)), (float)ps, (float)ps };
+                DrawTexturePro(pt.texture, src, dst, (Vector2){ 0, 0 }, 0.0f, WHITE);
+                DrawRectangleLinesEx(dst, 1.0f,
+                                     info->beatRival ? Fade(LIME, 0.7f) : Fade(ORANGE, 0.7f));
+            }
+        }
     }
 }
 

@@ -24,6 +24,7 @@ typedef struct {
     float clock;
     char  rivalName[48];
     char  rivalFrase[128];
+    char  rivalRetrato[96];   /* P6: vrm del rival para el panel */
     bool  beatRival;   /* duelo: el jugador llego antes que el rival */
     bool  sprint;      /* J4: linea de sprint, no de vuelta */
 } ResultsInfo;
