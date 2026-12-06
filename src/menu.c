@@ -191,36 +191,51 @@ void UpdatePauseState(GameState *state, bool *restart) {
 
 void DrawPauseState(void) {
     int sw = GetScreenWidth();
-    UIText("PAUSA", sw / 2 - UIMeasureText("PAUSA", 40) / 2, 120, 40, GOLD);
-    UIPanel panel = { (Rectangle){ sw/2.0f - 140.0f, 200.0f, 280.0f, 170.0f }, Fade(BLACK, 0.75f), RED, 1.0f };
+    /* U13: pausa escalada (antes fija: el cheat-sheet se cortaba en
+       ventanas pequenas) */
+    float ps = UIGetScale();
+    int titleFS = (int)(40 * ps);
+    UIText("PAUSA", sw / 2 - UIMeasureText("PAUSA", titleFS) / 2,
+           (int)(120 * ps), titleFS, GOLD);
+    UIPanel panel = { (Rectangle){ sw/2.0f - 140.0f * ps, 200.0f * ps,
+                                   280.0f * ps, 190.0f * ps },
+                      Fade(BLACK, 0.75f), RED, 1.0f };
     UIDrawPanel(panel);
     const char *labels[] = { "CONTINUAR", "REINICIAR PISTA", "MENU PRINCIPAL" };
-    int startY = 220;
+    int startY = (int)(220 * ps);
     for (int i = 0; i < PAUSE_MENU_COUNT; i++) {
         Color textColor = (i == pauseLine) ? GOLD : LIGHTGRAY;
-        if (i == pauseLine) UIText(">>", sw/2 - 120, startY + (i * 44), 20, GOLD);
-        UIText(labels[i], sw/2 - 90, startY + (i * 44), 20, textColor);
+        if (i == pauseLine)
+            UIText(">>", sw/2 - (int)(120 * ps), startY + (int)(i * 44 * ps),
+                   (int)(20 * ps), GOLD);
+        UIText(labels[i], sw/2 - (int)(90 * ps), startY + (int)(i * 44 * ps),
+               (int)(20 * ps), textColor);
     }
     /* H1: objetivo de campana vigente, para saber que se busca */
     {
         const CapituloDef *cur = CapitulosCurrent();
+        int oy = startY + (int)(3 * 44 * ps);
         if (cur != NULL)
             UIText(TextFormat("OBJETIVO: %.36s", cur->titulo),
-                   sw/2 - 130, 352, 13, SKYBLUE);
+                   sw/2 - (int)(130 * ps), oy, (int)(13 * ps), SKYBLUE);
         else
             UIText("CAMPANA COMPLETADA - la montana es tuya",
-                   sw/2 - 130, 352, 13, LIME);
+                   sw/2 - (int)(130 * ps), oy, (int)(13 * ps), LIME);
     }
     /* cheat-sheet de controles (U2): fuera de carrera, vive en pausa */
     {
-        UIPanel ctrl = { (Rectangle){ sw/2.0f - 260.0f, 396.0f, 520.0f, 118.0f },
+        int cy = (int)(396 * ps);
+        UIPanel ctrl = { (Rectangle){ sw/2.0f - 260.0f * ps, (float)cy,
+                                      520.0f * ps, 118.0f * ps },
                          Fade(BLACK, 0.70f), (Color){ 90, 90, 110, 255 }, 1.0f };
         UIDrawPanel(ctrl);
-        int x = sw/2 - 246;
-        UIText("W/S A/D conducir   ESPACIO freno de mano   SHIFT nitro", x, 408, 15, LIGHTGRAY);
-        UIText("R reset   C color   TAB modelo   F7 uv-flip   F1 telemetria", x, 430, 15, LIGHTGRAY);
-        UIText("1-9/0 pista   PG-UP/DN escala   HOME/END altura   INS/DEL giro", x, 452, 15, LIGHTGRAY);
-        UIText("F9 marcar bug   F10 volcar bugs (mundo japon)", x, 474, 15, LIGHTGRAY);
+        int x = sw/2 - (int)(246 * ps);
+        int fs = (int)(15 * ps);
+        int lh = (int)(22 * ps);
+        UIText("W/S A/D conducir   ESPACIO freno de mano   SHIFT nitro", x, cy + (int)(12*ps), fs, LIGHTGRAY);
+        UIText("R reset   C color   TAB modelo   F7 uv-flip   F1 telemetria", x, cy + (int)(12*ps) + lh, fs, LIGHTGRAY);
+        UIText("1-9/0 pista   PG-UP/DN escala   HOME/END altura   INS/DEL giro", x, cy + (int)(12*ps) + 2*lh, fs, LIGHTGRAY);
+        UIText("F9 marcar bug   F10 volcar bugs (mundo japon)", x, cy + (int)(12*ps) + 3*lh, fs, LIGHTGRAY);
     }
     UIDrawFooter("[ENTER] Seleccionar    [ESC] Continuar");
 }

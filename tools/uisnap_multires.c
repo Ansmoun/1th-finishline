@@ -4,6 +4,7 @@
 #include "menu.h"
 #include "options.h"
 #include "save.h"
+#include "ui_core.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -38,6 +39,26 @@ int main(int argc, char **argv)
     DrawOptionsMenu();
     EndDrawing();
     snprintf(path, sizeof(path), "%s_options_%dx%d.png", prefix, w, h);
+    TakeScreenshot(path);
+    shot = LoadImage(path);
+    ImageFlipVertical(&shot);
+    ExportImage(shot, path);
+    UnloadImage(shot);
+
+    /* U13: PAUSA escalada (el cheat-sheet era el punto debil) */
+    {
+        float uiS = (float)w / 960.0f;
+        float uiSy = (float)h / 540.0f;
+        if (uiSy < uiS) uiS = uiSy;
+        if (uiS > 1.0f) uiS = 1.0f;
+        if (uiS < 0.55f) uiS = 0.55f;
+        UI_SetScale(uiS);
+    }
+    BeginDrawing();
+    ClearBackground((Color){ 12, 8, 30, 255 });
+    DrawPauseState();
+    EndDrawing();
+    snprintf(path, sizeof(path), "%s_pausa_%dx%d.png", prefix, w, h);
     TakeScreenshot(path);
     shot = LoadImage(path);
     ImageFlipVertical(&shot);

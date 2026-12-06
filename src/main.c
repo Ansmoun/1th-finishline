@@ -748,6 +748,18 @@ int main(void) {
             state = GAME_STATE_DIALOG;
         }
 
+        /* U13: activar el escalado de UI. Solo encoge en ventanas mas
+            pequenas que la base 960x540 (decision registrada): a partir
+            de la base el tamano es el que el admin ya conocia. */
+        {
+            float uiS = (float)GetScreenWidth() / 960.0f;
+            float uiSy = (float)GetScreenHeight() / 540.0f;
+            if (uiSy < uiS) uiS = uiSy;
+            if (uiS > 1.0f) uiS = 1.0f;
+            if (uiS < 0.55f) uiS = 0.55f;
+            UI_SetScale(uiS);
+        }
+
         BeginDrawing();
 
         if (state == GAME_STATE_LOGO || state == GAME_STATE_MENU || state == GAME_STATE_OPTIONS

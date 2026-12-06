@@ -32,6 +32,7 @@ typedef enum {
     OPT_FOV,
     OPT_BRILLO,
     OPT_DRAW_DIST,
+    OPT_DECORQ,
     OPT_SAVE_SLOT,
     OPT_MAP_ACCEL,
     OPT_MAP_BRAKE,
@@ -52,6 +53,12 @@ static const int kDrawDistLevels[] = { 800, 1200, 1600, 2000 };
 static const char *kDrawDistNames[] = { "800 m", "1200 m", "1600 m", "2000 m" };
 #define DRAW_DIST_N ((int)(sizeof(kDrawDistLevels) / sizeof(kDrawDistLevels[0])))
 static int selectedDrawDistIdx = 1;
+
+/* U11: calidad de decor (0 baja / 1 media / 2 alta). BRAVO la consume
+   con SaveGetOptionInt("decorq", 2) para escalar densidad/LOD. */
+static const char *kDecorQNames[] = { "BAJA", "MEDIA", "ALTA" };
+#define DECORQ_N 3
+static int selectedDecorQIdx = 2;
 
 static const float kVolumeLevels[] = { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f };
 static const char *kVolumeNames[] = { "0%", "25%", "50%", "75%", "100%" };
@@ -121,6 +128,8 @@ void OptionsApplyPersisted(void) {
     if (vmus >= 0 && vmus < VOLUME_N) selectedMusicaIdx = vmus;
     int fov = SaveGetOptionInt("fov", 1);
     if (fov >= 0 && fov < FOV_N) selectedFovIdx = fov;
+    int dq = SaveGetOptionInt("decorq", 2);
+    if (dq >= 0 && dq < DECORQ_N) selectedDecorQIdx = dq;
     int br = SaveGetOptionInt("brillo", 2);
     if (br >= 0 && br < BRILLO_N) selectedBrilloIdx = br;
     ApplyVolume();
@@ -256,6 +265,17 @@ void UpdateOptionsMenu(GameState *state) {
             }
             break;
 
+        case OPT_DECORQ:
+            if (IsMenuRightPressed()) {
+                selectedDecorQIdx = (selectedDecorQIdx + 1) % DECORQ_N;
+                SaveSetOptionInt("decorq", selectedDecorQIdx);
+            }
+            if (IsMenuLeftPressed()) {
+                selectedDecorQIdx = (selectedDecorQIdx - 1 + DECORQ_N) % DECORQ_N;
+                SaveSetOptionInt("decorq", selectedDecorQIdx);
+            }
+            break;
+
         case OPT_SAVE_SLOT:
             if (IsMenuRightPressed()) {
                 int ns = SaveGetSlot() + 1;
@@ -321,6 +341,7 @@ void DrawOptionsMenu(void) {
         "FOV de camara:",
         "Brillo:",
         "Distancia de dibujo:",
+        "Calidad de decorado:",
         "Partida (slot):",
         "Acelerar:",
         "Frenar / Reversa:",
@@ -331,11 +352,15 @@ void DrawOptionsMenu(void) {
         "VOLVER AL MENU PRINCIPAL"
     };
 
-    UIPanel panel = { (Rectangle){ 60.0f, 85.0f, 500.0f, 400.0f }, Fade(BLACK, 0.45f), RED, 1.0f };
+    /* U13: layout escalado (antes era fijo y a 640x360 la mitad de la
+       lista quedaba fuera de pantalla) */
+    float s = UIGetScale();
+    UIPanel panel = { (Rectangle){ 60.0f * s, 85.0f * s, 500.0f * s, 400.0f * s },
+                      Fade(BLACK, 0.45f), RED, 1.0f };
     UIDrawPanel(panel);
 
-    int startY = 100;
-    int spacing = 36;
+    int startY = (int)(92 * s);
+    int spacing = (int)(21 * s);   /* 19 filas caben en el panel de 400 */
 
     for (int i = 0; i < OPT_TOTAL_COUNT; i++) {
         Color textColor = (i == currentLine) ? GOLD : LIGHTGRAY;
@@ -383,6 +408,10 @@ void DrawOptionsMenu(void) {
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
                                             kDrawDistNames[selectedDrawDistIdx]));
                 break;
+            case OPT_DECORQ:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kDecorQNames[selectedDecorQIdx]));
+                break;
             case OPT_SAVE_SLOT:
                 TextCopy(buffer, TextFormat("%s  < %d / %d >", labels[i],
                                             SaveGetSlot() + 1, SaveSlotCount()));
@@ -408,9 +437,9 @@ void DrawOptionsMenu(void) {
         }
 
         if (i == currentLine) {
-            UIText(">", 70, startY + (i * spacing), 20, GOLD);
+            UIText(">", (int)(70 * s), startY + (i * spacing), (int)(15 * s), GOLD);
         }
-        UIText(buffer, 100, startY + (i * spacing), 20, textColor);
+        UIText(buffer, (int)(100 * s), startY + (i * spacing), (int)(15 * s), textColor);
     }
 
     UIDrawFooter("[Flechas/WASD] Navegar  |  [ENTER] Modificar Tecla / Opcion  |  [ESC] Volver");
