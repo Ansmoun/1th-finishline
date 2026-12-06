@@ -4,6 +4,7 @@
 #include "car.h"
 #include "model.h"
 #include "track.h"
+#include "japon.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -67,6 +68,9 @@ static float s_ambCricket = 0.0f;
 static float s_ambWind = 0.0f;
 static float s_ambPhase = 0.0f;
 static float s_ambLp1 = 0.0f, s_ambLp2 = 0.0f;
+static float s_ambRain = 0.0f;
+static float s_ambRainFast = 0.0f, s_ambRainSlow = 0.0f;
+static float s_ambRainLfo = 0.0f;
 static float s_lpCrash = 0.0f;
 static bool s_ambWasJapon = false;
 
@@ -361,6 +365,20 @@ static void FillAmb(void)
             float lfo = 0.65f + 0.35f * sinf(6.2831853f * 0.13f * tt);
             s += s_ambLp2 * 2.6f * lfo * s_ambWind;
         }
+        /* M11/22: lluvia procedural (sin asset): cuerpo = ruido con paso
+           rapido, piso = paso lento que se resta (high-pass); oleaje lento
+           modula la intensidad como rafagas de agua. */
+        if (s_ambRain > 0.001f) {
+            float n = ((float)rand() / (float)RAND_MAX) * 2.0f - 1.0f;
+            s_ambRainFast += 0.32f * (n - s_ambRainFast);
+            s_ambRainSlow += 0.012f * (n - s_ambRainSlow);
+            s_ambRainLfo += 0.35f * (0.72f + 0.28f
+                                     * sinf(6.2831853f * 0.07f * tt)
+                                     * sinf(6.2831853f * 0.023f * tt + 1.3f)
+                                     - s_ambRainLfo);
+            s += (s_ambRainFast - s_ambRainSlow) * 2.3f * s_ambRainLfo
+                 * s_ambRain;
+        }
         s = tanhf(s);
         s_bufAmb[i] = (short)(s * s_busSfx * 32000.0f);
     }
@@ -429,23 +447,28 @@ void AudioSysUpdate(const Car *car, int curSlot, float dt)
 
     /* A4: ambiente solo en carrera, segun region (Japon = touge rural). */
     {
-        float tCricket = 0.0f, tWind = 0.0f;
+        float tCricket = 0.0f, tWind = 0.0f, tRain = 0.0f;
         if (car != NULL) {
             bool japon = TrackIsJaponTrack();
             if (japon != s_ambWasJapon) {
                 s_ambWasJapon = japon;
-                s_ambCricket = s_ambWind = 0.0f;
+                s_ambCricket = s_ambWind = s_ambRain = 0.0f;
             }
             if (japon) {
                 tCricket = 0.85f;
                 tWind = 0.18f;
+                tRain = Clamp01(JaponRainLevel());
             } else {
                 tCricket = 0.30f;
                 tWind = 0.42f;
             }
+            /* con lluvia los grillos se callan */
+            tCricket *= 1.0f - 0.85f * tRain;
+            tWind += 0.15f * tRain;
         }
         s_ambCricket += (tCricket - s_ambCricket) * k;
         s_ambWind += (tWind - s_ambWind) * k;
+        s_ambRain += (tRain - s_ambRain) * (0.6f * k);
         if (IsAudioStreamProcessed(s_amb)) {
             FillAmb();
             UpdateAudioStream(s_amb, s_bufAmb, BUF_FRAMES);
