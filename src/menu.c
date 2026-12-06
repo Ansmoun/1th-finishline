@@ -78,7 +78,7 @@ void UpdateMenuState(GameState *state) {
     LoadFrases();
     if (showExitConfirm) {
         if (IsMenuConfirmPressed()) { *state = GAME_STATE_QUIT; }
-        if (IsKeyPressed(KEY_ESCAPE)) showExitConfirm = false;
+        if (IsKeyPressed(KEY_ESCAPE)) { AudioSysUiBack(); showExitConfirm = false; }
         return;
     }
     if (IsKeyPressed(KEY_ESCAPE)) { showExitConfirm = true; return; }
@@ -322,13 +322,17 @@ void UpdateExtrasState(GameState *state) {
                 }
             }
         }
-        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_L))
+        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_L)) {
+            AudioSysUiBack();
             s_ligaOpen = false;
+        }
         return;
     }
     if (s_statsOpen) {
-        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_S))
+        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_S)) {
+            AudioSysUiBack();
             s_statsOpen = false;
+        }
         return;
     }
     if (s_eventosOpen) {
@@ -350,8 +354,10 @@ void UpdateExtrasState(GameState *state) {
                 }
             }
         }
-        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_E))
+        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_E)) {
+            AudioSysUiBack();
             s_eventosOpen = false;
+        }
         return;
     }
     if (s_codeOpen) {
@@ -375,12 +381,17 @@ void UpdateExtrasState(GameState *state) {
         }
         /* BACKSPACE solo borra; G es una letra mas del codigo: se sale con
            ESC (o con G solo si el buffer esta vacio) */
-        if (IsKeyPressed(KEY_ESCAPE) || (IsKeyPressed(KEY_G) && s_codeBuf[0] == '\0'))
+        if (IsKeyPressed(KEY_ESCAPE) || (IsKeyPressed(KEY_G) && s_codeBuf[0] == '\0')) {
+            AudioSysUiBack();
             s_codeOpen = false;
+        }
         return;
     }
     if (!s_creditsOpen) {
-        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) *state = GAME_STATE_MENU;
+        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
+            AudioSysUiBack();
+            *state = GAME_STATE_MENU;
+        }
         if (IsKeyPressed(KEY_C)) {
             if (CreditsCount() <= 0) CreditsLoad("assets/data/creditos.txt");
             s_creditsOpen = true;
@@ -422,6 +433,7 @@ void UpdateExtrasState(GameState *state) {
         return;
     }
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_C)) {
+        AudioSysUiBack();
         s_creditsOpen = false;
         return;
     }

@@ -118,6 +118,8 @@ cambió o se añadió en la sesión día 3. Marcar OK/FALLO + nota.
 - [ ] [NUEVO] Ficha de pista (U8): muestra la longitud de vuelta jugable real
       (medida con tools/track_len_probe) y ya no corta "Record" ni "Te espera"
       en 960x540 (verificado por pixeles a 4 resoluciones, ambos modos).
+- [ ] [NUEVO] A5: sonido "atras" en todos los cierres con ESC/BACKSPACE
+      (menu, EXTRAS y subpantallas, OPCIONES, seleccion, dialogos).
 - [ ] [VERIFICADO] Menu principal barrido a 3 resoluciones (640/960/1280,
       menu_principal_*.png): panel y opciones sin cortes; los unicos toques
       de borde son la cinta deslizante superior y decoracion del fondo.

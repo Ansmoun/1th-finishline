@@ -111,6 +111,7 @@ void UpdateDialogState(GameState *state, float dt)
     }
     PortraitsSetTalking(s_talking);
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
+        AudioSysUiBack();
         *state = s_returnState;
         PortraitsSetTalking(false);
         PortraitsSetClip(NULL);

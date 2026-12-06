@@ -139,6 +139,7 @@ void OptionsApplyPersisted(void) {
 
 void UpdateOptionsMenu(GameState *state) {
     if (!isWaitingForKey && IsGameplayExitPressed()) {
+        AudioSysUiBack();
         *state = GAME_STATE_MENU;
         return;
     }
@@ -317,6 +318,7 @@ void UpdateOptionsMenu(GameState *state) {
 
         case OPT_BACK:
             if (IsMenuConfirmPressed()) {
+                AudioSysUiBack();
                 *state = GAME_STATE_MENU;
             }
             break;
