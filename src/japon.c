@@ -1672,6 +1672,17 @@ typedef struct {
 static RainDrop s_rain[JPN_RAIN_N];
 static bool s_rainSeeded = false;
 static float s_rainLevel = 0.0f;   /* 0 = seco, 1 = diluvio ligero */
+/* M12 auto: ciclo de clima opcional (JaponSetRainAuto) */
+static bool s_rainAuto = false;
+static float s_rainAutoT = 0.0f;
+static float s_rainAutoTarget = 0.0f;
+static int s_rainAutoStep = 0;
+
+void JaponSetRainAuto(bool on)
+{
+    s_rainAuto = on;
+    if (!on) s_rainAutoT = 0.0f;
+}
 
 void JaponSetRain(float level)
 {
@@ -1687,6 +1698,25 @@ float JaponRainLevel(void)
 
 static void RainTick(float dt)
 {
+    /* ciclo automatico: cada 70-160 s cambia entre seco/ligero/medio con
+     * transicion lenta (0.04/s); determinista por paso (hash) */
+    if (s_rainAuto && s_dataLoaded) {
+        s_rainAutoT += dt;
+        if (s_rainAutoT >= 70.0f + 90.0f *
+            ((float)((s_rainAutoStep * 2654435761u) & 0xFF) / 255.0f)) {
+            s_rainAutoT = 0.0f;
+            s_rainAutoStep++;
+            int pick = (int)((s_rainAutoStep * 1103515245u) & 0x7) % 3;
+            s_rainAutoTarget = (pick == 0) ? 0.0f : (pick == 1) ? 0.35f : 0.7f;
+        }
+        if (s_rainLevel < s_rainAutoTarget) {
+            s_rainLevel += 0.04f * dt;
+            if (s_rainLevel > s_rainAutoTarget) s_rainLevel = s_rainAutoTarget;
+        } else if (s_rainLevel > s_rainAutoTarget) {
+            s_rainLevel -= 0.04f * dt;
+            if (s_rainLevel < s_rainAutoTarget) s_rainLevel = s_rainAutoTarget;
+        }
+    }
     if (s_rainLevel <= 0.01f || !s_dataLoaded) return;
     if (!s_rainSeeded) {
         for (int i = 0; i < JPN_RAIN_N; i++) {

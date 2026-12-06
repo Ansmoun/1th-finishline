@@ -1113,6 +1113,25 @@ int main(void)
         JaponSpReset();
     }
 
+    /* M12 auto: ciclo de clima determinista. Con nivel 0.5 y transicion
+     * 0.04/s, tras 1 s el nivel se mueve como mucho 0.04 hacia el objetivo
+     * (0, 0.35 o 0.7); tras 400 s debe asentarse en uno de los 3 */
+    JaponSetRain(0.5f);
+    JaponSetRainAuto(true);
+    for (int i = 0; i < 60; i++) JaponTrafficTick(1.0f / 60.0f);
+    float lv = JaponRainLevel();
+    snprintf(buf, sizeof(buf), "nivel tras 1 s = %.3f", lv);
+    Check("clima auto: transicion lenta (M12)",
+          lv >= 0.45f && lv <= 0.55f, buf);
+    for (int i = 0; i < 60 * 400; i++) JaponTrafficTick(1.0f / 60.0f);
+    lv = JaponRainLevel();
+    bool settled = fabsf(lv) < 0.01f || fabsf(lv - 0.35f) < 0.01f ||
+                   fabsf(lv - 0.7f) < 0.01f;
+    snprintf(buf, sizeof(buf), "nivel asentado = %.3f", lv);
+    Check("clima auto: se asienta en objetivo (M12)", settled, buf);
+    JaponSetRainAuto(false);
+    JaponSetRain(0.0f);
+
     free(rs);
     printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS", g_fails);
     return g_fails == 0 ? 0 : 1;

@@ -64,6 +64,10 @@ int     JaponFurnitureCount(void);
  * 1 = maximo. JaponRainLevel es para el hook de sonido de M11 (ALFA) */
 void    JaponSetRain(float level);
 float   JaponRainLevel(void);
+/* ciclo de clima automatico (M12): si se activa, el nivel de lluvia cambia
+ * solo cada 70-160 s entre seco/ligero/medio con transicion lenta. Gancho
+ * ALFA: activarlo al empezar partida (o atarlo a capitulo/region) */
+void    JaponSetRainAuto(bool on);
 /* rivales IA (C2): 3 coches con fisica real, pure pursuit sobre la ruta y
  * rubber-banding +-250 m; colision coche-coche via JaponWallHit (C4) */
 int     JaponRivalCount(void);
