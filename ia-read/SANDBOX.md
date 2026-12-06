@@ -234,8 +234,7 @@ start`, `RoGetActivationFactory DispatcherQueue`, fixme Common-Controls,
   + carga con el loader propio (`tools/chars/vrm_loader.h`, gzip inflado en
   runtime, verificado con tests de datos). Los renders headless Unity/bpy
   de las §§2-7 son histórico.
-- Inventario actual de personajes en `ia-read/personajes/` y
-  `docs/ASSETS_INVESTIGACION.md`.
+- Inventario actual de personajes en `docs/personajes/INVENTARIO_21.md`.
 
 ## 9. Blending en RLSW (regla para transparencias)
 

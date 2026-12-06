@@ -221,8 +221,9 @@ Orden exacto de ejecución; cada paso tiene funciones nombradas en el archivo:
 3. **Verificación sin GL**: guarda la textura candidata y analízala con
    `analyze_image` (costuras, alpha, paleta). Genera siempre preview.png y
    míralo igual.
-4. Investigación previa en `docs/ASSETS_INVESTIGACION.md`; añade tus hallazgos
-   ahí en lugar de abrir docs nuevos.
+4. Investigación previa y hallazgos nuevos: como sección nueva en
+   `docs/TECNICAS.md` (regla de `docs/README.md`: un tema = un documento),
+   no como archivo suelto.
 
 ## 8. Protocolo de trabajo (obligatorio)
 

@@ -40,8 +40,9 @@ la literatura publica (Pacejka, Marco Monster "Car Physics for Games",
   vs Corvette RWD).
 - Catalogo de 14 coches GLB: 7 de VDrift (GPL) y 7 de Stunt Rally
   (CC-BY/CC-BY-SA), con audio de motor WAV real por coche VDrift (pitch por
-  RPM; los SR usan el motor procedural). Licencias en `assets/cars/LICENSES.md`,
-  origen en `docs/INFORME_CARS_MIDPOLY.md`.
+  RPM; los SR usan el motor procedural). Licencias en `assets/cars/LICENSES.md`;
+  el porteo de coches está CANCELADO (veredicto en `docs/DECISIONES.md`):
+  los coches nuevos se modelan en Wings 3D y el catálogo está congelado.
 - Decoracion low-poly de Stunt Rally + primitivas Kenney en `assets/decor/`
   (catalogada con licencias; integracion en runtime en curso).
 - Fuente Rajdhani (OFL) en HUD/menus via wrapper `UIText` (`src/ui_core.c`).
@@ -204,7 +205,7 @@ HUD y menus en espanol.
 El catalogo del juego son los 14 GLB de `assets/cars/` (TAB cicla).
 El visor de coches de la primera revision (`assets/cars_packs/`) fue
 reemplazado por este catalogo; su dictamen historico vive en
-`ia-read/reportes/` y `docs/INFORME_CARS_MIDPOLY.md`.
+`ia-read/reportes/` y el veredicto de porteo en `docs/DECISIONES.md`.
 
 ## Roadmap
 
