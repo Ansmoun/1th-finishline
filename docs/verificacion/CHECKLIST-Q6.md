@@ -102,6 +102,9 @@ cambió o se añadió en la sesión día 3. Marcar OK/FALLO + nota.
 - [ ] [NUEVO] La seleccion de coche recuerda el evento armado ("Evento
       armado: ... - objetivo T" en dorado) y elegir otra pista en
       seleccion lo desarma (el armado es de una sola carrera).
+- [ ] [NUEVO] El panel de resultados de sprint muestra la recompensa del
+      evento ("+ $ N RECOMPENSA DEL EVENTO" o "SIN RECOMPENSA") y el
+      veredicto del objetivo en lima/naranja (antes: BASE 0 POS 1 + $ 0).
 - [ ] [NUEVO] Ficha de pista (U8): muestra la longitud de vuelta jugable real
       (medida con tools/track_len_probe) y ya no corta "Record" ni "Te espera"
       en 960x540 (verificado por pixeles a 4 resoluciones, ambos modos).

@@ -284,15 +284,35 @@ void DrawResultsHud(const ResultsInfo *info)
         UIText(TextFormat("MEJOR %s", t), x + pad, yy, (int)(14 * s), LIGHTGRAY);
     yy += (int)(22 * s);
 
-    const EconomyPayout *pay = &info->pay;
-    UIText(TextFormat("BASE %d  POS %d (%d)", pay->base, pay->position,
-                      pay->positionPayout),
-           x + pad, yy, (int)(13 * s), LIGHTGRAY);
-    yy += (int)(18 * s);
-    UIText(TextFormat("LIMPIA %d  DERRAPE %d", pay->clean, pay->drift),
-           x + pad, yy, (int)(13 * s), LIGHTGRAY);
-    yy += (int)(20 * s);
-    UIText(TextFormat("+ $ %d", pay->total), x + pad, yy, (int)(20 * s), GOLD);
+    if (info->sprint) {
+        /* Sprint: sin pago de vuelta (BASE/POS/LIMPIA son 0); el panel
+           muestra la recompensa del evento y el veredicto del objetivo. */
+        char ob[16];
+        FmtTime(ob, sizeof(ob), info->objetivo);
+        if (info->evReward > 0)
+            UIText(TextFormat("+ $ %d  RECOMPENSA DEL EVENTO", info->evReward),
+                   x + pad, yy, (int)(16 * s), GOLD);
+        else
+            UIText("SIN RECOMPENSA - objetivo no batido", x + pad, yy,
+                   (int)(14 * s), ORANGE);
+        yy += (int)(26 * s);
+        if (info->objetivo > 0.0f) {
+            char tu[16];
+            FmtTime(tu, sizeof(tu), info->time);
+            UIText(TextFormat("OBJETIVO %s  -  TU %s", ob, tu), x + pad, yy,
+                   (int)(14 * s), info->evWon ? LIME : ORANGE);
+        }
+    } else {
+        const EconomyPayout *pay = &info->pay;
+        UIText(TextFormat("BASE %d  POS %d (%d)", pay->base, pay->position,
+                          pay->positionPayout),
+               x + pad, yy, (int)(13 * s), LIGHTGRAY);
+        yy += (int)(18 * s);
+        UIText(TextFormat("LIMPIA %d  DERRAPE %d", pay->clean, pay->drift),
+               x + pad, yy, (int)(13 * s), LIGHTGRAY);
+        yy += (int)(20 * s);
+        UIText(TextFormat("+ $ %d", pay->total), x + pad, yy, (int)(20 * s), GOLD);
+    }
 
     /* J1: sin rival (contrarreloj o pista sin rival) se deja claro el modo */
     if (info->rivalName[0] == '\0') {

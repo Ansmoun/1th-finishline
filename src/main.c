@@ -146,9 +146,13 @@ static void LapUpdate(Car *car, float dt)
             s_results.best = s_lap.best;
             s_results.deltaBest = s_lap.last - s_lap.best;
             s_results.sprint = true;
+            s_results.objetivo = sev->objetivo;
             s_results.clock = 5.0f;
             AudioSysResultsJingle();
-            EventosNotifySprint(TrackName(TrackCurrent()), s_lap.last);
+            const EventoDef *evDone =
+                EventosNotifySprint(TrackName(TrackCurrent()), s_lap.last);
+            s_results.evWon = (evDone != NULL);
+            s_results.evReward = evDone ? evDone->recompensa : 0;
             if (!s_introDone) s_introPending = true;
             return;
         }

@@ -29,6 +29,9 @@ typedef struct {
     char  rivalRetrato[96];   /* P6: vrm del rival para el panel */
     bool  beatRival;   /* duelo: el jugador llego antes que el rival */
     bool  sprint;      /* J4: linea de sprint, no de vuelta */
+    float objetivo;    /* sprint: tiempo objetivo del evento (0 = n/d) */
+    int   evReward;    /* sprint: recompensa del evento (0 = sin premio) */
+    bool  evWon;       /* sprint: objetivo batido */
 } ResultsInfo;
 
 void DrawCarHUD(const Car *car);

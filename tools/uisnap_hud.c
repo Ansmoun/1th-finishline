@@ -107,6 +107,11 @@ int main(int argc, char **argv)
     DrawMoneyHud(12500);
     if (sprintMode) {
         DrawEventGoalHud(&car.position);
+        res.sprint = true;
+        res.objetivo = 95.0f;
+        res.evWon = true;
+        res.evReward = 400;
+        DrawResultsHud(&res);
     } else {
         DrawMinimap(&car.position, car.yaw);
         DrawRivalHud(&car.position);
