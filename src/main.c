@@ -138,7 +138,18 @@ static void LapUpdate(Car *car, float dt)
                     SaveSetRecord(TrackName(TrackCurrent()), s_recordCar, s_lap.last);
                     CapitulosNotifyLap();
                     EventosNotifyLap(TrackName(TrackCurrent()), s_lap.last);
-                    Economy_OnLapComplete(s_lap.last, 1);
+                    /* J2: en duelo el puesto sale del veredicto real */
+                    int pos = 1;
+                    {
+                        const RivalCarState *rcs0 = RivalCarGet();
+                        if (RivalCarActive() && rcs0->laps > 0
+                            && s_lap.last > rcs0->lastLap
+                            && !(s_spRival <= 0.01f && s_spPlayer > 0.01f))
+                            pos = 2;
+                        if (RivalCarActive() && s_spPlayer <= 0.01f)
+                            pos = 2;
+                    }
+                    Economy_OnLapComplete(s_lap.last, pos);
                     Economy_LastPayout(&s_results.pay);
                     s_results.time = s_lap.last;
                     s_results.best = s_lap.best;
