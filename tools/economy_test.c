@@ -43,6 +43,12 @@ int main(void)
     Economy_AddDrift(-3.0f);
     Check("drift acumula y rechaza negativos", (int)Economy_DriftPending(), 10);
 
+    /* H4: techo de puntos de drift por vuelta (5000) - 5000 pts = $10.000
+       en una vuelta: es el agujero documentado en PROPUESTA-H4-ECONOMIA */
+    Economy_AddDrift(99999.0f);
+    Check("drift con techo de 5000 pts", (int)Economy_DriftPending(), 5000);
+    Economy_ResetLap();
+
     Economy_NoteWallHit();
     Economy_OnLapComplete(64.5f, 1);
     Check("vuelta sucia: base+p1+drift", SaveGetMoney(), 870);
