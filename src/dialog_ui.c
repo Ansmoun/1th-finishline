@@ -6,6 +6,7 @@
 #include "portrait.h"
 #include "ui_core.h"
 #include "input.h"
+#include "audio_sys.h"
 #include "raylib.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -115,8 +116,8 @@ void UpdateDialogState(GameState *state, float dt)
         PortraitsSetClip(NULL);
         return;
     }
-    if (IsMenuUpPressed()) DialogMoveSelection(&s_dlg, -1);
-    if (IsMenuDownPressed()) DialogMoveSelection(&s_dlg, 1);
+    if (IsMenuUpPressed()) { DialogMoveSelection(&s_dlg, -1); AudioSysUiNavigate(); }
+    if (IsMenuDownPressed()) { DialogMoveSelection(&s_dlg, 1); AudioSysUiNavigate(); }
     if (IsKeyPressed(KEY_ONE) && n && n->optionCount > 0) {
         s_dlg.selected = 0;
         DialogAdvance(&s_dlg);
@@ -134,6 +135,7 @@ void UpdateDialogState(GameState *state, float dt)
         if (n != NULL && s_reveal < DialogRevealTarget(n)) {
             s_reveal = DialogRevealTarget(n);
         } else {
+            AudioSysUiConfirm();
             DialogAdvance(&s_dlg);
             if (s_dlg.finished) {
                 s_loaded = false;
