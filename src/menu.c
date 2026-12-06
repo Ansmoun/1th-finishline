@@ -5,6 +5,7 @@
 #include "credits.h"
 #include "capitulos.h"
 #include "eventos.h"
+#include "codigos.h"
 #include "save.h"
 #include "audio_sys.h"
 #include <stdio.h>
@@ -216,6 +217,10 @@ static bool s_creditsOpen = false;
 static bool s_eventosOpen = false;
 static int s_eventosSel = 0;
 static bool s_statsOpen = false;
+static bool s_codeOpen = false;
+static char s_codeBuf[CODIGO_INPUT_MAX + 1];
+static char s_codeMsg[96];
+static bool s_codeMsgOk = false;
 static int s_creditsTop = 0;
 static float s_creditsRepeat = 0.0f;
 
@@ -249,6 +254,29 @@ void UpdateExtrasState(GameState *state) {
             s_eventosOpen = false;
         return;
     }
+    if (s_codeOpen) {
+        int ch = GetCharPressed();
+        while (ch > 0) {
+            if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')) {
+                int n = (int)strlen(s_codeBuf);
+                if (n < CODIGO_INPUT_MAX) {
+                    s_codeBuf[n] = (char)ch;
+                    s_codeBuf[n + 1] = '\0';
+                    s_codeMsg[0] = '\0';
+                }
+            }
+            ch = GetCharPressed();
+        }
+        if (IsKeyPressed(KEY_BACKSPACE) && s_codeBuf[0])
+            s_codeBuf[strlen(s_codeBuf) - 1] = '\0';
+        if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) {
+            s_codeMsgOk = CodigosRedeem(s_codeBuf, s_codeMsg, (int)sizeof(s_codeMsg));
+            if (s_codeMsgOk) s_codeBuf[0] = '\0';
+        }
+        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_G))
+            s_codeOpen = false;
+        return;
+    }
     if (!s_creditsOpen) {
         if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) *state = GAME_STATE_MENU;
         if (IsKeyPressed(KEY_C)) {
@@ -262,6 +290,11 @@ void UpdateExtrasState(GameState *state) {
         }
         if (IsKeyPressed(KEY_S))
             s_statsOpen = true;
+        if (IsKeyPressed(KEY_G)) {
+            s_codeOpen = true;
+            s_codeBuf[0] = '\0';
+            s_codeMsg[0] = '\0';
+        }
         if (IsMenuConfirmPressed()) *state = GAME_STATE_DIALOG;
         return;
     }
@@ -393,8 +426,32 @@ void DrawExtrasState(void) {
     UIText("HISTORIA (PROTO) - [ENTER]", 100, (int)(180*s), (int)(22*s), GOLD);
     UIText("EVENTOS SANDBOX - [E]", 100, (int)(240*s), (int)(22*s), GOLD);
     UIText("ESTADISTICAS - [S]", 100, (int)(270*s), (int)(22*s), GOLD);
-    UIText("INGRESAR CODIGO (proximamente)", 100, (int)(330*s), (int)(22*s), LIGHTGRAY);
+    UIText("INGRESAR CODIGO - [G]", 100, (int)(330*s), (int)(22*s), GOLD);
     UIText("CREDITOS DE ASSETS - [C]", 100, (int)(390*s), (int)(22*s), LIGHTGRAY);
+    if (s_codeOpen) {
+        int sw = GetScreenWidth();
+        int sh = GetScreenHeight();
+        DrawRectangle(0, 0, sw, sh, (Color){ 8, 8, 12, 245 });
+        UIText("INGRESAR CODIGO",
+               sw/2 - UIMeasureText("INGRESAR CODIGO", (int)(26*s))/2,
+               (int)(20*s), (int)(26*s), GOLD);
+        int y = (int)(110*s);
+        UIText("Escribe el codigo (A-Z, 0-9):", (int)(24*s), y, (int)(16*s), LIGHTGRAY);
+        y += (int)(34*s);
+        DrawRectangleLines((int)(24*s), y, (int)(420*s), (int)(40*s), GOLD);
+        float t = GetTime();
+        char cursor[4];
+        snprintf(cursor, sizeof(cursor), ((int)(t * 2.0f) % 2) ? "_" : " ");
+        char shown[CODIGO_INPUT_MAX + 4];
+        snprintf(shown, sizeof(shown), "%s%s", s_codeBuf, cursor);
+        UIText(shown, (int)(34*s), y + (int)(9*s), (int)(20*s), RAYWHITE);
+        y += (int)(70*s);
+        if (s_codeMsg[0])
+            UIText(s_codeMsg, (int)(24*s), y, (int)(16*s), s_codeMsgOk ? LIME : (Color){ 255, 90, 90, 255 });
+        y += (int)(40*s);
+        UIText("ENTER canjear   [G/ESC] Volver", (int)(24*s), y, (int)(14*s), SKYBLUE);
+        return;
+    }
 
     /* H1/H6: progreso de la campana por capitulos */
     {
