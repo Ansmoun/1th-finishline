@@ -573,3 +573,264 @@ void ModelUnloadAll(ModelSlot *slots) {
         UnloadModel(slots[i].model);
     }
 }
+
+/* --- C8: rines procedurales --------------------------------------------
+   3 estilos generados por codigo (sin GLB): la malla se construye en CPU
+   con pushQuad/pushTri y colores por vertico (tinte del coche). El eje del
+   rin es X (convencion de las ruedas del coche: diametro en Y/Z, ancho en
+   X), igual que los sub-Modelos de ModelSplitWheels.
+   API para ALFA: en TuningCycleWheels (tuning.c) se puede extender el
+   rango de wheelSet por encima de TUNING_WHEELSET_COUNT llamando
+   ModelRimMake(style = wheelSet - TUNING_WHEELSET_COUNT - 1, dia, wid,
+   tint, &out) y sustituyendo cada sub-Modelo de slot->wheelM[k]
+   (PENDIENTE conectar por ALFA; el estilo y la escala ya quedan listos). */
+
+#define RIM_STYLE_COUNT 3
+#define RIM_SEGS 24
+
+static const char *kRimNames[RIM_STYLE_COUNT] = {
+    "deportiva 5x2", "turbofan", "malla 12",
+};
+
+const char *ModelRimName(int style)
+{
+    if (style < 0 || style >= RIM_STYLE_COUNT) return "?";
+    return kRimNames[style];
+}
+
+int ModelRimStyleCount(void)
+{
+    return RIM_STYLE_COUNT;
+}
+
+typedef struct {
+    float *v;
+    float *n;
+    unsigned char *c;
+    unsigned short *idx;
+    int nv, ni, cap;
+} RimBuf;
+
+static bool RimPush(RimBuf *b, int addV, int addI)
+{
+    if (b->nv + addV > 60000 || b->ni + addI > 90000) return false;
+    if (b->nv + addV > b->cap) {
+        int nc = b->cap ? b->cap * 2 : 4096;
+        while (nc < b->nv + addV) nc *= 2;
+        float *nv = (float *)realloc(b->v, sizeof(float) * 3 * (size_t)nc);
+        if (!nv) return false;
+        b->v = nv;
+        nv = (float *)realloc(b->n, sizeof(float) * 3 * (size_t)nc);
+        if (!nv) return false;
+        b->n = nv;
+        unsigned char *ncol =
+            (unsigned char *)realloc(b->c, 4u * (size_t)nc);
+        if (!ncol) return false;
+        b->c = ncol;
+        b->cap = nc;
+    }
+    unsigned short *nidx =
+        (unsigned short *)realloc(b->idx, sizeof(unsigned short) * (size_t)(b->ni + addI));
+    if (!nidx) return false;
+    b->idx = nidx;
+    return true;
+}
+
+static void RimQuad(RimBuf *b, float v[4][3], float r, float g, float bl)
+{
+    if (!RimPush(b, 4, 6)) return;
+    float e1[3] = { v[1][0] - v[0][0], v[1][1] - v[0][1], v[1][2] - v[0][2] };
+    float e2[3] = { v[3][0] - v[0][0], v[3][1] - v[0][1], v[3][2] - v[0][2] };
+    float nx = e1[1] * e2[2] - e1[2] * e2[1];
+    float ny = e1[2] * e2[0] - e1[0] * e2[2];
+    float nz = e1[0] * e2[1] - e1[1] * e2[0];
+    float len = sqrtf(nx * nx + ny * ny + nz * nz);
+    if (len > 1e-8f) {
+        nx /= len; ny /= len; nz /= len;
+    } else {
+        nx = 0.0f; ny = 1.0f; nz = 0.0f;
+    }
+    int base = b->nv;
+    for (int i = 0; i < 4; i++) {
+        b->v[(base + i) * 3 + 0] = v[i][0];
+        b->v[(base + i) * 3 + 1] = v[i][1];
+        b->v[(base + i) * 3 + 2] = v[i][2];
+        b->n[(base + i) * 3 + 0] = nx;
+        b->n[(base + i) * 3 + 1] = ny;
+        b->n[(base + i) * 3 + 2] = nz;
+        b->c[(base + i) * 4 + 0] = (unsigned char)(r * 255.0f + 0.5f);
+        b->c[(base + i) * 4 + 1] = (unsigned char)(g * 255.0f + 0.5f);
+        b->c[(base + i) * 4 + 2] = (unsigned char)(bl * 255.0f + 0.5f);
+        b->c[(base + i) * 4 + 3] = 255;
+    }
+    b->idx[b->ni + 0] = (unsigned short)(base + 0);
+    b->idx[b->ni + 1] = (unsigned short)(base + 1);
+    b->idx[b->ni + 2] = (unsigned short)(base + 2);
+    b->idx[b->ni + 3] = (unsigned short)(base + 0);
+    b->idx[b->ni + 4] = (unsigned short)(base + 2);
+    b->idx[b->ni + 5] = (unsigned short)(base + 3);
+    b->nv += 4;
+    b->ni += 6;
+}
+
+static void RimBand(RimBuf *b, float hw, float r1, float r, float g, float bl)
+{
+    /* banda extruida a lo largo de X entre los radios r0 y r1 */
+    for (int s = 0; s < RIM_SEGS; s++) {
+        float a0 = (float)s / RIM_SEGS * 2.0f * PI;
+        float a1 = (float)(s + 1) / RIM_SEGS * 2.0f * PI;
+        float c0 = cosf(a0), s0 = sinf(a0), c1 = cosf(a1), s1 = sinf(a1);
+        float q[4][3] = {
+            { hw, r1 * c0, r1 * s0 },
+            { hw, r1 * c1, r1 * s1 },
+            { -hw, r1 * c1, r1 * s1 },
+            { -hw, r1 * c0, r1 * s0 },
+        };
+        RimQuad(b, q, r, g, bl);
+    }
+}
+
+static void RimFace(RimBuf *b, float x, float r0, float r1, float r, float g,
+                    float bl)
+{
+    for (int s = 0; s < RIM_SEGS; s++) {
+        float a0 = (float)s / RIM_SEGS * 2.0f * PI;
+        float a1 = (float)(s + 1) / RIM_SEGS * 2.0f * PI;
+        float c0 = cosf(a0), s0 = sinf(a0), c1 = cosf(a1), s1 = sinf(a1);
+        float q[4][3] = {
+            { x, r0 * c0, r0 * s0 },
+            { x, r1 * c0, r1 * s0 },
+            { x, r1 * c1, r1 * s1 },
+            { x, r0 * c1, r0 * s1 },
+        };
+        RimQuad(b, q, r, g, bl);
+    }
+}
+
+static void RimHub(RimBuf *b, float hw, float rHub, float r, float g, float bl)
+{
+    /* barril del rin: banda central de 0 a rHub */
+    RimBand(b, hw, rHub, 0.70f * r, 0.70f * g, 0.70f * bl);
+    RimFace(b, hw, 0.0f, rHub, r, g, bl);
+    RimFace(b, -hw, 0.0f, rHub, 0.80f * r, 0.80f * g, 0.80f * bl);
+}
+
+static void RimSpoke(RimBuf *b, float hw, float rHub, float rIn, float ang,
+                     float tangW, float depth, float r, float g, float bl)
+{
+    float mid = 0.5f * (rHub + rIn);
+    float len = rIn - rHub;
+    float ca = cosf(ang), sa = sinf(ang);
+    /* caja orientada radialmente en el plano Y/Z, a profundidad hw */
+    float c[8][3];
+    float lcy = mid * ca, lcz = mid * sa;
+    float hy = 0.5f * len * ca, hz = 0.5f * len * sa;
+    float py = -0.5f * len * sa, pz = 0.5f * len * ca;
+    float dx = depth, dyw = tangW;
+    for (int side = 0; side < 2; side++) {
+        float x = side ? hw : hw - dx;
+        c[side * 4 + 0][0] = x; c[side * 4 + 0][1] = lcy + hy + py * dyw; c[side * 4 + 0][2] = lcz + hz + pz * dyw;
+        c[side * 4 + 1][0] = x; c[side * 4 + 1][1] = lcy + hy - py * dyw; c[side * 4 + 1][2] = lcz + hz - pz * dyw;
+        c[side * 4 + 2][0] = x; c[side * 4 + 2][1] = lcy - hy - py * dyw; c[side * 4 + 2][2] = lcz - hz - pz * dyw;
+        c[side * 4 + 3][0] = x; c[side * 4 + 3][1] = lcy - hy + py * dyw; c[side * 4 + 3][2] = lcz - hz + pz * dyw;
+    }
+    float q[4][3];
+    /* cara frontal (x=hw) */
+    for (int i = 0; i < 4; i++) {
+        q[i][0] = c[i][0]; q[i][1] = c[i][1]; q[i][2] = c[i][2];
+    }
+    RimQuad(b, q, r, g, bl);
+    /* cara trasera */
+    for (int i = 0; i < 4; i++) {
+        q[i][0] = c[4 + i][0]; q[i][1] = c[4 + i][1]; q[i][2] = c[4 + i][2];
+    }
+    RimQuad(b, q, 0.75f * r, 0.75f * g, 0.75f * bl);
+    /* laterales: 4 caras */
+    static const int ED[4][2] = { { 0, 1 }, { 1, 2 }, { 2, 3 }, { 3, 0 } };
+    for (int e = 0; e < 4; e++) {
+        for (int i = 0; i < 4; i++) {
+            int src = (i == 0 || i == 3) ? ED[e][0] : ED[e][1];
+            int side = (i < 2) ? 0 : 4;
+            q[i][0] = c[side + src][0];
+            q[i][1] = c[side + src][1];
+            q[i][2] = c[side + src][2];
+        }
+        RimQuad(b, q, 0.85f * r, 0.85f * g, 0.85f * bl);
+    }
+}
+
+bool ModelRimBuildMesh(int style, float dia, float wid, Color tint, Mesh *out)
+{
+    if (!out || style < 0 || style >= RIM_STYLE_COUNT) return false;
+    if (dia <= 0.05f || wid <= 0.02f) return false;
+    float rO = 0.5f * dia;
+    float hw = 0.5f * wid;
+    float rIn = 0.62f * rO;
+    float rHub = 0.30f * rO;
+    float r = (float)tint.r / 255.0f;
+    float g = (float)tint.g / 255.0f;
+    float bl = (float)tint.b / 255.0f;
+
+    RimBuf b = { 0 };
+    /* banda exterior de neumatico no: solo el rin (la rueda base sigue
+     * existiendo); banda del aro + bara del barril */
+    RimBand(&b, hw, rO, 0.88f * r, 0.88f * g, 0.88f * bl);
+    RimFace(&b, -hw, rIn, rO, 0.40f * r, 0.40f * g, 0.45f * bl);
+    RimHub(&b, hw * 0.95f, rHub, r, g, bl);
+
+    if (style == 0) {
+        /* deportiva: 5 pares de radios */
+        for (int s = 0; s < 5; s++) {
+            float a = (float)s / 5.0f * 2.0f * PI;
+            RimSpoke(&b, hw * 0.95f, rHub, rIn, a + 0.10f, 0.09f * rO, 0.10f * hw, r, g, bl);
+            RimSpoke(&b, hw * 0.95f, rHub, rIn, a - 0.10f, 0.09f * rO, 0.10f * hw, r, g, bl);
+        }
+    } else if (style == 1) {
+        /* turbofan: disco cerrado con ranuras oscuras */
+        RimFace(&b, hw, rHub * 0.9f, rO * 0.99f, r, g, bl);
+        for (int s = 0; s < 8; s++) {
+            float a = (float)s / 8.0f * 2.0f * PI + 0.15f;
+            float rm0 = rHub + 0.55f * (rO - rHub);
+            float rm1 = rO - 0.08f * rO;
+            float c0 = cosf(a), s0 = sinf(a);
+            float tx = -s0 * 0.035f * rO, tz = c0 * 0.035f * rO;
+            float q[4][3] = {
+                { hw + 0.01f, rm0 * c0 + tx, rm0 * s0 + tz },
+                { hw + 0.01f, rm1 * c0 + tx, rm1 * s0 + tz },
+                { hw + 0.01f, rm1 * c0 - tx, rm1 * s0 - tz },
+                { hw + 0.01f, rm0 * c0 - tx, rm0 * s0 - tz },
+            };
+            RimQuad(&b, q, 0.25f * r, 0.25f * g, 0.28f * bl);
+        }
+    } else {
+        /* malla: 12 radios finos alternando cruce */
+        for (int s = 0; s < 12; s++) {
+            float a = (float)s / 12.0f * 2.0f * PI;
+            float a2 = a + ((s & 1) ? 0.16f : -0.16f);
+            RimSpoke(&b, hw * 0.95f, rHub, rIn, a2, 0.05f * rO, 0.08f * hw, r, g, bl);
+        }
+    }
+
+    Mesh m = { 0 };
+    m.vertexCount = b.nv;
+    m.triangleCount = b.ni / 3;
+    m.vertices = b.v;
+    m.normals = b.n;
+    m.indices = b.idx;
+    m.colors = b.c;
+    if (b.nv < 8 || b.ni < 12) {
+        free(b.v); free(b.n); free(b.c); free(b.idx);
+        return false;
+    }
+    *out = m;
+    return true;
+}
+
+bool ModelRimMake(int style, float dia, float wid, Color tint, Model *out)
+{
+    Mesh m;
+    if (!ModelRimBuildMesh(style, dia, wid, tint, &m)) return false;
+    UploadMesh(&m, false);
+    *out = LoadModelFromMesh(m);
+    return true;
+}
