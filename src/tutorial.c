@@ -3,11 +3,13 @@
 #include "input.h"
 #include "ui_core.h"
 #include "save.h"
+#include "pois.h"
+#include "track.h"
 #include "raylib.h"
 #include <string.h>
 #include <stdio.h>
 
-#define TUTORIAL_STEP_N 5
+#define TUTORIAL_STEP_N 6
 
 typedef struct {
     const char *text;
@@ -19,13 +21,32 @@ static const TutorialStep kSteps[TUTORIAL_STEP_N] = {
     { "FRENA", "PISA S o FLECHA ABAJO con velocidad" },
     { "DERRAPA", "TOCA EL FRENO DE MANO (ESPACIO) en una curva" },
     { "NITRO", "PULSA SHIFT CON LA BARRA CARGADA" },
-    { "LISTO", "ESC abre la pausa con todos los controles" },
+    { "TALLER", "ACERCATE A LA BALIZA DEL TALLER Y PULSA ENTER: ahi compras mejoras" },
+    { "LISTO", "EXTRAS en el menu [G]: eventos, liga nocturna y codigos - ESC pausa" },
 };
 
 static int s_step = 0;
 static float s_stepClock = 0.0f;
 static bool s_done = false;
 static bool s_hbWas = false;
+
+/* U9: el paso del taller no debe dibujar nada (main.c ya llama a
+   PoisDrawOverlay); solo mira distancia a los POIs tipo taller. */
+static bool NearPoiTaller(const Car *c)
+{
+    if (!c) return false;
+    Vector3 st = TrackStartPos();
+    for (int i = 0; i < PoisCount(); i++) {
+        const PoiDef *p = PoisGet(i);
+        if (strcmp(p->tipo, "taller") != 0) continue;
+        if (p->pista[0] != '\0'
+            && strcmp(p->pista, TrackName(TrackCurrent())) != 0) continue;
+        float dx = c->position.x - (st.x + p->dx);
+        float dz = c->position.z - (st.z + p->dz);
+        if (dx * dx + dz * dz <= p->radio * p->radio) return true;
+    }
+    return false;
+}
 
 bool TutorialActive(void)
 {
@@ -72,7 +93,10 @@ void TutorialUpdate(struct Car *car, float dt)
         if (c && c->nitroActive) { s_step = 4; s_stepClock = 0.0f; }
         break;
     case 4:
-        if (s_stepClock > 6.0f) TutorialFinish();
+        if (c && NearPoiTaller(c)) { s_step = 5; s_stepClock = 0.0f; }
+        break;
+    case 5:
+        if (s_stepClock > 7.0f) TutorialFinish();
         break;
     default:
         TutorialFinish();
