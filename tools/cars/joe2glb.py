@@ -35,8 +35,15 @@ Convenciones del juego (ver TECNICAS y convert.py):
   en MeshGen::mg_tire (src/graphics/mesh_gen.cpp). Aqui se porta 1:1 (8 anillos
   x 33 verts, 14 tris por segmento, UVs por formula) con normales radiales y
   se comparte un solo mesh para las 4 ruedas (es simetrica)
-- glass.png se embebe con el alpha reducido (mas transparencia: se ve el
-  interior a traves del cristal)
+- vidrio: textura solida 4x4 (28,32,40,107), el MISMO sistema del evo9
+  (smoked de convert.py). El glass.png del TL2 es negro puro (0,0,0,129):
+  con el interior oscuro daba ventanas negras
+- interior.joe: el 100% de sus UVs estan colapsadas en (0,1) (texel casi
+  negro de interior.png); se remapean al texel gris 145 del atlas
+- manilla: remapeo de UVs de sus caras al texel negro del atlas (la caja 3D
+  ya existe en body.joe, pero muestreaba pintura)
+- el vidrio es el ULTIMO nodo: con alphaMode BLEND dibujado antes que el
+  interior opaco escribria depth y el interior fallaria el z-test
 """
 
 import json
@@ -262,24 +269,20 @@ def gen_tire(section_width_mm, aspect_ratio, rim_diameter_in):
     return verts, faces
 
 
-def reduce_png_alpha(src_path, dst_path, max_alpha):
-    try:
-        from PIL import Image
-    except ImportError:
-        return src_path
-    im = Image.open(src_path).convert("RGBA")
-    px = im.load()
-    w, h = im.size
-    for y in range(h):
-        for x in range(w):
-            r, g, b, a = px[x, y]
-            if a > max_alpha:
-                px[x, y] = (r, g, b, max_alpha)
-    im.save(dst_path)
-    return dst_path
 
+BLACK_UV = (0.065, 0.05)  # region de la manilla pintada en negro del atlas
+                          # (u 0.01-0.12, filas 0.02-0.08; pixel (66,51) =
+                          # (0,0,0)). CONVENCION V VERIFICADA: raylib NO
+                          # voltea las UV al cargar glTF (rmodels.c copia
+                          # TEXCOORD tal cual) y VDrift tampoco voltea el PNG
+                          # -> fila = v*H en ambos, SIN flip.
 
-BLACK_UV = (0.065, 0.95)  # texel negro puro del atlas (fila superior)
+INTERIOR_UV = (0.7617, 0.7812)  # texel gris 145 del atlas interior
+                                # (region asientos/salpicadero, pixel (195,200))
+
+GLASS_RGBA = (28, 32, 40, 107)  # vidrio ahumado del evo9 (smoked 4x4, alpha 42%):
+                                # el glass.png del TL2 es negro puro con alpha 129
+                                # y con interior oscuro daba ventanas negras
 
 
 def handle_face(verts, f):
@@ -312,83 +315,15 @@ def blacken_faces(verts, faces, face_pred, uv_black=BLACK_UV):
     return extra, out
 
 
-def push_quad(out_v, out_f, corners, n, uv=BLACK_UV):
-    """Quad con vertices duplicados (normal/uv por cara). corners: 4
-    posiciones en orden de anillo; se orientan para que el winding concuerde
-    con la normal n."""
-    a, b, c, d = corners
-    e1 = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
-    e2 = (d[0] - a[0], d[1] - a[1], d[2] - a[2])
-    cr = (e1[1] * e2[2] - e1[2] * e2[1],
-          e1[2] * e2[0] - e1[0] * e2[2],
-          e1[0] * e2[1] - e1[1] * e2[0])
-    if cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] < 0:
-        a, b, c, d = a, d, c, b
-    base = len(out_v)
-    for p in (a, b, c, d):
-        out_v.append((p, uv, n))
-    out_f.append([base, base + 1, base + 2])
-    out_f.append([base, base + 2, base + 3])
-
-
-def gen_rocker_trim(body_verts):
-    """Moldura lateral (rocker) procedural: el TL2 no la trae pintada en el
-    atlas ni como geometria en el .joe. Se barre una seccion con profundidad
-    real entre los pasos de rueda (z -0.62..0.52), apoyada en el perfil
-    lateral medido del body (+0.014 hacia fuera), como la moldura 3D del
-    evo9. UV constante en el texel negro del atlas."""
-    z0, z1, step = -0.62, 0.52, 0.1
-    y_top, y_bot = -0.16, -0.30
-    y_lo, y_hi = -0.32, -0.14
-    off_out, off_in = 0.014, 0.01
-
-    verts = []
-    faces = []
-    for sign in (1.0, -1.0):
-        slices = []
-        z = z0
-        while z <= z1 + 1e-9:
-            s = 0.0
-            for (p, _, _) in body_verts:
-                if y_lo < p[1] < y_hi and abs(p[2] - z) <= step * 0.5 + 1e-9:
-                    s = max(s, abs(p[0]))
-            slices.append([z, s])
-            z += step
-        valid = [s for (_, s) in slices if s > 0.0]
-        if not valid:
-            continue
-        fill = max(valid)
-        for sl in slices:
-            if sl[1] <= 0.0:
-                sl[1] = fill
-        rings = [(sign * (s - off_in), sign * (s + off_out), z)
-                 for (z, s) in slices]
-        for i in range(len(rings) - 1):
-            si0, so0, za = rings[i]
-            si1, so1, zb = rings[i + 1]
-            push_quad(verts, faces,
-                      [(so0, y_top, za), (so0, y_top, zb),
-                       (so0, y_bot, zb), (so0, y_bot, za)], (sign, 0.0, 0.0))
-            push_quad(verts, faces,
-                      [(si0, y_top, za), (so0, y_top, za),
-                       (so0, y_top, zb), (si1, y_top, zb)], (0.0, 1.0, 0.0))
-            push_quad(verts, faces,
-                      [(si0, y_bot, za), (so0, y_bot, za),
-                       (so0, y_bot, zb), (si1, y_bot, zb)], (0.0, -1.0, 0.0))
-            push_quad(verts, faces,
-                      [(si0, y_top, za), (si0, y_top, zb),
-                       (si0, y_bot, zb), (si0, y_bot, za)], (-sign, 0.0, 0.0))
-        zf, zl = rings[0][2], rings[-1][2]
-        push_quad(verts, faces,
-                  [(rings[0][0], y_top, zf), (rings[0][1], y_top, zf),
-                   (rings[0][1], y_bot, zf), (rings[0][0], y_bot, zf)],
-                  (0.0, 0.0, -1.0))
-        push_quad(verts, faces,
-                  [(rings[-1][0], y_top, zl), (rings[-1][1], y_top, zl),
-                   (rings[-1][1], y_bot, zl), (rings[-1][0], y_bot, zl)],
-                  (0.0, 0.0, 1.0))
-    return verts, faces
-
+def make_glass_tex(dst_path):
+    """Textura de vidrio 4x4 identica a la del evo9 (convert.py smoked):
+    RGB azul-gris oscuro semitransparente. El glass.png del TL2 es
+    (0,0,0,129) solido: con el interior oscuro del TL2 las ventanas
+    quedaban negras incluso con blending correcto."""
+    from PIL import Image
+    im = Image.new("RGBA", (4, 4), GLASS_RGBA)
+    im.save(dst_path)
+    return dst_path
 
 def remap_collapsed(verts, target):
     out = []
@@ -483,7 +418,6 @@ def main():
     tire_png = sys.argv[5] if len(sys.argv) > 5 else None
     car = os.path.join(data_dir, [f for f in os.listdir(data_dir) if f.endswith(".car")][0])
     wheels = parse_car_wheelpos(car)
-    glass_alpha = 72  # VDrift trae 129 (50%); bajado a ~28% a peticion del admin
 
     g = GLB()
 
@@ -493,20 +427,19 @@ def main():
     bv, bf = blacken_faces(bv, bf, handle_face)
     mesh_body = add_mesh(g, bv, bf, body_png, name="body")
 
-    trim_verts, trim_faces = gen_rocker_trim(bv)
-    mesh_trim = add_mesh(g, trim_verts, trim_faces, body_png, name="moldura")
-    if not trim_faces:
-        mesh_trim = None
-
     glass_verts, glass_faces = parse_obj(os.path.join(obj_dir, "glass.obj"))
     gv, gf = fix_winding(transform_part(glass_verts), glass_faces)
-    glass_src = os.path.join(data_dir, "glass.png")
     glass_tmp = os.path.join(tempfile.gettempdir(), "joe2glb_glass.png")
-    glass_use = reduce_png_alpha(glass_src, glass_tmp, glass_alpha)
+    glass_use = make_glass_tex(glass_tmp)
     mesh_glass = add_mesh(g, gv, gf, glass_use,
                           alpha=True, double_sided=True, name="glass")
 
     int_verts, int_faces = parse_obj(os.path.join(obj_dir, "interior.obj"))
+    # el interior.joe trae el 100% de UVs colapsadas en (0,1): VDrift lo pinta
+    # con UN texel de interior.png, y ese texel es (38,40,41) casi negro (por
+    # eso el interior se veia negro). Se remapea al texel gris 145 del atlas
+    # (region asientos/salpicadero).
+    int_verts = remap_collapsed(int_verts, INTERIOR_UV)
     iv, iff = fix_winding(transform_part(int_verts), int_faces)
     mesh_int = add_mesh(g, iv, iff,
                         os.path.join(data_dir, "interior.png"), name="interior")
@@ -534,8 +467,6 @@ def main():
 
     g.nodes.append({"mesh": mesh_body, "name": "body"})
     g.nodes.append({"mesh": mesh_int, "name": "interior"})
-    if mesh_trim is not None:
-        g.nodes.append({"mesh": mesh_trim, "name": "moldura"})
     for key in ("fl", "fr", "rl", "rr"):
         p = wheels[key]
         gx, gy, gz = vd_to_game(tuple(p))

@@ -945,3 +945,46 @@ esta demasiado lejos y el ae86 sigue sin interior visible.
   japon_test TODO OK, smoke 25 s exit 124, orden de nodos y UVs negras
   verificados leyendo el GLB (72 verts de manilla + 368 de moldura en el
   texel (0.065, 0.95)).
+
+#### 2g. Revision de la fase 3 (ae86): moldura retirada, vidrio/interior del sistema evo9, camara sin lag
+
+Veredicto del admin sobre la fase 3: la moldura negra procedural era "un
+bloque negro feisimo que nada que ver con el modelo", ventanas e interior
+salian completamente negros, y la camara se alejaba demasiado al acelerar
+a fondo. Pide ademas copiar "el sistema" del evo9.
+
+- **Procedencia real del evo9 (aclaracion)**: evo9.glb NO sale de VDrift:
+  es el coche ES de Stunt Rally (mallas Ogre con UVs/materiales autorados,
+  convertido por `convert.py`, generador "1th-finishline conv"). Su
+  calidad viene del ASSET de origen, no de un sistema de conversion
+  portable al TL2: en el catalogo de Stunt Rally no hay ningun AE86/TL2
+  (3B, BE, BV, ES, FN, FR4, HI, HR, LK4, MO, O, OT, S8, SX, SZ, TU, TW,
+  U6, U8, UV, V1, V2, V3, XZ, Y7).
+- **Moldura lateral: RETIRADA** (`gen_rocker_trim`/`push_quad` eliminados
+  de joe2glb.py); el ae86 vuelve a 6 meshes/7378 tris.
+- **Convencion V corregida (importante)**: se dijo que raylib voltea las
+  UV al cargar glTF. FALSO: `LoadGLTF` copia TEXCOORD tal cual
+  (rmodels.c, ruta cgltf; sin ImageFlipVertical). VDrift tampoco voltea
+  (LoadPNG directo, v=0 = fila superior). Fila muestreada = v*H en ambos:
+  SIN flip. Los texels de la fase 3 elegidos con la convencion invertida
+  estaban desplazados (la manilla muestreaba gris 59, no negro).
+- **Ventanas negras (causa)**: glass.png del TL2 es (0,0,0,129) SOLIDO
+  (tinte al 50% en VDrift) y detras hay un interior casi negro -> negro.
+  Fix con el sistema exacto del evo9: textura solida 4x4 (28,32,40,107)
+  (`make_glass_tex`), alphaMode BLEND, doubleSided, ultimo nodo.
+- **Interior negro (causa)**: interior.joe trae el 100% de UVs colapsadas
+  en (0,1) (ntex=1) y el texel (0,1) de interior.png es (38,40,41) casi
+  negro: en VDrift el interior del TL2 es un color plano oscuro. Fix:
+  remap al texel gris 145 del atlas (region asientos/salpicadero, uv
+  (0.7617, 0.7812)). El manilla va ahora al negro real (0.065, 0.05) =
+  pixel (66,51) = (0,0,0).
+- **Camara sin lag horizontal** (src/camera.c): el "se aleja al acelerar"
+  era el suavizado exponencial de posicion: siguiendo un blanco que se
+  mueve a v, la camara queda v/smoothK m por detras (a 40 m/s y K=8, 5 m).
+  Ahora X/Z son rigidos (el giro lo amortigua el heading, K=5), la altura
+  se suaviza sola (baches), height 1.8 -> 2.05, y el alejamiento con la
+  velocidad pasa a ser intencional y pequeno: dist += min(v*0.010, 0.5).
+- **Verificacion**: car_audit (11 meshes, 19275 verts, ruedas=8, sinTex=0),
+  japon_test TODO OK, smoke 25 s exit 124; GLB re-verificado (glass ultimo
+  con tex 4x4 (28,32,40,107), interior 100% en gris 145, 72 verts de
+  manilla en negro real).
