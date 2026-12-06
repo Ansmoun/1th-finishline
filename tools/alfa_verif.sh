@@ -31,6 +31,22 @@ timeout 40 env 1TH_AUTOPLAY=1 ./build/1th-finishline >/dev/null 2>&1 && {
     echo "FALLO: autoplay termino antes de 40 s"; exit 1; } || [ $? -eq 124 ]
 echo "ok autoplay"
 
+echo "== autoplay dialogo (cap5 con retratos lo6000)"
+timeout 40 env 1TH_AUTOPLAY=1 1TH_AUTOPLAY_DIALOGO=1 ./build/1th-finishline > /tmp/alfa_verif_dlg.log 2>&1 \
+    || [ $? -eq 124 ]
+count=$(grep -c "AUTOPLAY: historia escena assets/dialogos/cap5.txt" /tmp/alfa_verif_dlg.log)
+[ "$count" -eq 1 ] || { echo "FALLO: cap5 se cargo $count veces (esperado 1)"; exit 1; }
+loads=$(grep -c "characters_opt.*lo6000.vrm] File loaded successfully" /tmp/alfa_verif_dlg.log)
+[ "$loads" -ge 1 ] || { echo "FALLO: ningun retrato lo6000 cargo"; exit 1; }
+echo "ok autoplay dialogo (cap5 x1, $loads retratos lo6000)"
+
+echo "== autoplay historia (intro + cap1..cap5 encadenados)"
+timeout 100 env 1TH_AUTOPLAY=1 1TH_AUTOPLAY_HISTORIA=1 ./build/1th-finishline > /tmp/alfa_verif_hist.log 2>&1 \
+    || [ $? -eq 124 ]
+scenes=$(grep -c "AUTOPLAY: historia escena" /tmp/alfa_verif_hist.log)
+[ "$scenes" -eq 6 ] || { echo "FALLO: $scenes escenas de 6"; exit 1; }
+echo "ok autoplay historia (6/6 escenas)"
+
 echo "== rivales por pista (banner del reto, P6)"
 mkdir -p /tmp/alfa_verif
 for i in 0 1 2 3; do
