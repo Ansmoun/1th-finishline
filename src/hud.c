@@ -278,8 +278,16 @@ void DrawResultsHud(const ResultsInfo *info)
        anade una linea */
     bool dueloPerdido = info->rivalName[0] != '\0' && !info->beatRival
                         && !info->sprint;
+    /* J1: sectores de contrarreloj (API de BRAVO en track.c): caben si no
+       hay bloque de duelo ni sprint. */
+    bool sectores = false;
+    if (info->rivalName[0] == '\0' && !info->sprint) {
+        for (int k = 0; k < TrackSectorCount() && k < 3; k++)
+            if (TrackSectorLast(k) > 0.0f) { sectores = true; break; }
+    }
     int h = (int)((info->rivalName[0] != '\0' ? 266.0f : 196.0f) * s)
-          + (dueloPerdido ? (int)(24 * s) : 0);
+          + (dueloPerdido ? (int)(24 * s) : 0)
+          + (sectores ? (int)(84 * s) : 0);
     int x, y;
     UIAnchor(1.0f, 0.0f, -14 - w, 96, &x, &y);
     Rectangle p = { (float)x, (float)y, (float)w, (float)h };
@@ -339,6 +347,27 @@ void DrawResultsHud(const ResultsInfo *info)
                x + pad, yy, (int)(13 * s), LIGHTGRAY);
         yy += (int)(20 * s);
         UIText(TextFormat("+ $ %d", pay->total), x + pad, yy, (int)(20 * s), GOLD);
+    }
+
+    /* J1: sectores de contrarreloj: last, best y delta (+ = mas lento) */
+    if (sectores) {
+        yy += (int)(20 * s);
+        for (int k = 0; k < TrackSectorCount() && k < 3; k++) {
+            float sl = TrackSectorLast(k);
+            if (sl <= 0.0f) continue;
+            char a[16], b[16];
+            FmtTime(a, sizeof(a), sl);
+            float d = TrackSectorDelta(k);
+            if (TrackSectorBest(k) > 0.0f && fabsf(d) > 0.05f) {
+                FmtTime(b, sizeof(b), TrackSectorBest(k));
+                UIText(TextFormat("S%d %s  (MEJOR %s  %+.2f)", k + 1, a, b, d),
+                       x + pad, yy, (int)(13 * s), d <= 0.0f ? LIME : ORANGE);
+            } else {
+                UIText(TextFormat("S%d %s", k + 1, a),
+                       x + pad, yy, (int)(13 * s), LIGHTGRAY);
+            }
+            yy += (int)(17 * s);
+        }
     }
 
     /* J1: sin rival (contrarreloj o pista sin rival) se deja claro el modo */
