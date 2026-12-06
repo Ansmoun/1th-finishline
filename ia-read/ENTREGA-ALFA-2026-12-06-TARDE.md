@@ -64,6 +64,12 @@ VRM ronda 3) y seguir la jornada completa sin esperar feedback.
    `tools/chars/portraits_sheet_regen.py`:
    `docs/verificacion/retratos/contact_sheet_lo6000.png`.
 
+**Regresión con sanitizers (pre-playtest)**
+8b. Juego completo bajo ASan+UBSan (autoplay 40 s, estados reales
+    LOGO→MENÚ→JAPÓN→GAMEPLAY): exit 124, **0 errores de sanitizer**. Los 5
+    tests lógicos (save/economy/capitulos/liga/codigos) bajo ASan+UBSan:
+    0 errores. Cubre el código nuevo del día (banner, galería, retratos lo).
+
 **Test roto detectado y arreglado**
 8. `capitulos_test` fallaba (2 asertos): quedó obsoleto con el fix de datos
    de cap1 (75→240 s). Actualizado a los valores verificados por el probe
