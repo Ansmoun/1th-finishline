@@ -366,6 +366,29 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     {
         const RivalCarState *rcs = RivalCarGet();
         AudioSysSetRival(&rcs->pos, rcs->speed, RivalCarActive());
+        if (RivalCarActive()) {
+            float dx = car->position.x - rcs->pos.x;
+            float dz = car->position.z - rcs->pos.z;
+            float d2 = dx * dx + dz * dz;
+            if (d2 < 2.2f * 2.2f && d2 > 1e-4f) {
+                float d = sqrtf(d2);
+                float push = (2.2f - d) * 0.5f;
+                float nx = dx / d, nz = dz / d;
+                car->position.x += nx * push;
+                car->position.z += nz * push;
+                float vn = car->velocity.x * nx + car->velocity.z * nz;
+                if (vn < 0.0f) {
+                    car->velocity.x -= 1.2f * vn * nx;
+                    car->velocity.z -= 1.2f * vn * nz;
+                }
+                static float s_crashCd = 0.0f;
+                s_crashCd -= dt;
+                if (s_crashCd <= 0.0f) {
+                    AudioSysCrash(0.5f);
+                    s_crashCd = 0.6f;
+                }
+            }
+        }
     }
     TrackSetListener(car->position);
 
