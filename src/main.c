@@ -152,10 +152,14 @@ static void LapUpdate(Car *car, float dt)
             return;
         }
   }
-    if (!TrackIsModelTrack()) return;
+    /* FIX progresion: el Mundo (prototipo) NO es pista modelo pero si
+       tiene ruta cerrada (WorldProgressAt): sin esto sus vueltas nunca
+       se completaban y el duelo de Rin y el trigger del cap1 (record en
+       Mundo) eran inalcanzables. Japon queda sin vueltas (ruta abierta). */
+    if (TrackIsJaponTrack()) return;
 
     float dist = 0.0f;
-    float u = TrackProgressAt(car->position.x, car->position.z, &dist);
+    float u = RaceProgressAny(car->position.x, car->position.z, &dist);
     if (dist > 30.0f) {
         s_lap.prevValid = 0;
         return;
