@@ -124,6 +124,8 @@ sin tocar archivos prohibidos.
 - ASan/UBSan autoplay 75 s: 0 errores (ultima ejecucion tras TODOS los
   cambios de la sesion).
 - Tests 9/9 TODO OK + data_check + dialog_check OK.
+- capitulos_test / save_q2_test / economy_test re-ejecutados bajo
+  ASan/UBSan: 0 errores.
 - working tree limpio; todo commiteado y pusheado a origin/vibe/alfa.
 
 ## Medias tareas
