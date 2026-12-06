@@ -49,3 +49,26 @@ desc = Sprint: mitad de la colina, sin errores
 objetivo = 95.0
 meta = 0.5
 recompensa = 400
+
+[sprint_mundo_mitad]
+tipo = sprint
+pista = Mundo (prototipo)
+desc = Sprint: media vuelta al anillo contra el reloj
+objetivo = 37.0
+meta = 0.5
+recompensa = 500
+
+[sprint_alpina2_mitad]
+tipo = sprint
+pista = Alpina 2 (TORCS)
+desc = Sprint: media bajada nevada, sin tocar el guardarrail
+objetivo = 130.0
+meta = 0.5
+recompensa = 500
+
+[reto_akagi]
+tipo = tiempo
+pista = Japon (Akagi)
+objetivo = 85.0
+recompensa = 800
+desc = Reto cronometrado en Akagi: baja completa en 85 s
