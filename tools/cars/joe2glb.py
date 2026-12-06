@@ -279,6 +279,117 @@ def reduce_png_alpha(src_path, dst_path, max_alpha):
     return dst_path
 
 
+BLACK_UV = (0.065, 0.95)  # texel negro puro del atlas (fila superior)
+
+
+def handle_face(verts, f):
+    """Caras de la caja de la manilla: banda y/z para los 3 verts y al menos
+    uno sobresaliendo (|x|>0.86). Los verts del borde se comparten con la
+    puerta (|x|~0.80), por eso un predicado puramente por vertice no cuadra."""
+    in_band = all(0.19 < verts[i][0][1] < 0.27 and -0.45 < verts[i][0][2] < -0.32
+                  for i in f)
+    return in_band and any(abs(verts[i][0][0]) > 0.86 for i in f)
+
+
+def blacken_faces(verts, faces, face_pred, uv_black=BLACK_UV):
+    """Remapea a uv_black los UVs de las caras que cumple face_pred. Duplica
+    vertices: la manilla del body.joe comparte verts con la puerta y sus UVs
+    caen en el texel de pintura, por lo que era invisible (coords juego:
+    caja en |x| 0.91-0.92, y 0.20-0.26, z -0.41..-0.36; la protuberancia
+    superior y 0.29-0.32 es el retrovisor y se deja color carroceria)."""
+    extra = list(verts)
+    out = []
+    for f in faces:
+        if face_pred(verts, f):
+            nf = []
+            for i in f:
+                p, _, n = verts[i]
+                extra.append((p, uv_black, n))
+                nf.append(len(extra) - 1)
+            out.append(nf)
+        else:
+            out.append(f)
+    return extra, out
+
+
+def push_quad(out_v, out_f, corners, n, uv=BLACK_UV):
+    """Quad con vertices duplicados (normal/uv por cara). corners: 4
+    posiciones en orden de anillo; se orientan para que el winding concuerde
+    con la normal n."""
+    a, b, c, d = corners
+    e1 = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
+    e2 = (d[0] - a[0], d[1] - a[1], d[2] - a[2])
+    cr = (e1[1] * e2[2] - e1[2] * e2[1],
+          e1[2] * e2[0] - e1[0] * e2[2],
+          e1[0] * e2[1] - e1[1] * e2[0])
+    if cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] < 0:
+        a, b, c, d = a, d, c, b
+    base = len(out_v)
+    for p in (a, b, c, d):
+        out_v.append((p, uv, n))
+    out_f.append([base, base + 1, base + 2])
+    out_f.append([base, base + 2, base + 3])
+
+
+def gen_rocker_trim(body_verts):
+    """Moldura lateral (rocker) procedural: el TL2 no la trae pintada en el
+    atlas ni como geometria en el .joe. Se barre una seccion con profundidad
+    real entre los pasos de rueda (z -0.62..0.52), apoyada en el perfil
+    lateral medido del body (+0.014 hacia fuera), como la moldura 3D del
+    evo9. UV constante en el texel negro del atlas."""
+    z0, z1, step = -0.62, 0.52, 0.1
+    y_top, y_bot = -0.16, -0.30
+    y_lo, y_hi = -0.32, -0.14
+    off_out, off_in = 0.014, 0.01
+
+    verts = []
+    faces = []
+    for sign in (1.0, -1.0):
+        slices = []
+        z = z0
+        while z <= z1 + 1e-9:
+            s = 0.0
+            for (p, _, _) in body_verts:
+                if y_lo < p[1] < y_hi and abs(p[2] - z) <= step * 0.5 + 1e-9:
+                    s = max(s, abs(p[0]))
+            slices.append([z, s])
+            z += step
+        valid = [s for (_, s) in slices if s > 0.0]
+        if not valid:
+            continue
+        fill = max(valid)
+        for sl in slices:
+            if sl[1] <= 0.0:
+                sl[1] = fill
+        rings = [(sign * (s - off_in), sign * (s + off_out), z)
+                 for (z, s) in slices]
+        for i in range(len(rings) - 1):
+            si0, so0, za = rings[i]
+            si1, so1, zb = rings[i + 1]
+            push_quad(verts, faces,
+                      [(so0, y_top, za), (so0, y_top, zb),
+                       (so0, y_bot, zb), (so0, y_bot, za)], (sign, 0.0, 0.0))
+            push_quad(verts, faces,
+                      [(si0, y_top, za), (so0, y_top, za),
+                       (so0, y_top, zb), (si1, y_top, zb)], (0.0, 1.0, 0.0))
+            push_quad(verts, faces,
+                      [(si0, y_bot, za), (so0, y_bot, za),
+                       (so0, y_bot, zb), (si1, y_bot, zb)], (0.0, -1.0, 0.0))
+            push_quad(verts, faces,
+                      [(si0, y_top, za), (si0, y_top, zb),
+                       (si0, y_bot, zb), (si0, y_bot, za)], (-sign, 0.0, 0.0))
+        zf, zl = rings[0][2], rings[-1][2]
+        push_quad(verts, faces,
+                  [(rings[0][0], y_top, zf), (rings[0][1], y_top, zf),
+                   (rings[0][1], y_bot, zf), (rings[0][0], y_bot, zf)],
+                  (0.0, 0.0, -1.0))
+        push_quad(verts, faces,
+                  [(rings[-1][0], y_top, zl), (rings[-1][1], y_top, zl),
+                   (rings[-1][1], y_bot, zl), (rings[-1][0], y_bot, zl)],
+                  (0.0, 0.0, 1.0))
+    return verts, faces
+
+
 def remap_collapsed(verts, target):
     out = []
     for (p, (u, v), n) in verts:
@@ -379,7 +490,13 @@ def main():
     body_verts, body_faces = parse_obj(os.path.join(obj_dir, "body.obj"))
     body_verts = remap_collapsed(body_verts, (0.1329423, 0.9921799))
     bv, bf = fix_winding(transform_part(body_verts), body_faces)
+    bv, bf = blacken_faces(bv, bf, handle_face)
     mesh_body = add_mesh(g, bv, bf, body_png, name="body")
+
+    trim_verts, trim_faces = gen_rocker_trim(bv)
+    mesh_trim = add_mesh(g, trim_verts, trim_faces, body_png, name="moldura")
+    if not trim_faces:
+        mesh_trim = None
 
     glass_verts, glass_faces = parse_obj(os.path.join(obj_dir, "glass.obj"))
     gv, gf = fix_winding(transform_part(glass_verts), glass_faces)
@@ -416,8 +533,9 @@ def main():
         mesh_tire = add_mesh(g, tv, tf, tire_png, name="tire")
 
     g.nodes.append({"mesh": mesh_body, "name": "body"})
-    g.nodes.append({"mesh": mesh_glass, "name": "glass"})
     g.nodes.append({"mesh": mesh_int, "name": "interior"})
+    if mesh_trim is not None:
+        g.nodes.append({"mesh": mesh_trim, "name": "moldura"})
     for key in ("fl", "fr", "rl", "rr"):
         p = wheels[key]
         gx, gy, gz = vd_to_game(tuple(p))
@@ -427,6 +545,10 @@ def main():
         if mesh_tire is not None:
             g.nodes.append({"mesh": mesh_tire, "name": f"tire_{key}",
                             "translation": [gx, gy, gz]})
+    # el vidrio (alphaMode BLEND) va ULTIMO: si se dibuja antes que el
+    # interior opaco escribe depth y el interior falla el z-test (invisible);
+    # evo9.glb tambien deja su ES_glass al final
+    g.nodes.append({"mesh": mesh_glass, "name": "glass"})
 
     gltf = {
         "asset": {"version": "2.0", "generator": "1th-finishline joe2glb (vdconv oficial)"},

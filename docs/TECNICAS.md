@@ -901,3 +901,47 @@ con el evo 9.
   real; en sandbox se verifico con shader por defecto (carsnap/carcheck:
   goma negra alrededor de rin mas pequeno en las 4 ruedas, 3.03% de pixeles
   casi-negros) y por lectura del codigo raylib (rmodels.c/rcore.c).
+
+#### 2f. Manilla, moldura 3D, orden de dibujado y camara (ae86, fase 3)
+
+Feedback del admin tras aprobar la fase 2: la manilla y la moldura lateral
+negra se ven como textura plana (sin profundidad como el evo9), la camara
+esta demasiado lejos y el ae86 sigue sin interior visible.
+
+- **Interior invisible (orden de dibujado)**: el GLB tenia los nodos en
+  orden body, glass, interior,... El vidrio es alphaMode BLEND y raylib
+  dibuja los nodos en orden: al pintarse ANTES que el interior opaco,
+  escribia depth y el interior fallaba el z-test. evo9.glb deja su
+  ES_glass como ultimo nodo (indice 10), misma convencion. Fix: el glass
+  va SIEMPRE ultimo en el array de nodos de `joe2glb.py`.
+- **Manilla (UV, no geometria)**: la manilla YA existe como caja 3D
+  protruida en body.joe (|x| 0.91-0.92, y 0.20-0.26, z -0.41..-0.36 en
+  coords juego), pero sus UVs caen en el texel de pintura (rojo) ->
+  invisible. El atlas trae la manilla pintada en negro (u 0.01-0.12,
+  filas 0.02-0.08 -> uv v 0.92-0.98). `blacken_faces()` remapea esas caras
+  al texel negro (0.065, 0.95) duplicando vertices (comparten verts con la
+  puerta: el predicado es a nivel de cara, banda y/z para los 3 verts + al
+  menos un vert con |x|>0.86; un predicado puramente por vertice no cuadra
+  nunca). La protuberancia superior (y 0.29-0.32) es el retrovisor: se
+  deja color carroceria.
+- **Moldura lateral (rocker) procedural**: el TL2 no la trae ni pintada en
+  el atlas ni como geometria (verificado muestreando bandas y
+  -0.31..+0.20: todo pintura). `gen_rocker_trim()` barre una seccion con
+  profundidad real entre los pasos de rueda (z -0.62..0.52, y
+  -0.30..-0.16), apoyada en el perfil lateral medido del body (+0.014
+  hacia fuera, -0.01 hacia dentro), UV constante en el texel negro del
+  atlas, quads orientados por normal analitica (`push_quad`), 184 tris en
+  ambos costados. Mismo enfoque que la moldura 3D del evo9.
+- **Camara mas cerca** (`src/camera.c` ChaseCamInit): dist 6.0 -> 3.8,
+  height 2.6 -> 1.8, lookAhead 1.5 -> 1.2 (el ae86 mide 4.29 m; a 6.0 m
+  con fovy 60 se veia diminuto). Pendiente del veredicto del admin in-game.
+- **Hallazgo de fidelidad (no bug)**: el body.joe del TL2 trae el 85% de
+  las referencias UV colapsadas en (0,1) EN EL ARCHIVO (12506/14748; el
+  .joe tiene 746 texcoords unicos). VDrift pinta ahi con color_tint del
+  shader (body00.png tiene alpha=0 en ese texel): el cuerpo plano de
+  pintura es fiel al original. Los detalles del atlas viven en el 15%
+  restante de UVs.
+- **Verificacion**: car_audit (12 meshes, 19643 verts, ruedas=8, sinTex=0),
+  japon_test TODO OK, smoke 25 s exit 124, orden de nodos y UVs negras
+  verificados leyendo el GLB (72 verts de manilla + 368 de moldura en el
+  texel (0.065, 0.95)).
