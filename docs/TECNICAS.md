@@ -1066,3 +1066,31 @@ invierte el sentido solo; el calculo de rpm usa wheelOmega aparte).
 
 build.sh OK; smoke headless 25 s exit 124. La sensacion se itera con
 pruebas in-game (los 4 parametros son independientes y ajustables).
+
+## 13. Retratos VRM: variantes optimizadas lo6000/lo16000 y limites RLSW (2026-12-06)
+
+- `tools/chars/vrm_optimize.py` genera en `assets/characters_opt/` dos
+  variantes por VRM (`__lo6000`, `__lo16000`: decimate por grid clustering +
+  texturas dedupe/resize). Durante la nocturna se generaron pero NINGUN
+  codigo las usaba (assets muertos): el juego cargaba siempre el original
+  (~30-59k tris, 8-33 MB) y eso era la mitad de la traba del #14.
+- Cableado: `PortraitPathOf` (src/portrait.c) prefiere
+  `assets/characters_opt/<id>__lo6000.vrm` con fallback al original;
+  `PORTRAIT_LO_TRIS = 0` vuelve atras. Mediciones (tools/portrait_lo_probe,
+  agregado a build_harnesses.sh): modelo 763-925 ms -> 119-129 ms; retrato
+  completo con animaciones (portrait_preload_probe): 645-744 -> 166-179 ms.
+  Calidad en el retrato 256x256: interior 92-96% identico
+  (docs/verificacion/p14_retratos_lo/).
+- RLSW (PLATFORM_MEMORY): el pool de 128 slots de textura NO se recicla tras
+  `UnloadModel`, asi que los procesos que cargan >2 VRMs seguidos renderizan
+  retratos sin textura a partir del 3o (por eso portraits_sheet y la hoja de
+  contactos usan UN proceso por VRM). La galeria ELENCO hace
+  `PortraitsUnloadAll()` en cada cambio de retrato y en el sandbox puede
+  degradar tras varias navegaciones; en GL real (admin) no aplica.
+- Para capturar un RenderTexture de retrato en un probe headless NO basta
+  dibujarlo al framebuffer: verificado que el patron directo
+  (BeginMode3D + DrawModel + TakeScreenshot al framebuffer de ventana) si
+  funciona; el patron RenderTexture->DrawTextureRec->screenshot salio negro
+  en el probe (el juego real si dibuja RenderTextures de retrato, ver
+  dialog_ui.c:244, asi que la limitacion afecta al patron del probe, no al
+  juego).
