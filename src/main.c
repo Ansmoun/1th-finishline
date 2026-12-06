@@ -531,6 +531,7 @@ int main(void) {
                 .cp = { s_lap.cp[0] != 0, s_lap.cp[1] != 0, s_lap.cp[2] != 0 },
             });
             DrawMoneyHud(SaveGetMoney());
+            DrawMinimap(&car.position, car.yaw);
             if (s_results.clock > 0.0f) {
                 s_results.clock -= dt;
                 DrawResultsHud(&s_results);

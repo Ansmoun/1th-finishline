@@ -30,6 +30,7 @@ void DrawCarHUD(const Car *car);
 void DrawTrackStrip(void);
 void DrawLapHud(const LapHudInfo *info);
 void DrawMoneyHud(int money);
+void DrawMinimap(const Vector3 *player, float playerYaw);
 void DrawResultsHud(const ResultsInfo *info);
 
 #endif

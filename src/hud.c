@@ -266,3 +266,71 @@ void DrawResultsHud(const ResultsInfo *info)
         UIText(info->rivalFrase, x + pad, yy, (int)(13 * s), LIGHTGRAY);
     }
 }
+
+/* U12: minimapa/GPS general. Dibuja la trazada con TrackSamplePoint,
+   el inicio y la posicion del jugador. Decima los samples para no
+   pasar del presupuesto (Celeron 847). */
+void DrawMinimap(const Vector3 *player, float playerYaw)
+{
+    int n = TrackSampleCount();
+    if (n < 2 || !player) return;
+    float s = UIHudS();
+    int sw = GetScreenWidth();
+
+    static int serial = -1;
+    static float minx = 0, minz = 0, scale = 1.0f, offx = 0, offy = 0;
+    int box = (int)(150 * s);
+    int pad = (int)(10 * s);
+    int x0 = sw - box - (int)(14 * s);
+    int y0 = (int)(64 * s);
+
+    int curSerial = TrackBuildSerial();
+    if (serial != curSerial) {
+        serial = curSerial;
+        minx = minz = 1e9f;
+        float maxx = -1e9f, maxz = -1e9f;
+        for (int i = 0; i < n; i++) {
+            Vector3 p = TrackSamplePoint(i);
+            if (p.x < minx) minx = p.x;
+            if (p.x > maxx) maxx = p.x;
+            if (p.z < minz) minz = p.z;
+            if (p.z > maxz) maxz = p.z;
+        }
+        float w = maxx - minx, h = maxz - minz;
+        if (w < 1.0f) w = 1.0f;
+        if (h < 1.0f) h = 1.0f;
+        float inner = (float)(box - 2 * pad);
+        scale = inner / (w > h ? w : h);
+        offx = (inner - w * scale) * 0.5f;
+        offy = (inner - h * scale) * 0.5f;
+    }
+
+    DrawRectangle(x0, y0, box, box, Fade(BLACK, 0.5f));
+    DrawRectangleLinesEx((Rectangle){ (float)x0, (float)y0,
+                          (float)box, (float)box }, 1.0f, Fade(RED, 0.6f));
+
+#define MMX(wx) (x0 + pad + offx + ((wx) - minx) * scale)
+#define MMY(wz) (y0 + pad + offy + ((wz) - minz) * scale)
+
+    int stride = 1 + n / 240;
+    Vector3 prev = TrackSamplePoint(0);
+    for (int i = stride; i <= n; i += stride) {
+        Vector3 cur = TrackSamplePoint(i % n);
+        DrawLineEx((Vector2){ MMX(prev.x), MMY(prev.z) },
+                   (Vector2){ MMX(cur.x), MMY(cur.z) },
+                   2.0f, Fade(RAYWHITE, 0.7f));
+        prev = cur;
+    }
+
+    Vector3 st = TrackStartPos();
+    DrawCircle((int)MMX(st.x), (int)MMY(st.z), 3.0f * s, LIME);
+
+    float px = MMX(player->x), py = MMY(player->z);
+    float ax = cosf(playerYaw), az = sinf(playerYaw);
+    DrawTriangle((Vector2){ px + ax * 6 * s, py + az * 6 * s },
+                 (Vector2){ px - ax * 4 * s - az * 3.5f * s,
+                            py - az * 4 * s + ax * 3.5f * s },
+                 (Vector2){ px - ax * 4 * s + az * 3.5f * s,
+                            py - az * 4 * s - ax * 3.5f * s },
+                 (Color){ 255, 60, 60, 255 });
+}
