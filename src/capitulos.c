@@ -1,5 +1,6 @@
 #include "capitulos.h"
 #include "save.h"
+#include "liga.h"
 #include "track.h"
 #include "raylib.h"
 #include <stdio.h>
@@ -137,6 +138,9 @@ static bool TriggerMet(const CapituloDef *c)
         float best = SaveGetBestRecordForTrack(c->triggerClave);
         return best > 0.0f && best <= (float)c->triggerValor;
     }
+    /* J6: liga nocturna - N rivales vencidos o mas */
+    if (!strcmp(c->triggerTipo, "liga"))
+        return LigaDoneCount() >= c->triggerValor;
     return false;
 }
 

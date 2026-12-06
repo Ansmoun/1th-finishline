@@ -31,8 +31,8 @@ titulo = Capitulo 4: nieve en Alpina
 intro = assets/dialogos/cap4.txt
 trigger = record Alpina 2 (TORCS) 300.0
 
-# Capitulo 5 (FINAL) - escena de la PROPUESTA H3; trigger ajustable por el admin.
+# Capitulo 5 (FINAL) - se dispara al completar la liga nocturna (4/4 rivales); ajustable por el admin.
 [cap5]
 titulo = Capitulo 5: la liga nocturna
 intro = assets/dialogos/cap5.txt
-trigger = vueltas 12
+trigger = liga 4
