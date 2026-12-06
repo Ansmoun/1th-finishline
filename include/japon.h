@@ -40,5 +40,13 @@ bool    JaponIsNight(void);
 float   JaponGetDrawDistance(void);
 const char *JaponPerfLine(void);
 Vector3 JaponRespawnNearest(float x, float z, float *yawOut);
+/* trafico NPC (M7): 14 coches en dos sentidos (mano japonesa) sobre la ruta;
+ * JaponTrafficTick avanza la simulacion (JaponSetListener ya lo llama cada
+ * frame con GetFrameTime) y JaponWallHit los colisiona salvo ghost=true */
+void    JaponTrafficTick(float dt);
+void    JaponTrafficSetGhost(bool ghost);
+bool    JaponTrafficGhost(void);
+int     JaponTrafficCount(void);
+Vector3 JaponTrafficPos(int i);
 
 #endif

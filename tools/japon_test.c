@@ -337,6 +337,12 @@ int main(void)
     bool onRoadStart = JaponOnRoad(sp.x, sp.z);
     Check("salida sobre asfalto", onRoadStart, "OnRoad(start)");
 
+    /* M7: el trafico no debe interferir con las pruebas geometricas de muros */
+    JaponTrafficSetGhost(true);
+    snprintf(buf, sizeof(buf), "coches activos=%d (esperado 14)",
+             JaponTrafficCount());
+    Check("trafico NPC activo (M7)", JaponTrafficCount() == 14, buf);
+
     {
         Color skyD, skyN, amb;
         float nf;
@@ -887,6 +893,56 @@ int main(void)
     }
     Check("F9 marca bug: bug_report.txt con campos (T7)", bugOk,
           "timestamp UTC, x/z, cota, s de ruta, chunk (tx,tz)");
+
+    /* ---- M7: trafico NPC ---- */
+    {
+        /* los tests previos descargaron los datos; recargarlos */
+        if (JaponTrafficCount() == 0) {
+            bool ok7 = JaponLoadData();
+            JaponTrafficSetGhost(true);
+            snprintf(buf, sizeof(buf), "recarga %s", ok7 ? "ok" : "FALLO");
+            Check("trafico: recarga de datos (M7)", ok7, buf);
+        }
+        int nT = JaponTrafficCount();
+        Vector3 p0 = JaponTrafficPos(0);
+        for (int k = 0; k < 180; k++) JaponTrafficTick(0.016f);
+        bool onCorridor = nT > 0;
+        for (int i = 0; i < nT && onCorridor; i++) {
+            Vector3 p = JaponTrafficPos(i);
+            if (p.y < -900.0f) { onCorridor = false; break; }
+            float best = 1e9f;
+            for (unsigned int j = 0; j < n; j++) {
+                float ddx = p.x - rs[j].x, ddz = p.z - rs[j].z;
+                float d = sqrtf(ddx * ddx + ddz * ddz);
+                if (d < best) best = d;
+            }
+            if (best > 6.5f) onCorridor = false;
+            float lx = p.x - sp.x, lz = p.z - sp.z;
+            if (lx * lx + lz * lz > 1050.0f * 1050.0f) onCorridor = false;
+        }
+        snprintf(buf, sizeof(buf),
+                 "%d coches, corredor+reciclado cerca de la salida tras 3 s", nT);
+        Check("trafico: coches sobre el corredor y reciclados (M7)",
+              onCorridor, buf);
+
+        Vector3 p1 = JaponTrafficPos(0);
+        float moved = sqrtf((p1.x - p0.x) * (p1.x - p0.x) +
+                            (p1.z - p0.z) * (p1.z - p0.z));
+        snprintf(buf, sizeof(buf), "coche 0 se movio %.1f m en 3 s", moved);
+        Check("trafico: avance por la ruta (M7)", moved > 5.0f, buf);
+
+        JaponTrafficSetGhost(false);
+        Vector3 hitP = JaponTrafficPos(2);
+        hitP.y += 0.5f;
+        Vector2 tn;
+        float tp;
+        bool colOk = JaponWallHit(hitP, 1.15f, &tn, &tp);
+        JaponTrafficSetGhost(true);
+        bool ghostOff = !JaponWallHit(hitP, 1.15f, &tn, &tp);
+        snprintf(buf, sizeof(buf), "colision=%d ghost pasa=%d", colOk, ghostOff);
+        Check("trafico: colision y modo fantasma (M7)", colOk && ghostOff, buf);
+        JaponTrafficSetGhost(false);
+    }
 
     free(rs);
     printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS", g_fails);

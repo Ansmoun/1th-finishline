@@ -795,6 +795,307 @@ static void JaponFineLoad(void)
            (float)s_fineNs * (float)s_fineNt * 4.0f / 1024.0f);
 }
 
+/* ---- M7: trafico NPC (dos sentidos, mano japonesa) ---- */
+#define JPN_TRAFFIC_N 14
+#define JPN_TRAFFIC_VARIANTS 4
+#define JPN_TRAFFIC_R 1.25f
+#define JPN_TRAFFIC_RECYCLE 900.0f
+
+typedef struct {
+    float s;
+    int   rev;
+    float lane;
+    float base;
+    float spd;
+    int   variant;
+    Vector3 pos;
+    float yaw;
+} TrafficCar;
+
+static TrafficCar s_traffic[JPN_TRAFFIC_N];
+static bool s_trafficOn = false;
+static bool s_trafficGhost = false;
+static Model s_trafficModel[JPN_TRAFFIC_VARIANTS];
+static bool s_trafficMeshMade = false;
+
+static float WrapS(float s)
+{
+    if (s_routeLen <= 1.0f) return 0.0f;
+    s = fmodf(s, s_routeLen);
+    if (s < 0.0f) s += s_routeLen;
+    return s;
+}
+
+static int SegAtS(float s)
+{
+    int lo = 0, hi = s_routeN - 1;
+    while (lo + 1 < hi) {
+        int mid = (lo + hi) / 2;
+        if (s_routeS[mid] <= s) lo = mid; else hi = mid;
+    }
+    return lo;
+}
+
+static void TrafficSample(float s, int rev, float lane, Vector3 *pos, float *yaw)
+{
+    s = WrapS(s);
+    int i = SegAtS(s);
+    int j = i + 1 < s_routeN ? i + 1 : i;
+    float segLen = s_routeS[j] - s_routeS[i];
+    float t = segLen > 1e-6f ? (s - s_routeS[i]) / segLen : 0.0f;
+    float px = s_routeP[i].x + (s_routeP[j].x - s_routeP[i].x) * t;
+    float pz = s_routeP[i].y + (s_routeP[j].y - s_routeP[i].y) * t;
+    int a = i > 0 ? i - 1 : i;
+    int b = j < s_routeN - 1 ? j + 1 : j;
+    float tx = s_routeP[b].x - s_routeP[a].x;
+    float tz = s_routeP[b].y - s_routeP[a].y;
+    float tl = sqrtf(tx * tx + tz * tz);
+    if (tl > 1e-6f) { tx /= tl; tz /= tl; }
+    float d = rev ? -1.0f : 1.0f;
+    float dirx = tx * d, dirz = tz * d;
+    /* lateral>0 en RoadQuery = lado derecho del sentido de la ruta;
+     * mano japonesa: cada sentido circula por su izquierda */
+    px += d * tz * lane;
+    pz -= d * tx * lane;
+    pos->x = px;
+    pos->y = JapHeightRaw(px, pz) + 0.5f;
+    pos->z = pz;
+    if (yaw) *yaw = atan2f(-dirx, -dirz);
+}
+
+static void TrafficAddBox(float *v, float *n, float *c, unsigned short *idx,
+                          int *nv, int *ni,
+                          float cx, float cy, float cz,
+                          float sx, float sy, float sz,
+                          float r, float g, float b)
+{
+    float hx = sx * 0.5f, hy = sy * 0.5f, hz = sz * 0.5f;
+    static const float FACES[6][4][3] = {
+        { { -1, 0, 0 }, { -1, 0, 0 }, { -1, 0, 0 }, { -1, 0, 0 } },
+        { { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 } },
+        { { 0, -1, 0 }, { 0, -1, 0 }, { 0, -1, 0 }, { 0, -1, 0 } },
+        { { 0, 1, 0 }, { 0, 1, 0 }, { 0, 1, 0 }, { 0, 1, 0 } },
+        { { 0, 0, -1 }, { 0, 0, -1 }, { 0, 0, -1 }, { 0, 0, -1 } },
+        { { 0, 0, 1 }, { 0, 0, 1 }, { 0, 0, 1 }, { 0, 0, 1 } }
+    };
+    static const float CORNERS[6][4][3] = {
+        { { -1, -1, -1 }, { -1, -1, 1 }, { -1, 1, 1 }, { -1, 1, -1 } },
+        { { 1, -1, 1 }, { 1, -1, -1 }, { 1, 1, -1 }, { 1, 1, 1 } },
+        { { -1, -1, 1 }, { 1, -1, 1 }, { 1, -1, -1 }, { -1, -1, -1 } },
+        { { -1, 1, -1 }, { 1, 1, -1 }, { 1, 1, 1 }, { -1, 1, 1 } },
+        { { 1, -1, -1 }, { -1, -1, -1 }, { -1, 1, -1 }, { 1, 1, -1 } },
+        { { -1, -1, 1 }, { 1, -1, 1 }, { 1, 1, 1 }, { -1, 1, 1 } }
+    };
+    int base = *nv;
+    for (int f = 0; f < 6; f++) {
+        for (int k = 0; k < 4; k++) {
+            int vi = *nv;
+            v[vi * 3 + 0] = cx + CORNERS[f][k][0] * hx;
+            v[vi * 3 + 1] = cy + CORNERS[f][k][1] * hy;
+            v[vi * 3 + 2] = cz + CORNERS[f][k][2] * hz;
+            n[vi * 3 + 0] = FACES[f][k][0];
+            n[vi * 3 + 1] = FACES[f][k][1];
+            n[vi * 3 + 2] = FACES[f][k][2];
+            c[vi * 3 + 0] = r;
+            c[vi * 3 + 1] = g;
+            c[vi * 3 + 2] = b;
+            (*nv)++;
+        }
+        idx[(*ni)++] = (unsigned short)(base + f * 4 + 0);
+        idx[(*ni)++] = (unsigned short)(base + f * 4 + 1);
+        idx[(*ni)++] = (unsigned short)(base + f * 4 + 2);
+        idx[(*ni)++] = (unsigned short)(base + f * 4 + 0);
+        idx[(*ni)++] = (unsigned short)(base + f * 4 + 2);
+        idx[(*ni)++] = (unsigned short)(base + f * 4 + 3);
+    }
+}
+
+static void TrafficBuildMeshes(void)
+{
+    if (s_trafficMeshMade) return;
+    static const unsigned char BODY[JPN_TRAFFIC_VARIANTS][3] = {
+        { 232, 232, 228 }, { 178, 182, 188 }, { 168, 44, 40 }, { 44, 74, 148 }
+    };
+    for (int v = 0; v < JPN_TRAFFIC_VARIANTS; v++) {
+        const int MAXV = 6 * 24;
+        const int MAXI = 6 * 36;
+        float *vt = (float *)malloc(sizeof(float) * 3 * MAXV);
+        float *nt = (float *)malloc(sizeof(float) * 3 * MAXV);
+        float *ct = (float *)malloc(sizeof(float) * 3 * MAXV);
+        unsigned short *it = (unsigned short *)malloc(sizeof(unsigned short) * MAXI);
+        int nv = 0, ni = 0;
+        float r = (float)BODY[v][0] / 255.0f;
+        float g = (float)BODY[v][1] / 255.0f;
+        float b = (float)BODY[v][2] / 255.0f;
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.0f, 0.42f, 0.0f, 1.66f, 0.52f, 3.94f, r, g, b);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.0f, 0.94f, 0.25f, 1.50f, 0.46f, 1.90f,
+                      0.14f, 0.16f, 0.20f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      -0.72f, 0.20f, -1.25f, 0.22f, 0.40f, 0.62f,
+                      0.10f, 0.10f, 0.11f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.72f, 0.20f, -1.25f, 0.22f, 0.40f, 0.62f,
+                      0.10f, 0.10f, 0.11f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      -0.72f, 0.20f, 1.25f, 0.22f, 0.40f, 0.62f,
+                      0.10f, 0.10f, 0.11f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.72f, 0.20f, 1.25f, 0.22f, 0.40f, 0.62f,
+                      0.10f, 0.10f, 0.11f);
+        Mesh m = { 0 };
+        m.vertexCount = nv;
+        m.triangleCount = ni / 3;
+        m.vertices = vt;
+        m.normals = nt;
+        m.colors = (unsigned char *)malloc((size_t)nv * 4);
+        for (int i = 0; i < nv; i++) {
+            m.colors[i * 4 + 0] = (unsigned char)(ct[i * 3 + 0] * 255.0f + 0.5f);
+            m.colors[i * 4 + 1] = (unsigned char)(ct[i * 3 + 1] * 255.0f + 0.5f);
+            m.colors[i * 4 + 2] = (unsigned char)(ct[i * 3 + 2] * 255.0f + 0.5f);
+            m.colors[i * 4 + 3] = 255;
+        }
+        m.indices = it;
+        UploadMesh(&m, false);
+        s_trafficModel[v] = LoadModelFromMesh(m);
+        free(ct);
+    }
+    s_trafficMeshMade = true;
+}
+
+static void TrafficInit(void)
+{
+    s_trafficOn = false;
+    if (!s_dataLoaded || s_routeN < 8 || s_routeLen < 500.0f) return;
+    for (int i = 0; i < JPN_TRAFFIC_N; i++) {
+        TrafficCar *tc = &s_traffic[i];
+        tc->s = WrapS((float)i / (float)JPN_TRAFFIC_N * s_routeLen + 137.0f);
+        tc->rev = i & 1;
+        tc->lane = 1.9f;
+        tc->base = (tc->rev ? 8.5f : 11.0f) + 2.5f * ((float)((i * 37) % 10) / 9.0f);
+        tc->spd = tc->base;
+        tc->variant = i % JPN_TRAFFIC_VARIANTS;
+        tc->yaw = 0.0f;
+        TrafficSample(tc->s, tc->rev, tc->lane, &tc->pos, &tc->yaw);
+    }
+    TrafficBuildMeshes();
+    s_trafficOn = true;
+}
+
+void JaponTrafficSetGhost(bool ghost)
+{
+    s_trafficGhost = ghost;
+}
+
+bool JaponTrafficGhost(void)
+{
+    return s_trafficGhost;
+}
+
+int JaponTrafficCount(void)
+{
+    return (s_trafficOn && s_dataLoaded) ? JPN_TRAFFIC_N : 0;
+}
+
+Vector3 JaponTrafficPos(int i)
+{
+    Vector3 out = { 0.0f, 0.0f, 0.0f };
+    if (!s_trafficOn || !s_dataLoaded || i < 0 || i >= JPN_TRAFFIC_N) return out;
+    return s_traffic[i].pos;
+}
+
+void JaponTrafficTick(float dt)
+{
+    if (!s_trafficOn || !s_dataLoaded || !s_routeP || s_routeN < 2 ||
+        dt <= 0.0f) return;
+    if (dt > 0.1f) dt = 0.1f;
+    RoadHit lh;
+    RoadQuery(s_listener.x, s_listener.z, &lh);
+    float ls = (lh.idx >= 0) ? lh.along : -1.0f;
+    for (int i = 0; i < JPN_TRAFFIC_N; i++) {
+        TrafficCar *tc = &s_traffic[i];
+        /* reciclado: mantener la bateria cerca del oyente */
+        if (ls >= 0.0f) {
+            float delta = tc->s - ls;
+            float half = s_routeLen * 0.5f;
+            if (delta > half) delta -= s_routeLen;
+            if (delta < -half) delta += s_routeLen;
+            if (fabsf(delta) > JPN_TRAFFIC_RECYCLE) {
+                float sign = (delta > 0.0f) ? 1.0f : -1.0f;
+                tc->s = WrapS(ls + sign * (350.0f + 450.0f *
+                          (float)((i * 53 + (int)(GetTime() * 7.0)) % 10) / 9.0f));
+                tc->spd = tc->base;
+            }
+        }
+        /* velocidad por curvatura local */
+        float sA = WrapS(tc->s - 14.0f);
+        float sB = WrapS(tc->s + 14.0f);
+        Vector3 pa, pb;
+        TrafficSample(sA, tc->rev, tc->lane, &pa, NULL);
+        TrafficSample(sB, tc->rev, tc->lane, &pb, NULL);
+        Vector3 pc;
+        TrafficSample(tc->s, tc->rev, tc->lane, &pc, NULL);
+        float v1x = pc.x - pa.x, v1z = pc.z - pa.z;
+        float v2x = pb.x - pc.x, v2z = pb.z - pc.z;
+        float l1 = sqrtf(v1x * v1x + v1z * v1z);
+        float l2 = sqrtf(v2x * v2x + v2z * v2z);
+        float target = tc->base;
+        if (l1 > 1e-4f && l2 > 1e-4f) {
+            float dot = (v1x / l1) * (v2x / l2) + (v1z / l1) * (v2z / l2);
+            if (dot < -1.0f) dot = -1.0f;
+            if (dot > 1.0f) dot = 1.0f;
+            float ang = acosf(dot);
+            target = tc->base * (1.0f - 0.6f * (ang / 0.55f < 1.0f ? ang / 0.55f : 1.0f));
+        }
+        /* mantener hueco con el coche de delante en el mismo sentido */
+        for (int k = 0; k < JPN_TRAFFIC_N; k++) {
+            if (k == i || s_traffic[k].rev != tc->rev) continue;
+            float gap = s_traffic[k].s - tc->s;
+            if (tc->rev) gap = -gap;
+            if (gap <= 0.0f) gap += s_routeLen;
+            if (gap < 5.5f) target = 0.0f;
+            else if (gap < 14.0f && target > s_traffic[k].spd * 0.9f)
+                target = s_traffic[k].spd * 0.9f;
+        }
+        if (tc->spd < target) {
+            tc->spd += 4.5f * dt;
+            if (tc->spd > target) tc->spd = target;
+        } else {
+            tc->spd -= 9.0f * dt;
+            if (tc->spd < target) tc->spd = target;
+        }
+        tc->s = WrapS(tc->s + (tc->rev ? -1.0f : 1.0f) * tc->spd * dt);
+        TrafficSample(tc->s, tc->rev, tc->lane, &tc->pos, &tc->yaw);
+    }
+}
+
+static int TrafficCollide(float x, float z, float radius, Vector2 *normal,
+                          float *pen)
+{
+    if (s_trafficGhost || !s_trafficOn || !s_dataLoaded) return 0;
+    for (int i = 0; i < JPN_TRAFFIC_N; i++) {
+        float dx = x - s_traffic[i].pos.x;
+        float dz = z - s_traffic[i].pos.z;
+        float d2 = dx * dx + dz * dz;
+        float rr = radius + JPN_TRAFFIC_R;
+        if (d2 < rr * rr && d2 > 1e-8f) {
+            float d = sqrtf(d2);
+            normal->x = dx / d;
+            normal->y = dz / d;
+            *pen = rr - d;
+            return 1;
+        }
+        if (d2 <= 1e-8f) {
+            normal->x = 0.0f;
+            normal->y = 1.0f;
+            *pen = rr;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static float GClamp01(float t)
 {
     return t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
@@ -1408,12 +1709,14 @@ bool JaponLoadData(void)
     s_dataLoaded = true;
     s_plazaY = JapHeightRaw(JPN_PLAZA_X, JPN_PLAZA_Z);
     BuildSigns();
+    TrafficInit();
     return true;
 }
 
 void JaponDataUnload(void)
 {
     if (!s_dataLoaded) return;
+    s_trafficOn = false;
     JaponWorldUnload();
     free(s_hm);
     s_hm = NULL;
@@ -2358,6 +2661,7 @@ bool JaponBuild(void)
 void JaponSetListener(Vector3 pos)
 {
     s_listener = pos;
+    JaponTrafficTick(GetFrameTime());
     if (s_multi && s_tileSize > 0.0f) {
         float nearR = s_tileSize * 1.5f;
         JaponEnsureTiles(pos.x, pos.z, nearR < s_drawDist ? nearR : s_drawDist);
@@ -2486,6 +2790,21 @@ void JaponDraw(void)
             UnloadChunk(slot);
         }
     }
+    /* M7: trafico NPC */
+    if (s_trafficOn && s_trafficMeshMade) {
+        for (int i = 0; i < JPN_TRAFFIC_N; i++) {
+            float dx = s_traffic[i].pos.x - s_listener.x;
+            float dz = s_traffic[i].pos.z - s_listener.z;
+            if (dx * dx + dz * dz > JPN_TRAFFIC_RECYCLE * JPN_TRAFFIC_RECYCLE) continue;
+            Matrix tr = MatrixMultiply(MatrixRotateY(s_traffic[i].yaw),
+                                       MatrixTranslate(s_traffic[i].pos.x,
+                                                       s_traffic[i].pos.y,
+                                                       s_traffic[i].pos.z));
+            Model *m = &s_trafficModel[s_traffic[i].variant];
+            m->materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
+            DrawMesh(m->meshes[0], m->materials[0], tr);
+        }
+    }
     s_perfDrawMs += PerfMsSince(tDraw) - (s_perfBuildMs - buildAtStart);
 }
 
@@ -2505,6 +2824,13 @@ void JaponUnload(void)
 {
     for (int slot = 0; slot < JPN_SLOT_N; slot++) {
         UnloadChunk(slot);
+    }
+    if (s_trafficMeshMade) {
+        for (int v = 0; v < JPN_TRAFFIC_VARIANTS; v++) {
+            UnloadModel(s_trafficModel[v]);
+        }
+        s_trafficMeshMade = false;
+        s_trafficOn = false;
     }
     if (s_groundTexLoaded) {
         UnloadTexture(s_groundTex);
@@ -2692,6 +3018,14 @@ bool JaponWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
                 return true;
             }
         }
+    }
+    Vector2 tn;
+    float tp;
+    if (TrafficCollide(pos.x, pos.z, radius, &tn, &tp)) {
+        normal->x = tn.x;
+        normal->y = tn.y;
+        *pen = tp;
+        return true;
     }
     return SecWallHit(pos.x, pos.z, normal, pen);
 }
