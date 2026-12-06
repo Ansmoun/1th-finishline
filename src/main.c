@@ -807,8 +807,13 @@ int main(void) {
             });
             DrawMoneyHud(SaveGetMoney());
             DrawMinimap(&car.position, car.yaw);
-            DrawRivalHud(&car.position);
-            DrawDuelSpHud();
+            /* U7/Q6: mientras el panel de resultados esta en pantalla no se
+               dibuja el HUD del duelista (se solapaba con el panel, que ya
+               muestra SU VUELTA y el veredicto). */
+            if (s_results.clock <= 0.0f) {
+                DrawRivalHud(&car.position);
+                DrawDuelSpHud();
+            }
             EventosToastDraw();
             TutorialDraw();
             if (s_results.clock > 0.0f) {
