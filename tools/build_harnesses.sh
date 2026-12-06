@@ -65,6 +65,7 @@ echo "Harnesses en build/"
 build uisnap_options tools/uisnap_options.c
 build uisnap_multires tools/uisnap_multires.c
 build uisnap_hud tools/uisnap_hud.c
+build uisnap_dialogo tools/uisnap_dialogo.c
 build uisnap_extras tools/uisnap_extras.c
 build portrait_debug tools/portrait_debug.c
 build codigos_test tools/codigos_test.c

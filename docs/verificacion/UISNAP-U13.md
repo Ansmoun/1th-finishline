@@ -94,3 +94,15 @@ previas y no reflejaban el escalado. Verificacion: 0 px de glifo en los 4
 bordes en las 36 capturas, y los px dorados crecen con la resolucion
 (640x360 < 720p <= 1080p <= 1440p), confirmando que el escalado ya no es
 codigo muerto en todo el suite de EXTRAS.
+
+## Quinta pasada: dialogo (visual-novel) y TALLER escalados
+
+`tools/uisnap_dialogo.c <w> <h> <prefix>` renderiza la escena cap5 a la
+resolucion dada. Capturas en `docs/verificacion/uisnap/dialogo_dialogo_*.png`
+(640x360, 1280x720, 1920x1080): el panel de dialogo ya usaba UIGetScale() y el
+bbox de contenido queda dentro de pantalla en las 3 resoluciones (OK).
+
+Reauditados por codigo (usan UIGetScale/UIHudS, sin layout fijo): TALLER
+(garage.c), seleccion (select.c), tutorial (tutorial.c) y creditos. Queda
+fuera de mi alcance el minimapa fijo de Japon (japon.c, BRAVO - ver
+docs/NOTAS-PARA-BRAVO.md).
