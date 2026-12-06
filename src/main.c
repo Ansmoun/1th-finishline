@@ -28,6 +28,7 @@
 #include "tutorial.h"
 #include "capitulos.h"
 #include "eventos.h"
+#include "liga.h"
 #include "pois.h"
 #include <math.h>
 #include <stddef.h>
@@ -163,6 +164,7 @@ static void LapUpdate(Car *car, float dt)
                                  "%s", beatRival ? rv->derrota : rv->victoria);
                         s_results.beatRival = beatRival;
                         EventosNotifyDuel(TrackName(TrackCurrent()), beatRival);
+                        LigaNotifyWin(TrackName(TrackCurrent()), beatRival);
                     } else {
                         s_results.rivalName[0] = '\0';
                         s_results.rivalFrase[0] = '\0';

@@ -66,3 +66,4 @@ build uisnap_options tools/uisnap_options.c
 build uisnap_multires tools/uisnap_multires.c
 build portrait_debug tools/portrait_debug.c
 build codigos_test tools/codigos_test.c
+build liga_test tools/liga_test.c

@@ -6,6 +6,7 @@
 #include "capitulos.h"
 #include "eventos.h"
 #include "codigos.h"
+#include "liga.h"
 #include "save.h"
 #include "audio_sys.h"
 #include <stdio.h>
@@ -221,12 +222,18 @@ static bool s_codeOpen = false;
 static char s_codeBuf[CODIGO_INPUT_MAX + 1];
 static char s_codeMsg[96];
 static bool s_codeMsgOk = false;
+static bool s_ligaOpen = false;
 static int s_creditsTop = 0;
 static float s_creditsRepeat = 0.0f;
 
 #define CREDITS_VISIBLE 18
 
 void UpdateExtrasState(GameState *state) {
+    if (s_ligaOpen) {
+        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_L))
+            s_ligaOpen = false;
+        return;
+    }
     if (s_statsOpen) {
         if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_S))
             s_statsOpen = false;
@@ -290,6 +297,8 @@ void UpdateExtrasState(GameState *state) {
         }
         if (IsKeyPressed(KEY_S))
             s_statsOpen = true;
+        if (IsKeyPressed(KEY_L))
+            s_ligaOpen = true;
         if (IsKeyPressed(KEY_G)) {
             s_codeOpen = true;
             s_codeBuf[0] = '\0';
@@ -320,6 +329,39 @@ void UpdateExtrasState(GameState *state) {
 
 void DrawExtrasState(void) {
     float s = UIGetScale();
+    if (s_ligaOpen) {
+        int sw = GetScreenWidth();
+        int sh = GetScreenHeight();
+        DrawRectangle(0, 0, sw, sh, (Color){ 8, 8, 12, 245 });
+        UIText("LIGA NOCTURNA",
+               sw/2 - UIMeasureText("LIGA NOCTURNA", (int)(26*s))/2,
+               (int)(20*s), (int)(26*s), GOLD);
+        int y = (int)(70*s);
+        char buf[160];
+        int n = LigaCount(), done = LigaDoneCount();
+        snprintf(buf, sizeof(buf), "TEMPORADA: %d/%d rivales vencidos", done, n);
+        UIText(buf, (int)(24*s), y, (int)(18*s), done >= n && n > 0 ? LIME : GOLD);
+        y += (int)(36*s);
+        for (int i = 0; i < n; i++) {
+            const LigaEntry *e = LigaGet(i);
+            snprintf(buf, sizeof(buf), "%d. %s", i + 1, e->nombre);
+            UIText(buf, (int)(40*s), y, (int)(16*s), e->done ? LIME : RAYWHITE);
+            snprintf(buf, sizeof(buf), "%s", e->pista);
+            UIText(buf, (int)(260*s), y, (int)(14*s), GRAY);
+            UIText(e->done ? "[VENCIDO]" : "[PENDIENTE]", (int)(470*s), y,
+                   (int)(14*s), e->done ? LIME : (Color){ 255, 90, 90, 255 });
+            y += (int)(28*s);
+        }
+        y += (int)(16*s);
+        if (n > 0 && done >= n)
+            UIText("CAMPEON DE LA TEMPORADA. La montana es tuya.",
+                   (int)(24*s), y, (int)(15*s), LIME);
+        else
+            UIText("Vence el duelo de cada pista para subir en la liga.",
+                   (int)(24*s), y, (int)(14*s), SKYBLUE);
+        UIDrawFooter("[L/ESC] Volver");
+        return;
+    }
     if (s_statsOpen) {
         int sw = GetScreenWidth();
         int sh = GetScreenHeight();
@@ -426,6 +468,7 @@ void DrawExtrasState(void) {
     UIText("HISTORIA (PROTO) - [ENTER]", 100, (int)(180*s), (int)(22*s), GOLD);
     UIText("EVENTOS SANDBOX - [E]", 100, (int)(240*s), (int)(22*s), GOLD);
     UIText("ESTADISTICAS - [S]", 100, (int)(270*s), (int)(22*s), GOLD);
+    UIText("LIGA NOCTURNA - [L]", 100, (int)(300*s), (int)(22*s), GOLD);
     UIText("INGRESAR CODIGO - [G]", 100, (int)(330*s), (int)(22*s), GOLD);
     UIText("CREDITOS DE ASSETS - [C]", 100, (int)(390*s), (int)(22*s), LIGHTGRAY);
     if (s_codeOpen) {
