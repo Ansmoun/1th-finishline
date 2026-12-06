@@ -201,6 +201,16 @@ void DrawPauseState(void) {
         if (i == pauseLine) UIText(">>", sw/2 - 120, startY + (i * 44), 20, GOLD);
         UIText(labels[i], sw/2 - 90, startY + (i * 44), 20, textColor);
     }
+    /* H1: objetivo de campana vigente, para saber que se busca */
+    {
+        const CapituloDef *cur = CapitulosCurrent();
+        if (cur != NULL)
+            UIText(TextFormat("OBJETIVO: %.36s", cur->titulo),
+                   sw/2 - 130, 352, 13, SKYBLUE);
+        else
+            UIText("CAMPANA COMPLETADA - la montana es tuya",
+                   sw/2 - 130, 352, 13, LIME);
+    }
     /* cheat-sheet de controles (U2): fuera de carrera, vive en pausa */
     {
         UIPanel ctrl = { (Rectangle){ sw/2.0f - 260.0f, 396.0f, 520.0f, 118.0f },
