@@ -12,7 +12,11 @@
    se libera y queda el cache de texturas estaticas). */
 
 bool LoadPortraitVrm(const char *vrmName, RenderTexture *out);
+/* P5: clip de pose de escena (assets/animations/<nombre>.anim, cargado por
+   datos). NULL vuelve al idle; mientras el retrato "habla" prima talking. */
+void PortraitsSetClip(const char *name);
 void PortraitsSetAnimated(bool animated);
+void PortraitsSetTalking(bool talking);
 void PortraitsUpdate(float dt);
 void PortraitsUnloadAll(void);
 

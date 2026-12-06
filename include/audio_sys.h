@@ -9,5 +9,22 @@ typedef struct Car Car;
 bool AudioSysInit(void);
 void AudioSysUpdate(const Car *car, int curSlot, float dt);
 void AudioSysShutdown(void);
+/* U11: volumenes separados por bus (0..1): master (raylib), motor, sfx. */
+void AudioSysSetVolumes(float master, float engine, float sfx);
+
+/* A5: sonidos de UI procedurales por el bus sfx. */
+void AudioSysUiNavigate(void);
+void AudioSysUiConfirm(void);
+void AudioSysUiBack(void);
+void AudioSysUiCash(void);
+void AudioSysUi(int kind);   /* 1 navegar, 2 confirmar, 3 atras, 4 cobrar */
+
+/* A2: golpe contra muro/obstaculo, fuerza 0..1. */
+void AudioSysCrash(float strength);
+/* A1/A5: arpegio ascendente al aparecer el panel de resultados. */
+void AudioSysResultsJingle(void);
+
+/* Duelo: motor del rival audible por distancia (posicion y velocidad). */
+void AudioSysSetRival(const Vector3 *rivalPos, float speed, bool active);
 
 #endif

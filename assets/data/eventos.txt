@@ -1,0 +1,74 @@
+# H2: eventos sandbox instanciables por datos.
+# tipo = duelo | tiempo | entrega   (todos: bate "objetivo" en "pista")
+# recompensa en $; se paga una sola vez.
+
+[duelo_rin_mundo]
+tipo = duelo
+pista = Mundo (prototipo)
+rival = Rin Akatsuki
+rival_time = 70.0
+objetivo = 70.0
+recompensa = 1500
+desc = Duelo contra Rin: baja de 70.0 en el prototipo
+
+[reto_alpina1]
+tipo = tiempo
+pista = Alpina 1 (TORCS)
+objetivo = 150.0
+recompensa = 900
+desc = Reto cronometrado en Alpina 1: 150 s
+
+[entrega_ogo]
+tipo = entrega
+pista = Mundo (prototipo)
+objetivo = 80.0
+recompensa = 700
+desc = Entrega nocturna: una vuelta LIMPIA en 80 s
+
+[duelo_kai_alpina2]
+tipo = duelo
+pista = Alpina 2 (TORCS)
+rival = Kaito Serizawa
+rival_time = 240.0
+objetivo = 240.0
+recompensa = 1800
+desc = Duelo contra Kaito en la variante nevada: 240 s
+
+[sprint_akagi_mitad]
+tipo = sprint
+pista = Japon (Akagi)
+desc = Sprint: media bajada del touge contra el reloj
+objetivo = 38.0
+meta = 0.5
+recompensa = 400
+
+[sprint_alpina1_mitad]
+tipo = sprint
+pista = Alpina 1 (TORCS)
+desc = Sprint: mitad de la colina, sin errores
+objetivo = 95.0
+meta = 0.5
+recompensa = 400
+
+[sprint_mundo_mitad]
+tipo = sprint
+pista = Mundo (prototipo)
+desc = Sprint: media vuelta al anillo contra el reloj
+objetivo = 37.0
+meta = 0.5
+recompensa = 500
+
+[sprint_alpina2_mitad]
+tipo = sprint
+pista = Alpina 2 (TORCS)
+desc = Sprint: media bajada nevada, sin tocar el guardarrail
+objetivo = 130.0
+meta = 0.5
+recompensa = 500
+
+[reto_akagi]
+tipo = tiempo
+pista = Japon (Akagi)
+objetivo = 85.0
+recompensa = 800
+desc = Reto cronometrado en Akagi: baja completa en 85 s

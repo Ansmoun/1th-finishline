@@ -29,7 +29,24 @@ static int s_count = 0;
 static VrmClip s_idle;
 static bool s_idleTried = false;
 static bool s_idleLoaded = false;
+static VrmClip s_talk;
+static bool s_talkTried = false;
+static bool s_talkLoaded = false;
+static VrmClip s_extra;
+static bool s_extraLoaded = false;
+static char s_extraName[32] = "";
 static bool s_animated = false;
+static bool s_talking = false;
+
+static bool PortraitLoadClip(const char *rel, const char *fallback, VrmClip *out,
+                             bool *tried, bool *loaded)
+{
+    if (*tried) return *loaded;
+    *tried = true;
+    *loaded = VrmClipLoad(rel, out);
+    if (!*loaded && fallback != NULL) *loaded = VrmClipLoad(fallback, out);
+    return *loaded;
+}
 
 static PortraitEntry *PortraitFind(const char *vrmName)
 {
@@ -69,9 +86,22 @@ static void PortraitRender(PortraitEntry *e)
 
 static void PortraitTryAnimate(PortraitEntry *e)
 {
-    if (!s_idleLoaded || e->animValid || !e->modelValid) return;
+    if (!e->modelValid) return;
+    VrmClip *clip = NULL;
+    if (s_talking && s_talkLoaded && s_talk.data != 0)
+        clip = &s_talk;
+    else if (s_extraLoaded && s_extraName[0] != '\0' && s_extra.data != 0)
+        clip = &s_extra;
+    else if (s_idleLoaded && s_idle.data != 0)
+        clip = &s_idle;
+    if (clip == NULL) return;
+    if (e->animValid && e->player.clip.data == clip->data) return;
+    if (e->animValid) {
+        VrmModelAnimUnload(&e->anim);
+        e->animValid = false;
+    }
     memset(&e->player, 0, sizeof(e->player));
-    int mapped = VrmPlayerBind(&e->player, &s_idle, &e->model, NULL);
+    int mapped = VrmPlayerBind(&e->player, clip, &e->model, NULL);
     if (mapped <= 0) return;
     e->animValid = VrmPlayerBuildAnim(&e->player, &e->model, &e->anim);
     e->clock = 0.0f;
@@ -79,11 +109,12 @@ static void PortraitTryAnimate(PortraitEntry *e)
 
 bool LoadPortraitVrm(const char *vrmName, RenderTexture *out)
 {
-    if (!s_idleTried) {
-        s_idleTried = true;
-        if (FileExists("assets/animations/idle.anim"))
-            s_idleLoaded = VrmClipLoad("assets/animations/idle.anim", &s_idle);
-    }
+    if (!s_idleTried)
+        s_idleLoaded = PortraitLoadClip("assets/animations/idle.anim", NULL,
+                                        &s_idle, &s_idleTried, &s_idleLoaded);
+    if (!s_talkTried)
+        s_talkLoaded = PortraitLoadClip("assets/animations/talking.anim", NULL,
+                                        &s_talk, &s_talkTried, &s_talkLoaded);
     PortraitEntry *e = PortraitFind(vrmName);
     if (e != NULL) {
         if (s_animated) PortraitTryAnimate(e);
@@ -117,14 +148,49 @@ void PortraitsSetAnimated(bool animated)
     s_animated = animated;
 }
 
-void PortraitsUpdate(float dt)
+void PortraitsSetClip(const char *name)
 {
-    if (!s_animated || !s_idleLoaded) return;
+    s_talking = false;
+    if (name == NULL || name[0] == '\0') {
+        s_extraName[0] = '\0';
+        return;
+    }
+    if (strcmp(s_extraName, name) == 0) return;
+    if (s_extraLoaded) {
+        VrmClipUnload(&s_extra);
+        s_extraLoaded = false;
+    }
+    snprintf(s_extraName, sizeof(s_extraName), "%.31s", name);
+    char rel[160];
+    snprintf(rel, sizeof(rel), "assets/animations/%s.anim", s_extraName);
+    s_extraLoaded = VrmClipLoad(rel, &s_extra);
+}
+
+void PortraitsSetTalking(bool talking)
+{
+    if (s_talking == talking) return;
+    s_talking = talking;
+    /* cambio de clip: los retratos animados se re-binnean en el proximo update */
     for (int i = 0; i < s_count; i++) {
         PortraitEntry *e = &s_cache[i];
-        if (!e->valid || !e->animValid || !e->modelValid) continue;
-        e->clock += dt * (float)s_idle.fps;
-        if (e->clock >= (float)s_idle.frameCount) e->clock = 0.0f;
+        if (e->animValid) {
+            VrmModelAnimUnload(&e->anim);
+            e->animValid = false;
+        }
+        e->clock = 0.0f;
+    }
+}
+
+void PortraitsUpdate(float dt)
+{
+    if (!s_animated) return;
+    for (int i = 0; i < s_count; i++) {
+        PortraitEntry *e = &s_cache[i];
+        if (!e->valid || !e->modelValid) continue;
+        PortraitTryAnimate(e);
+        if (!e->animValid) continue;
+        e->clock += dt * (float)e->player.clip.fps;
+        if (e->clock >= (float)e->player.clip.frameCount) e->clock = 0.0f;
         UpdateModelAnimation(e->model, e->anim, e->clock);
         PortraitRender(e);
     }
@@ -149,4 +215,15 @@ void PortraitsUnloadAll(void)
         s_idleLoaded = false;
     }
     s_idleTried = false;
+    if (s_talkLoaded) {
+        VrmClipUnload(&s_talk);
+        s_talkLoaded = false;
+    }
+    s_talkTried = false;
+    if (s_extraLoaded) {
+        VrmClipUnload(&s_extra);
+        s_extraLoaded = false;
+    }
+    s_extraName[0] = '\0';
+    s_talking = false;
 }

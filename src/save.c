@@ -7,7 +7,9 @@
 #include <sys/types.h>
 
 #define SAVE_VERSION 1
+#define SAVE_SLOT_N 3
 #define SAVE_INI_PATH "build/save.ini"
+#define SAVE_META_PATH "build/save.meta"
 #define SAVE_TMP_PATH "build/save.ini.tmp"
 #define SAVE_VERDICTS_PATH "build/cars_verdicts.txt"
 #define SAVE_AUTOSAVE_PERIOD 10.0f
@@ -401,15 +403,135 @@ static void SetLineValue(char *section, char *key, char *value) {
     }
 }
 
-static void LoadIni(const char *path) {
-    FILE *f = fopen(path, "r");
+/* Q2: slots de partida. Slot 0 = build/save.ini (compat), resto
+   build/save.<n>.ini; la eleccion vive en build/save.meta. */
+static int s_slot = 0;
+static bool s_metaRead = false;
+
+static const char *SlotIniPath(int slot) {
+    static char p[64];
+    if (slot <= 0) return SAVE_INI_PATH;
+    snprintf(p, sizeof(p), "build/save.%d.ini", slot);
+    return p;
+}
+
+static const char *SlotTmpPath(int slot) {
+    static char p[64];
+    if (slot <= 0) return SAVE_TMP_PATH;
+    snprintf(p, sizeof(p), "build/save.%d.ini.tmp", slot);
+    return p;
+}
+
+static void MetaRead(void) {
+    if (s_metaRead) return;
+    s_metaRead = true;
+    FILE *f = fopen(SAVE_META_PATH, "r");
     if (!f) return;
+    char line[64];
+    while (fgets(line, sizeof(line), f)) {
+        if (strncmp(line, "slot=", 5) == 0) {
+            int v = atoi(line + 5);
+            if (v >= 0 && v < SAVE_SLOT_N) s_slot = v;
+        }
+    }
+    fclose(f);
+}
+
+static void MetaWrite(void) {
+    FILE *f = fopen(SAVE_META_PATH, "w");
+    if (!f) return;
+    fprintf(f, "slot=%d\n", s_slot);
+    fclose(f);
+}
+
+int SaveGetSlot(void) {
+    MetaRead();
+    return s_slot;
+}
+
+int SaveSlotCount(void) { return SAVE_SLOT_N; }
+
+void SaveResetForTest(void);
+
+void SaveSwitchSlot(int slot) {
+    MetaRead();
+    if (slot < 0 || slot >= SAVE_SLOT_N || slot == s_slot) return;
+    SavePersist();
+    SaveResetForTest();
+    s_slot = slot;
+    MetaWrite();
+    s_metaRead = true;
+    SaveInit();
+    fprintf(stderr, "SAVE: cambiado a slot %d\n", slot);
+}
+
+/* Q2: FNV-1a 32 bits para el checksum de integridad. */
+static unsigned int FnvHash(const unsigned char *data, size_t n) {
+    unsigned int h = 2166136261u;
+    for (size_t i = 0; i < n; i++) {
+        h ^= data[i];
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static char *ReadFileAll(const char *path, long *outLen) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (n < 0) { fclose(f); return NULL; }
+    char *buf = (char *)malloc((size_t)n + 1);
+    if (!buf) { fclose(f); return NULL; }
+    size_t rd = fread(buf, 1, (size_t)n, f);
+    fclose(f);
+    buf[rd] = '\0';
+    if (outLen) *outLen = (long)rd;
+    return buf;
+}
+
+static bool NextLine(char **pp, char *end, char *out, int outMax) {
+    if (*pp >= end) return false;
+    char *nl = memchr(*pp, '\n', (size_t)(end - *pp));
+    size_t L = nl ? (size_t)(nl - *pp) : (size_t)(end - *pp);
+    if (L >= (size_t)outMax) L = (size_t)outMax - 1;
+    memcpy(out, *pp, L);
+    out[L] = '\0';
+    *pp += L + (nl ? 1 : 0);
+    return true;
+}
+
+static void LoadIni(const char *path) {
+    long len = 0;
+    char *content = ReadFileAll(path, &len);
+    if (!content) return;
+    long bodyLen = len;
+    for (long i = 0; i < len; i++) {
+        bool lineStart = (i == 0 || content[i - 1] == '\n');
+        if (lineStart && strncmp(content + i, "checksum=", 9) == 0) {
+            bodyLen = i;
+            unsigned int expected = (unsigned int)strtoul(content + i + 9, NULL, 16);
+            unsigned int got = FnvHash((const unsigned char *)content, (size_t)i);
+            if (got != expected) {
+                char corrupt[192];
+                snprintf(corrupt, sizeof(corrupt), "%.150s.corrupt", path);
+                fprintf(stderr, "SAVE: checksum invalido en %s (guardado en %s, partida nueva)\n",
+                    path, corrupt);
+                rename(path, corrupt);
+                free(content);
+                return;
+            }
+            break;
+        }
+    }
     char linea[1024];
     char section[SAVE_SECTION_MAX] = "";
     char pendingClave[SAVE_VERDICT_KEY_MAX] = "";
     int pendingVerdict = 0;
     char pendingNote[SAVE_VERDICT_NOTE_MAX] = "";
-    while (fgets(linea, sizeof(linea), f)) {
+    char *pcur = content;
+    while (NextLine(&pcur, content + bodyLen, linea, (int)sizeof(linea))) {
         char *s = Trim(linea);
         if (!s[0] || s[0] == ';' || s[0] == '#') continue;
         if (s[0] == '[') {
@@ -443,7 +565,7 @@ static void LoadIni(const char *path) {
         SetLineValue(section, key, value);
     }
     if (pendingClave[0]) SaveSetVerdict(pendingClave, pendingVerdict, pendingNote);
-    fclose(f);
+    free(content);
 }
 
 static void WriteIni(const char *path) {
@@ -489,13 +611,29 @@ bool SaveIsDirty(void) {
     return s_dirty;
 }
 
+static void AppendChecksum(const char *path) {
+    long len = 0;
+    char *content = ReadFileAll(path, &len);
+    if (!content) return;
+    unsigned int h = FnvHash((const unsigned char *)content, (size_t)len);
+    free(content);
+    FILE *f = fopen(path, "a");
+    if (!f) return;
+    fprintf(f, "checksum=%08X\n", h);
+    fclose(f);
+}
+
 void SavePersist(void) {
     if (!s_loaded) return;
     EnsureBuildDir();
-    WriteIni(SAVE_TMP_PATH);
-    remove(SAVE_INI_PATH);
-    if (rename(SAVE_TMP_PATH, SAVE_INI_PATH) != 0) {
-        WriteIni(SAVE_INI_PATH);
+    const char *dst = SlotIniPath(s_slot);
+    const char *tmp = SlotTmpPath(s_slot);
+    WriteIni(tmp);
+    AppendChecksum(tmp);
+    remove(dst);
+    if (rename(tmp, dst) != 0) {
+        WriteIni(dst);
+        AppendChecksum(dst);
     }
     s_dirty = false;
     s_autosaveTimer = 0.0f;
@@ -536,8 +674,9 @@ void SaveResetForTest(void) {
 
 void SaveInit(void) {
     if (s_loaded) return;
+    MetaRead();
     const char *forceFirstRun = getenv("1TH_SAVE_NO_MIGRATE");
-    LoadIni(SAVE_INI_PATH);
+    LoadIni(SlotIniPath(s_slot));
     if (forceFirstRun == NULL) {
         bool haveVerdicts = s_verdictCount > 0;
         if (!haveVerdicts) {

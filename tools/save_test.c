@@ -19,12 +19,16 @@ static void Check(const char *name, bool ok) {
 static void WipeSave(void) {
     remove("build/save.ini");
     remove("build/save.ini.tmp");
+    remove("build/save.1.ini");
+    remove("build/save.2.ini");
+    remove("build/save.meta");
     remove("build/cars_verdicts.txt");
 }
 
 int main(void) {
     mkdir("build", 0755);
     WipeSave();
+    SaveResetForTest();
 
     SaveInit();
     Check("primera ejecucion: dinero a 0", SaveGetMoney() == 0);

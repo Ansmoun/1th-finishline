@@ -17,6 +17,9 @@ static void Check(const char *name, int got, int want)
 int main(void)
 {
     remove("build/save.ini");
+    remove("build/save.1.ini");
+    remove("build/save.2.ini");
+    remove("build/save.meta");
     remove("build/cars_verdicts.txt");
     SaveResetForTest();
     SaveInit();
@@ -52,6 +55,11 @@ int main(void)
     Economy_ResetLap();
     Economy_OnLapComplete(70.0f, 1);
     Check("vuelta limpia sin drift", SaveGetMoney(), 1880);
+
+    /* H4: techo duro de puntos de drift por vuelta (5000) - a $2/pt son
+       $10.000 en una vuelta: el agujero documentado en PROPUESTA-H4-ECONOMIA */
+    Economy_AddDrift(99999.0f);
+    Check("drift con techo duro de 5000 pts", (int)Economy_DriftPending(), 5000);
 
     remove("build/save.ini");
     printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS", g_fails);

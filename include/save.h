@@ -15,6 +15,12 @@ int  SaveGetMoney(void);
 void SaveAddMoney(int delta);
 void SaveSetMoney(int amount);
 
+/* Q2: slots de partida (0..SaveSlotCount()-1). SaveSwitchSlot persiste
+   el slot actual, recarga el elegido y recuerda la eleccion. */
+int  SaveGetSlot(void);
+int  SaveSlotCount(void);
+void SaveSwitchSlot(int slot);
+
 int  SaveGetOptionInt(const char *key, int def);
 void SaveSetOptionInt(const char *key, int value);
 

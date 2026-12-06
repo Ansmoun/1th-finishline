@@ -6,6 +6,9 @@
 #include "track.h"
 #include "save.h"
 #include "vinyl.h"
+#include "audio_sys.h"
+#include "rival.h"
+#include "eventos.h"
 #include "raylib.h"
 #include "rlgl.h"
 #include "raymath.h"
@@ -20,36 +23,51 @@
 
 #define SELECT_TRACK_N 4
 #define SELECT_THUMB_W 400.0f
-#define SELECT_THUMB_H 250.0f
+#define SELECT_THUMB_H 220.0f
 
 typedef struct {
     const char *name;
     const char *thumbRel;
-    const char *data[4];
+    const char *diff;
+    const char *data[5];
 } TrackCard;
 
 static const TrackCard kCards[SELECT_TRACK_N] = {
-    { "ALPINA 1 (TORCS)", "assets/tracks/alpine-1_thumb.png",
+    /* U8: longitud de vuelta medida con tools/track_len_probe.c
+       (TrackLapLength requiere la pista construida, se fijan los valores) */
+    { "ALPINA 1 (TORCS)", "assets/tracks/alpine-1_thumb.png", "Dificultad: MEDIA",
       { "Origen: pista alpine-1 de TORCS",
+        "Vuelta jugable: 6.35 km",
         "27 mallas fundidas  -  33.257 triangulos",
         "Vallas con colision: 8 mallas",
         "Montana  -  asfalto seco" } },
-    { "ALPINA 2 (TORCS)", "assets/tracks/alpine-2_thumb.png",
+    { "ALPINA 2 (TORCS)", "assets/tracks/alpine-2_thumb.png", "Dificultad: MEDIA-ALTA",
       { "Origen: pista alpine-2 de TORCS",
+        "Vuelta jugable: 3.77 km",
         "60 mallas fundidas  -  48.820 triangulos",
         "Vallas con colision: 11 mallas",
         "Montana  -  variante nevada" } },
-    { "MUNDO (PROTOTIPO)", "assets/tracks/mundo_thumb.png",
+    { "MUNDO (PROTOTIPO)", "assets/tracks/mundo_thumb.png", "Dificultad: FACIL",
       { "Origen: generado por codigo (src/world.c)",
-        "Terreno 256x256 m  -  touge de ~400 m",
-        "Muros por distancia lateral: 1.15 m",
-        "Prototipo 1 tile  -  altura analitica" } },
-    { "JAPON (AKAGI)", "assets/mundo_japon/preview.png",
+        "Vuelta jugable: touge de ~400 m",
+        "Terreno 256x256 m  -  muros laterales 1.15 m",
+        "Prototipo 1 tile  -  altura analitica",
+        "Asfalto seco" } },
+    { "JAPON (AKAGI)", "assets/mundo_japon/preview.png", "Dificultad: DIFICIL",
       { "Origen: OSM + DEM Terrarium (src/japon.c)",
+        "Vuelta jugable: 46.4 km (ida y vuelta)",
         "Trazada real de la Maebashi-Akagi: 15.0 km",
         "Subida 598 -> 1428 m  -  pendiente <= 12%",
         "Pueblo de Ogo  -  heightmap 1:1" } },
 };
+
+static Color DiffColor(const char *diff)
+{
+    if (strstr(diff, "FACIL")) return LIME;
+    if (strstr(diff, "MEDIA-ALTA")) return ORANGE;
+    if (strstr(diff, "DIFICIL")) return RED;
+    return GOLD;
+}
 
 static int s_scroll = 0;
 #define SELECT_VISIBLE 7
@@ -93,13 +111,28 @@ static const Texture2D *ThumbOf(int i)
 void UpdateTrackSelectState(GameState *state)
 {
     int prev = s_sel;
-    if (IsMenuUpPressed())   s_sel = (s_sel - 1 + SELECT_TRACK_N) % SELECT_TRACK_N;
-    if (IsMenuDownPressed()) s_sel = (s_sel + 1) % SELECT_TRACK_N;
+    if (IsMenuUpPressed())   { s_sel = (s_sel - 1 + SELECT_TRACK_N) % SELECT_TRACK_N; AudioSysUiNavigate(); }
+    if (IsMenuDownPressed()) { s_sel = (s_sel + 1) % SELECT_TRACK_N; AudioSysUiNavigate(); }
     if (s_sel < s_scroll) s_scroll = s_sel;
     if (s_sel >= s_scroll + SELECT_VISIBLE) s_scroll = s_sel - SELECT_VISIBLE + 1;
     if (s_sel != prev && (s_sel == 0 || s_sel == SELECT_TRACK_N - 1)) s_scroll = s_sel <= SELECT_VISIBLE - 1 ? 0 : s_sel - SELECT_VISIBLE + 1;
-    if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) { *state = GAME_STATE_MENU; return; }
+    if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
+        AudioSysUiBack();
+        *state = GAME_STATE_MENU;
+        return;
+    }
+    /* J1: modo DUELO (con rival) / CONTRARRELOJ (solo record), persistente */
+    if (IsKeyPressed(KEY_T)) {
+        SaveSetOptionInt("modo", SaveGetOptionInt("modo", 0) == 1 ? 0 : 1);
+        AudioSysUiNavigate();
+    }
     if (IsMenuConfirmPressed()) {
+        AudioSysUiConfirm();
+        /* El evento armado es de una sola carrera: si se elige otra pista,
+           se desarma para que el HUD no prometa un objetivo que no existe. */
+        const EventoDef *aev = EventosArmada();
+        if (aev != NULL && strcmp(aev->pista, TrackName(s_sel)) != 0)
+            EventosDisarm();
         TrackSelect(s_sel);
         *state = GAME_STATE_CAR_SELECT;
     }
@@ -115,6 +148,12 @@ void DrawTrackSelectState(void)
              (int)(28*s), (int)(40*s), RED);
     UIText("Carrera rapida", sw/2 - UIMeasureText("Carrera rapida", (int)(15*s))/2,
              (int)(78*s), (int)(15*s), LIGHTGRAY);
+    /* J1: modo de carrera */
+    bool crono = SaveGetOptionInt("modo", 0) == 1;
+    UIText(TextFormat("MODO: %s  [T] cambiar", crono ? "CONTRARRELOJ" : "DUELO"),
+           sw/2 - UIMeasureText(TextFormat("MODO: %s  [T] cambiar",
+                                 crono ? "CONTRARRELOJ" : "DUELO"), (int)(16*s))/2,
+           (int)(100*s), (int)(16*s), crono ? SKYBLUE : GOLD);
 
     float pulse = UIGetPulse();
     int listX = (int)(60*s), listY = (int)(130*s);
@@ -136,6 +175,22 @@ void DrawTrackSelectState(void)
             UIText(">>", listX - (int)(52*s) + (int)(sinf((float)GetTime()*6.0f)*3.0f*s),
                      y, (int)(22*s), GOLD);
         }
+        const Texture2D *mini = ThumbOf(i);
+        int miniW = (int)(64*s), miniH = (int)(40*s);
+        int miniX = listX + (int)(280*s), miniY = y - (int)(6*s);
+        if (mini) {
+            DrawTexturePro(*mini,
+                           (Rectangle){ 0, 0, (float)mini->width, (float)mini->height },
+                           (Rectangle){ (float)miniX, (float)miniY,
+                                        (float)miniW, (float)miniH },
+                           (Vector2){ 0, 0 }, 0.0f,
+                           sel ? WHITE : Fade(WHITE, 0.55f));
+        } else {
+            DrawRectangle(miniX, miniY, miniW, miniH, (Color){ 30, 30, 38, 255 });
+        }
+        DrawRectangleLinesEx((Rectangle){ (float)miniX, (float)miniY,
+                              (float)miniW, (float)miniH }, 1.0f,
+                             sel ? Fade(RAYWHITE, 0.6f) : Fade(GRAY, 0.4f));
         UIText(kCards[i].name, listX, y, (int)(22*s), sel ? RAYWHITE : LIGHTGRAY);
     }
     if (maxScroll > 0)
@@ -147,7 +202,8 @@ void DrawTrackSelectState(void)
     int panelX = sw - (int)(SELECT_THUMB_W*s) - (int)(60*s);
     int panelY = (int)(130*s);
     int panelW = (int)(SELECT_THUMB_W*s) + (int)(24*s);
-    int panelH = (int)(SELECT_THUMB_H*s) + (int)(150*s);
+    /* U8: ficha compacta para que Record y "Te espera" entren en 540 px */
+    int panelH = (int)(SELECT_THUMB_H*s) + (int)(184*s);
     DrawRectangle(panelX - (int)(12*s), panelY - (int)(12*s), panelW, panelH, Fade(BLACK, 0.55f));
     DrawRectangleLinesEx((Rectangle){ (float)(panelX - (int)(12*s)), (float)(panelY - (int)(12*s)),
                                       (float)panelW, (float)panelH }, 1.5f, RED);
@@ -159,15 +215,20 @@ void DrawTrackSelectState(void)
                        (Vector2){ 0, 0 }, 0.0f, WHITE);
     } else {
         DrawRectangleRec(dst, (Color){ 30, 30, 38, 255 });
-        UIText("sin captura", panelX + (int)(120*s), panelY + (int)(115*s), (int)(18*s), GRAY);
+        UIText("sin captura", panelX + (int)(120*s), panelY + (int)(101*s), (int)(18*s), GRAY);
     }
     DrawRectangleLinesEx(dst, 1.0f, Fade(RAYWHITE, 0.4f));
 
-    int dy = panelY + (int)(SELECT_THUMB_H*s) + (int)(22*s);
-    for (int i = 0; i < 4; i++) {
-        UIText(c->data[i], panelX, dy, (int)(14*s),
-                 i == 0 ? SKYBLUE : (i == 2 ? ORANGE : LIGHTGRAY));
-        dy += (int)(25*s);
+    int dy = panelY + (int)(SELECT_THUMB_H*s) + (int)(16*s);
+    UIText(c->diff, panelX, dy, (int)(14*s), DiffColor(c->diff));
+    dy += (int)(20*s);
+    for (int i = 0; i < 5; i++) {
+        Color col = LIGHTGRAY;
+        if (i == 0) col = SKYBLUE;
+        else if (i == 1) col = GOLD;
+        else if (i == 3) col = ORANGE;
+        UIText(c->data[i], panelX, dy, (int)(14*s), col);
+        dy += (int)(20*s);
     }
     float rec = SaveGetBestRecordForTrack(TrackName(s_sel));
     char recBuf[32];
@@ -178,7 +239,15 @@ void DrawTrackSelectState(void)
         snprintf(recBuf, sizeof(recBuf), "Record: --:--.--");
     }
     DrawText(recBuf, panelX, dy, (int)(14*s), GOLD);
-    dy += (int)(25*s);
+    dy += (int)(20*s);
+
+    /* P6/duelo: quien te espera en esta pista */
+    const RivalDef *rv = RivalForTrack(TrackName(s_sel));
+    if (rv != NULL && rv->nombre[0] != '\0') {
+        char vs[80];
+        snprintf(vs, sizeof(vs), "Te espera: %s", rv->nombre);
+        UIText(vs, panelX, dy, (int)(14*s), SKYBLUE);
+    }
 
     UIText("ENTER/ESPACIO: elegir coche   -   ESC: volver",
              sw/2 - UIMeasureText("ENTER/ESPACIO: elegir coche   -   ESC: volver", (int)(15*s))/2,
@@ -244,6 +313,7 @@ void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, floa
         PersistTuning(sl, ModelPathOf(*curSlot));
     }
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
+        AudioSysUiBack();
         if (v && v->editMode) {
             v->editMode = false;
             return;
@@ -283,6 +353,20 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
 
     UIText("SELECCION DE COCHE", sw/2 - UIMeasureText("SELECCION DE COCHE", (int)(36*s))/2,
              (int)(30*s), (int)(36*s), RED);
+
+    /* Continuidad del bucle: recordar el evento armado (sprint) al entrar */
+    const EventoDef *aev = EventosArmada();
+    if (aev != NULL && strcmp(aev->pista, TrackName(TrackCurrent())) == 0) {
+        char d[48];
+        snprintf(d, sizeof(d), "%.44s", aev->desc[0] ? aev->desc : aev->id);
+        if (strlen(aev->desc) > 44) { d[41] = '\0'; strcat(d, "..."); }
+        int mn = (int)(aev->objetivo / 60.0f);
+        float sc = aev->objetivo - 60.0f * mn;
+        UIText(TextFormat("Evento armado: %s  -  objetivo %d:%05.2f", d, mn, sc),
+               sw/2 - UIMeasureText(TextFormat("Evento armado: %s  -  objetivo %d:%05.2f", d, mn, sc),
+                                   (int)(15*s))/2,
+               (int)(74*s), (int)(15*s), GOLD);
+    }
 
     char name[160] = "cubo por defecto";
     if (curSlot >= 0 && slots[curSlot].loaded) {
@@ -411,6 +495,73 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
 
         snprintf(line, sizeof(line), "Frenos: %s", PartsBrakeName(curSlot));
         UIText(line, px + (int)(14*s), dy, (int)(14*s), LIGHTGRAY);
+    }
+
+    /* U8: barras de stats comparativas entre todos los coches */
+    if (curSlot >= 0 && PartsBuildFor(curSlot) && !(slots[curSlot].vinyl.editMode)) {
+        float hpMax = 1.0f, massMin = 1e9f, massMax = 1.0f, gripMax = 1.0f;
+        for (int i = 0; i < MODEL_COUNT; i++) {
+            const CarBuild *bi = PartsBuildFor(i);
+            if (!bi) continue;
+            CarSpec si;
+            PartsCompose(&si, bi);
+            float hp = (float)PartsPowerHp(bi);
+            if (hp > hpMax) hpMax = hp;
+            if (si.mass < massMin) massMin = si.mass;
+            if (si.mass > massMax) massMax = si.mass;
+            if (si.tireD > gripMax) gripMax = si.tireD;
+        }
+        CarSpec me;
+        PartsCompose(&me, PartsBuildFor(curSlot));
+        float hpMe = (float)PartsPowerHp(PartsBuildFor(curSlot));
+        char line[96];
+
+        int bx = (int)(40*s), by = (int)(90*s);
+        int bw = (int)(270*s), bh = (int)(150*s);
+        DrawRectangle(bx, by, bw, bh, Fade(BLACK, 0.55f));
+        DrawRectangleLinesEx((Rectangle){ (float)bx, (float)by,
+                              (float)bw, (float)bh }, 1.5f, Fade(GOLD, 0.8f));
+        int dx = bx + (int)(12*s), dyy = by + (int)(10*s);
+        UIText("STATS (respecto a la flota)", dx, dyy, (int)(14*s), GOLD);
+        dyy += (int)(24*s);
+        const char *nombres[4] = { "Potencia", "Peso", "Agarre", "Kg/CV" };
+        float vals[4], frac[4];
+        bool lowerBetter[4] = { false, true, false, true };
+        vals[0] = hpMe;
+        frac[0] = hpMe / hpMax;
+        vals[1] = me.mass;
+        frac[1] = (me.mass - massMin) / (massMax - massMin + 1.0f);
+        vals[2] = me.tireD;
+        frac[2] = me.tireD / gripMax;
+        vals[3] = me.mass / hpMe;
+        float kgcvMin = massMax / hpMax, kgcvMax = massMin / 1.0f;
+        kgcvMax = 0.0f;
+        for (int i = 0; i < MODEL_COUNT; i++) {
+            const CarBuild *bi = PartsBuildFor(i);
+            if (!bi) continue;
+            CarSpec si;
+            PartsCompose(&si, bi);
+            float v = si.mass / (float)PartsPowerHp(bi);
+            if (v < kgcvMin) kgcvMin = v;
+            if (v > kgcvMax) kgcvMax = v;
+        }
+        frac[3] = (vals[3] - kgcvMin) / (kgcvMax - kgcvMin + 0.0001f);
+        for (int i = 0; i < 4; i++) {
+            UIText(nombres[i], dx, dyy, (int)(12*s), LIGHTGRAY);
+            int barX = dx + (int)(80*s), barW = bw - (int)(104*s);
+            DrawRectangle(barX, dyy + 2, barW, (int)(10*s), Fade(BLACK, 0.6f));
+            float f = frac[i];
+            if (f < 0.02f) f = 0.02f;
+            if (f > 1.0f) f = 1.0f;
+            Color bc = lowerBetter[i]
+                     ? ((f < 0.5f) ? LIME : (f < 0.8f ? GOLD : ORANGE))
+                     : ((f > 0.8f) ? LIME : (f > 0.5f ? GOLD : ORANGE));
+            DrawRectangle(barX, dyy + 2, (int)(barW * f), (int)(10*s), bc);
+            dyy += (int)(24*s);
+        }
+        snprintf(line, sizeof(line), "%.0f CV  -  %.0f kg  -  %.2f kg/CV",
+                 hpMe, me.mass, vals[3]);
+        UIText(line, dx, dyy, (int)(11*s), RAYWHITE);
     }
 
     UIText("IZQ/DER: cambiar coche   -   ENTER: correr   -   ESC: volver",

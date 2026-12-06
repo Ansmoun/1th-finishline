@@ -74,7 +74,16 @@ bool DialogSceneLoad(const char *path, DialogState *d)
                          sizeof(d->scene.portraits[0].vrm), "%s", v);
             continue;
         }
-        if (node == NULL) continue;
+        if (node == NULL) {
+            if (eq != NULL) {
+                *eq = '\0';
+                char *k = line, *v = eq + 1;
+                Trim(k); Trim(v);
+                if (strcmp(k, "anim") == 0)
+                    snprintf(d->scene.anim, sizeof(d->scene.anim), "%.31s", v);
+            }
+            continue;
+        }
         if (eq != NULL) {
             *eq = '\0';
             char *k = line, *v = eq + 1;

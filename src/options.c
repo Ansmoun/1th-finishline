@@ -5,6 +5,7 @@
 #include "japon.h"
 #include "raylib.h"
 #include "rlgl.h"
+#include "audio_sys.h"
 
 typedef struct {
     int width;
@@ -25,7 +26,14 @@ typedef enum {
     OPT_FULLSCREEN,
     OPT_VSYNC,
     OPT_VOLUME,
+    OPT_VOL_MUSICA,
+    OPT_VOL_MOTOR,
+    OPT_VOL_SFX,
+    OPT_FOV,
+    OPT_BRILLO,
     OPT_DRAW_DIST,
+    OPT_DECORQ,
+    OPT_SAVE_SLOT,
     OPT_MAP_ACCEL,
     OPT_MAP_BRAKE,
     OPT_MAP_LEFT,
@@ -46,14 +54,42 @@ static const char *kDrawDistNames[] = { "800 m", "1200 m", "1600 m", "2000 m" };
 #define DRAW_DIST_N ((int)(sizeof(kDrawDistLevels) / sizeof(kDrawDistLevels[0])))
 static int selectedDrawDistIdx = 1;
 
+/* U11: calidad de decor (0 baja / 1 media / 2 alta). BRAVO la consume
+   con SaveGetOptionInt("decorq", 2) para escalar densidad/LOD. */
+static const char *kDecorQNames[] = { "BAJA", "MEDIA", "ALTA" };
+#define DECORQ_N 3
+static int selectedDecorQIdx = 2;
+
 static const float kVolumeLevels[] = { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f };
 static const char *kVolumeNames[] = { "0%", "25%", "50%", "75%", "100%" };
 #define VOLUME_N ((int)(sizeof(kVolumeLevels) / sizeof(kVolumeLevels[0])))
 static int selectedVolumeIdx = 4;
+static int selectedMotorIdx = 4;
+static int selectedSfxIdx = 4;
+static int selectedMusicaIdx = 4;
+
+static const int kFovLevels[] = { 50, 60, 70, 80, 90 };
+static const char *kFovNames[] = { "50 (cerrado)", "60", "70", "80", "90 (abierto)" };
+#define FOV_N ((int)(sizeof(kFovLevels) / sizeof(kFovLevels[0])))
+static int selectedFovIdx = 1;
+
+static const char *kBrilloNames[] = { "-2 oscuro", "-1", "0", "+1", "+2 claro" };
+#define BRILLO_N 5
+static int selectedBrilloIdx = 2;
+
+/* U11: aplica los buses de volumen con el master existente */
+static void ApplyVolumes(void)
+{
+    if (selectedMusicaIdx < 0) selectedMusicaIdx = 0;
+    if (selectedMusicaIdx >= VOLUME_N) selectedMusicaIdx = VOLUME_N - 1;
+    AudioSysSetVolumes(kVolumeLevels[selectedVolumeIdx],
+                       kVolumeLevels[selectedMotorIdx],
+                       kVolumeLevels[selectedSfxIdx]);
+}
 
 static void ApplyVolume(void)
 {
-    SetMasterVolume(kVolumeLevels[selectedVolumeIdx]);
+    ApplyVolumes();
 }
 
 static void ApplyDrawDistance(void)
@@ -84,6 +120,18 @@ void OptionsApplyPersisted(void) {
     if (vol >= 0 && vol < VOLUME_N) {
         selectedVolumeIdx = vol;
     }
+    int vm = SaveGetOptionInt("vol_motor", VOLUME_N - 1);
+    if (vm >= 0 && vm < VOLUME_N) selectedMotorIdx = vm;
+    int vs = SaveGetOptionInt("vol_sfx", VOLUME_N - 1);
+    if (vs >= 0 && vs < VOLUME_N) selectedSfxIdx = vs;
+    int vmus = SaveGetOptionInt("vol_musica", 4);
+    if (vmus >= 0 && vmus < VOLUME_N) selectedMusicaIdx = vmus;
+    int fov = SaveGetOptionInt("fov", 1);
+    if (fov >= 0 && fov < FOV_N) selectedFovIdx = fov;
+    int dq = SaveGetOptionInt("decorq", 2);
+    if (dq >= 0 && dq < DECORQ_N) selectedDecorQIdx = dq;
+    int br = SaveGetOptionInt("brillo", 2);
+    if (br >= 0 && br < BRILLO_N) selectedBrilloIdx = br;
     ApplyVolume();
     isFullscreen = SaveGetOptionInt("fullscreen", 0) != 0;
     if (isFullscreen) ToggleFullscreen();
@@ -91,6 +139,7 @@ void OptionsApplyPersisted(void) {
 
 void UpdateOptionsMenu(GameState *state) {
     if (!isWaitingForKey && IsGameplayExitPressed()) {
+        AudioSysUiBack();
         *state = GAME_STATE_MENU;
         return;
     }
@@ -109,8 +158,8 @@ void UpdateOptionsMenu(GameState *state) {
         return;
     }
 
-    if (IsMenuDownPressed()) currentLine = (currentLine + 1) % OPT_TOTAL_COUNT;
-    if (IsMenuUpPressed())   currentLine = (currentLine - 1 + OPT_TOTAL_COUNT) % OPT_TOTAL_COUNT;
+    if (IsMenuDownPressed()) { currentLine = (currentLine + 1) % OPT_TOTAL_COUNT; AudioSysUiNavigate(); }
+    if (IsMenuUpPressed())   { currentLine = (currentLine - 1 + OPT_TOTAL_COUNT) % OPT_TOTAL_COUNT; AudioSysUiNavigate(); }
 
     switch (currentLine) {
         case OPT_RESOLUTION:
@@ -156,6 +205,93 @@ void UpdateOptionsMenu(GameState *state) {
             }
             break;
 
+        case OPT_VOL_MUSICA:
+            if (IsMenuRightPressed()) {
+                selectedMusicaIdx = (selectedMusicaIdx + 1) % VOLUME_N;
+                SaveSetOptionInt("vol_musica", selectedMusicaIdx);
+                AudioSysUiNavigate();
+            }
+            if (IsMenuLeftPressed()) {
+                selectedMusicaIdx = (selectedMusicaIdx - 1 + VOLUME_N) % VOLUME_N;
+                SaveSetOptionInt("vol_musica", selectedMusicaIdx);
+                AudioSysUiNavigate();
+            }
+            break;
+
+        case OPT_VOL_MOTOR:
+            if (IsMenuRightPressed()) {
+                selectedMotorIdx = (selectedMotorIdx + 1) % VOLUME_N;
+                ApplyVolume();
+                SaveSetOptionInt("vol_motor", selectedMotorIdx);
+            }
+            if (IsMenuLeftPressed()) {
+                selectedMotorIdx = (selectedMotorIdx - 1 + VOLUME_N) % VOLUME_N;
+                ApplyVolume();
+                SaveSetOptionInt("vol_motor", selectedMotorIdx);
+            }
+            break;
+
+        case OPT_VOL_SFX:
+            if (IsMenuRightPressed()) {
+                selectedSfxIdx = (selectedSfxIdx + 1) % VOLUME_N;
+                ApplyVolume();
+                SaveSetOptionInt("vol_sfx", selectedSfxIdx);
+            }
+            if (IsMenuLeftPressed()) {
+                selectedSfxIdx = (selectedSfxIdx - 1 + VOLUME_N) % VOLUME_N;
+                ApplyVolume();
+                SaveSetOptionInt("vol_sfx", selectedSfxIdx);
+            }
+            break;
+
+        case OPT_FOV:
+            if (IsMenuRightPressed()) {
+                selectedFovIdx = (selectedFovIdx + 1) % FOV_N;
+                SaveSetOptionInt("fov", selectedFovIdx);
+            }
+            if (IsMenuLeftPressed()) {
+                selectedFovIdx = (selectedFovIdx - 1 + FOV_N) % FOV_N;
+                SaveSetOptionInt("fov", selectedFovIdx);
+            }
+            break;
+
+        case OPT_BRILLO:
+            if (IsMenuRightPressed()) {
+                selectedBrilloIdx = (selectedBrilloIdx + 1) % BRILLO_N;
+                SaveSetOptionInt("brillo", selectedBrilloIdx);
+            }
+            if (IsMenuLeftPressed()) {
+                selectedBrilloIdx = (selectedBrilloIdx - 1 + BRILLO_N) % BRILLO_N;
+                SaveSetOptionInt("brillo", selectedBrilloIdx);
+            }
+            break;
+
+        case OPT_DECORQ:
+            if (IsMenuRightPressed()) {
+                selectedDecorQIdx = (selectedDecorQIdx + 1) % DECORQ_N;
+                SaveSetOptionInt("decorq", selectedDecorQIdx);
+            }
+            if (IsMenuLeftPressed()) {
+                selectedDecorQIdx = (selectedDecorQIdx - 1 + DECORQ_N) % DECORQ_N;
+                SaveSetOptionInt("decorq", selectedDecorQIdx);
+            }
+            break;
+
+        case OPT_SAVE_SLOT:
+            if (IsMenuRightPressed()) {
+                int ns = SaveGetSlot() + 1;
+                if (ns >= SaveSlotCount()) ns = 0;
+                SaveSwitchSlot(ns);
+                AudioSysUiNavigate();
+            }
+            if (IsMenuLeftPressed()) {
+                int ns = SaveGetSlot() - 1;
+                if (ns < 0) ns = SaveSlotCount() - 1;
+                SaveSwitchSlot(ns);
+                AudioSysUiNavigate();
+            }
+            break;
+
         case OPT_DRAW_DIST:
             if (IsMenuRightPressed()) {
                 selectedDrawDistIdx = (selectedDrawDistIdx + 1) % DRAW_DIST_N;
@@ -182,6 +318,7 @@ void UpdateOptionsMenu(GameState *state) {
 
         case OPT_BACK:
             if (IsMenuConfirmPressed()) {
+                AudioSysUiBack();
                 *state = GAME_STATE_MENU;
             }
             break;
@@ -200,7 +337,14 @@ void DrawOptionsMenu(void) {
         "Pantalla Completa:",
         "V-Sync:",
         "Volumen:",
+        "Volumen musica:",
+        "Volumen motor:",
+        "Volumen efectos:",
+        "FOV de camara:",
+        "Brillo:",
         "Distancia de dibujo:",
+        "Calidad de decorado:",
+        "Partida (slot):",
         "Acelerar:",
         "Frenar / Reversa:",
         "Girar Izquierda:",
@@ -210,11 +354,15 @@ void DrawOptionsMenu(void) {
         "VOLVER AL MENU PRINCIPAL"
     };
 
-    UIPanel panel = { (Rectangle){ 60.0f, 85.0f, 500.0f, 400.0f }, Fade(BLACK, 0.45f), RED, 1.0f };
+    /* U13: layout escalado (antes era fijo y a 640x360 la mitad de la
+       lista quedaba fuera de pantalla) */
+    float s = UIGetScale();
+    UIPanel panel = { (Rectangle){ 60.0f * s, 85.0f * s, 500.0f * s, 400.0f * s },
+                      Fade(BLACK, 0.45f), RED, 1.0f };
     UIDrawPanel(panel);
 
-    int startY = 100;
-    int spacing = 36;
+    int startY = (int)(92 * s);
+    int spacing = (int)(21 * s);   /* 19 filas caben en el panel de 400 */
 
     for (int i = 0; i < OPT_TOTAL_COUNT; i++) {
         Color textColor = (i == currentLine) ? GOLD : LIGHTGRAY;
@@ -238,9 +386,37 @@ void DrawOptionsMenu(void) {
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
                                             kVolumeNames[selectedVolumeIdx]));
                 break;
+            case OPT_VOL_MUSICA:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kVolumeNames[selectedMusicaIdx]));
+                break;
+            case OPT_VOL_MOTOR:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kVolumeNames[selectedMotorIdx]));
+                break;
+            case OPT_VOL_SFX:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kVolumeNames[selectedSfxIdx]));
+                break;
+            case OPT_FOV:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kFovNames[selectedFovIdx]));
+                break;
+            case OPT_BRILLO:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kBrilloNames[selectedBrilloIdx]));
+                break;
             case OPT_DRAW_DIST:
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
                                             kDrawDistNames[selectedDrawDistIdx]));
+                break;
+            case OPT_DECORQ:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kDecorQNames[selectedDecorQIdx]));
+                break;
+            case OPT_SAVE_SLOT:
+                TextCopy(buffer, TextFormat("%s  < %d / %d >", labels[i],
+                                            SaveGetSlot() + 1, SaveSlotCount()));
                 break;
             case OPT_MAP_ACCEL:
             case OPT_MAP_BRAKE:
@@ -263,10 +439,28 @@ void DrawOptionsMenu(void) {
         }
 
         if (i == currentLine) {
-            UIText(">", 70, startY + (i * spacing), 20, GOLD);
+            UIText(">", (int)(70 * s), startY + (i * spacing), (int)(15 * s), GOLD);
         }
-        UIText(buffer, 100, startY + (i * spacing), 20, textColor);
+        UIText(buffer, (int)(100 * s), startY + (i * spacing), (int)(15 * s), textColor);
     }
 
     UIDrawFooter("[Flechas/WASD] Navegar  |  [ENTER] Modificar Tecla / Opcion  |  [ESC] Volver");
+}
+
+int OptionsGetFov(void)
+{
+    return kFovLevels[selectedFovIdx];
+}
+
+int OptionsGetBrillo(void)
+{
+    return selectedBrilloIdx - 2;
+}
+
+float OptionsGetMusicVolume(void)
+{
+    if (selectedMusicaIdx < 0) selectedMusicaIdx = SaveGetOptionInt("vol_musica", 4);
+    if (selectedMusicaIdx < 0) selectedMusicaIdx = 0;
+    if (selectedMusicaIdx >= VOLUME_N) selectedMusicaIdx = VOLUME_N - 1;
+    return kVolumeLevels[selectedMusicaIdx];
 }

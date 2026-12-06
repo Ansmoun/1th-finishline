@@ -1,0 +1,39 @@
+# H1: campana por capitulos (formato: [id] clave=valor).
+# trigger = <tipo> <valor>  |  trigger = record <pista> <seg>
+#   vueltas <N>            : N vueltas totales completadas (stat persistente)
+#   dinero <N>             : dinero acumulado >= N
+#   liga <N>               : N rivales de la liga nocturna vencidos (J6)
+#   record <pista> <seg>   : mejor tiempo en esa pista <= seg (3 tokens)
+#   (pistas: "Alpina 1 (TORCS)" "Alpina 2 (TORCS)" "Mundo (prototipo)" "Japon (Akagi)")
+# intro = escena de dialogo que se lanza una vez al completar (si existe).
+
+[prologo]
+titulo = Prologo: la primera noche
+intro = assets/dialogos/intro.txt
+trigger = vueltas 1
+
+[cap1]
+titulo = Capitulo 1: el reto de Rin
+intro = assets/dialogos/cap1.txt
+trigger = record Mundo (prototipo) 75.0
+
+[cap2]
+titulo = Capitulo 2: dinero para el motor
+intro = assets/dialogos/cap2.txt
+trigger = dinero 2500
+
+[cap3]
+titulo = Capitulo 3: el touge de Akagi
+intro = assets/dialogos/cap3.txt
+trigger = vueltas 6
+
+[cap4]
+titulo = Capitulo 4: nieve en Alpina
+intro = assets/dialogos/cap4.txt
+trigger = record Alpina 2 (TORCS) 300.0
+
+# Capitulo 5 (FINAL) - se dispara al completar la liga nocturna (4/4 rivales); ajustable por el admin.
+[cap5]
+titulo = Capitulo 5: la liga nocturna
+intro = assets/dialogos/cap5.txt
+trigger = liga 4

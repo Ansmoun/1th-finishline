@@ -56,6 +56,7 @@ typedef struct {
 
 typedef struct {
     char name[96];
+    char anim[32];                /* P5: clip de pose de escena (opcional) */
     DialogNode nodes[DIALOG_MAX_NODES];
     int nodeCount;
     DialogPortrait portraits[DIALOG_MAX_PORTRAITS];

@@ -1,0 +1,58 @@
+# Capitulo 2: dinero para el motor (PROPUESTA H3, pendiente de veredicto)
+[escena cap2]
+anim = thinking
+
+[retrato rio]
+vrm = 1017081504982463872
+
+[retrato megumi]
+vrm = 1620000625477528222
+
+[retrato ren]
+vrm = 1671762933147905481
+
+[inicio]
+hablante = megumi
+texto = Te vi en la montana. Hay trabajo si lo quieres: entregas nocturnas por el prototipo. Poco glory, buen dinero.
+siguiente = oferta
+
+[oferta]
+hablante = megumi
+texto = Una vuelta limpia en menos de ochenta segundos y te pago. Con eso y el premio del meet tendras para el primer escalon del taller.
+opcion = Cuenta con la entrega -> trabajo
+opcion = Prefiero ganarlo corriendo -> corriendo
+
+[trabajo]
+hablante = rio
+texto = Entregas nocturnas... vale. El motor no se paga con orgullo.
+set = megumi_trabajo
+siguiente = ren
+
+[corriendo]
+hablante = megumi
+texto = Idioma de corredor. Pues gana vueltas: cada crono limpio pone dinero en tu bolsillo igualmente.
+set = megumi_trabajo
+siguiente = ren
+
+[ren]
+hablante = ren
+texto = Asi que tu eres la rumor de la montana. Ren Ozaki. En el Mundo no hay limites ni reglas: solo la ruta y tu valor.
+siguiente = ren2
+
+[ren2]
+hablante = ren
+texto = Un consejo gratis: el dinero compra caballos de fuerza, no pulso. Aprende la ruta de noche y los cronos caeran solos.
+opcion = Gracias, lo tendre en cuenta -> consejo
+opcion = Preguntale a tu R32 quien dio el consejo -> presumir
+
+[consejo]
+hablante = rio
+texto = Consejo anotado. Ruta de noche, pulso firme.
+set = ren_consejo
+siguiente = fin
+
+[presumir]
+hablante = ren
+texto = Jaja. Esa lengua es mas rapida que tu coche... por ahora. Cuando quieras, el Mundo espera.
+set = ren_consejo
+siguiente = fin

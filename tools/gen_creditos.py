@@ -99,6 +99,10 @@ def main():
     out.append("Llantas wheel-1..8 de Kenney Car Kit v3.1 \u00a9 Kenney \u2014 CC0 1.0")
     out.append("(kenney.nl / opengameart.org/content/car-kit; atribucion no exigida)")
     out.append("")
+    out.append("== MUSICA Y BRANDING (obra propia del proyecto)")
+    out.append("Musica menu_loop.wav y race_loop.wav \u2014 generada por tools/gen_music.py (CC0 1.0)")
+    out.append("Icono y banner de branding \u2014 generados por tools/branding_snap.c (CC0 1.0)")
+    out.append("")
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("\n".join(out) + "\n")

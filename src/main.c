@@ -15,12 +15,22 @@
 #include "camera.h"
 #include "model.h"
 #include "track.h"
+#include "world.h"
 #include "japon.h"
 #include "japon_debug.h"
 #include "audio_sys.h"
 #include "decor.h"
 #include "save.h"
+#include <stdio.h>
 #include "economy.h"
+#include "rival.h"
+#include "rival_car.h"
+#include "garage.h"
+#include "tutorial.h"
+#include "capitulos.h"
+#include "eventos.h"
+#include "liga.h"
+#include "pois.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -37,13 +47,70 @@ typedef struct {
 
 static LapState s_lap;
 static const char *s_recordCar = "?";
+/* J3: barra de SP estilo TXR - el que va detras sangra. */
+static float s_spPlayer = 100.0f;
+static float s_spRival = 100.0f;
+/* J3 (feedback TXR): aviso instantaneo al romperse una SP. */
+static float s_spMsgT = 0.0f;
+static bool s_spMsgWon = false;
+
+static void SpFlashMsg(bool won)
+{
+    s_spMsgT = 3.5f;
+    s_spMsgWon = won;
+}
+/* A1: musica procedural (propuesta pendiente de aprobacion). */
+static Music s_musicMenu = { 0 };
+static Music s_musicRace = { 0 };
+static int s_musicWhich = 0;   /* 0 = nada, 1 = menu, 2 = carrera */
+static float s_musicVol = 0.0f;
+
+static void MusicUpdate(GameState state, float dt)
+{
+    if (!IsAudioDeviceReady()) return;
+    int want = 0;
+    if (state == GAME_STATE_GAMEPLAY || state == GAME_STATE_PAUSE
+        || state == GAME_STATE_DIALOG)
+        want = 2;
+    else if (state != GAME_STATE_QUIT)
+        want = 1;
+    float target = OptionsGetMusicVolume();
+    s_musicVol += (target - s_musicVol) * (1.0f - expf(-6.0f * dt));
+    if (want != s_musicWhich) {
+        Music *cur = (s_musicWhich == 1) ? &s_musicMenu
+                   : (s_musicWhich == 2) ? &s_musicRace : NULL;
+        if (cur && IsMusicStreamPlaying(*cur)) StopMusicStream(*cur);
+        s_musicWhich = want;
+        Music *nxt = (want == 1) ? &s_musicMenu : (want == 2) ? &s_musicRace : NULL;
+        if (nxt) {
+            PlayMusicStream(*nxt);
+            SeekMusicStream(*nxt, 0.0f);
+        }
+    }
+    if (s_musicWhich == 1) { SetMusicVolume(s_musicMenu, s_musicVol); UpdateMusicStream(s_musicMenu); }
+    else if (s_musicWhich == 2) { SetMusicVolume(s_musicRace, s_musicVol); UpdateMusicStream(s_musicRace); }
+}
+
+static void MusicUnload(void)
+{
+    if (IsMusicStreamPlaying(s_musicMenu)) StopMusicStream(s_musicMenu);
+    if (IsMusicStreamPlaying(s_musicRace)) StopMusicStream(s_musicRace);
+    if (s_musicMenu.frameCount > 0) UnloadMusicStream(s_musicMenu);
+    if (s_musicRace.frameCount > 0) UnloadMusicStream(s_musicRace);
+    s_musicMenu.frameCount = 0;
+    s_musicRace.frameCount = 0;
+}
+
 static bool s_introPending = false;
 static bool s_introDone = false;
+static ResultsInfo s_results;
+static bool s_wasRecord = false;
 
 static void LapReset(void)
 {
     TrackProgressReset();
     Economy_ResetLap();
+    s_results.clock = 0.0f;
     s_lap.cur = 0.0f;
     s_lap.last = 0.0f;
     s_lap.prevValid = 0;
@@ -52,14 +119,61 @@ static void LapReset(void)
     s_lap.best = SaveGetRecord(TrackName(TrackCurrent()), s_recordCar);
 }
 
+/* Progreso por tipo de pista: TrackProgressAt no cubre el Mundo
+   (RouteProgressAt sin ruta cargada); ahi manda WorldProgressAt. */
+static float RaceProgressAny(float x, float z, float *dist)
+{
+    if (!TrackIsJaponTrack() && !TrackIsModelTrack())
+        return WorldProgressAt(x, z, dist);
+    return TrackProgressAt(x, z, dist);
+}
+
 static void LapUpdate(Car *car, float dt)
 {
     static const float kCp[3] = { 0.25f, 0.50f, 0.75f };
     s_lap.cur += dt;
-    if (!TrackIsModelTrack()) return;
+    /* J4: sprint armado - la carrera termina en la meta, no al cruzar
+       la linea de vuelta. Requiere los checkpoints previos a la meta. */
+    const EventoDef *sev = EventosArmada();
+    if (sev != NULL && !strcmp(sev->tipo, "sprint") && sev->meta > 0.0f
+        && strcmp(sev->pista, TrackName(TrackCurrent())) == 0) {
+        float distS = 0.0f;
+        float u = RaceProgressAny(car->position.x, car->position.z, &distS);
+        if (distS > 30.0f) return;
+        static const float kCpS[3] = { 0.25f, 0.50f, 0.75f };
+        bool cpOk = true;
+        if (TrackIsModelTrack())
+            for (int k = 0; k < 3; k++)
+                if (kCpS[k] < sev->meta && !s_lap.cp[k]) cpOk = false;
+        if (u >= sev->meta && cpOk) {
+            s_lap.last = s_lap.cur;
+            s_lap.cur = 0.0f;
+            memset(s_lap.cp, 0, sizeof(s_lap.cp));
+            s_lap.prevValid = 0;
+            memset(&s_results, 0, sizeof(s_results));
+            s_results.time = s_lap.last;
+            s_results.best = s_lap.best;
+            s_results.deltaBest = s_lap.last - s_lap.best;
+            s_results.sprint = true;
+            s_results.objetivo = sev->objetivo;
+            s_results.clock = 5.0f;
+            AudioSysResultsJingle();
+            const EventoDef *evDone =
+                EventosNotifySprint(TrackName(TrackCurrent()), s_lap.last);
+            s_results.evWon = (evDone != NULL);
+            s_results.evReward = evDone ? evDone->recompensa : 0;
+            if (!s_introDone) s_introPending = true;
+            return;
+        }
+  }
+    /* FIX progresion: el Mundo (prototipo) NO es pista modelo pero si
+       tiene ruta cerrada (WorldProgressAt): sin esto sus vueltas nunca
+       se completaban y el duelo de Rin y el trigger del cap1 (record en
+       Mundo) eran inalcanzables. Japon queda sin vueltas (ruta abierta). */
+    if (TrackIsJaponTrack()) return;
 
     float dist = 0.0f;
-    float u = TrackProgressAt(car->position.x, car->position.z, &dist);
+    float u = RaceProgressAny(car->position.x, car->position.z, &dist);
     if (dist > 30.0f) {
         s_lap.prevValid = 0;
         return;
@@ -74,11 +188,76 @@ static void LapUpdate(Car *car, float dt)
             if (u < s_lap.prevU) {
                 if (s_lap.cp[0] && s_lap.cp[1] && s_lap.cp[2]) {
                     s_lap.last = s_lap.cur;
-                    if (s_lap.best <= 0.0f || s_lap.last < s_lap.best)
+                    s_wasRecord = (s_lap.best <= 0.0f || s_lap.last < s_lap.best);
+                    if (s_wasRecord)
                         s_lap.best = s_lap.last;
                     s_lap.laps++;
                     SaveSetRecord(TrackName(TrackCurrent()), s_recordCar, s_lap.last);
-                    Economy_OnLapComplete(s_lap.last, 1);
+                    CapitulosNotifyLap();
+                    EventosNotifyLap(TrackName(TrackCurrent()), s_lap.last,
+                                     Economy_LapBase() >= 0);
+                    /* J2: en duelo el puesto sale del veredicto real */
+                    int pos = 1;
+                    {
+                        const RivalCarState *rcs0 = RivalCarGet();
+                        if (RivalCarActive() && rcs0->laps > 0
+                            && s_lap.last > rcs0->lastLap
+                            && !(s_spRival <= 0.01f && s_spPlayer > 0.01f))
+                            pos = 2;
+                        if (RivalCarActive() && s_spPlayer <= 0.01f)
+                            pos = 2;
+                    }
+                    Economy_OnLapComplete(s_lap.last, pos);
+                    Economy_LastPayout(&s_results.pay);
+                    s_results.time = s_lap.last;
+                    s_results.best = s_lap.best;
+                    s_results.deltaBest = s_lap.last - s_lap.best;
+                    s_results.isRecord = s_wasRecord;
+                    {
+                        const RivalCarState *rcsT = RivalCarGet();
+                        if (RivalCarActive() && rcsT->laps > 0)
+                            s_results.rivalTime = rcsT->lastLap;
+                    }
+                    s_results.clean = Economy_LapBase() >= 0 && s_results.pay.clean > 0;
+                    s_results.driftPoints = Economy_DriftPending();
+                    s_results.clock = 5.0f;
+                    AudioSysResultsJingle();
+                    /* J1: sin rival activo (contrarreloj) no hay veredicto
+                       de duelo ni victoria de liga: solo el reloj. */
+                    const RivalDef *rv = RivalCarActive()
+                                       ? RivalForTrack(TrackName(TrackCurrent()))
+                                       : NULL;
+                    if (rv != NULL) {
+                        const RivalCarState *rcs = RivalCarGet();
+                        bool beatRival = !RivalCarActive()
+                                     || rcs->laps == 0
+                                     || s_lap.last <= rcs->lastLap;
+                        if (RivalCarActive() && rcs->laps > 0) {
+                            if (s_spRival <= 0.01f && s_spPlayer > 0.01f)
+                                beatRival = true;
+                            else if (s_spPlayer <= 0.01f)
+                                beatRival = false;
+                        }
+                        snprintf(s_results.rivalName, sizeof(s_results.rivalName),
+                                 "%s", rv->nombre);
+                        snprintf(s_results.rivalFrase, sizeof(s_results.rivalFrase),
+                                 "%s", beatRival ? rv->derrota : rv->victoria);
+                        snprintf(s_results.rivalRetrato, sizeof(s_results.rivalRetrato),
+                                 "%s", rv->retrato);
+                        s_results.beatRival = beatRival;
+                        EventosNotifyDuel(TrackName(TrackCurrent()), beatRival);
+                        LigaNotifyWin(TrackName(TrackCurrent()), beatRival);
+                        /* J6: bolsa del campeon de la liga (una sola vez) */
+                        if (LigaCount() > 0
+                            && LigaDoneCount() == LigaCount()
+                            && SaveGetOptionInt("liga:bonus", 0) == 0) {
+                            SaveSetOptionInt("liga:bonus", 1);
+                            SaveAddMoney(3000);
+                        }
+                    } else {
+                        s_results.rivalName[0] = '\0';
+                        s_results.rivalFrase[0] = '\0';
+                    }
                     if (!s_introDone) s_introPending = true;
                 }
                 s_lap.cur = 0.0f;
@@ -95,43 +274,127 @@ static void DrawPanelBg(Rectangle r, Color fill, Color border) {
     DrawRectangleLinesEx(r, 1.0f, border);
 }
 
-static void DrawTelemetry(const Car *car, int curSlot, const ModelSlot *slots) {
-    int screenH = GetScreenHeight();
-    Rectangle tel = { 10.0f, (float)screenH - 241.0f, 340.0f, 197.0f };
-    DrawPanelBg(tel, (Color){ 0, 0, 0, 190 }, RAYWHITE);
+/* U4: telemetria real — G-G, slip por eje, transferencia de carga e inputs,
+   todo derivado de lo que car.c ya calcula (sin tocar BRAVO). */
+static void DrawTelemetry(const Car *car, int curSlot, const ModelSlot *slots,
+                          bool devMode) {
+    float s = UIHudS();
+    int sh = GetScreenHeight();
+    int W = (int)(340 * s), H = (int)(200 * s);
+    int px = (int)(10 * s);
+    int py = sh - H - (int)(70 * s);
+    DrawPanelBg((Rectangle){ (float)px, (float)py, (float)W, (float)H },
+                (Color){ 0, 0, 0, 190 }, RAYWHITE);
 
-    int x = 18;
-    int y = (int)tel.y + 8;
+    /* --- G-G diagram --- */
+    int gs = (int)(86 * s);
+    int gx = px + (int)(14 * s), gy = py + (int)(30 * s);
+    float gcx = gx + gs * 0.5f, gcy = gy + gs * 0.5f;
+    DrawRectangleLinesEx((Rectangle){ (float)gx, (float)gy, (float)gs, (float)gs },
+                         1.0f, DARKGRAY);
+    DrawCircleLines((int)gcx, (int)gcy, gs * 0.5f, (Color){ 70, 70, 80, 255 });
+    DrawLine(gx, (int)gcy, gx + gs, (int)gcy, (Color){ 70, 70, 80, 255 });
+    DrawLine((int)gcx, gy, (int)gcx, gy + gs, (Color){ 70, 70, 80, 255 });
+    float gLat = car->accelLocal.y / 9.81f;
+    float gLong = car->accelLocal.x / 9.81f;
+    float dotX = gLat, dotY = -gLong;
+    float m = fabsf(dotX) > fabsf(dotY) ? fabsf(dotX) : fabsf(dotY);
+    if (m > 1.6f) { dotX *= 1.6f / m; dotY *= 1.6f / m; }
+    DrawCircleV((Vector2){ gcx + dotX * gs * 0.3125f, gcy + dotY * gs * 0.3125f },
+                4.0f * s, car->drifting ? ORANGE : LIME);
+    UIText("G-G", gx + 4, gy + 4, (int)(12 * s), GRAY);
 
-    UIText(TextFormat("Vel %6.2f m/s  (%5.1f km/h)", car->t_vF, car->t_vF * 3.6f),
-             x, y, 18, LIGHTGRAY);
-    UIText(TextFormat("vLat %+5.2f  Slip %+5.1f deg", car->t_vR, car->t_slipDeg),
-             x, y + 22, 18, SKYBLUE);
-    UIText(TextFormat("Yaw %+5.2f  YawRate %+5.2f", car->yaw, car->yawRate),
-             x, y + 44, 18, LIGHTGRAY);
-    UIText(TextFormat("Steer %+0.2f", car->steerCurrent),
-             x, y + 66, 18, SKYBLUE);
-    UIText(TextFormat("Drift %s  t %+4.2fs  grip %+5.1f",
-                        car->drifting ? "ON " : "off",
-                        car->driftTime, car->currentGrip),
-             x, y + 88, 16, car->drifting ? ORANGE : DARKGRAY);
+    int nx = gx + gs + (int)(12 * s);
+    UIText(TextFormat("gLat  %+4.2f", gLat), nx, gy, (int)(14 * s), SKYBLUE);
+    UIText(TextFormat("gLong %+4.2f", gLong), nx, gy + (int)(18 * s),
+           (int)(14 * s), SKYBLUE);
 
-    if (curSlot < 0) {
-        UIText("Modelo: ninguno (cubo)", x, y + 115, 16, LIGHTGRAY);
-    } else if (slots[curSlot].loaded) {
-        UIText(TextFormat("Modelo %d  esc %.3f  yOff %+.2f  yawOff %+.2f  uvFlipV %d",
-                            curSlot, slots[curSlot].scale,
-                            slots[curSlot].yOffset,
-                            slots[curSlot].yawOffset,
-                            ModelUvFlipActive() ? 1 : 0),
-                 x, y + 115, 16, GREEN);
-    } else {
-        UIText(TextFormat("Modelo %d: %s", curSlot, ModelStatus()),
-                 x, y + 115, 16, RED);
+    /* slip por eje (frontal derivado igual que car.c; trasero expuesto) */
+    const CarSpec *sp = &car->spec;
+    float a = sp->wheelBase * sp->cgFrontRatio;
+    float b = sp->wheelBase - a;
+    float vx = car->t_vF, vy = car->t_vR;
+    float absVx = fmaxf(fabsf(vx), 0.5f);
+    float dir = (vx < 0.0f) ? -1.0f : 1.0f;
+    float slipF = (atan2f(vy + a * car->yawRate, absVx) - dir * car->steerAngle)
+                  * 57.2957795f;
+    float slipR = car->slipRear * 57.2957795f;
+    UIText(TextFormat("slipF %+5.1f\xC2\xB0", slipF), nx, gy + (int)(40 * s),
+           (int)(14 * s), fabsf(slipF) > 8.0f ? ORANGE : LIGHTGRAY);
+    UIText(TextFormat("slipR %+5.1f\xC2\xB0", slipR), nx, gy + (int)(58 * s),
+           (int)(14 * s), fabsf(slipR) > 8.0f ? ORANGE : LIGHTGRAY);
+    UIText(TextFormat("yawR  %+5.2f", car->yawRate), nx, gy + (int)(76 * s),
+           (int)(14 * s), LIGHTGRAY);
+
+    /* transferencia de carga (formula de car.c: -m*aLong*hcg/L) */
+    float transfer = -sp->mass * car->accelLocal.x * sp->cgHeight / sp->wheelBase;
+    float statF = sp->mass * 9.81f * (b / sp->wheelBase);
+    float statR = sp->mass * 9.81f * (a / sp->wheelBase);
+    float loadF = statF + transfer, loadR = statR - transfer;
+    float fShare = (loadF + loadR) > 1.0f ? loadF / (loadF + loadR) : 0.5f;
+    int bw = (int)(150 * s);
+    int bby = gy + (int)(96 * s);
+    DrawRectangle(nx, bby, bw, (int)(10 * s), (Color){ 60, 60, 70, 255 });
+    DrawRectangle(nx, bby, (int)(bw * fShare), (int)(10 * s), SKYBLUE);
+    DrawRectangleLines(nx, bby, bw, (int)(10 * s), RAYWHITE);
+    UIText("F", nx - (int)(12 * s), bby - (int)(2 * s), (int)(12 * s), SKYBLUE);
+    UIText("R", nx + bw + (int)(4 * s), bby - (int)(2 * s), (int)(12 * s), SKYBLUE);
+    UIText(TextFormat("carga F%02.0f%% R%02.0f%%", fShare * 100.0f,
+                      (1.0f - fShare) * 100.0f),
+           nx, bby + (int)(14 * s), (int)(12 * s), LIGHTGRAY);
+
+    /* inputs */
+    int iby = gy + (int)(120 * s);
+    int ibw = (int)(150 * s);
+    struct { const char *lb; float v; Color c; } ins[] = {
+        { "TH", car->throttleInput, GREEN },
+        { "BR", car->brakeInput, RED },
+        { "HB", car->ebrakeInput, ORANGE },
+        { "NI", car->nitroActive ? 1.0f : car->nitroInput, SKYBLUE },
+    };
+    for (int i = 0; i < 4; i++) {
+        int iy = iby + (int)(i * 15 * s);
+        UIText(ins[i].lb, nx, iy, (int)(12 * s), LIGHTGRAY);
+        DrawRectangle(nx + (int)(26 * s), iy, ibw, (int)(10 * s),
+                      (Color){ 50, 50, 60, 255 });
+        float v = ins[i].v;
+        if (v < 0) v = 0;
+        if (v > 1) v = 1;
+        DrawRectangle(nx + (int)(26 * s), iy, (int)(ibw * v), (int)(10 * s),
+                      ins[i].c);
     }
 
-    UIText(TextFormat("FPS %d", GetFPS()), x, y + 145, 18, GREEN);
-    UIText(TextFormat("Decor %d inst", DecorInstanceCount()), x, y + 169, 16, ORANGE);
+    /* derrape y estado */
+    int dx = px + (int)(14 * s);
+    UIText(TextFormat("Drift %s  t %+.1fs", car->drifting ? "ON" : "--",
+                      car->driftTime),
+           dx, py + H - (int)(38 * s), (int)(13 * s),
+           car->drifting ? ORANGE : DARKGRAY);
+    UIText(TextFormat("grip %.2f  %s", car->currentGrip,
+                      car->offroad ? "FUERA" : "pista"),
+           dx, py + H - (int)(22 * s), (int)(13 * s),
+           car->offroad ? RED : DARKGRAY);
+
+    if (devMode) {
+        if (curSlot < 0) {
+            UIText("Modelo: ninguno (cubo)", dx, py + (int)(64 * s),
+                   (int)(12 * s), LIGHTGRAY);
+        } else if (slots[curSlot].loaded) {
+            UIText(TextFormat("M%d esc %.3f yOff %+.2f uvFlip %d FPS %d decor %d",
+                                curSlot, slots[curSlot].scale,
+                                slots[curSlot].yOffset,
+                                ModelUvFlipActive() ? 1 : 0, GetFPS(),
+                                DecorInstanceCount()),
+                   dx, py + (int)(64 * s), (int)(12 * s), GREEN);
+        } else {
+            UIText(TextFormat("Modelo %d: %s FPS %d", curSlot, ModelStatus(),
+                              GetFPS()),
+                   dx, py + (int)(64 * s), (int)(12 * s), RED);
+        }
+    } else {
+        UIText(TextFormat("FPS %d", GetFPS()), dx, py + (int)(64 * s),
+               (int)(12 * s), GRAY);
+    }
 }
 
 static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {
@@ -150,11 +413,38 @@ static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {
     rlPopMatrix();
 }
 
+/* J4: pilones y banda dorados en la meta del sprint armado. */
+static void DrawSprintMeta3D(void) {
+    Vector3 p;
+    float yaw = 0.0f;
+    if (!EventosSprintMeta(&p, &yaw)) return;
+    if (strcmp(EventosArmada()->pista, TrackName(TrackCurrent())) != 0) return;
+    float gy = TrackHeightAt(p.x, p.z);
+    if (gy < -999.0f) return;
+    float nx = -cosf(yaw), nz = sinf(yaw);
+    float hw = 4.5f;
+    float t = (float)GetTime();
+    float h = 3.0f + 0.3f * sinf(t * 3.0f);
+    for (int side = -1; side <= 1; side += 2) {
+        Vector3 c = { p.x + nx * hw * (float)side, gy + h * 0.5f,
+                      p.z + nz * hw * (float)side };
+        DrawCylinder(c, 0.35f, 0.35f, h, 8, (Color){ 255, 200, 60, 140 });
+        DrawCylinderWires(c, 0.35f, 0.35f, h, 8, Fade(WHITE, 0.5f));
+    }
+    DrawLine3D((Vector3){ p.x - nx * hw, gy + h, p.z - nz * hw },
+               (Vector3){ p.x + nx * hw, gy + h, p.z + nz * hw },
+               Fade(GOLD, 0.85f));
+}
+
 static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const ModelSlot *slots) {
     BeginMode3D(cc->cam);
+    PoisSetCamera((void *)&cc->cam);
     TrackDraw();
     DecorDraw(cc->cam.position);
+    PoisDraw3D();
+    DrawSprintMeta3D();
     DrawCarSlot(car, curSlot, slots);
+    RivalCarDraw();
     EndMode3D();
 }
 
@@ -166,11 +456,28 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
     if (build) {
         CarSpec sp;
         PartsCompose(&sp, build);
+        GarageApplyPerf(curSlot, &sp);
         CarApplySpec(car, &sp);
     }
     car->position = TrackStartPos();
     car->yaw = TrackStartYaw();
+    /* J1: modo contrarreloj (opcion "modo" = 1, toggle en seleccion de
+       pista) corre sin rival: solo el cronometro y el record. */
+    bool crono = SaveGetOptionInt("modo", 0) == 1;
+    RivalCarStart(crono ? NULL : RivalForTrack(TrackName(TrackCurrent())));
+    RivalCarReset();
+    if (!crono) {
+        /* P6: precargar el retrato del rival fuera de la carrera */
+        const RivalDef *rvP = RivalForTrack(TrackName(TrackCurrent()));
+        if (rvP != NULL && rvP->retrato[0] != '\0') {
+            RenderTexture ptDummy;
+            LoadPortraitVrm(rvP->retrato, &ptDummy);
+        }
+    }
+    s_spPlayer = 100.0f;
+    s_spRival = 100.0f;
     LapReset();
+    TutorialReset();
     ChaseCamSnap(cc, car);
 }
 
@@ -193,6 +500,59 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                   TrackOnRoad(car->position.x, car->position.z));
 
     CarUpdate(car, dt);
+    RivalCarUpdate(&car->position, dt);
+    {
+        const RivalCarState *rcs = RivalCarGet();
+        AudioSysSetRival(&rcs->pos, rcs->speed, RivalCarActive());
+        if (RivalCarActive()) {
+            float dx = car->position.x - rcs->pos.x;
+            float dz = car->position.z - rcs->pos.z;
+            float d2 = dx * dx + dz * dz;
+            if (d2 < 2.2f * 2.2f && d2 > 1e-4f) {
+                float d = sqrtf(d2);
+                float push = (2.2f - d) * 0.5f;
+                float nx = dx / d, nz = dz / d;
+                car->position.x += nx * push;
+                car->position.z += nz * push;
+                float vn = car->velocity.x * nx + car->velocity.z * nz;
+                if (vn < 0.0f) {
+                    car->velocity.x -= 1.2f * vn * nx;
+                    car->velocity.z -= 1.2f * vn * nz;
+                }
+                static float s_crashCd = 0.0f;
+                s_crashCd -= dt;
+                if (s_crashCd <= 0.0f) {
+                    AudioSysCrash(0.5f);
+                    s_crashCd = 0.6f;
+                }
+            }
+            float rdist = 0.0f;
+            float ru = RaceProgressAny(car->position.x, car->position.z, &rdist);
+            if (rdist <= 30.0f) {
+                float du = ru - rcs->u;
+                while (du > 0.5f) du -= 1.0f;
+                while (du < -0.5f) du += 1.0f;
+                float gapM = du * TrackLapLength();
+                float mag = fabsf(gapM) / 50.0f;
+                if (mag > 1.0f) mag = 1.0f;
+                float rate = 9.0f * mag;
+                float rPrev = s_spRival, pPrev = s_spPlayer;
+                if (gapM > 0.0f)      s_spRival -= rate * dt;
+                else if (gapM < 0.0f) s_spPlayer -= rate * dt;
+                if (s_spRival < 0.0f) s_spRival = 0.0f;
+                if (s_spPlayer < 0.0f) s_spPlayer = 0.0f;
+                if (s_spRival > 100.0f) s_spRival = 100.0f;
+                if (s_spPlayer > 100.0f) s_spPlayer = 100.0f;
+                /* J3 (feedback TXR): al romperse una SP el duelo se anuncia
+                   al momento, no solo al completar la vuelta. */
+                if (rPrev > 0.01f && s_spRival <= 0.01f && s_spPlayer > 0.01f)
+                    SpFlashMsg(true);
+                else if (pPrev > 0.01f && s_spPlayer <= 0.01f && s_spRival > 0.01f)
+                    SpFlashMsg(false);
+            }
+        }
+        HudSetSp(s_spPlayer, s_spRival);
+    }
     TrackSetListener(car->position);
 
     if (TrackIsJaponTrack()) {
@@ -219,6 +579,12 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         car->position.z += wallN.y * wallPen;
         float vn = car->velocity.x * wallN.x + car->velocity.z * wallN.y;
         if (vn < 0.0f) {
+            float imp = -vn;
+            if (imp > 2.0f) {
+                float s = imp / 18.0f;
+                if (s > 1.0f) s = 1.0f;
+                AudioSysCrash(s);
+            }
             car->velocity.x -= 1.35f * vn * wallN.x;
             car->velocity.z -= 1.35f * vn * wallN.y;
             car->yawRate *= 0.80f;
@@ -230,6 +596,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     float gndY = TrackHeightAt(car->position.x, car->position.z);
     if (gndY > -999.0f) car->position.y = gndY + 0.5f;
     ChaseCamUpdate(cc, car, dt);
+    cc->cam.fovy = (float)OptionsGetFov();
 
     if (IsKeyPressed(KEY_F1)) *showHud = !*showHud;
     if (IsKeyPressed(KEY_F7)) ModelToggleUvFlipV();
@@ -249,6 +616,21 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     }
     if (IsKeyPressed(KEY_R)) ResetRace(car, cc, *curSlot);
     LapUpdate(car, dt);
+    TutorialUpdate(car, dt);
+    {
+        const PoiDef *poi = PoisDrawOverlay(car->position.x, car->position.z);
+        if (poi && !strcmp(poi->tipo, "taller") && IsKeyPressed(KEY_ENTER)) {
+            *state = GAME_STATE_GARAGE;
+            return;
+        }
+        const CapituloDef *capDone = CapitulosCheckTriggers();
+        if (capDone && capDone->intro[0] && FileExists(capDone->intro)) {
+            DialogUiSetReturnState(GAME_STATE_GAMEPLAY);
+            DialogUiLoad(capDone->intro);
+            *state = GAME_STATE_DIALOG;
+            return;
+        }
+    }
     if (IsGameplayExitPressed()) *state = GAME_STATE_PAUSE;
 }
 
@@ -267,6 +649,16 @@ int main(void) {
     }
     AudioSysInit();
     OptionsApplyPersisted();
+    if (IsAudioDeviceReady()) {
+        if (FileExists("assets/audio/menu_loop.wav"))
+            s_musicMenu = LoadMusicStream("assets/audio/menu_loop.wav");
+        if (FileExists("assets/audio/race_loop.wav"))
+            s_musicRace = LoadMusicStream("assets/audio/race_loop.wav");
+        if (s_musicMenu.frameCount > 0)
+            TRACELOG(LOG_INFO, "AUDIO: musica de menu cargada (%.1f s)", (float)s_musicMenu.frameCount / s_musicMenu.sampleRate);
+        if (s_musicRace.frameCount > 0)
+            TRACELOG(LOG_INFO, "AUDIO: musica de carrera cargada (%.1f s)", (float)s_musicRace.frameCount / s_musicRace.sampleRate);
+    }
 
     Car car; CarInit(&car);
     {
@@ -274,6 +666,7 @@ int main(void) {
         const CarBuild *build = PartsBuildFor(0);
         if (build) {
             PartsCompose(&sp, build);
+            GarageApplyPerf(0, &sp);
             CarApplySpec(&car, &sp);
         }
     }
@@ -325,7 +718,15 @@ int main(void) {
             } else if (state == GAME_STATE_MENU && autoT > 4.5f) {
                 state = GAME_STATE_TRACK_SELECT;
             } else if (state == GAME_STATE_TRACK_SELECT && autoT > 5.5f) {
-                TrackSelect(3);
+                /* Con 1TH_AUTOPLAY_SPRINT arma un sprint (valida el bucle
+                   del evento: recordatorio en seleccion, HUD de objetivo en
+                   carrera y panel de resultados con recompensa). */
+                if (getenv("1TH_AUTOPLAY_SPRINT")) {
+                    TrackSelect(0);
+                    EventosArm("sprint_alpina1_mitad");
+                } else {
+                    TrackSelect(3);
+                }
                 state = GAME_STATE_CAR_SELECT;
             } else if (state == GAME_STATE_CAR_SELECT && autoT > 6.0f && autoT < 9.0f) {
                 static float cycT = 0.0f;
@@ -349,6 +750,7 @@ int main(void) {
             case GAME_STATE_PAUSE:    UpdatePauseState(&state, &restart); break;
             case GAME_STATE_EXTRAS:   UpdateExtrasState(&state); break;
             case GAME_STATE_DIALOG:   UpdateDialogState(&state, dt); break;
+            case GAME_STATE_GARAGE:   UpdateGarageState(&state, slots, &curSlot, dt); break;
             default:                  break;
         }
 
@@ -364,12 +766,26 @@ int main(void) {
 
         PortraitsSetAnimated(state == GAME_STATE_DIALOG);
         if (state == GAME_STATE_DIALOG) PortraitsUpdate(dt);
+        if (state != prevState && state != GAME_STATE_QUIT) UITransitionReset();
+        MusicUpdate(state, dt);
         if (s_introPending && state == GAME_STATE_GAMEPLAY) {
             s_introPending = false;
             s_introDone = true;
             DialogUiSetReturnState(GAME_STATE_GAMEPLAY);
             DialogUiLoad("assets/dialogos/intro.txt");
             state = GAME_STATE_DIALOG;
+        }
+
+        /* U13: activar el escalado de UI. Solo encoge en ventanas mas
+            pequenas que la base 960x540 (decision registrada): a partir
+            de la base el tamano es el que el admin ya conocia. */
+        {
+            float uiS = (float)GetScreenWidth() / 960.0f;
+            float uiSy = (float)GetScreenHeight() / 540.0f;
+            if (uiSy < uiS) uiS = uiSy;
+            if (uiS > 1.0f) uiS = 1.0f;
+            if (uiS < 0.55f) uiS = 0.55f;
+            UI_SetScale(uiS);
         }
 
         BeginDrawing();
@@ -391,9 +807,25 @@ int main(void) {
             ClearBackground((Color){ 18, 18, 24, 255 });
             DrawCarSelectScene(slots, curSlot);
             DrawCarSelectOverlay(curSlot, slots);
+        } else if (state == GAME_STATE_GARAGE) {
+            ClearBackground((Color){ 18, 18, 24, 255 });
+            DrawGarageScene(slots, curSlot);
+            DrawGarageOverlay(curSlot, slots);
         } else {
             ClearBackground(SKYBLUE);
             DrawScene3D(&car, &cc, curSlot, slots);
+            /* U11: brillo sin postproceso (overlay multiplicativo barato) */
+            {
+                int br = OptionsGetBrillo();
+                if (br > 0)
+                    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(),
+                                  (Color){ 255, 255, 255,
+                                           (unsigned char)(br * 13) });
+                else if (br < 0)
+                    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(),
+                                  (Color){ 0, 0, 0,
+                                           (unsigned char)(-br * 18) });
+            }
             DrawTrackStrip();
             DrawCarHUD(&car);
             DrawLapHud(&(LapHudInfo){
@@ -402,12 +834,34 @@ int main(void) {
                 .cp = { s_lap.cp[0] != 0, s_lap.cp[1] != 0, s_lap.cp[2] != 0 },
             });
             DrawMoneyHud(SaveGetMoney());
-            if (showHud) DrawTelemetry(&car, curSlot, slots);
+            /* Pulido del bucle: objetivo del evento armado siempre visible */
+            DrawEventGoalHud(&car.position);
+            /* U7/Q6: mientras el panel de resultados esta en pantalla no se
+               dibuja el HUD del duelista ni el minimapa (se solapaban con el
+               panel, que ya muestra SU VUELTA y el veredicto). */
+            if (s_results.clock <= 0.0f) {
+                DrawMinimap(&car.position, car.yaw);
+                DrawRivalHud(&car.position);
+                DrawDuelSpHud();
+                if (s_spMsgT > 0.0f) {
+                    DrawSpFlashHud(s_spMsgWon, s_spMsgT);
+                    s_spMsgT -= dt;
+                }
+            }
+            EventosToastDraw();
+            TutorialDraw();
+            if (s_results.clock > 0.0f) {
+                s_results.clock -= dt;
+                DrawResultsHud(&s_results);
+            }
+            if (showHud) DrawTelemetry(&car, curSlot, slots, devMode);
             if (state == GAME_STATE_PAUSE) {
                 DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, 0.65f));
                 DrawPauseState();
             }
         }
+
+        UITransitionDraw();
 
         if (devMode) {
             DrawFPS(GetScreenWidth() - 70, 10);
@@ -421,6 +875,8 @@ int main(void) {
         EndDrawing();
     }
 
+    MusicUnload();
+    RivalCarUnload();
     ModelUnloadAll(slots);
     TrackUnload();
     JaponDebugUnload();

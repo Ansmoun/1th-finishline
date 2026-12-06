@@ -2,6 +2,40 @@
 #include "car.h"
 #include <stddef.h>
 
+/* U10: gamepad en menus y conduccion. Stick izquierdo con umbral y
+   deteccion de flanco para navegacion; gatillos analogicos en carrera. */
+
+#define GAMEPAD_STICK_THRESHOLD 0.35f
+#define GAMEPAD_AXIS_TOTAL      6
+
+static float s_axisPrev[GAMEPAD_AXIS_TOTAL] = { 0 };
+
+static bool AxisCrossed(int axis, float dir)
+{
+    if (!IsGamepadAvailable(0)) return false;
+    float cur = GetGamepadAxisMovement(0, axis);
+    bool pressed = (cur * dir > GAMEPAD_STICK_THRESHOLD)
+                && (s_axisPrev[axis] * dir <= GAMEPAD_STICK_THRESHOLD);
+    return pressed;
+}
+
+static void AxisRemember(void)
+{
+    if (!IsGamepadAvailable(0)) return;
+    for (int a = 0; a < GAMEPAD_AXIS_TOTAL; a++)
+        s_axisPrev[a] = GetGamepadAxisMovement(0, a);
+}
+
+static bool PadPressed(int button)
+{
+    return IsGamepadAvailable(0) && IsGamepadButtonPressed(0, button);
+}
+
+static bool PadDown(int button)
+{
+    return IsGamepadAvailable(0) && IsGamepadButtonDown(0, button);
+}
+
 static int actionMapping[INPUT_ACTION_COUNT];
 
 void InitInputSystem(void) {
@@ -26,21 +60,63 @@ void SetActionKey(GameAction action, int key) {
 
 bool IsActionDown(GameAction action) {
     if (action < 0 || action >= INPUT_ACTION_COUNT) return false;
-    return IsKeyDown(actionMapping[action]);
+    if (IsKeyDown(actionMapping[action])) return true;
+    if (!IsGamepadAvailable(0)) return false;
+    switch (action) {
+    case INPUT_ACCELERATE:
+        return GetGamepadAxisMovement(0, GAMEPAD_AXIS_RIGHT_TRIGGER) > 0.05f
+            || PadDown(GAMEPAD_BUTTON_RIGHT_FACE_DOWN);
+    case INPUT_BRAKE:
+        return GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_TRIGGER) > 0.05f
+            || PadDown(GAMEPAD_BUTTON_RIGHT_FACE_RIGHT);
+    case INPUT_LEFT:
+        return GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_X) < -0.35f
+            || PadDown(GAMEPAD_BUTTON_LEFT_FACE_LEFT);
+    case INPUT_RIGHT:
+        return GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_X) > 0.35f
+            || PadDown(GAMEPAD_BUTTON_LEFT_FACE_RIGHT);
+    case INPUT_HANDBRAKE: return PadDown(GAMEPAD_BUTTON_RIGHT_FACE_LEFT);
+    case INPUT_NITRO:     return PadDown(GAMEPAD_BUTTON_RIGHT_FACE_UP);
+    default: return false;
+    }
 }
 
 bool IsActionPressed(GameAction action) {
     if (action < 0 || action >= INPUT_ACTION_COUNT) return false;
-    return IsKeyPressed(actionMapping[action]);
+    if (IsKeyPressed(actionMapping[action])) return true;
+    return IsActionDown(action);
 }
 
-bool IsMenuUpPressed(void)      { return (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)); }
-bool IsMenuDownPressed(void)    { return (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)); }
-bool IsMenuLeftPressed(void)    { return (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)); }
-bool IsMenuRightPressed(void)   { return (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)); }
-bool IsMenuConfirmPressed(void) { return (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE)); }
+bool IsMenuUpPressed(void) {
+    return (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)
+         || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_UP)
+         || AxisCrossed(GAMEPAD_AXIS_LEFT_Y, -1.0f));
+}
+bool IsMenuDownPressed(void) {
+    return (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)
+         || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN)
+         || AxisCrossed(GAMEPAD_AXIS_LEFT_Y, 1.0f));
+}
+bool IsMenuLeftPressed(void) {
+    return (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)
+         || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT)
+         || PadPressed(GAMEPAD_BUTTON_LEFT_TRIGGER_1)
+         || AxisCrossed(GAMEPAD_AXIS_LEFT_X, -1.0f));
+}
+bool IsMenuRightPressed(void) {
+    return (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)
+         || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT)
+         || PadPressed(GAMEPAD_BUTTON_LEFT_TRIGGER_2)
+         || AxisCrossed(GAMEPAD_AXIS_LEFT_X, 1.0f));
+}
+bool IsMenuConfirmPressed(void) {
+    return (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE)
+         || PadPressed(GAMEPAD_BUTTON_RIGHT_FACE_DOWN)
+         || PadPressed(GAMEPAD_BUTTON_MIDDLE_RIGHT));
+}
 
 void UpdateSystemInputs(bool *devMode) {
+    AxisRemember();
     if (IsKeyPressed(KEY_F3)) {
         *devMode = !(*devMode);
     }
@@ -58,7 +134,9 @@ void UpdateDeveloperShortcuts(bool *devMode, struct Car *playerCar) {
     }
 }
 
-bool IsGameplayExitPressed(void) { return IsKeyPressed(KEY_ESCAPE); }
+bool IsGameplayExitPressed(void) {
+    return IsKeyPressed(KEY_ESCAPE) || PadPressed(GAMEPAD_BUTTON_MIDDLE_LEFT);
+}
 
 const char *GetKeyNameStr(int key) {
     if (key >= KEY_A && key <= KEY_Z) {
