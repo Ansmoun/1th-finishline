@@ -58,3 +58,12 @@ exitosa desde sandbox; receta documentada en `docs/TECNICAS.md` §1.5.
 Veredicto IA: encaje estetico PARCIAL (estilo anime mid-poly compatible,
 tematica ajena al touge). Mejor banco de pruebas VRM disponible hasta ahora.
 
+## Capturas del visor (`capturas_viewer/`)
+
+Capturas reales de los 14 VRMs candidatos generadas con `vrm_viewer` (loader
+del juego), 4 vistas por modelo + 2 controles del juego en idénticas
+condiciones sandbox. Métricas exactas por modelo (tris/skins/materiales) y
+advertencias de lectura en su README. Conclusión IA: 100Avatars cumplen
+presupuesto (P1) de sobra pero frenan por estética; LBG tienen el estilo
+anime mejor pero llegan con 7 skins/24 materiales que exigen optimización;
+el techo común sigue siendo el P0 #14.
