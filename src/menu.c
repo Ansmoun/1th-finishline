@@ -117,12 +117,20 @@ void DrawMenuState(void) {
     UIText("ARCADE RACING", sw/2 - UIMeasureText("ARCADE RACING", (int)(36*s))/2, (int)(95*s), (int)(36*s), GOLD);
 
     int fraseFont = (int)(13*s);
-    int fraseW = UIMeasureText(frases[fraseIdx], fraseFont) + (int)(24*s);
+    /* frases.txt es data-driven: recortar la frase al ancho de pantalla */
+    char frase[FRASE_LEN + 4];
+    snprintf(frase, sizeof(frase), "%s", frases[fraseIdx]);
+    int maxFraseW = sw - (int)(64*s);
+    while (frase[0] && UIMeasureText(frase, fraseFont) > maxFraseW) {
+        int len = (int)strlen(frase);
+        frase[len - 1] = '\0';
+    }
+    int fraseW = UIMeasureText(frase, fraseFont) + (int)(24*s);
     if (fraseW < 200) fraseW = 200;
     int fraseX = sw/2 - fraseW/2, fraseY = (int)(142*s), fraseH = (int)(28*s);
     DrawRectangle(fraseX, fraseY, fraseW, fraseH, Fade(BLACK, 0.5f));
     DrawRectangleLines(fraseX, fraseY, fraseW, fraseH, Fade(RED, 0.4f));
-    UIText(frases[fraseIdx], fraseX + (int)(12*s), fraseY + (int)(8*s), fraseFont, Fade(WHITE, 0.85f));
+    UIText(frase, fraseX + (int)(12*s), fraseY + (int)(8*s), fraseFont, Fade(WHITE, 0.85f));
 
     int panelW = (int)(500*s), panelH = (int)(330*s);
     int panelX = (sw-panelW)/2, panelY = (int)(185*s);
