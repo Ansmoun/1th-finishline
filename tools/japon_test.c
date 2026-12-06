@@ -424,6 +424,31 @@ int main(void)
     snprintf(buf, sizeof(buf), "impacto=%d pen=%.2f", (int)townWall, tpen);
     Check("sin muro en pueblo", !townWall, buf);
 
+    {
+        int ghostWalls = 0;
+        float ghostS = 0.0f;
+        float ghostPen = 0.0f;
+        for (unsigned int i = 4; i + 4 < n; i += 2) {
+            float gnx, gnz;
+            TestSideNormal(rs, n, (int)i, &gnx, &gnz);
+            for (int side = -1; side <= 1; side += 2) {
+                Vector3 gp = { rs[i].x + gnx * (JPN_ROAD_HALF - 0.6f) * (float)side,
+                               0.0f,
+                               rs[i].z + gnz * (JPN_ROAD_HALF - 0.6f) * (float)side };
+                Vector2 gn;
+                float gpen;
+                if (JaponWallHit(gp, 0.4f, &gn, &gpen)) {
+                    ghostWalls++;
+                    ghostS = rs[i].s;
+                    ghostPen = gpen;
+                }
+            }
+        }
+        snprintf(buf, sizeof(buf), "%d muros dentro de la calzada (ultimo s=%.0f m pen=%.2f)",
+                 ghostWalls, ghostS, ghostPen);
+        Check("sin muros fantasma en la calzada (barrido M2)", ghostWalls == 0, buf);
+    }
+
     bool onRoadFar = JaponOnRoad(rs[mid].x, rs[mid].z);
     Check("punto de ruta sobre asfalto", onRoadFar, "OnRoad(mid)");
 
