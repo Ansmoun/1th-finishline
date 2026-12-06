@@ -1,5 +1,6 @@
 # Capitulo 4: nieve en Alpina (PROPUESTA H3, pendiente de veredicto)
 [escena cap4]
+anim = thinking
 
 [retrato rio]
 vrm = 1017081504982463872

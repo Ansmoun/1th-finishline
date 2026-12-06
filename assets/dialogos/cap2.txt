@@ -1,5 +1,6 @@
 # Capitulo 2: dinero para el motor (PROPUESTA H3, pendiente de veredicto)
 [escena cap2]
+anim = thinking
 
 [retrato rio]
 vrm = 1017081504982463872
