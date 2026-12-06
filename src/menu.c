@@ -212,18 +212,46 @@ void DrawPauseState(void) {
 }
 
 static bool s_creditsOpen = false;
+static bool s_eventosOpen = false;
+static int s_eventosSel = 0;
 static int s_creditsTop = 0;
 static float s_creditsRepeat = 0.0f;
 
 #define CREDITS_VISIBLE 18
 
 void UpdateExtrasState(GameState *state) {
+    if (s_eventosOpen) {
+        int nev = EventosCount();
+        if (nev > 0) {
+            if (IsMenuDownPressed()) { s_eventosSel = (s_eventosSel + 1) % nev; AudioSysUiNavigate(); }
+            if (IsMenuUpPressed())   { s_eventosSel = (s_eventosSel - 1 + nev) % nev; AudioSysUiNavigate(); }
+            if (IsMenuConfirmPressed()) {
+                const EventoDef *ev = EventosGet(s_eventosSel);
+                for (int i = 0; i < TrackCount(); i++) {
+                    if (strcmp(TrackName(i), ev->pista) == 0) {
+                        AudioSysUiConfirm();
+                        TrackSelect(i);
+                        s_eventosOpen = false;
+                        *state = GAME_STATE_CAR_SELECT;
+                        return;
+                    }
+                }
+            }
+        }
+        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_E))
+            s_eventosOpen = false;
+        return;
+    }
     if (!s_creditsOpen) {
         if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) *state = GAME_STATE_MENU;
         if (IsKeyPressed(KEY_C)) {
             if (CreditsCount() <= 0) CreditsLoad("assets/data/creditos.txt");
             s_creditsOpen = true;
             s_creditsTop = 0;
+        }
+        if (IsKeyPressed(KEY_E)) {
+            s_eventosOpen = true;
+            s_eventosSel = 0;
         }
         if (IsMenuConfirmPressed()) *state = GAME_STATE_DIALOG;
         return;
@@ -250,6 +278,36 @@ void UpdateExtrasState(GameState *state) {
 
 void DrawExtrasState(void) {
     float s = UIGetScale();
+    if (s_eventosOpen) {
+        int sw = GetScreenWidth();
+        int sh = GetScreenHeight();
+        DrawRectangle(0, 0, sw, sh, (Color){ 8, 8, 12, 245 });
+        UIText("EVENTOS SANDBOX",
+               sw/2 - UIMeasureText("EVENTOS SANDBOX", (int)(26*s))/2,
+               (int)(20*s), (int)(26*s), GOLD);
+        int y = (int)(70*s);
+        int nev = EventosCount();
+        if (nev <= 0) {
+            UIText("no hay eventos (assets/data/eventos.txt)",
+                   (int)(24*s), y, (int)(14*s), GRAY);
+        }
+        for (int i = 0; i < nev; i++) {
+            const EventoDef *ev = EventosGet(i);
+            Color col = ev->done ? GRAY : (i == s_eventosSel ? GOLD : LIGHTGRAY);
+            char buf[192];
+            snprintf(buf, sizeof(buf), "%s%s  %s  ($%d)",
+                     ev->done ? "[HECHO] " : "        ",
+                     ev->tipo, ev->desc[0] ? ev->desc : ev->id, ev->recompensa);
+            if (i == s_eventosSel) UIText(">", (int)(14*s), y, (int)(15*s), GOLD);
+            UIText(buf, (int)(24*s), y, (int)(15*s), col);
+            y += (int)(22*s);
+        }
+        y += (int)(10*s);
+        UIText("ENTER corre el evento en su pista (pasando por el garaje)",
+               (int)(24*s), y, (int)(13*s), SKYBLUE);
+        UIDrawFooter("[ARRIBA/ABAJO] elegir   [ENTER] correr   [E/ESC] Volver");
+        return;
+    }
     if (s_creditsOpen) {
         int sw = GetScreenWidth();
         int sh = GetScreenHeight();
@@ -282,7 +340,7 @@ void DrawExtrasState(void) {
     UIDrawOptionsBackground();
     UIDrawTitle("EXTRAS", "Estadisticas, codigos y mas", 28, 14);
     UIText("HISTORIA (PROTO) - [ENTER]", 100, (int)(180*s), (int)(22*s), GOLD);
-    UIText("ESTADISTICAS (proximamente)", 100, (int)(240*s), (int)(22*s), LIGHTGRAY);
+    UIText("EVENTOS SANDBOX - [E]", 100, (int)(240*s), (int)(22*s), GOLD);
     UIText("INGRESAR CODIGO (proximamente)", 100, (int)(300*s), (int)(22*s), LIGHTGRAY);
     UIText("CREDITOS DE ASSETS - [C]", 100, (int)(360*s), (int)(22*s), LIGHTGRAY);
 
