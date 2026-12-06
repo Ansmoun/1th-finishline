@@ -273,8 +273,12 @@ void DrawResultsHud(const ResultsInfo *info)
 
     int w = (int)(300 * s);
     /* altura segun contenido: el bloque de duelo (frase, SU VUELTA y
-       retrato) no cabe en el panel base de 176 */
-    int h = (int)((info->rivalName[0] != '\0' ? 266.0f : 196.0f) * s);
+       retrato) no cabe en el panel base de 176; el consejo de derrota
+       anade una linea */
+    bool dueloPerdido = info->rivalName[0] != '\0' && !info->beatRival
+                        && !info->sprint;
+    int h = (int)((info->rivalName[0] != '\0' ? 266.0f : 196.0f) * s)
+          + (dueloPerdido ? (int)(24 * s) : 0);
     int x, y;
     UIAnchor(1.0f, 0.0f, -14 - w, 96, &x, &y);
     Rectangle p = { (float)x, (float)y, (float)w, (float)h };
@@ -358,6 +362,12 @@ void DrawResultsHud(const ResultsInfo *info)
             yy += (int)(19 * s);
             UIText(TextFormat("SU VUELTA %s", rt), x + pad, yy,
                    (int)(13 * s), LIGHTGRAY);
+        }
+        /* Pulido del bucle: al perder el duelo, el siguiente paso es claro */
+        if (dueloPerdido) {
+            yy += (int)(21 * s);
+            UIText("Consejo: mejora el coche en el TALLER", x + pad, yy,
+                   (int)(13 * s), ORANGE);
         }
         /* P6: retrato del rival (cache de portrait.c; estatico en carrera) */
         if (info->rivalRetrato[0] != '\0') {
