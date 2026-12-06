@@ -831,6 +831,24 @@ int main(void) {
                 }
             } else if (state == GAME_STATE_CAR_SELECT && autoT > 9.0f) {
                 state = GAME_STATE_GAMEPLAY;
+            } else if (state == GAME_STATE_GAMEPLAY && autoT > 11.0f
+                       && getenv("1TH_AUTOPLAY_DIALOGO")) {
+                /* Verificacion del motor de dialogos y de los retratos
+                   (carga escalonada, hablantes, opciones) sin input: abre
+                   la escena mas completa (cap5, 4 retratos + 2 opciones)
+                   y la avanza sola. */
+                DialogUiSetReturnState(GAME_STATE_GAMEPLAY);
+                DialogUiLoad("assets/dialogos/cap5.txt");
+                state = GAME_STATE_DIALOG;
+            } else if (state == GAME_STATE_DIALOG
+                       && getenv("1TH_AUTOPLAY_DIALOGO")) {
+                static float advT = 0.0f;
+                advT += dt;
+                if (advT > 0.4f) {
+                    advT = 0.0f;
+                    if (DialogUiActive())
+                        DialogAdvance(DialogUiState());
+                }
             }
         }
 
