@@ -60,6 +60,10 @@ int     JaponSkidCount(void);
 /* mobiliario urbano (M10): farolas y tiendas del pueblo del pie; las farolas
  * brillan de noche (shader de ventanas, alpha 254) */
 int     JaponFurnitureCount(void);
+/* lluvia ligera (M12): 260 gotas alrededor del oyente; nivel 0 = seco,
+ * 1 = maximo. JaponRainLevel es para el hook de sonido de M11 (ALFA) */
+void    JaponSetRain(float level);
+float   JaponRainLevel(void);
 /* rivales IA (C2): 3 coches con fisica real, pure pursuit sobre la ruta y
  * rubber-banding +-250 m; colision coche-coche via JaponWallHit (C4) */
 int     JaponRivalCount(void);

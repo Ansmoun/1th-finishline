@@ -837,6 +837,7 @@ static void PedsTick(float dt);
 static void EffectsTick(float dt);
 static void RivalInit(void);
 static void RivalTick(float dt);
+static void RainTick(float dt);
 static int RivalCollide(float x, float z, float radius, Vector2 *normal,
                         float *pen);
 
@@ -1100,6 +1101,7 @@ void JaponTrafficTick(float dt)
     PedsTick(dt);
     EffectsTick(dt);
     RivalTick(dt);
+    RainTick(dt);
 }
 
 /* ---- M8: peatones NPC en nucleos urbanos ---- */
@@ -1623,6 +1625,73 @@ static int RivalCollide(float x, float z, float radius, Vector2 *normal,
         }
     }
     return 0;
+}
+
+
+/* ---- M12: lluvia ligera (particulas alrededor del oyente) ---- */
+#define JPN_RAIN_N 260
+typedef struct {
+    float x, y, z, spd;
+} RainDrop;
+static RainDrop s_rain[JPN_RAIN_N];
+static bool s_rainSeeded = false;
+static float s_rainLevel = 0.0f;   /* 0 = seco, 1 = diluvio ligero */
+
+void JaponSetRain(float level)
+{
+    if (level < 0.0f) level = 0.0f;
+    if (level > 1.0f) level = 1.0f;
+    s_rainLevel = level;
+}
+
+float JaponRainLevel(void)
+{
+    return s_rainLevel;
+}
+
+static void RainTick(float dt)
+{
+    if (s_rainLevel <= 0.01f || !s_dataLoaded) return;
+    if (!s_rainSeeded) {
+        for (int i = 0; i < JPN_RAIN_N; i++) {
+            float a = (float)(i * 47) * 0.61f;
+            float r = 6.0f + (float)(i % 36);
+            s_rain[i].x = s_listener.x + cosf(a) * r;
+            s_rain[i].z = s_listener.z + sinf(a) * r;
+            s_rain[i].y = JapHeightRaw(s_rain[i].x, s_rain[i].z) + 3.0f +
+                          (float)(i % 21);
+            s_rain[i].spd = 9.0f + (float)(i % 5);
+        }
+        s_rainSeeded = true;
+    }
+    for (int i = 0; i < JPN_RAIN_N; i++) {
+        RainDrop *d = &s_rain[i];
+        d->y -= d->spd * dt;
+        d->x += 2.2f * dt;
+        float g = JapHeightRaw(d->x, d->z);
+        if (d->y < g) {
+            float a = (float)((i * 131 + (int)(d->x)) & 0x7F) / 127.0f *
+                      2.0f * PI;
+            float r = 6.0f + (float)((i * 29 + (int)(d->z)) & 0x3F);
+            d->x = s_listener.x + cosf(a) * r;
+            d->z = s_listener.z + sinf(a) * r;
+            d->y = g + 16.0f + 8.0f * (float)((i * 17) & 0xF) / 15.0f;
+        }
+    }
+}
+
+static void RainDraw(void)
+{
+    if (s_rainLevel <= 0.01f || !s_dataLoaded || !s_rainSeeded) return;
+    unsigned char al = (unsigned char)(s_rainLevel * 84.0f);
+    Color rain = { 178, 198, 226, al };
+    for (int i = 0; i < JPN_RAIN_N; i++) {
+        RainDrop *d = &s_rain[i];
+        float dx = d->x - s_listener.x;
+        float dz = d->z - s_listener.z;
+        if (dx * dx + dz * dz > 48.0f * 48.0f) continue;
+        DrawCube((Vector3) { d->x, d->y, d->z }, 0.025f, 0.85f, 0.025f, rain);
+    }
 }
 
 /* ---- C6: efectos del coche (marcas de neumatico + polvo) ---- */
@@ -3795,6 +3864,9 @@ void JaponDraw(void)
     }
     /* C6: marcas de neumatico y polvo */
     EffectsDraw();
+    /* M12: lluvia */
+    RainTick(GetFrameTime());
+    RainDraw();
     s_perfDrawMs += PerfMsSince(tDraw) - (s_perfBuildMs - buildAtStart);
 }
 

@@ -255,7 +255,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
 int main(void) {
     const int W = 960, H = 540;
 
-    SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT);
+    SetConfigFlags(FLAG_MSAA_4X_HINT);
     InitWindow(W, H, "1th-finishline");
     SetExitKey(KEY_NULL);
     SetTargetFPS(60);
