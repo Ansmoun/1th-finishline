@@ -477,7 +477,9 @@ void DrawDuelSpHud(void)
     int sw = GetScreenWidth();
     int bw = (int)(260 * s);
     int bx = sw / 2 - bw / 2;
-    int by = (int)(64 * s);
+    /* U2: debajo del panel de vuelta (8+78) - antes en y=64*s tapaba la
+       fila MEJOR en todas las resoluciones */
+    int by = (int)(96 * s);
     int bh = (int)(13 * s);
     int gap = (int)(7 * s);
 
