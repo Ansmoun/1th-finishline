@@ -30,3 +30,8 @@ ALFA por respeto al reparto; queda como propuesta/aviso.
 6. **Luces emisivas del coche (C5) y efectos (C6)**: sin cambios; el HUD ya
    reserva zona inferior-derecha (speedo) e inferior-izquierda (nitro) — si
    añaden partículas abajo, respetar esas zonas.
+
+7. **"Distancia de dibujo" (U11) solo afecta a Japon**: `ApplyDrawDistance()`
+   llama a `JaponSetDrawDistance()`; en las pistas modelo y en el Mundo no
+   tiene consumidor. Si BRAVO tiene culling/streaming en esas pistas (Q1),
+   enchufarlo al mismo ajuste.
