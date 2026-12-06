@@ -1,3 +1,7 @@
+> **DIRECCIÓN CANCELADA (ACTUALIZACION-2026-12-05).** El porteo de coches de otros
+> juegos (VDrift/Stunt Rally/fuentes externas) fue CANCELADO. Solo referencia histórica
+> de fuentes con licencia. Plan vigente: `docs/PLAN-PRODUCTO.md`.
+
 # Informe: coches mid-poly estilo PS2/NFSU, $0, aptos para vinilos
 
 Investigación (sin código de juego). Objetivo: modelos mid-poly con silueta reconocible

@@ -1,3 +1,7 @@
+> **DIRECCIÓN CANCELADA (ACTUALIZACION-2026-12-05).** Descargar packs de tuning de otros
+> proyectos fue descartado: las piezas visuales serán propias (Wings 3D / procedurales).
+> Solo referencia histórica. Plan vigente: `docs/PLAN-PRODUCTO.md`.
+
 # Packs de tuning libres — candidatos verificados (M5)
 
 Verificación de ALFA (2026-12-05) para la tarea "si existen packs de tuning

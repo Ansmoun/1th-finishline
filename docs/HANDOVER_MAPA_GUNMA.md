@@ -1,3 +1,8 @@
+> **METODOLOGÍA VIGENTE, COLA DE TAREAS SUPERSEDIDA (ACTUALIZACION-2026-12-05).** La
+> metodología del mapa (aquí está el saber técnico) sigue valiendo para BRAVO; la cola
+> de tareas final de este documento NO se ejecuta: usa `docs/PLAN-PRODUCTO.md` §3
+> (bloque MUNDO, tareas M1-M12) y respeta el §0 (mandato de sesión).
+
 # Handover BRAVO → sucesora: metodología del mapa (Gunma 1:1)
 
 Documento de traspaso escrito por BRAVO para la IA que continúe el trabajo del

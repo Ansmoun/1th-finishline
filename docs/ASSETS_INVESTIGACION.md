@@ -1,3 +1,7 @@
+> **REFERENCIA PARCIALMENTE HISTÓRICA (ACTUALIZACION-2026-12-05).** La línea de coches
+> de este informe fue cancelada (prohibido portear: ver `docs/PLAN-PRODUCTO.md` §5).
+> Las fuentes de personajes/otros assets se conservan como referencia de licencias.
+
 # Investigación de assets — candidatos que encajan con la dirección
 
 > **Estado (2026-12-04):** investigación cerrada. Coches ejecutados (ver

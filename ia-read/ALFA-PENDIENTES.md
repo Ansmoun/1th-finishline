@@ -1,3 +1,8 @@
+> **HISTÓRICO (ACTUALIZACION-2026-12-05).** Handover de una sesión anterior. Lo que
+> respecta a coches VDrift/loader nativo quedó SUPERSEDED (porteo cancelado: ver
+> `docs/DECISIONES.md` y `docs/PLAN-PRODUCTO.md` §5). SIGUEN VIGENTES: el canal
+> admin↔sandbox por Google Drive (§ canal) y el inventario/licencias de los 21 VRM.
+
 # ALFA — Pendientes heredadas (cierre de sesión 2026-12-05)
 
 Documento de entrega de la ALFA de la sesión 2026-12-05 a su sucesora.

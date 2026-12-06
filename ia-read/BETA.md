@@ -1,3 +1,7 @@
+> **HISTÓRICO — ROL SUSTITUIDO (ACTUALIZACION-2026-12-05).** El rol BETA ya no existe.
+> Los roles vigentes son ALFA y BRAVO según `docs/PLAN-PRODUCTO.md` §2. El alcance
+> "mundo y máquinas" de este documento pertenece hoy a BRAVO. Se conserva como registro.
+
 # BETA — Sistemas y mundo (rol vigente)
 
 > Rol de la segunda generación. El trabajo nocturno de BRAVO (primera

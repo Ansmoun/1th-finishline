@@ -1,3 +1,8 @@
+> **HISTÓRICO — NO ES TU MISIÓN (ACTUALIZACION-2026-12-05).** Esta fue la misión de una
+> sesión ANTERIOR llamada ALFA (extracción de assets de VDrift/SR). Esa dirección fue
+> CANCELADA: está PROHIBIDO portear/converter coches de otros juegos. Si eres la IA ALFA
+> de la sesión vigente, tu misión es `docs/PLAN-PRODUCTO.md` §2-§3 (cara y progresión).
+
 # ALFA — Extracción e integración de assets (7 h 20 min)
 
 Rama: `vibe/alfa-assets-<slug>`. PR: draft nuevo desde `main`/`vibe/touge-assets`.

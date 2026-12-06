@@ -1,3 +1,8 @@
+> **Registro HISTÓRICO de técnicas (ACTUALIZACION-2026-12-05).** Las secciones más
+> recientes sustituyen a las anteriores cuando chocan (ej. §2g corrige §2f; §12 corrige
+> la física). Ante contradicción, manda la sección de fecha posterior. El plan vigente
+> del juego está en `docs/PLAN-PRODUCTO.md`.
+
 # TECNICAS.md — Hallazgos técnicos del sandbox (fuente única)
 
 Documento único de técnica. Consolidó (2026-12-04) los antiguos

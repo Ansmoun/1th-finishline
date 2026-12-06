@@ -12,8 +12,9 @@ cámara 4.1 (b4af1b9) — pendiente de TU prueba in-game.
 
 **ACTUALIZACIÓN 2026-12-05 (orden del admin):** se cancela TODO porteo de coches de otros
 juegos; los coches nuevos nacen en Wings 3D. La próxima sesión agéntica (7.5 h) está
-especificada en `ia-read/ORDEN-7.5H-UI-Y-MUNDO.md` (HUD, fraccionamiento del mapa,
-streaming, menús/GARAGE, personalización) — ese documento manda para los alcances que define.
+especificada en `docs/PLAN-PRODUCTO.md` (§0 mandato de sesión, §2 reparto ALFA/BRAVO,
+§3 lista maestra, §4 hitos) — ese documento manda. `ia-read/ORDEN-7.5H-UI-Y-MUNDO.md`
+quedó SUPERSEDIDO (banner en el propio archivo).
 
 ---
 
@@ -53,7 +54,9 @@ streaming, menús/GARAGE, personalización) — ese documento manda para los alc
 
 ## D. Orden actualizado (tras orden del admin 2026-12-05)
 
-La próxima sesión agéntica ejecuta la orden `ia-read/ORDEN-7.5H-UI-Y-MUNDO.md`:
+La próxima sesión agéntica (ALFA y BRAVO) ejecuta `docs/PLAN-PRODUCTO.md` (§0 mandato,
+§3 lista maestra). Las referencias T1-T5 de la lista antigua quedan sustituidas por las
+tareas U/M/H de PLAN-PRODUCTO:
 
 1. **T1 HUD** (solapes demostrados en hud.c) → **T4 menús/GARAGE** → **T5 rines+economía** [IA-A].
 2. **T2 fraccionamiento del mapa + regen** (fixes 6d10810 aún sin regenerar) → **T3 streaming** [IA-B].

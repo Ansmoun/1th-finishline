@@ -1,3 +1,7 @@
+> **HISTÓRICO (ACTUALIZACION-2026-12-05).** Planificación de una sesión anterior, nunca
+> ejecutada y absorbida por el trabajo posterior. No ejecutar nada de aquí. Plan vigente:
+> `docs/PLAN-PRODUCTO.md`.
+
 # Hoja de ruta — Absorción del trabajo fallido de ALFA (BRAVO, coordinador)
 
 Análisis de `ia-read/ALFA-PENDIENTES.md`, del PR #12 (75 commits, 154 archivos,

@@ -11,6 +11,12 @@ ahora en `docs/TECNICAS.md` y los veredictos en `docs/DECISIONES.md`.
 
 ## 0. Contrato de parada y obediencia (INVOLABLE — se lee antes que nada)
 
+> **ENMIENDA 2026-12-05 (orden del admin, rango superior):** la duración de la sesión es
+> ahora **7 HORAS Y 30 MINUTOS**. Sustituye toda mención a "7 h 20 min" en este documento.
+> Lo demás de §0 (lista cerrada de paradas, obediencia, reporte) sigue igual. Misión y
+> mandato vigentes: `docs/PLAN-PRODUCTO.md` (§0: commit+push cada 20 min, ramas
+> vibe/alfa y vibe/bravo, no esperar feedback del admin).
+
 Esta sección existe porque el 2026-12-04 un agente violó sus propias reglas de
 parada (ver `ia-read/POSTMORTEM-2026-12-04.md`). Las reglas de aquí anulan
 cualquier otra interpretación, y ninguna otra sección de este documento puede

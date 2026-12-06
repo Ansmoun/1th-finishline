@@ -1,3 +1,7 @@
+> **SUPERSEDIDA (ACTUALIZACION-2026-12-05).** Esta orden fue REEMPLAZADA por
+> `docs/PLAN-PRODUCTO.md` (§0 mandato, §3 lista maestra, §4 hitos). Sus presupuestos
+> de horas por tarea quedan sin efecto. NO ejecutar desde aquí.
+
 # ORDEN DE SESIÓN AGÉNTICA — 7.5 h (UI + Mundo) — 2026-12-05
 
 Emitida por el administrador. Destinataria: IA agéntica de sesión larga (posibles 2 IA en

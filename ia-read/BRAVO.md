@@ -1,3 +1,7 @@
+> **HISTÓRICO — ACTUALIZACION-2026-12-05.** Existe un BRAVO NUEVO (ver
+> `docs/PLAN-PRODUCTO.md` §2: mundo y máquinas, rama vibe/bravo, misión §3).
+> El trabajo de este documento (primera noche del mundo abierto) ya está en main.
+
 # BRAVO — Mundo abierto + sistemas (histórico; jornada de entonces: 8 h)
 
 > **ROLES HISTÓRICO (2026-12-04).** BRAVO como rol ya no existe: los roles

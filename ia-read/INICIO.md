@@ -1,5 +1,11 @@
 # INICIO — prompt de arranque para copiar y pegar
 
+> **HISTÓRICO (ACTUALIZACION-2026-12-05).** El arranque VIGENTE de una sesión agéntica
+> son los PROMPT PARA ALFA / PROMPT PARA BRAVO (conversación del 2026-12-05) +
+> `docs/PLAN-PRODUCTO.md` §0 (parada única a 7h30m, ramas vibe/alfa y vibe/bravo, sin
+> presupuestos por tarea, orden IA → IA+HUMANO → HUMANO-propuesta). Este prompt se
+> conserva por su protocolo general (PRIMORDIAL, COMUNICACION, PASIVA/ACTIVA).
+
 El administrador antepone una línea con el nombre del agente (ej. "Eres
 ALFA" / "Eres BRAVO") y pega lo siguiente:
 

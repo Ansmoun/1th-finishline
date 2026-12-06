@@ -189,6 +189,12 @@ pistas TORCS: úsalas como banco de pruebas.
 
 ## 3. Roles: ALFA y BETA, nada más (corrección del administrador)
 
+> **ACTUALIZADO 2026-12-05 (orden del admin, rango superior):** los roles VIGENTES ahora
+> son **ALFA y BRAVO** definidos en `docs/PLAN-PRODUCTO.md` §2 (ALFA = cara y progresión,
+> BRAVO = mundo y máquinas; ramas `vibe/alfa` / `vibe/bravo`; misión = PLAN-PRODUCTO §3;
+> sin presupuestos horarios por tarea; parada ÚNICA a 7h30m, §0). El par ALFA/BETA de esta
+> sección y sus documentos (`ia-read/ALFA.md`, `ia-read/BETA.md`) son HISTÓRICOS.
+
 Solo existen **DOS roles** de agente, elegidos por logística:
 
 - **ALFA** — assets, coches, texturas, sonido, personalización visual

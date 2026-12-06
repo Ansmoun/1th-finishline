@@ -1,3 +1,7 @@
+> **DIRECCIÓN CANCELADA (ACTUALIZACION-2026-12-05).** La sustitución/porteo de coches
+> fue cancelada por el admin: los coches nuevos se modelan en Wings 3D. Solo referencia
+> histórica de investigación. Plan vigente: `docs/PLAN-PRODUCTO.md`.
+
 # CARS_PIEZAS.md — Autos separables en piezas tuneables (investigación 2026-12-04, 2a pasada)
 
 Pregunta del administrador: ¿cómo hacemos autos separables en piezas
