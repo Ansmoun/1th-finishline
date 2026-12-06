@@ -7,6 +7,7 @@
 #include "save.h"
 #include "vinyl.h"
 #include "audio_sys.h"
+#include "rival.h"
 #include "raylib.h"
 #include "rlgl.h"
 #include "raymath.h"
@@ -174,7 +175,7 @@ void DrawTrackSelectState(void)
     int panelX = sw - (int)(SELECT_THUMB_W*s) - (int)(60*s);
     int panelY = (int)(130*s);
     int panelW = (int)(SELECT_THUMB_W*s) + (int)(24*s);
-    int panelH = (int)(SELECT_THUMB_H*s) + (int)(175*s);
+    int panelH = (int)(SELECT_THUMB_H*s) + (int)(205*s);
     DrawRectangle(panelX - (int)(12*s), panelY - (int)(12*s), panelW, panelH, Fade(BLACK, 0.55f));
     DrawRectangleLinesEx((Rectangle){ (float)(panelX - (int)(12*s)), (float)(panelY - (int)(12*s)),
                                       (float)panelW, (float)panelH }, 1.5f, RED);
@@ -208,6 +209,14 @@ void DrawTrackSelectState(void)
     }
     DrawText(recBuf, panelX, dy, (int)(14*s), GOLD);
     dy += (int)(25*s);
+
+    /* P6/duelo: quien te espera en esta pista */
+    const RivalDef *rv = RivalForTrack(TrackName(s_sel));
+    if (rv != NULL && rv->nombre[0] != '\0') {
+        char vs[80];
+        snprintf(vs, sizeof(vs), "Te espera: %s", rv->nombre);
+        UIText(vs, panelX, dy, (int)(14*s), SKYBLUE);
+    }
 
     UIText("ENTER/ESPACIO: elegir coche   -   ESC: volver",
              sw/2 - UIMeasureText("ENTER/ESPACIO: elegir coche   -   ESC: volver", (int)(15*s))/2,
