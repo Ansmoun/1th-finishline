@@ -36,6 +36,16 @@ else
     echo "Ya estas en la ultima version ($(git rev-parse --short HEAD))"
 fi
 
+RAYLIB_PLATFORM_CHECK="${RAYLIB_PLATFORM:-PLATFORM_DESKTOP}"
+if [ "$RAYLIB_PLATFORM_CHECK" != "PLATFORM_MEMORY" ]; then
+    if ! find /usr/include /usr/local/include -maxdepth 3 \( -name 'gl.h' -path '*GL*' -o -name 'Xlib.h' \) 2>/dev/null | grep -q .; then
+        echo "Faltan cabeceras de OpenGL/X11 para el enlace de escritorio." >&2
+        echo "En Void Linux:  sudo xbps-install -S glu libglvnd-devel libX11-devel mesa-devel" >&2
+        echo "Alternativa sin display: RAYLIB_PLATFORM=PLATFORM_MEMORY sh install.sh" >&2
+        exit 1
+    fi
+fi
+
 RAYLIB_BASE="$RAYLIB_BASE" ./build.sh
 
 if [ ! -x build/1th-finishline ]; then
