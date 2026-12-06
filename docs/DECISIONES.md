@@ -61,6 +61,48 @@ del administrador (2026-12-04). El historial técnico vive en
 - Limpieza 2026-12-04: el administrador anunció "pistas rotas" a borrar; sin
   evidencia en repo de cuáles, se conservan las 9 hasta que él nombre cuáles.
 
+## Veredicto del admin — prueba del main fusionado (2026-12-06)
+
+El admin probó main `7241222` (merge de las sesiones nocturnas ALFA+BRAVO).
+Orden explícita: **solo registro documental — NO tocar código** para lo que
+sigue hasta nueva orden. Triage técnico en `ia-read/BACKLOG-CALIDAD-DE-JUEGO.md`
+§P4 (items #14-#23).
+
+### APROBADO (validado en juego, líneas cerradas hasta nueva queja)
+
+- **Manejo**: "más convincente" → el rework de física (4e80c16) queda aprobado.
+- **HUD**: "muy bueno" → trabajo de UI en carrera de ALFA validado en dirección.
+- **Menús**: "mejor elaborados" → sistema de widgets y pantallas validados.
+- **Motor de música**: funciona → infraestructura A1 aprobada (bus, fundidos,
+  volumen en OPCIONES). Ver rechazo de la pieza abajo.
+
+### RECHAZADO / a rework (veredicto, no sugerencia)
+
+- **Pieza musical procedural actual**: "no me gusta". El motor se queda;
+  la composición se rehace (#18 del backlog). No confundir con el rechazo
+  de la infraestructura, que está APROBADA.
+- **Sistema de rivales**: "medio roto, no le encuentro una lógica" → rework
+  de comportamiento de IA (#15).
+- **Eventos**: "se superponen entre sí en vez de ser uno por uno" → exclusión
+  mutua de modos (#16).
+- **Minimapa**: puntos de jugador/rival desacoplados de la posición real (#17).
+- **Tráfico**: "eh" (#23).
+- **Mundo visual, en bloque**: carretera sin curvas reales ("solo gira un png
+  en cierto ángulo, se ve horrible", #19), iluminación no funciona (#20),
+  árboles "solo pngs" sin coherencia (#21), edificios y ambientación
+  "horribles", mundo muerto, niebla no percibida (#22). Las re-verificaciones
+  de los items cerrados del backlog son FALLIDAS (detalle en §P4).
+- **VRM en juego**: "completamente buggeados en el renderizado, mal optimizados,
+  el juego se traba cada que aparecen" → **P0** (#14). IMPORTANTE: la decisión
+  "personajes 3D vía VRM" de 2026-12-04 sigue VIGENTE; lo rechazado es el
+  estado actual de la integración/render, no la línea.
+
+### Sin cambios
+
+- Las PROPUESTAS pendientes de veredicto (P2 toon, U1 fuente, P4 elenco,
+  H3 guion, H4 economía, M3 tintes, M4 regiones, U7 resultados, town2)
+  siguen abiertas; este feedback no las aprueba ni las rechaza.
+
 ## MVP definido por el administrador
 
 "Una versión con carreras rápidas en la que me emocione: modificar mi coche,

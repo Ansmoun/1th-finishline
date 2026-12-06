@@ -43,4 +43,51 @@ nada de aqui toca invariantes §5 ni VRMs de main.
 | # | Problema | Plan | Estado |
 |---|----------|------|--------|
 | 12 | Piezas: no hay llantas para variar (rin/diseno) | el sistema de partes (parts.c) no tiene categoria de ruedas; aniadir slots de rin (2-3 estilos procedurales o del atlas oem_wheel) | PENDIENTE |
-| 13 | Atmofsera: niebla + ambiente tarde/noche + menos distancia de dibujado | fog por distancia + tono ambiente + recorte LOD lejano en japon.c; bonus F1 | CERRADO (falta re-verificar en maquina del admin) — fog horneada + paleta 8 paradas horarias + recorte LOD nocturno (M6) + farolas/semaforos/ventanas (M10/M5) |
+| 13 | Atmofsera: niebla + ambiente tarde/noche + menos distancia de dibujado | fog por distancia + tono ambiente + recorte LOD lejano en japon.c; bonus F1 | CERRADO (falta re-verificar en maquina del admin) — fog horneada + paleta 8 paradas horarias + recorte LOD nocturno (M6) + farolas/semaforos/ventanas (M10/M5). **RE-VERIFICACION ADMIN 2026-12-06: FALLIDA ("no hay niebla", mundo muerto) — ver #20/#22 en P4** |
+
+## P4 — feedback del admin tras probar main fusionado (2026-12-06, tercera prueba)
+
+Fuente: prueba real del admin en main `7241222` (merge de las sesiones nocturnas
+ALFA+BRAVO de 2026-12-06). Orden del admin: **registro documental; NO tocar codigo**
+para estos items hasta nueva orden. Los veredictos de direccion viven en
+`docs/DECISIONES.md` (seccion "prueba del main fusionado").
+
+### Re-verificaciones de items CERRADO: resultado
+
+| Item | Resultado en maquina del admin |
+|---|---|
+| #5 textura carretera / "gira el png" en curvas | **FALLIDA** — "la carretera no puede generar curvas reales, solo girar un png en cierto angulo" → reabierta como #19 |
+| #8 arboles / #10 vegetacion | **FALLIDA** — "los arboles siguen mal, son solo pngs sin coherencia" → reabierta como #21 |
+| #13 atmosfera / niebla | **FALLIDA** — "no hay niebla, el mundo se siente muerto" → reabierta como #20/#22 |
+| #1/#2/#4/#6/#7 (intersecciones, audio, guardarrail, cortes, llantas) | el admin no las reclamo en esta prueba (manejo/HUD positivos); re-verificar de todas formas en la siguiente tanda |
+
+### Validado positivo por el admin
+
+- **Manejo mas convincente** → rework A5 (4e80c16) APROBADO; linea de fisica cerrada hasta nueva queja.
+- **HUD muy bueno** → trabajo de UI en carrera de ALFA (U7/U8/U12/U13) validado.
+- **Menus mejor elaborados** → sistema de widgets ui_core + EXTRAS/OPCIONES validados.
+- **El motor de musica funciona** → infraestructura A1 (bus, fundidos, volumen en OPCIONES) APROBADA; la pieza no (#18).
+
+### Items nuevos
+
+| # | Problema | Plan | Estado |
+|---|----------|------|--------|
+| 14 | VRM: renderizado completamente buggeado + mal optimizados; el juego se traba cada vez que aparecen | **P0.** Triar en maquina del admin con GL real (las trabas no son reproducibles en sandbox headless RLSW): coste de carga perezosa, texturas, draw calls por VRM, numero de VRMs simultaneos. La decision VRM 3D sigue vigente (DECISIONES); el problema es integracion/render, no la linea | PENDIENTE |
+| 15 | Rivales IA "medio rotos", sin logica discernible | rework C2: comportamiento legible (trazada clara; la frenada anticipada de 4 sondas no se percibe); el 'ritmo' por pista de rivales.txt ya existe; capturas de una carrera completa y ajuste hasta que el duelo se entienda jugando | REABIERTO |
+| 16 | Eventos se superponen entre si; deben ser uno por uno | exclusion mutua de modos (SP duel/sprint/drift/liga/contrarreloj corriendo a la vez); un solo modo activo por carrera, dictado por el evento armado en EXTRAS; sin evento = carrera libre sin modos | PENDIENTE |
+| 17 | Minimapa: puntos de jugador y rival no acoplados a la posicion real | mapping minimapa<->mundo desincronizado; U12 delega en JaponDebugMinimapDraw (BRAVO); unificar la transform con TrackProgressAt/WorldProgressAt y verificar por captura con el coche en hitos conocidos de la ruta | PENDIENTE |
+| 18 | Musica procedural: la PIEZA no gusta (el MOTOR si) | veredicto dividido (DECISIONES 2026-12-06): motor/bus/fundidos APROBADOS; recomponer con tools/gen_music.py (armonia, timbrica, tempo) o reemplazar la pieza, sin tocar audio_sys | PENDIENTE |
+| 19 | Carretera en curvas: "solo gira un png en cierto angulo, se ve horrible" | re-verificacion del fix #5 FALLIDA; investigar UV/vertex en curvas de radio pequeno (rotacion visible del tile) y plantear alternativas (proyeccion del asfalto, malla real) | REABIERTO |
+| 20 | Iluminacion: "no funciona", no se percibe | re-verificacion M5/M6 (ventanas emisivas, paleta nocturna, farolas LampGlowDraw) FALLIDA: posible estado dia por defecto en el juego real o fallo del shader uNight con GL de escritorio; reproducir con captura_japon en la maquina del admin | REABIERTO |
+| 21 | Arboles: "solo pngs", sin coherencia | re-verificacion #8/#10 FALLIDA; evaluar mallas 3D low-poly (catalogo Quaternius/Kenney ya en assets/decor) o billboards multicapa con orden por distancia | REABIERTO |
+| 22 | Edificios y detalles de ambientacion "horribles"; mundo muerto | paquete integral de ambientacion (el detalle M11 no se percibe; town2 inalcanzable — decision pendiente en ENTREGA-BRAVO §5); revision completa con capturas comparativas para veredicto del admin antes de invertir | PENDIENTE |
+| 23 | Trafico "eh" (sin definir) | M7 pulir: comportamiento, velocidades, presencia y sentido de circulacion; prioridad menor que #14-#21 | PENDIENTE |
+
+### Orden de ataque propuesto para P4
+
+1. #14 VRM (P0: traba el juego y bloquea la linea de personajes)
+2. #16 eventos superpuestos (rompe el bucle de juego nuevo)
+3. #19 carretera en curvas + #20 iluminacion (identidad visual)
+4. #17 minimapa + #15 rivales (legibilidad del duelo)
+5. #21 arboles + #22 ambientacion + #23 trafico
+6. #18 recomponer la pieza musical (motor se queda)

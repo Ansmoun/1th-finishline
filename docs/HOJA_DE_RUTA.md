@@ -3,6 +3,12 @@
 Fuente de verdad consolidada: `ia-read/DIRECCION.md` (pilares), `ia-read/BACKLOG-CALIDAD-DE-JUEGO.md`
 (triage del mundo), `docs/DECISIONES.md` (veredictos), feedback de conversación 2026-12-05.
 
+**ACTUALIZACIÓN 2026-12-06:** el admin probó el main fusionado (7241222, sesiones
+nocturnas ALFA+BRAVO) y dejó veredicto nuevo en `docs/DECISIONES.md` ("prueba del
+main fusionado") con triage §P4 en el backlog (#14-#23). Orden vigente: registro
+documental, NO tocar código para esos items hasta nueva orden. Prioridad P0: VRM
+traba el juego (#14).
+
 Etiquetas: **[AUT]** una IA agética lo resuelve sola (compilar/probar en sandbox + capturas);
 **[MANUAL]** requiere tu atención constante (veredicto visual, diseño, o trabajo en tu máquina);
 **[HÍBRIDA]** la parte mecánica es autónoma y el veredicto final es tuyo.
