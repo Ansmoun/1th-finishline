@@ -1,0 +1,54 @@
+/* uisnap_extras: verificacion visual de las subpantallas de EXTRAS
+   (menu, eventos, stats, liga, codigo con feedback ok/error, creditos).
+   usage: uisnap_extras [dir_salida] */
+#include "raylib.h"
+#include "menu.h"
+#include "options.h"
+#include "save.h"
+#include <stdio.h>
+
+static void Snap(const char *dir, const char *name)
+{
+    char path[256];
+    snprintf(path, sizeof(path), "%s/extras_%s.png", dir, name);
+    TakeScreenshot(path);
+    Image shot = LoadImage(path);
+    ImageFlipVertical(&shot);
+    ExportImage(shot, path);
+    UnloadImage(shot);
+}
+
+int main(int argc, char **argv)
+{
+    const char *dir = (argc > 1) ? argv[1] : "docs/verificacion/uisnap";
+    SetTraceLogLevel(LOG_NONE);
+    InitWindow(1280, 720, "uisnap_extras");
+    SaveInit();
+    OptionsApplyPersisted();
+
+    struct {
+        int screen;
+        const char *name;
+        const char *prefill;
+        bool ok;
+    } shots[] = {
+        { 0, "menu",           NULL,        false },
+        { 1, "eventos",        NULL,        false },
+        { 2, "stats",          NULL,        false },
+        { 3, "liga",           NULL,        false },
+        { 4, "codigo_ok",      "TOUGE2026", true  },
+        { 4, "codigo_error",   "XX",        false },
+        { 5, "creditos",       NULL,        false },
+    };
+    for (int i = 0; i < (int)(sizeof(shots) / sizeof(shots[0])); i++) {
+        BeginDrawing();
+        ClearBackground((Color){ 12, 8, 30, 255 });
+        MenuExtrasSnapOpen(shots[i].screen, shots[i].prefill, shots[i].ok);
+        DrawExtrasState();
+        EndDrawing();
+        Snap(dir, shots[i].name);
+    }
+    CloseWindow();
+    printf("ok uisnap_extras\n");
+    return 0;
+}

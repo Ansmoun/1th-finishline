@@ -228,6 +228,45 @@ static float s_creditsRepeat = 0.0f;
 
 #define CREDITS_VISIBLE 18
 
+/* Segundos -> "m:ss.hh" para objetivos de eventos y records. */
+static const char *FormatoReloj(float t)
+{
+    static char buf[16];
+    if (t <= 0.0f) return "--:--";
+    int min = (int)(t / 60.0f);
+    snprintf(buf, sizeof(buf), "%d:%05.2f", min, t - 60.0f * min);
+    return buf;
+}
+
+/* Hook de verificacion (tools/uisnap_extras): abre una subpantalla de
+   EXTRAS sin input; para la pantalla de codigos permite prefijar texto
+   y mensaje de feedback. screen: 0 menu, 1 eventos, 2 stats, 3 liga,
+   4 codigo, 5 creditos. */
+void MenuExtrasSnapOpen(int screen, const char *codePrefill, bool codeOk)
+{
+    s_creditsOpen = s_eventosOpen = s_statsOpen = s_codeOpen = s_ligaOpen = false;
+    s_eventosSel = 0;
+    switch (screen) {
+    case 1: s_eventosOpen = true; break;
+    case 2: s_statsOpen = true; break;
+    case 3: s_ligaOpen = true; break;
+    case 4:
+        s_codeOpen = true;
+        s_codeBuf[0] = '\0';
+        s_codeMsg[0] = '\0';
+        s_codeMsgOk = false;
+        if (codePrefill) {
+            snprintf(s_codeBuf, sizeof(s_codeBuf), "%s", codePrefill);
+            snprintf(s_codeMsg, sizeof(s_codeMsg), codeOk ?
+                     "CODIGO ACEPTADO: +$500" : "CODIGO NO VALIDO");
+            s_codeMsgOk = codeOk;
+        }
+        break;
+    case 5: s_creditsOpen = true; break;
+    default: break;
+    }
+}
+
 void UpdateExtrasState(GameState *state) {
     EventosDisarm();
     if (s_ligaOpen) {
@@ -425,14 +464,34 @@ void DrawExtrasState(void) {
         }
         for (int i = 0; i < nev; i++) {
             const EventoDef *ev = EventosGet(i);
-            Color col = ev->done ? GRAY : (i == s_eventosSel ? GOLD : LIGHTGRAY);
+            Color tagCol = LIGHTGRAY;
+            const char *tag = ev->tipo;
+            if (!strcmp(ev->tipo, "duelo")) { tag = "DUELO"; tagCol = (Color){ 255, 120, 90, 255 }; }
+            else if (!strcmp(ev->tipo, "tiempo")) { tag = "CRONO"; tagCol = SKYBLUE; }
+            else if (!strcmp(ev->tipo, "entrega")) { tag = "ENTREGA"; tagCol = ORANGE; }
+            else if (!strcmp(ev->tipo, "sprint")) { tag = "SPRINT"; tagCol = GOLD; }
+            Color col = ev->done ? GRAY : (i == s_eventosSel ? RAYWHITE : tagCol);
             char buf[192];
-            snprintf(buf, sizeof(buf), "%s%s  %s  ($%d)",
-                     ev->done ? "[HECHO] " : "        ",
-                     ev->tipo, ev->desc[0] ? ev->desc : ev->id, ev->recompensa);
             if (i == s_eventosSel) UIText(">", (int)(14*s), y, (int)(15*s), GOLD);
+            snprintf(buf, sizeof(buf), "%s[%s]  %s  ($%d)",
+                     ev->done ? "[HECHO] " : "", tag,
+                     ev->desc[0] ? ev->desc : ev->id, ev->recompensa);
             UIText(buf, (int)(24*s), y, (int)(15*s), col);
-            y += (int)(22*s);
+            y += (int)(20*s);
+            if (!strcmp(ev->tipo, "sprint")) {
+                int pct = (int)(ev->meta * 100.0f + 0.5f);
+                snprintf(buf, sizeof(buf), "    %s   meta al %d%% de la ruta   objetivo %s",
+                         ev->pista, pct, FormatoReloj(ev->objetivo));
+            } else if (!strcmp(ev->tipo, "duelo")) {
+                snprintf(buf, sizeof(buf), "    %s   rival: %s   objetivo %s",
+                         ev->pista, ev->rivalName[0] ? ev->rivalName : "?",
+                         FormatoReloj(ev->objetivo));
+            } else {
+                snprintf(buf, sizeof(buf), "    %s   objetivo %s",
+                         ev->pista, FormatoReloj(ev->objetivo));
+            }
+            UIText(buf, (int)(24*s), y, (int)(13*s), ev->done ? GRAY : GRAY);
+            y += (int)(24*s);
         }
         y += (int)(10*s);
         UIText("ENTER corre el evento en su pista (pasando por el garaje)",
@@ -471,7 +530,7 @@ void DrawExtrasState(void) {
     }
     UIDrawOptionsBackground();
     UIDrawTitle("EXTRAS", "Estadisticas, codigos y mas", 28, 14);
-    UIText("HISTORIA (PROTO) - [ENTER]", 100, (int)(180*s), (int)(22*s), GOLD);
+    UIText("HISTORIA / CAMPANA - [ENTER]", 100, (int)(180*s), (int)(22*s), GOLD);
     UIText("EVENTOS SANDBOX - [E]", 100, (int)(240*s), (int)(22*s), GOLD);
     UIText("ESTADISTICAS - [S]", 100, (int)(270*s), (int)(22*s), GOLD);
     UIText("LIGA NOCTURNA - [L]", 100, (int)(300*s), (int)(22*s), GOLD);
