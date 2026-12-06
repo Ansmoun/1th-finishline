@@ -14,6 +14,7 @@
 #include "rival_car.h"
 #include "../assets/mundo_japon/japon_meta.h"
 #include "raylib.h"
+#include "economy.h"
 #include <math.h>
 #include <stdio.h>
 #include <stddef.h>
@@ -206,14 +207,33 @@ void DrawCarHUD(const Car *car)
     UIText(TextFormat("NITRO %3.0f%%%s", car->nitro, nlabel),
            nx + (int)(12 * s), ny + (int)(5 * s), (int)(16 * s), RAYWHITE);
 
-    if (car->drifting && (((int)(GetTime() * 5.0f)) % 2) == 0) {
+    /* J5: puntos de drift ocultos -> puntuacion en pantalla. Mientras
+       derrapa crece en vivo (Economy_DriftPending); al terminar la
+       cadena se retiene ~1.5 s para leer la marca. */
+    static float s_driftHold = 0.0f;
+    static int s_driftShown = 0;
+    if (car->drifting) {
+        s_driftShown = (int)Economy_DriftPending();
+        s_driftHold = 1.5f;
+    } else if (s_driftHold > 0.0f) {
+        s_driftHold -= GetFrameTime();
+    }
+    if (car->drifting || s_driftHold > 0.0f) {
         int dx, dy;
-        UIAnchor(1.0f, 1.0f, -14 - (int)(210 * s), -12 - (int)(gs + 34 * s),
+        UIAnchor(1.0f, 1.0f, -14 - (int)(240 * s), -12 - (int)(gs + 34 * s),
                  &dx, &dy);
-        DrawRectangle(dx, dy, (int)(210 * s), (int)(22 * s), RED);
-        const char *d = "DRIFT";
-        UIText(d, dx + (int)(105 * s) - UIMeasureText(d, (int)(12 * s)) / 2,
-               dy + (int)(4 * s), (int)(12 * s), RAYWHITE);
+        Color flash = car->drifting
+            ? ((((int)(GetTime() * 5.0f)) % 2) == 0 ? RED : (Color){ 120, 20, 20, 255 })
+            : (Color){ 60, 20, 20, 255 };
+        DrawRectangle(dx, dy, (int)(240 * s), (int)(22 * s), flash);
+        UIText("DRIFT", dx + (int)(8 * s), dy + (int)(4 * s), (int)(12 * s),
+               RAYWHITE);
+        char pts[24];
+        snprintf(pts, sizeof(pts), "%d pts", s_driftShown);
+        Color valCol = s_driftShown >= 1000 ? GOLD : RAYWHITE;
+        UIText(pts, dx + (int)(240 * s) - (int)(8 * s)
+                     - UIMeasureText(pts, (int)(12 * s)),
+               dy + (int)(4 * s), (int)(12 * s), valCol);
     }
 }
 
