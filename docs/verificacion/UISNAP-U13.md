@@ -85,3 +85,12 @@ veredicto).
 Verificacion de bordes por pxeles (con swap B/R de RLSW): 0 px de panel/HUD
 en los 4 bordes a las 4 resoluciones (las unicas coincidencias de borde eran
 el cielo de la escena 3D).
+
+## Cuarta pasada: EXTRAS regeneradas con el escalado activo
+
+Las 36 capturas de `uisnap_extras` (9 pantallas x 4 resoluciones) se
+regeneraron despues de activar `UI_SetScale`, porque las anteriores eran
+previas y no reflejaban el escalado. Verificacion: 0 px de glifo en los 4
+bordes en las 36 capturas, y los px dorados crecen con la resolucion
+(640x360 < 720p <= 1080p <= 1440p), confirmando que el escalado ya no es
+codigo muerto en todo el suite de EXTRAS.
