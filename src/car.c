@@ -19,15 +19,15 @@
 #define CAR_MIN_VX         0.5f
 #define CAR_STOP_SPEED     0.5f
 #define CAR_BRAKE_WASHOUT  0.22f
-#define CAR_STEER_FLOOR    0.09f
+#define CAR_STEER_FLOOR    0.06f
 #define CAR_STEER_INPUT_K  2.0f
 #define CAR_STEER_ALAT     17.0f
 #define CAR_STEER_ASSIST_R 0.13f
 #define CAR_STEER_ASSIST_V 2.0f
-#define CAR_REAR_SLIP_MAX  0.15f
+#define CAR_REAR_SLIP_MAX  0.40f
 #define CAR_ALIGN_BETA_MIN 0.12f
 #define CAR_ALIGN_VX_MIN   4.0f
-#define CAR_ALIGN_GAIN     2.2f
+#define CAR_ALIGN_GAIN     0.8f
 #define CAR_HB_YAW_MAX     2.4f
 #define CAR_BRAKE_LOWSPEED 3.0f
 #define CAR_LOW_VX_BLEED   6.0f
@@ -247,8 +247,16 @@ static void CarPhysicsStep(Car *c, float dt) {
     float dir = signf(vx) != 0.0f ? signf(vx) : 1.0f;
     if (vx > CAR_STEER_ASSIST_V) {
         float velAligned = atan2f(vy + a * c->yawRate, absVx);
-        steerEff = clampf(steerEff, velAligned - CAR_STEER_ASSIST_R,
-                          velAligned + CAR_STEER_ASSIST_R);
+        /* Banda escalada con v: el slip que exige el agarre maximo cae con
+         * v^2 (atan(L*g*D/v^2)); a alta velocidad converge en ASSIST_R y a
+         * baja/media deja usar la agilidad real. Antes era un tope fijo de
+         * +-0.13 rad a toda velocidad: estrangulaba a baja y tras un choque
+         * (vx<2) el coche giraba "de repente" mejor. */
+        float assistR = fmaxf(CAR_STEER_ASSIST_R,
+                              atanf(sp->wheelBase * CAR_GRAVITY * sp->tireD
+                                    / (vx * vx)));
+        steerEff = clampf(steerEff, velAligned - assistR,
+                          velAligned + assistR);
         c->steerAngle = steerEff;
     }
     float slipFront = atan2f(vy + a * c->yawRate, absVx) - dir * steerEff;
@@ -261,6 +269,10 @@ static void CarPhysicsStep(Car *c, float dt) {
     float Dr = sp->tireD * surface * powf(loadRear / halfWeight, sp->loadSens);
     float maxFF = Df * loadFront;
     float maxFR = Dr * loadRear;
+    /* Techo alto (solo estabilidad numerica): el neumatico ya puede pasar
+     * su pico y caer del otro lado, que es lo que sostiene un drift
+     * progresivo. Antes 0.15 lo impedia y el drift solo vivia con freno
+     * de mano. */
     float slipRearRaw = slipRear;
     if (hb <= 0.0f && fabsf(slipRear) > CAR_REAR_SLIP_MAX && fabsf(vx) > CAR_STEER_ASSIST_V)
         slipRear = copysignf(CAR_REAR_SLIP_MAX, slipRear);

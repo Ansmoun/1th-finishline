@@ -988,3 +988,50 @@ a fondo. Pide ademas copiar "el sistema" del evo9.
   japon_test TODO OK, smoke 25 s exit 124; GLB re-verificado (glass ultimo
   con tex 4x4 (28,32,40,107), interior 100% en gris 145, 72 verts de
   manilla en negro real).
+
+## 12. Rework de manejo: giro de ruedas y asistente de direccion (2026-12-05)
+
+### 1. Signo del spin de ruedas (src/car.c)
+
+Con frente = -Z, una rotacion +X en raylib mueve la parte alta de la rueda
+hacia +Z (atras): con `wheelSpin += vx/R*dt` las ruedas giraban al reves de
+la marcha. Fix: `wheelSpin -= wheelOmega*dt` (reversa cubierta: vx<0
+invierte el sentido solo; el calculo de rpm usa wheelOmega aparte).
+
+### 2. Por que se sentia traicionero (diagnostico con numeros)
+
+- **Asistente fijo**: `steerEff` se recortaba a velAligned+-0.13 rad
+  (7.4 grados) a TODA velocidad > 2 m/s. El pico de Pacejka esta en
+  0.09-0.11 rad, asi que a alta velocidad el tope era casi correcto, pero
+  a 8-15 m/s el coche aguanta mucho mas slip: respuesta perezosa, no se
+  podia medir la entrada.
+- **"Tras chocar gira mejor"**: el choque baja vx por debajo de 2 m/s ->
+  asistente OFF -> autoridad total (~34 grados). Chocar mejoraba el giro.
+- **Drift inutil**: CAR_ALIGN_GAIN=2.2 aplicaba torque correctivo
+  2.2*I*beta en cuanto |beta|>0.12 (6.9 grados): un contravolante
+  fantasma que mataba el derrape al nacer; y CAR_REAR_SLIP_MAX=0.15
+  recortaba el slip trasero por debajo del pico del neumatico: la cola
+  nunca se despega progresivamente (solo con freno de mano).
+- **Alta velocidad**: frente clavado en el pico + cola saturada por
+  potencia (RWD) -> sobrevire brusco; el torque de alineacion luchando
+  contra el -> oscilacion (fishtail) sin autoridad para corregirla.
+
+### 3. Cambios aplicados (un paquete coherente)
+
+- **Banda de asistente escalada con v**: `assistR = max(0.13,
+  atan(L*g*tireD/v^2))`. El slip que exige el agarre maximo cae con v^2:
+  a alta velocidad converge en 0.13 (igual que antes, estable), a
+  baja/media se abre (a 10 m/s permite ~0.42 rad) y devuelve la agilidad.
+  Con esto "tras chocar gira mejor" desaparece solo.
+- **CAR_ALIGN_GAIN 2.2 -> 0.8**: el torque de alineacion pasa de
+  correctivo agresivo a estabilizador suave; el drift se sostiene con
+  contravolante normal.
+- **CAR_REAR_SLIP_MAX 0.15 -> 0.40**: techo alto solo de estabilidad
+  numerica; el neumatico ya puede pasar su pico y caer del otro lado
+  (derrape progresivo real).
+- **CAR_STEER_FLOOR 0.09 -> 0.06**: mas agilidad en horquillas.
+
+### 4. Verificacion
+
+build.sh OK; smoke headless 25 s exit 124. La sensacion se itera con
+pruebas in-game (los 4 parametros son independientes y ajustables).
