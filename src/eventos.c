@@ -1,0 +1,130 @@
+#include "eventos.h"
+#include "ui_core.h"
+#include "save.h"
+#include "raylib.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static EventoDef s_evts[EVENTO_MAX];
+static int s_count = 0;
+static bool s_loaded = false;
+
+static char s_toast[192];
+static float s_toastClock = 0.0f;
+
+static char s_key[EVENTO_ID_MAX + 8];
+
+static const char *SaveKey(const char *id)
+{
+    snprintf(s_key, sizeof(s_key), "ev:%.47s", id);
+    return s_key;
+}
+
+static void TrimSpace(char *s)
+{
+    size_t n = strlen(s);
+    while (n > 0 && (s[n - 1] == ' ' || s[n - 1] == '\t' || s[n - 1] == '\r' || s[n - 1] == '\n'))
+        s[--n] = '\0';
+    size_t off = 0;
+    while (s[off] == ' ' || s[off] == '\t') off++;
+    if (off > 0) memmove(s, s + off, strlen(s + off) + 1);
+}
+
+void EventosLoad(void)
+{
+    if (s_loaded) return;
+    s_loaded = true;
+    FILE *f = fopen("assets/data/eventos.txt", "r");
+    if (!f) return;
+    char line[512];
+    EventoDef *cur = NULL;
+    while (fgets(line, sizeof(line), f)) {
+        if (line[0] == '#') continue;
+        char *nl = strchr(line, '\n');
+        if (nl) *nl = '\0';
+        if (line[0] == '[') {
+            char *end = strchr(line, ']');
+            if (!end || s_count >= EVENTO_MAX) continue;
+            *end = '\0';
+            cur = &s_evts[s_count++];
+            memset(cur, 0, sizeof(*cur));
+            snprintf(cur->id, sizeof(cur->id), "%.47s", line + 1);
+            TrimSpace(cur->id);
+            cur->rivalTime = -1.0f;
+            cur->done = false;
+        } else if (cur) {
+            char *eq = strchr(line, '=');
+            if (!eq) continue;
+            *eq = '\0';
+            char key[64], val[400];
+            snprintf(key, sizeof(key), "%.63s", line);
+            snprintf(val, sizeof(val), "%.399s", eq + 1);
+            TrimSpace(key);
+            TrimSpace(val);
+            if (!strcmp(key, "tipo"))
+                snprintf(cur->tipo, sizeof(cur->tipo), "%.15s", val);
+            else if (!strcmp(key, "pista"))
+                snprintf(cur->pista, sizeof(cur->pista), "%.63s", val);
+            else if (!strcmp(key, "desc"))
+                snprintf(cur->desc, sizeof(cur->desc), "%.127s", val);
+            else if (!strcmp(key, "objetivo"))
+                cur->objetivo = (float)atof(val);
+            else if (!strcmp(key, "rival_time"))
+                cur->rivalTime = (float)atof(val);
+            else if (!strcmp(key, "rival"))
+                snprintf(cur->rivalName, sizeof(cur->rivalName), "%.47s", val);
+            else if (!strcmp(key, "recompensa"))
+                cur->recompensa = atoi(val);
+        }
+    }
+    fclose(f);
+
+    for (int i = 0; i < s_count; i++)
+        s_evts[i].done = SaveGetOptionInt(SaveKey(s_evts[i].id), 0) != 0;
+}
+
+int EventosCount(void) { EventosLoad(); return s_count; }
+
+const EventoDef *EventosGet(int i)
+{
+    EventosLoad();
+    return (i >= 0 && i < s_count) ? &s_evts[i] : NULL;
+}
+
+bool EventosIsDone(const char *id)
+{
+    return id && SaveGetOptionInt(SaveKey(id), 0) != 0;
+}
+
+const EventoDef *EventosNotifyLap(const char *trackName, float lapTime)
+{
+    EventosLoad();
+    if (!trackName || lapTime <= 0.0f) return NULL;
+    for (int i = 0; i < s_count; i++) {
+        EventoDef *e = &s_evts[i];
+        if (e->done || e->objetivo <= 0.0f) continue;
+        if (strcmp(e->pista, trackName) != 0) continue;
+        if (lapTime > e->objetivo) continue;
+        e->done = true;
+        SaveSetOptionInt(SaveKey(e->id), 1);
+        SaveAddMoney(e->recompensa);
+        snprintf(s_toast, sizeof(s_toast), "EVENTO COMPLETADO: %s  (+$%d)",
+                 e->desc[0] ? e->desc : e->id, e->recompensa);
+        s_toastClock = 4.0f;
+        return e;
+    }
+    return NULL;
+}
+
+void EventosToastDraw(void)
+{
+    if (s_toastClock <= 0.0f) return;
+    float s = UIHudS();
+    int w = UIMeasureText(s_toast, (int)(15 * s));
+    int x = GetScreenWidth() / 2 - w / 2;
+    int y = (int)(40 * s);
+    DrawRectangle(x - (int)(12 * s), y - (int)(6 * s), w + (int)(24 * s),
+                  (int)(28 * s), Fade(BLACK, 0.75f));
+    UIText(s_toast, x, y, (int)(15 * s), GOLD);
+}

@@ -26,6 +26,7 @@
 #include "garage.h"
 #include "tutorial.h"
 #include "capitulos.h"
+#include "eventos.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -88,6 +89,7 @@ static void LapUpdate(Car *car, float dt)
                     s_lap.laps++;
                     SaveSetRecord(TrackName(TrackCurrent()), s_recordCar, s_lap.last);
                     CapitulosNotifyLap();
+                    EventosNotifyLap(TrackName(TrackCurrent()), s_lap.last);
                     Economy_OnLapComplete(s_lap.last, 1);
                     Economy_LastPayout(&s_results.pay);
                     s_results.time = s_lap.last;
@@ -546,6 +548,7 @@ int main(void) {
             });
             DrawMoneyHud(SaveGetMoney());
             DrawMinimap(&car.position, car.yaw);
+            EventosToastDraw();
             TutorialDraw();
             if (s_results.clock > 0.0f) {
                 s_results.clock -= dt;

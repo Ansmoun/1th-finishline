@@ -4,6 +4,7 @@
 #include "ui_core.h"
 #include "credits.h"
 #include "capitulos.h"
+#include "eventos.h"
 #include <stdio.h>
 #include "raylib.h"
 #include <math.h>
@@ -298,6 +299,21 @@ void DrawExtrasState(void) {
         } else {
             UIText("CAMPANA COMPLETADA. La montana es tuya.", 100,
                    (int)(436*s), (int)(14*s), LIME);
+        }
+
+        int nev = EventosCount();
+        int hev = 0;
+        for (int i = 0; i < nev; i++)
+            if (EventosGet(i)->done) hev++;
+        snprintf(buf, sizeof(buf), "EVENTOS: %d/%d completados", hev, nev);
+        UIText(buf, 100, (int)(480*s), (int)(15*s), SKYBLUE);
+        const EventoDef *ev = NULL;
+        for (int i = 0; i < nev && !ev; i++)
+            if (!EventosGet(i)->done) ev = EventosGet(i);
+        if (ev) {
+            snprintf(buf, sizeof(buf), "disponible: %s ($%d)",
+                     ev->desc[0] ? ev->desc : ev->id, ev->recompensa);
+            UIText(buf, 100, (int)(500*s), (int)(12*s), LIGHTGRAY);
         }
     }
 
