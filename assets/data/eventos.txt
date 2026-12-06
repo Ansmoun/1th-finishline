@@ -72,3 +72,33 @@ pista = Japon (Akagi)
 objetivo = 85.0
 recompensa = 800
 desc = Reto cronometrado en Akagi: baja completa en 85 s
+
+# H2 ronda 2 (sesion activa 2026-12-06): cobertura extra por pista.
+
+[reto_akagi_duro]
+tipo = tiempo
+pista = Japon (Akagi)
+objetivo = 78.0
+recompensa = 1200
+desc = Akagi experto: baja completa en 78 s
+
+[entrega_akagi]
+tipo = entrega
+pista = Japon (Akagi)
+objetivo = 95.0
+recompensa = 600
+desc = Entrega de repuestos al pie del touge: una bajada LIMPIA en 95 s
+
+[entrega_alpina2]
+tipo = entrega
+pista = Alpina 2 (TORCS)
+objetivo = 260.0
+recompensa = 650
+desc = Entrega en la variante nevada: vuelta LIMPIA en 260 s
+
+[reto_mundo]
+tipo = tiempo
+pista = Mundo (prototipo)
+objetivo = 65.0
+recompensa = 800
+desc = Reto cronometrado en el anillo: 65 s
