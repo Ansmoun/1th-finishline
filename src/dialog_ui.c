@@ -67,6 +67,7 @@ void DialogUiLoad(const char *sceneRel)
         if (s_dlg.scene.nodeCount > 0)
             DialogJump(&s_dlg, s_dlg.scene.nodes[0].id);
         s_loaded = !s_dlg.finished;
+        PortraitsSetClip(s_dlg.scene.anim);
     }
 }
 
@@ -88,6 +89,7 @@ void UpdateDialogState(GameState *state, float dt)
         if (IsKeyPressed(KEY_ESCAPE) || IsMenuConfirmPressed())
             *state = s_returnState;
         PortraitsSetTalking(false);
+        PortraitsSetClip(NULL);
         return;
     }
     const DialogNode *n = DialogCurrent(&s_dlg);
@@ -110,6 +112,7 @@ void UpdateDialogState(GameState *state, float dt)
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
         *state = s_returnState;
         PortraitsSetTalking(false);
+        PortraitsSetClip(NULL);
         return;
     }
     if (IsMenuUpPressed()) DialogMoveSelection(&s_dlg, -1);
@@ -135,6 +138,7 @@ void UpdateDialogState(GameState *state, float dt)
             if (s_dlg.finished) {
                 s_loaded = false;
                 PortraitsSetTalking(false);
+                PortraitsSetClip(NULL);
                 *state = s_returnState;
             }
         }

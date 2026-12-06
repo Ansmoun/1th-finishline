@@ -1,5 +1,6 @@
 # Capitulo 5: la liga nocturna - FINAL (PROPUESTA H3, pendiente de veredicto)
 [escena cap5]
+anim = thinking
 
 [retrato rio]
 vrm = 1017081504982463872

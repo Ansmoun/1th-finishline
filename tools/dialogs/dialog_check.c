@@ -53,8 +53,21 @@ static int ValidateScene(const char *path)
                        path, n->speaker);
         }
     }
-    printf("%s: %d nodos, %d retratos, %s\n", path, st.scene.nodeCount,
-           st.scene.portraitCount, errs ? "CON ERRORES" : "ok");
+    if (st.scene.anim[0] != '\0') {
+        char rel[160];
+        snprintf(rel, sizeof(rel), "assets/animations/%s.anim", st.scene.anim);
+        FILE *f = fopen(rel, "r");
+        if (!f) {
+            printf("ERROR: %s: anim '%s' no existe (%s)\n", path,
+                   st.scene.anim, rel);
+            errs++;
+        } else {
+            fclose(f);
+        }
+    }
+    printf("%s: %d nodos, %d retratos%s, %s\n", path, st.scene.nodeCount,
+           st.scene.portraitCount,
+           st.scene.anim[0] ? " (anim)" : "", errs ? "CON ERRORES" : "ok");
     DialogUnload(&st);
     return errs;
 }

@@ -32,6 +32,9 @@ static bool s_idleLoaded = false;
 static VrmClip s_talk;
 static bool s_talkTried = false;
 static bool s_talkLoaded = false;
+static VrmClip s_extra;
+static bool s_extraLoaded = false;
+static char s_extraName[32] = "";
 static bool s_animated = false;
 static bool s_talking = false;
 
@@ -84,9 +87,14 @@ static void PortraitRender(PortraitEntry *e)
 static void PortraitTryAnimate(PortraitEntry *e)
 {
     if (!e->modelValid) return;
-    VrmClip *clip = (s_talking && s_talkLoaded) ? &s_talk : &s_idle;
-    if (clip->data == 0) clip = &s_idle;
-    if (clip->data == 0) return;
+    VrmClip *clip = NULL;
+    if (s_talking && s_talkLoaded && s_talk.data != 0)
+        clip = &s_talk;
+    else if (s_extraLoaded && s_extraName[0] != '\0' && s_extra.data != 0)
+        clip = &s_extra;
+    else if (s_idleLoaded && s_idle.data != 0)
+        clip = &s_idle;
+    if (clip == NULL) return;
     if (e->animValid && e->player.clip.data == clip->data) return;
     if (e->animValid) {
         VrmModelAnimUnload(&e->anim);
@@ -138,6 +146,24 @@ bool LoadPortraitVrm(const char *vrmName, RenderTexture *out)
 void PortraitsSetAnimated(bool animated)
 {
     s_animated = animated;
+}
+
+void PortraitsSetClip(const char *name)
+{
+    s_talking = false;
+    if (name == NULL || name[0] == '\0') {
+        s_extraName[0] = '\0';
+        return;
+    }
+    if (strcmp(s_extraName, name) == 0) return;
+    if (s_extraLoaded) {
+        VrmClipUnload(&s_extra);
+        s_extraLoaded = false;
+    }
+    snprintf(s_extraName, sizeof(s_extraName), "%.31s", name);
+    char rel[160];
+    snprintf(rel, sizeof(rel), "assets/animations/%s.anim", s_extraName);
+    s_extraLoaded = VrmClipLoad(rel, &s_extra);
 }
 
 void PortraitsSetTalking(bool talking)
@@ -194,5 +220,10 @@ void PortraitsUnloadAll(void)
         s_talkLoaded = false;
     }
     s_talkTried = false;
+    if (s_extraLoaded) {
+        VrmClipUnload(&s_extra);
+        s_extraLoaded = false;
+    }
+    s_extraName[0] = '\0';
     s_talking = false;
 }
