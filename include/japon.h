@@ -21,6 +21,10 @@ bool    JaponOnRoad(float x, float z);
 bool    JaponWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen);
 Vector3 JaponStartPos(void);
 float   JaponStartYaw(void);
+/* acceso de lectura al eje de la ruta principal (gancho ALFA: minimapa,
+ * colocacion de rivales/eventos); y = altura del terreno en el punto */
+int     JaponRouteCount(void);
+Vector3 JaponRoutePoint(int i);
 float   JaponProgressAt(float x, float z, float *distOut);
 void    JaponProgressReset(void);
 float   JaponRoadLength(void);
@@ -57,9 +61,12 @@ Vector3 JaponPedPos(int i);
 void    JaponSkidAdd(float x, float z, float strength);
 void    JaponDustAdd(float x, float z);
 int     JaponSkidCount(void);
-/* mobiliario urbano (M10): farolas y tiendas del pueblo del pie; las farolas
- * brillan de noche (shader de ventanas, alpha 254) */
+/* mobiliario urbano (M10): farolas y tiendas de los dos pueblos; las farolas
+ * brillan de noche (LampGlowDraw) y las ventanas via shader (alpha 254) */
 int     JaponFurnitureCount(void);
+/* acceso de lectura al mobiliario (gancho ALFA: minimapa/HUD); kind:
+ * 0 farola, 1 tienda, 2 basura, 3 aviso, 4 marquesina, 5 semaforo, 6 cebra */
+Vector3 JaponFurniturePos(int i, int *kindOut);
 /* lluvia ligera (M12): 260 gotas alrededor del oyente; nivel 0 = seco,
  * 1 = maximo. JaponRainLevel es para el hook de sonido de M11 (ALFA) */
 void    JaponSetRain(float level);

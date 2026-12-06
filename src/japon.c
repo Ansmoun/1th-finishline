@@ -1064,6 +1064,17 @@ int JaponFurnitureCount(void)
     return (s_furn && s_dataLoaded) ? s_furnN : 0;
 }
 
+Vector3 JaponFurniturePos(int i, int *kindOut)
+{
+    Vector3 out = { 0.0f, 0.0f, 0.0f };
+    if (!s_furn || !s_dataLoaded || i < 0 || i >= s_furnN) return out;
+    out.x = s_furn[i].x;
+    out.y = s_furn[i].y;
+    out.z = s_furn[i].z;
+    if (kindOut) *kindOut = s_furn[i].kind;
+    return out;
+}
+
 int JaponTrafficCount(void)
 {
     return (s_trafficOn && s_dataLoaded) ? JPN_TRAFFIC_N : 0;
@@ -2657,10 +2668,6 @@ static void FurnitureBuild(void)
     float lastExtra = -1e9f;
     float lastSig = -1e9f;
     int side = 0;
-    if (!s_dataLoaded || s_routeN < 16) return;
-    int cap = 512;
-    s_furn = (FurnDef *)malloc(sizeof(FurnDef) * (size_t)cap);
-    if (!s_furn) return;
     for (int i = 0; i < s_routeN && s_furnN < cap; i++) {
         float ddx = s_routeP[i].x - tcx;
         float ddz = s_routeP[i].y - tcz;
@@ -3165,6 +3172,19 @@ static bool FrustumSphere(float x, float y, float z, float r)
     for (int k = 0; k < 6; k++) {
         const float *p = s_frustum[k];
         if (p[0] * x + p[1] * y + p[2] * z + p[3] < -r) return false;
+    }
+    return true;
+}
+
+/* test horizontal (4 planos laterales): para chunks SIN hornear, cuya cota
+ * real se desconoce (bounds y=0); el test 3D completo los rechaza en
+ * terreno de cota alta y jamas se hornean (mundo vacio en los puertos) */
+static bool FrustumSphereH(float x, float z, float r)
+{
+    static const int ks[4] = { 0, 1, 4, 5 };
+    for (int k = 0; k < 4; k++) {
+        const float *p = s_frustum[ks[k]];
+        if (p[0] * x + p[2] * z + p[3] < -r) return false;
     }
     return true;
 }
@@ -4069,14 +4089,17 @@ static void UnloadChunk(int slot)
 {
     if (s_chunkBuilt[slot]) {
         UnloadModel(s_chunks[slot]);
+        s_chunks[slot] = (Model) { 0 };
         s_chunkBuilt[slot] = false;
     }
     if (s_chunkMidBuilt[slot]) {
         UnloadModel(s_chunksMid[slot]);
+        s_chunksMid[slot] = (Model) { 0 };
         s_chunkMidBuilt[slot] = false;
     }
     if (s_chunkFarBuilt[slot]) {
         UnloadModel(s_chunksFar[slot]);
+        s_chunksFar[slot] = (Model) { 0 };
         s_chunkFarBuilt[slot] = false;
     }
     if (s_decor[slot].meshCount > 0) UnloadModel(s_decor[slot]);
@@ -4294,13 +4317,17 @@ void JaponDraw(void)
                 float dx = ccx - s_listener.x, dz = ccz - s_listener.z;
                 float d2 = dx * dx + dz * dz;
                 if (d2 > cullD2) continue;
-                float cy = 0.5f * (s_chunkMinY[slot] + s_chunkMaxY[slot]);
-                float hy = 0.5f * (s_chunkMaxY[slot] - s_chunkMinY[slot]);
-                float rad = 181.0f + ((hy > 0.0f) ? hy : 0.0f);
-                if (!FrustumSphere(ccx, cy, ccz, rad)) continue;
                 int lod = (d2 > lod2D2) ? 2 : ((d2 > lod1D2) ? 1 : 0);
                 bool built = (lod == 0) ? s_chunkBuilt[slot]
                            : ((lod == 1) ? s_chunkMidBuilt[slot] : s_chunkFarBuilt[slot]);
+                float cy = 0.5f * (s_chunkMinY[slot] + s_chunkMaxY[slot]);
+                float hy = 0.5f * (s_chunkMaxY[slot] - s_chunkMinY[slot]);
+                float rad = 181.0f + ((hy > 0.0f) ? hy : 0.0f);
+                if (built) {
+                    if (!FrustumSphere(ccx, cy, ccz, rad)) continue;
+                } else if (!FrustumSphereH(ccx, ccz, rad)) {
+                    continue;
+                }
                 if (!built) {
                     if (budget > 0) {
                         double tBuild = GetTime();
@@ -4773,6 +4800,21 @@ Vector3 JaponRespawnNearest(float x, float z, float *yawOut)
         *yawOut = atan2f(s_routeP[b].x - s_routeP[a].x,
                          s_routeP[b].y - s_routeP[a].y);
     }
+    return out;
+}
+
+int JaponRouteCount(void)
+{
+    return (s_routeP && s_dataLoaded) ? s_routeN : 0;
+}
+
+Vector3 JaponRoutePoint(int i)
+{
+    Vector3 out = { 0.0f, 0.0f, 0.0f };
+    if (!s_dataLoaded || i < 0 || i >= s_routeN) return out;
+    out.x = s_routeP[i].x;
+    out.z = s_routeP[i].y;
+    out.y = JapHeightRaw(out.x, out.z);
     return out;
 }
 
