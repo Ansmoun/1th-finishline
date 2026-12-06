@@ -19,6 +19,16 @@ int main(int argc, char **argv)
     const char *prefix = argv[3];
     SetTraceLogLevel(LOG_NONE);
     InitWindow(w, h, "uisnap_multires");
+    /* U13: misma formula de escala que main.c para TODAS las capturas
+       (antes solo PAUSA usaba escala real y EXTRAS/OPCIONES salian a 1.0). */
+    {
+        float uiS = (float)w / 960.0f;
+        float uiSy = (float)h / 540.0f;
+        if (uiSy < uiS) uiS = uiSy;
+        if (uiS > 1.0f) uiS = 1.0f;
+        if (uiS < 0.55f) uiS = 0.55f;
+        UI_SetScale(uiS);
+    }
     SaveInit();
     OptionsApplyPersisted();
 
@@ -45,15 +55,7 @@ int main(int argc, char **argv)
     ExportImage(shot, path);
     UnloadImage(shot);
 
-    /* U13: PAUSA escalada (el cheat-sheet era el punto debil) */
-    {
-        float uiS = (float)w / 960.0f;
-        float uiSy = (float)h / 540.0f;
-        if (uiSy < uiS) uiS = uiSy;
-        if (uiS > 1.0f) uiS = 1.0f;
-        if (uiS < 0.55f) uiS = 0.55f;
-        UI_SetScale(uiS);
-    }
+    /* U13: PAUSA escalada (misma escala ya aplicada arriba) */
     BeginDrawing();
     ClearBackground((Color){ 12, 8, 30, 255 });
     DrawPauseState();

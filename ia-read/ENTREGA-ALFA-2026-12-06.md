@@ -90,6 +90,10 @@ commit+push cada <= 20 min. Condición única de parada: el reloj.
     nodo con 6 lineas + opciones habria dibujado las opciones fuera del
     panel. Sin cambio visual en el nodo inicial (verificado a 3 res).
 
+19. **uisnap_multires con escala real**: solo PAUSA aplicaba UI_SetScale;
+    EXTRAS/OPCIONES salian a escala 1.0. Arreglado y re-barrido
+    (12 capturas escala_real_* a 4 resoluciones): 0 cortes.
+
 ## Medias tareas
 
 Ninguna abierta: el consejo de derrota (tarea a medias al cortarse la parte
