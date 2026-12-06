@@ -81,7 +81,8 @@ void PoisSetCamera(void *cam)
 
 static bool PoiOnCurrentTrack(const PoiDef *p, Vector3 *outPos)
 {
-    if (!TrackIsJaponTrack() && !TrackIsModelTrack()) return false;
+    /* valido en cualquier tipo de pista (Japon, modelo y Mundo): la posicion
+       es relativa a TrackStartPos(), que existe en todas. */
     const char *cur = TrackName(TrackCurrent());
     if (strcmp(p->pista, cur) != 0) return false;
     Vector3 st = TrackStartPos();
