@@ -287,6 +287,12 @@ void DrawResultsHud(const ResultsInfo *info)
     yy += (int)(20 * s);
     UIText(TextFormat("+ $ %d", pay->total), x + pad, yy, (int)(20 * s), GOLD);
 
+    /* J1: sin rival (contrarreloj o pista sin rival) se deja claro el modo */
+    if (info->rivalName[0] == '\0') {
+        yy += (int)(26 * s);
+        UIText("CONTRARRELOJ - a por el record", x + pad, yy, (int)(14 * s), SKYBLUE);
+    }
+
     /* P6/duelo: veredicto e identidad del rival de la pista */
     if (info->rivalName[0] != '\0' && info->rivalFrase[0] != '\0') {
         yy += (int)(26 * s);

@@ -201,7 +201,11 @@ static void LapUpdate(Car *car, float dt)
                     s_results.driftPoints = Economy_DriftPending();
                     s_results.clock = 5.0f;
                     AudioSysResultsJingle();
-                    const RivalDef *rv = RivalForTrack(TrackName(TrackCurrent()));
+                    /* J1: sin rival activo (contrarreloj) no hay veredicto
+                       de duelo ni victoria de liga: solo el reloj. */
+                    const RivalDef *rv = RivalCarActive()
+                                       ? RivalForTrack(TrackName(TrackCurrent()))
+                                       : NULL;
                     if (rv != NULL) {
                         const RivalCarState *rcs = RivalCarGet();
                         bool beatRival = !RivalCarActive()
@@ -436,9 +440,12 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
     }
     car->position = TrackStartPos();
     car->yaw = TrackStartYaw();
-    RivalCarStart(RivalForTrack(TrackName(TrackCurrent())));
+    /* J1: modo contrarreloj (opcion "modo" = 1, toggle en seleccion de
+       pista) corre sin rival: solo el cronometro y el record. */
+    bool crono = SaveGetOptionInt("modo", 0) == 1;
+    RivalCarStart(crono ? NULL : RivalForTrack(TrackName(TrackCurrent())));
     RivalCarReset();
-    {
+    if (!crono) {
         /* P6: precargar el retrato del rival fuera de la carrera */
         const RivalDef *rvP = RivalForTrack(TrackName(TrackCurrent()));
         if (rvP != NULL && rvP->retrato[0] != '\0') {

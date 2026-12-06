@@ -110,6 +110,11 @@ void UpdateTrackSelectState(GameState *state)
     if (s_sel >= s_scroll + SELECT_VISIBLE) s_scroll = s_sel - SELECT_VISIBLE + 1;
     if (s_sel != prev && (s_sel == 0 || s_sel == SELECT_TRACK_N - 1)) s_scroll = s_sel <= SELECT_VISIBLE - 1 ? 0 : s_sel - SELECT_VISIBLE + 1;
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) { *state = GAME_STATE_MENU; return; }
+    /* J1: modo DUELO (con rival) / CONTRARRELOJ (solo record), persistente */
+    if (IsKeyPressed(KEY_T)) {
+        SaveSetOptionInt("modo", SaveGetOptionInt("modo", 0) == 1 ? 0 : 1);
+        AudioSysUiNavigate();
+    }
     if (IsMenuConfirmPressed()) {
         AudioSysUiConfirm();
         TrackSelect(s_sel);
@@ -127,6 +132,12 @@ void DrawTrackSelectState(void)
              (int)(28*s), (int)(40*s), RED);
     UIText("Carrera rapida", sw/2 - UIMeasureText("Carrera rapida", (int)(15*s))/2,
              (int)(78*s), (int)(15*s), LIGHTGRAY);
+    /* J1: modo de carrera */
+    bool crono = SaveGetOptionInt("modo", 0) == 1;
+    UIText(TextFormat("MODO: %s  [T] cambiar", crono ? "CONTRARRELOJ" : "DUELO"),
+           sw/2 - UIMeasureText(TextFormat("MODO: %s  [T] cambiar",
+                                 crono ? "CONTRARRELOJ" : "DUELO"), (int)(16*s))/2,
+           (int)(100*s), (int)(16*s), crono ? SKYBLUE : GOLD);
 
     float pulse = UIGetPulse();
     int listX = (int)(60*s), listY = (int)(130*s);
