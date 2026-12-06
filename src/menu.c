@@ -385,6 +385,10 @@ void DrawExtrasState(void) {
         snprintf(buf, sizeof(buf), "Campana: %d/%d capitulos    Eventos: %d/%d",
                  CapitulosDoneCount(), CapitulosCount(), hev, nev);
         UIText(buf, (int)(24*s), y, (int)(16*s), RAYWHITE);
+        y += (int)(24*s);
+        snprintf(buf, sizeof(buf), "Liga nocturna: %d/%d rivales    Codigos: %d/%d canjeados",
+                 LigaDoneCount(), LigaCount(), CodigosDoneCount(), CodigosCount());
+        UIText(buf, (int)(24*s), y, (int)(16*s), RAYWHITE);
         y += (int)(36*s);
         UIText("RECORDS POR PISTA", (int)(24*s), y, (int)(16*s), SKYBLUE);
         y += (int)(26*s);

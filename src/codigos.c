@@ -86,6 +86,15 @@ int CodigosCount(void)
     return s_count;
 }
 
+int CodigosDoneCount(void)
+{
+    CodigosLoad();
+    int n = 0;
+    for (int i = 0; i < s_count; i++)
+        if (s_codes[i].done) n++;
+    return n;
+}
+
 bool CodigosRedeem(const char *input, char *msgOut, int msgMax)
 {
     CodigosLoad();
