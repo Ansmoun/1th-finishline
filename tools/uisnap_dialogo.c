@@ -2,6 +2,7 @@
    resolucion dada. usage: uisnap_dialogo <w> <h> <out_prefix> */
 #include "raylib.h"
 #include "dialog_ui.h"
+#include "ui_core.h"
 #include "save.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +18,11 @@ int main(int argc, char **argv)
     const char *prefix = argv[3];
     SetTraceLogLevel(LOG_NONE);
     InitWindow(w, h, "uisnap_dialogo");
+    /* misma formula de escala que main.c (captura real, no forzada a 1.0) */
+    {
+        float sx = (float)w / 960.0f, sy = (float)h / 540.0f;
+        UI_SetScale(sx < sy ? sx : sy);
+    }
     SaveInit();
 
     BeginDrawing();

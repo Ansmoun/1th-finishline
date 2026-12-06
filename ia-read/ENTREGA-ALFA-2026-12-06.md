@@ -75,6 +75,16 @@ commit+push cada <= 20 min. Condición única de parada: el reloj.
 - Multires 12/12 de la sesión anterior sin regresiones; barridos nuevos de
   EXTRAS (9/9 a 640x360) y TALLER (12/12).
 
+**Critico de ultima hora (U13/P6)**
+17. **Retrato del dialogo desbordaba el panel**: se dibujaba a tamano natural
+    de la textura (DrawTextureRec, 256 px) en vez de escalarse al hueco
+    (`portraitSize`): en 960x540 y 640x360 el retrato salia del panel por
+    debajo y se cortaba con el borde de la pantalla. Fix con DrawTexturePro
+    escalado (`src/dialog_ui.c`, `DrawDialogState`). Descubierto al arreglar
+    `tools/uisnap_dialogo` (no aplicaba `UI_SetScale`, capturas irreales que
+    enmascaraban el bug). Verificado por pixeles a 4 resoluciones: 0 px
+    cortados, contenido dentro del panel.
+
 ## Medias tareas
 
 Ninguna abierta: el consejo de derrota (tarea a medias al cortarse la parte

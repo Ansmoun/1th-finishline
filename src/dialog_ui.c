@@ -222,10 +222,16 @@ void DrawDialogState(void)
     int portraitX = panelX + (int)(14*s);
     int portraitY = panelY + (int)(12*s);
     if (havePortrait) {
-        DrawTextureRec(pr.texture,
-                       (Rectangle){ 0, 0, (float)pr.texture.width,
+        /* U13-fix: escalar el retrato al hueco del panel (antes se dibujaba
+           a tamano natural de la textura y desbordaba el panel por debajo
+           en toda resolucion con portraitSize < textura, incluida la base
+           960x540). */
+        DrawTexturePro(pr.texture,
+                       (Rectangle){ 0.0f, 0.0f, (float)pr.texture.width,
                                     -(float)pr.texture.height },
-                       (Vector2){ (float)portraitX, (float)portraitY }, WHITE);
+                       (Rectangle){ (float)portraitX, (float)portraitY,
+                                    (float)portraitSize, (float)portraitSize },
+                       (Vector2){ 0, 0 }, 0.0f, WHITE);
         DrawRectangleLinesEx((Rectangle){ (float)portraitX, (float)portraitY,
                                           (float)portraitSize, (float)portraitSize },
                              1.0f, Fade(SKYBLUE, 0.8f));

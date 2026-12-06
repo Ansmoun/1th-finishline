@@ -16,6 +16,14 @@ Formato: tipo de tarea + resumen. Ramas de trabajo IA: `vibe/alfa`.
 - P6: retrato del rival en el panel de resultados (precarga en ResetRace para evitar tirones).
 
 ### UI / HUD / PANTALLAS
+- CRITICO (U13/P6): el retrato del panel de dialogo se dibujaba a tamano
+  natural de la textura (DrawTextureRec) en vez de escalarse al hueco del
+  panel: desbordaba el panel por debajo (y se cortaba con la pantalla) en
+  toda resolucion con portraitSize < textura, incluida la base 960x540.
+  Ahora DrawTexturePro escalado a portraitSize (src/dialog_ui.c); verificado
+  por pixeles a 4 resoluciones (0 px cortados, contenido dentro del panel).
+- Verificacion: `tools/uisnap_dialogo` ahora aplica la formula de escala de
+  main.c (antes capturaba a escala 1.0 y enmascaraba el bug anterior).
 - Verificacion: nuevo `tools/uisnap_select` (fichas U8 + overlay de coche con
   evento armado, 6 capturas multires sin cortes; la linea "Evento armado"
   aparece en las 3 resoluciones).

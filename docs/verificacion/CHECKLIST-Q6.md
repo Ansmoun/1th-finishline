@@ -118,6 +118,12 @@ cambió o se añadió en la sesión día 3. Marcar OK/FALLO + nota.
 - [ ] [NUEVO] Ficha de pista (U8): muestra la longitud de vuelta jugable real
       (medida con tools/track_len_probe) y ya no corta "Record" ni "Te espera"
       en 960x540 (verificado por pixeles a 4 resoluciones, ambos modos).
+- [ ] [CRITICO] Fix del retrato del dialogo: se dibujaba a tamano natural
+      (256 px) y desbordaba el panel por debajo en 960x540 y 640x360;
+      ahora escalado al hueco (DrawTexturePro). Capturas regeneradas a 4
+      resoluciones (dialogo_dialogo_*.png): 0 px cortados en el borde
+      inferior, todo dentro del panel. Causa del descubrimiento:
+      uisnap_dialogo no aplicaba UI_SetScale (captura irreal).
 - [ ] [NUEVO] Barrido de SELECCION (nuevo tools/uisnap_select): fichas U8 y
       overlay de coche con "Evento armado" a 3 resoluciones (6 capturas
       select_{fichas,coche}_{640,960,1280}*.png): sin cortes nuevos en bordes
