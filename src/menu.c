@@ -58,6 +58,7 @@ static void LoadFrases(void) {
 void UpdateLogoState(GameState *state, float dt) {
     logoTimer += dt;
     if (logoTimer >= 3.0f || IsMenuConfirmPressed()) {
+        if (logoTimer < 3.0f) AudioSysUiConfirm();
         *state = GAME_STATE_MENU;
     }
 }
