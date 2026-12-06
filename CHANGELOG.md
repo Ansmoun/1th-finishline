@@ -42,6 +42,7 @@ Formato: tipo de tarea + resumen. Ramas de trabajo IA: `vibe/alfa`.
 ### HISTORIA
 - H3: PROPUESTA de guion completo (intro + cap1–cap5 con nuevas elecciones/flags y 2 finales; `docs/PROPUESTA-H3-GUION.md`); validador permanente `tools/dialogs/dialog_check.c` (6 escenas, 0 errores).
 - H2: los eventos tipo "duelo" se completan con el duelo real (`EventosNotifyDuel`: paga + toast al ganar; `EventosNotifyLap` ya no los evalúa por tiempo estático).
+- H2: 3 eventos sandbox nuevos — sprint de media vuelta en el Mundo ($500), sprint en la mitad nevada de Alpina 2 ($500) y crono completo de Akagi ($800); objetivos derivados de los tiempos de duelo vigentes, validados por `data_check`.
 
 ### AUDIO
 - A3: costuras de loop de motor arregladas de verdad (de-click smoothstep de 128 muestras hacia la primera muestra en los 5 WAVs; medición RMS 11697 → 0) y saturación suave de pitch fuera de [0.45, 2.2].
