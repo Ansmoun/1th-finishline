@@ -31,6 +31,7 @@ typedef enum {
     OPT_FOV,
     OPT_BRILLO,
     OPT_DRAW_DIST,
+    OPT_SAVE_SLOT,
     OPT_MAP_ACCEL,
     OPT_MAP_BRAKE,
     OPT_MAP_LEFT,
@@ -236,6 +237,21 @@ void UpdateOptionsMenu(GameState *state) {
             }
             break;
 
+        case OPT_SAVE_SLOT:
+            if (IsMenuRightPressed()) {
+                int ns = SaveGetSlot() + 1;
+                if (ns >= SaveSlotCount()) ns = 0;
+                SaveSwitchSlot(ns);
+                AudioSysUiNavigate();
+            }
+            if (IsMenuLeftPressed()) {
+                int ns = SaveGetSlot() - 1;
+                if (ns < 0) ns = SaveSlotCount() - 1;
+                SaveSwitchSlot(ns);
+                AudioSysUiNavigate();
+            }
+            break;
+
         case OPT_DRAW_DIST:
             if (IsMenuRightPressed()) {
                 selectedDrawDistIdx = (selectedDrawDistIdx + 1) % DRAW_DIST_N;
@@ -285,6 +301,7 @@ void DrawOptionsMenu(void) {
         "FOV de camara:",
         "Brillo:",
         "Distancia de dibujo:",
+        "Partida (slot):",
         "Acelerar:",
         "Frenar / Reversa:",
         "Girar Izquierda:",
@@ -341,6 +358,10 @@ void DrawOptionsMenu(void) {
             case OPT_DRAW_DIST:
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
                                             kDrawDistNames[selectedDrawDistIdx]));
+                break;
+            case OPT_SAVE_SLOT:
+                TextCopy(buffer, TextFormat("%s  < %d / %d >", labels[i],
+                                            SaveGetSlot() + 1, SaveSlotCount()));
                 break;
             case OPT_MAP_ACCEL:
             case OPT_MAP_BRAKE:
