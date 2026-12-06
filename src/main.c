@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include "economy.h"
 #include "rival.h"
+#include "garage.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -273,6 +274,7 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
     if (build) {
         CarSpec sp;
         PartsCompose(&sp, build);
+        GarageApplyPerf(curSlot, &sp);
         CarApplySpec(car, &sp);
     }
     car->position = TrackStartPos();
@@ -382,6 +384,7 @@ int main(void) {
         const CarBuild *build = PartsBuildFor(0);
         if (build) {
             PartsCompose(&sp, build);
+            GarageApplyPerf(0, &sp);
             CarApplySpec(&car, &sp);
         }
     }
@@ -457,6 +460,7 @@ int main(void) {
             case GAME_STATE_PAUSE:    UpdatePauseState(&state, &restart); break;
             case GAME_STATE_EXTRAS:   UpdateExtrasState(&state); break;
             case GAME_STATE_DIALOG:   UpdateDialogState(&state, dt); break;
+            case GAME_STATE_GARAGE:   UpdateGarageState(&state, slots, &curSlot, dt); break;
             default:                  break;
         }
 
@@ -499,6 +503,10 @@ int main(void) {
             ClearBackground((Color){ 18, 18, 24, 255 });
             DrawCarSelectScene(slots, curSlot);
             DrawCarSelectOverlay(curSlot, slots);
+        } else if (state == GAME_STATE_GARAGE) {
+            ClearBackground((Color){ 18, 18, 24, 255 });
+            DrawGarageScene(slots, curSlot);
+            DrawGarageOverlay(curSlot, slots);
         } else {
             ClearBackground(SKYBLUE);
             DrawScene3D(&car, &cc, curSlot, slots);

@@ -6,6 +6,7 @@
 
 typedef enum {
     MAIN_MENU_QUICK_RACE,
+    MAIN_MENU_GARAGE,
     MAIN_MENU_EXTRAS,
     MAIN_MENU_OPTIONS,
     MAIN_MENU_EXIT,

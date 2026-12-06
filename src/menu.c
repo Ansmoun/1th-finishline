@@ -80,6 +80,7 @@ void UpdateMenuState(GameState *state) {
         fraseIdx = GetRandomValue(0, fraseCount-1);
         switch (currentMainLine) {
             case MAIN_MENU_QUICK_RACE: *state = GAME_STATE_TRACK_SELECT; break;
+            case MAIN_MENU_GARAGE:     *state = GAME_STATE_GARAGE; break;
             case MAIN_MENU_EXTRAS:     *state = GAME_STATE_EXTRAS; break;
             case MAIN_MENU_OPTIONS:    *state = GAME_STATE_OPTIONS; break;
             case MAIN_MENU_EXIT:       *state = GAME_STATE_QUIT; break;
@@ -113,13 +114,13 @@ void DrawMenuState(void) {
     DrawRectangleLines(fraseX, fraseY, fraseW, fraseH, Fade(RED, 0.4f));
     UIText(frases[fraseIdx], fraseX + (int)(12*s), fraseY + (int)(8*s), fraseFont, Fade(WHITE, 0.85f));
 
-    int panelW = (int)(500*s), panelH = (int)(280*s);
+    int panelW = (int)(500*s), panelH = (int)(330*s);
     int panelX = (sw-panelW)/2, panelY = (int)(185*s);
     DrawRectangle(panelX, panelY, panelW, panelH, Fade(BLACK, 0.55f));
     DrawRectangleLines(panelX, panelY, panelW, panelH, RED);
 
-    const char *labels[] = {"CARRERA RAPIDA","EXTRAS","OPCIONES","SALIR"};
-    const char *descs[] = {"Elige pista y corre","Estadisticas, codigos, creditos","Video, audio, controles","Cerrar el juego"};
+    const char *labels[] = {"CARRERA RAPIDA","TALLER","EXTRAS","OPCIONES","SALIR"};
+    const char *descs[] = {"Elige pista y corre","Piezas, pintura y vinilos con tu dinero","Estadisticas, codigos, creditos","Video, audio, controles","Cerrar el juego"};
     int startY = panelY + (int)(20*s);
     for (int i = 0; i < MAIN_MENU_COUNT; i++) {
         int y = startY + i * (int)(50*s);
