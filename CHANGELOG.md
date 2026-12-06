@@ -16,6 +16,8 @@ Formato: tipo de tarea + resumen. Ramas de trabajo IA: `vibe/alfa`.
 - P6: retrato del rival en el panel de resultados (precarga en ResetRace para evitar tirones).
 
 ### UI / HUD / PANTALLAS
+- U8: la ficha de pista en selección muestra la LONGITUD DE VUELTA JUGABLE real ("Vuelta jugable: 6.35 km" Alpina 1, "3.77 km" Alpina 2, "touge ~400 m" Mundo, "46.4 km (ida y vuelta)" Akagi). Valores medidos con el nuevo `tools/track_len_probe` (construye cada pista y lee `TrackLapLength()`; la ruta de Akagi es un circuito cerrado de 46.4 km según roads.bin). Además, fix de layout: "Record" y "Te espera: ..." quedaban CORTADOS en 960x540 (caían en y=552/577); ficha compactada (miniatura 220 px, paso 20 px) para que las 8 filas entren en la base. Verificado por píxeles en 4 resoluciones, ambos modos (8/8 filas).
+- U13: `tools/uisnap_extras` ahora aplica la misma fórmula de `UI_SetScale` que main.c (antes capturaba siempre a escala 1.0, sin reflejar el juego real en resoluciones pequeñas).
 - U10: INGRESAR CODIGO en EXTRAS (tecla G): códigos data-driven (`assets/data/codigos.txt`), input A-Z/0-9, recompensa única persistida (`cod:<id>`), feedback verde/rojo; test permanente `codigos_test` (12 checks).
 - U12+: el punto naranja del rival ya se dibuja también en el minimapa de Japón (mapeo `japon_meta.h`).
 - U13 (2ª pasada): CRÍTICO — `UI_SetScale()` nunca se llamaba, todo el escalado de UI era código muerto; ahora por frame `UI_SetScale(clamp(min(w/960, h/540), 0.55, 1.0))` (solo encoge bajo la base 960x540). OPCIONES y PAUSA reescaladas (la lista de 19 filas se salía incluso de 960x540); capturas multires de OPCIONES/PAUSA verificadas por píxeles 10/10 (`docs/verificacion/UISNAP-U13.md`).

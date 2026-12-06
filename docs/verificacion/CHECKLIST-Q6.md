@@ -96,6 +96,9 @@ cambió o se añadió en la sesión día 3. Marcar OK/FALLO + nota.
       alcanzables (veredicto del admin tras probarlos).
 - [ ] [NUEVO] Gamepad navega logo, menu principal, pausa, confirmacion de
       salida, redeem de codigo y scroll de creditos.
+- [ ] [NUEVO] Ficha de pista (U8): muestra la longitud de vuelta jugable real
+      (medida con tools/track_len_probe) y ya no corta "Record" ni "Te espera"
+      en 960x540 (verificado por pixeles a 4 resoluciones, ambos modos).
 - [ ] [NUEVO] Verificacion automatica de esta sesion: tools/uisnap_hud (HUD
       completo a 4 resoluciones), tools/uisnap_dialogo (panel de dialogo a 3
       resoluciones), tools/data_check (integridad de datos), capitulos_test

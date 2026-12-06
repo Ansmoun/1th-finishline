@@ -22,33 +22,39 @@
 
 #define SELECT_TRACK_N 4
 #define SELECT_THUMB_W 400.0f
-#define SELECT_THUMB_H 250.0f
+#define SELECT_THUMB_H 220.0f
 
 typedef struct {
     const char *name;
     const char *thumbRel;
     const char *diff;
-    const char *data[4];
+    const char *data[5];
 } TrackCard;
 
 static const TrackCard kCards[SELECT_TRACK_N] = {
+    /* U8: longitud de vuelta medida con tools/track_len_probe.c
+       (TrackLapLength requiere la pista construida, se fijan los valores) */
     { "ALPINA 1 (TORCS)", "assets/tracks/alpine-1_thumb.png", "Dificultad: MEDIA",
       { "Origen: pista alpine-1 de TORCS",
+        "Vuelta jugable: 6.35 km",
         "27 mallas fundidas  -  33.257 triangulos",
         "Vallas con colision: 8 mallas",
         "Montana  -  asfalto seco" } },
     { "ALPINA 2 (TORCS)", "assets/tracks/alpine-2_thumb.png", "Dificultad: MEDIA-ALTA",
       { "Origen: pista alpine-2 de TORCS",
+        "Vuelta jugable: 3.77 km",
         "60 mallas fundidas  -  48.820 triangulos",
         "Vallas con colision: 11 mallas",
         "Montana  -  variante nevada" } },
     { "MUNDO (PROTOTIPO)", "assets/tracks/mundo_thumb.png", "Dificultad: FACIL",
       { "Origen: generado por codigo (src/world.c)",
-        "Terreno 256x256 m  -  touge de ~400 m",
-        "Muros por distancia lateral: 1.15 m",
-        "Prototipo 1 tile  -  altura analitica" } },
+        "Vuelta jugable: touge de ~400 m",
+        "Terreno 256x256 m  -  muros laterales 1.15 m",
+        "Prototipo 1 tile  -  altura analitica",
+        "Asfalto seco" } },
     { "JAPON (AKAGI)", "assets/mundo_japon/preview.png", "Dificultad: DIFICIL",
       { "Origen: OSM + DEM Terrarium (src/japon.c)",
+        "Vuelta jugable: 46.4 km (ida y vuelta)",
         "Trazada real de la Maebashi-Akagi: 15.0 km",
         "Subida 598 -> 1428 m  -  pendiente <= 12%",
         "Pueblo de Ogo  -  heightmap 1:1" } },
@@ -186,7 +192,8 @@ void DrawTrackSelectState(void)
     int panelX = sw - (int)(SELECT_THUMB_W*s) - (int)(60*s);
     int panelY = (int)(130*s);
     int panelW = (int)(SELECT_THUMB_W*s) + (int)(24*s);
-    int panelH = (int)(SELECT_THUMB_H*s) + (int)(205*s);
+    /* U8: ficha compacta para que Record y "Te espera" entren en 540 px */
+    int panelH = (int)(SELECT_THUMB_H*s) + (int)(184*s);
     DrawRectangle(panelX - (int)(12*s), panelY - (int)(12*s), panelW, panelH, Fade(BLACK, 0.55f));
     DrawRectangleLinesEx((Rectangle){ (float)(panelX - (int)(12*s)), (float)(panelY - (int)(12*s)),
                                       (float)panelW, (float)panelH }, 1.5f, RED);
@@ -198,17 +205,20 @@ void DrawTrackSelectState(void)
                        (Vector2){ 0, 0 }, 0.0f, WHITE);
     } else {
         DrawRectangleRec(dst, (Color){ 30, 30, 38, 255 });
-        UIText("sin captura", panelX + (int)(120*s), panelY + (int)(115*s), (int)(18*s), GRAY);
+        UIText("sin captura", panelX + (int)(120*s), panelY + (int)(101*s), (int)(18*s), GRAY);
     }
     DrawRectangleLinesEx(dst, 1.0f, Fade(RAYWHITE, 0.4f));
 
-    int dy = panelY + (int)(SELECT_THUMB_H*s) + (int)(22*s);
+    int dy = panelY + (int)(SELECT_THUMB_H*s) + (int)(16*s);
     UIText(c->diff, panelX, dy, (int)(14*s), DiffColor(c->diff));
-    dy += (int)(25*s);
-    for (int i = 0; i < 4; i++) {
-        UIText(c->data[i], panelX, dy, (int)(14*s),
-                 i == 0 ? SKYBLUE : (i == 2 ? ORANGE : LIGHTGRAY));
-        dy += (int)(25*s);
+    dy += (int)(20*s);
+    for (int i = 0; i < 5; i++) {
+        Color col = LIGHTGRAY;
+        if (i == 0) col = SKYBLUE;
+        else if (i == 1) col = GOLD;
+        else if (i == 3) col = ORANGE;
+        UIText(c->data[i], panelX, dy, (int)(14*s), col);
+        dy += (int)(20*s);
     }
     float rec = SaveGetBestRecordForTrack(TrackName(s_sel));
     char recBuf[32];
@@ -219,7 +229,7 @@ void DrawTrackSelectState(void)
         snprintf(recBuf, sizeof(recBuf), "Record: --:--.--");
     }
     DrawText(recBuf, panelX, dy, (int)(14*s), GOLD);
-    dy += (int)(25*s);
+    dy += (int)(20*s);
 
     /* P6/duelo: quien te espera en esta pista */
     const RivalDef *rv = RivalForTrack(TrackName(s_sel));

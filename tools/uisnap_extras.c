@@ -6,6 +6,7 @@
 #include "options.h"
 #include "save.h"
 #include "select.h"
+#include "ui_core.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -30,6 +31,14 @@ int main(int argc, char **argv)
     InitWindow(w, h, "uisnap_extras");
     SaveInit();
     OptionsApplyPersisted();
+
+    /* U13: misma formula de escalado que main.c */
+    float uiS = (float)w / 960.0f;
+    float uiSy = (float)h / 540.0f;
+    if (uiSy < uiS) uiS = uiSy;
+    if (uiS > 1.0f) uiS = 1.0f;
+    if (uiS < 0.55f) uiS = 0.55f;
+    UI_SetScale(uiS);
 
     struct {
         int screen;
