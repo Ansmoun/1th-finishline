@@ -57,7 +57,7 @@ static void LoadFrases(void) {
 
 void UpdateLogoState(GameState *state, float dt) {
     logoTimer += dt;
-    if (logoTimer >= 3.0f || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE)) {
+    if (logoTimer >= 3.0f || IsMenuConfirmPressed()) {
         *state = GAME_STATE_MENU;
     }
 }
@@ -77,7 +77,7 @@ void DrawLogoState(void) {
 void UpdateMenuState(GameState *state) {
     LoadFrases();
     if (showExitConfirm) {
-        if (IsKeyPressed(KEY_ENTER)) { *state = GAME_STATE_QUIT; }
+        if (IsMenuConfirmPressed()) { *state = GAME_STATE_QUIT; }
         if (IsKeyPressed(KEY_ESCAPE)) showExitConfirm = false;
         return;
     }
@@ -359,7 +359,7 @@ void UpdateExtrasState(GameState *state) {
         }
         if (IsKeyPressed(KEY_BACKSPACE) && s_codeBuf[0])
             s_codeBuf[strlen(s_codeBuf) - 1] = '\0';
-        if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) {
+        if (IsMenuConfirmPressed()) {
             s_codeMsgOk = CodigosRedeem(s_codeBuf, s_codeMsg, (int)sizeof(s_codeMsg));
             if (s_codeMsgOk) s_codeBuf[0] = '\0';
         }
@@ -420,8 +420,8 @@ void UpdateExtrasState(GameState *state) {
     float dt = GetFrameTime();
     s_creditsRepeat -= dt;
     int dir = 0;
-    if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_PAGE_DOWN)) dir = 1;
-    else if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_PAGE_UP)) dir = -1;
+    if (IsMenuDownPressed() || IsKeyPressed(KEY_PAGE_DOWN)) dir = 1;
+    else if (IsMenuUpPressed() || IsKeyPressed(KEY_PAGE_UP)) dir = -1;
     else if (IsKeyDown(KEY_DOWN) && s_creditsRepeat <= 0.0f) { dir = 1; s_creditsRepeat = 0.06f; }
     else if (IsKeyDown(KEY_UP) && s_creditsRepeat <= 0.0f) { dir = -1; s_creditsRepeat = 0.06f; }
     if (dir != 0) {
