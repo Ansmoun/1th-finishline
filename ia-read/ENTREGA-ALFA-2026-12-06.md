@@ -98,6 +98,10 @@ commit+push cada <= 20 min. Condición única de parada: el reloj.
     menu_principal_*.png): sin cortes de texto; toques de borde = cinta
     deslizante y decoracion (por diseno).
 
+21. **A5 completo**: sonido "atras" en todos los cierres con ESC/BACKSPACE
+    (menu, EXTRAS y subpantallas, OPCIONES, seleccion pista/coche, dialogos)
+    y confirmacion al saltar el logo. Build+smoke+ASan verdes.
+
 ## Medias tareas
 
 Ninguna abierta: el consejo de derrota (tarea a medias al cortarse la parte
