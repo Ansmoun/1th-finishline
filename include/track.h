@@ -36,6 +36,9 @@ void    TrackDustPuff(float x, float z);
  * y la reproduce translucida en TrackDraw. Para HUD (ALFA, opcional):
  * TrackGhostActive() indica que hay fantasma en pista y TrackGhostBestTime()
  * su tiempo de referencia */
+/* fijar el coche activo del ghost (gancho ALFA: llamar al elegir coche en
+ * select.c/garage); id 0 = comportamiento legado (un record por circuito) */
+void    TrackSetGhostCar(int carId);
 bool    TrackGhostActive(void);
 float   TrackGhostBestTime(void);
 /* sectores de contrarreloj (J1): 3 sectores en u = 0.25/0.50/0.75, mismos

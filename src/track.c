@@ -139,8 +139,10 @@ void TrackDustPuff(float x, float z)
  * y se cierra cuando u da la vuelta. Si la vuelta mejora el mejor tiempo
  * guardado en build/ghost_<track>.bin, la traza se sobreescribe.
  * Reproduccion: TrackDraw carga la traza y dibuja el coche fantasma
- * translucido en bucle; la traza es la mejor vuelta del circuito
- * independientemente del coche (decision documentada en ENTREGA).
+ * translucido en bucle. Por defecto la traza es la mejor vuelta del
+ * circuito independientemente del coche; si ALFA llama a
+ * TrackSetGhostCar(id) al elegir coche, cada coche tiene su record
+ * (build/ghost_<track>_<car>.bin).
  */
 #define GHOST_MAGIC "JPGHOST1"
 #define GHOST_VERSION 1
@@ -181,9 +183,26 @@ static void GhostReset(void)
     s_gPlayTrack = -1;
 }
 
+/* coche activo para el ghost (0 = legado, un solo record por circuito).
+ * TrackSetGhostCar lo fija ALFA al elegir coche (gancho en track.h) y las
+ * trazas pasan a build/ghost_<track>_<car>.bin */
+static int s_gCarId = 0;
+
+void TrackSetGhostCar(int carId)
+{
+    if (carId < 0) carId = 0;
+    if (carId == s_gCarId) return;
+    s_gCarId = carId;
+    s_gPlayTrack = -1;
+}
+
 static void GhostPath(char *out, int cap)
 {
-    snprintf(out, cap, "build/ghost_%d.bin", TrackCurrent());
+    if (s_gCarId > 0) {
+        snprintf(out, cap, "build/ghost_%d_%d.bin", TrackCurrent(), s_gCarId);
+    } else {
+        snprintf(out, cap, "build/ghost_%d.bin", TrackCurrent());
+    }
 }
 
 static void GhostSampleAdd(float t, Vector3 pos, float yaw)

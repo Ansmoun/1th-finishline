@@ -35,6 +35,16 @@ static long GhostFileSize(void)
     return sz;
 }
 
+static long FileSize(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return -1;
+    fseek(f, 0, SEEK_END);
+    long sz = ftell(f);
+    fclose(f);
+    return sz;
+}
+
 static float GhostFileBest(void)
 {
     FILE *f = fopen("build/ghost_3.bin", "rb");
@@ -219,6 +229,25 @@ int main(void)
     Check("bestLap accesible (J1)",
           fabsf(TrackBestLapTime() - lap1) < 1.0f,
           "TrackBestLapTime vs vuelta simulada");
+
+    /* C3 extension: ghost por coche. Con TrackSetGhostCar(2) la vuelta
+     * debe guardar en ghost_3_2.bin sin tocar la traza legada */
+    long legacySz = sz2;
+    TrackSetGhostCar(2);
+    remove("build/ghost_3_2.bin");
+    float lap3 = RunLap(pts, n, 4.0f, 40000);
+    snprintf(buf, sizeof(buf), "vuelta coche 2 %.1f s", lap3);
+    Check("vuelta con coche propio cerrada (C3b)", lap3 > 100.0f, buf);
+    long carSz = FileSize("build/ghost_3_2.bin");
+    snprintf(buf, sizeof(buf), "ghost_3_2.bin = %ld B, legada = %ld B",
+             carSz, legacySz);
+    Check("traza por coche separada (C3b)",
+          carSz > 400 && legacySz == sz2, buf);
+    TrackSetGhostCar(0);
+    TrackSetListener((Vector3) { pts[0].x, pts[0].y + 0.5f, pts[0].z });
+    snprintf(buf, sizeof(buf), "TrackGhostBestTime %.1f s", TrackGhostBestTime());
+    Check("vuelta al ghost legado (C3b)",
+          TrackGhostActive() && fabsf(TrackGhostBestTime() - best) < 0.5f, buf);
 
     free(pts);
     printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS",
