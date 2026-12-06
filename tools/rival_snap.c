@@ -61,6 +61,7 @@ int main(int argc, char **argv)
     }
     RivalCarDraw();
     EndMode3D();
+    DrawMinimap(&car.position, car.yaw);
     DrawRivalHud(&car.position);
     EndDrawing();
 
