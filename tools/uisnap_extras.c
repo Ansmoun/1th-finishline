@@ -7,11 +7,13 @@
 #include "save.h"
 #include "select.h"
 #include <stdio.h>
+#include <stdlib.h>
 
 static void Snap(const char *dir, const char *name)
 {
     char path[256];
-    snprintf(path, sizeof(path), "%s/extras_%s.png", dir, name);
+    snprintf(path, sizeof(path), "%s/extras_%s_%dx%d.png", dir, name,
+             GetScreenWidth(), GetScreenHeight());
     TakeScreenshot(path);
     Image shot = LoadImage(path);
     ImageFlipVertical(&shot);
@@ -22,8 +24,10 @@ static void Snap(const char *dir, const char *name)
 int main(int argc, char **argv)
 {
     const char *dir = (argc > 1) ? argv[1] : "docs/verificacion/uisnap";
+    int w = (argc > 3) ? atoi(argv[2]) : 1280;
+    int h = (argc > 3) ? atoi(argv[3]) : 720;
     SetTraceLogLevel(LOG_NONE);
-    InitWindow(1280, 720, "uisnap_extras");
+    InitWindow(w, h, "uisnap_extras");
     SaveInit();
     OptionsApplyPersisted();
 
