@@ -77,3 +77,26 @@ cambió o se añadió en la sesión día 3. Marcar OK/FALLO + nota.
 - [ ] Cambiar de slot en OPCIONES conserva dinero/campaña por slot.
 - [ ] Matar el proceso a mitad de carrera: al reabrir, el autosave (10 s)
       perdió como mucho la última vuelta.
+
+## 9. Anadido en la sesion del 06-12 (tramo tarde)
+
+- [ ] [NUEVO] Tutorial (6 pasos): tras el nitro guia hasta el TALLER (baliza
+      + ENTER) y cierra apuntando a EXTRAS; saltable con T.
+- [ ] [NUEVO] En duelo, al salir el panel de resultados NO se ve la caja del
+      rival ni el minimapa detras del panel (5 s).
+- [ ] [NUEVO] Barras de SP debajo del panel de vuelta (no tapan ULTIMA/MEJOR).
+- [ ] [NUEVO] En Japon, la caja del rival queda debajo del minimapa fijo.
+- [ ] [NUEVO] Sonido de navegacion/confirmacion tambien en los DIALOGOS
+      (opciones 1/2 con flechas y ENTER).
+- [ ] [NUEVO] Reparacion de save: si un save viejo tiene capitulos marcados
+      en falso, al arrancar EXTRAS muestra la campana coherente (0/6 o los
+      legitimos).
+- [ ] [NUEVO] 3 eventos nuevos: sprint mitad del Mundo ($500), sprint mitad
+      de Alpina 2 nevada ($500), crono completo de Akagi ($800) — objetivos
+      alcanzables (veredicto del admin tras probarlos).
+- [ ] [NUEVO] Gamepad navega logo, menu principal, pausa, confirmacion de
+      salida, redeem de codigo y scroll de creditos.
+- [ ] [NUEVO] Verificacion automatica de esta sesion: tools/uisnap_hud (HUD
+      completo a 4 resoluciones), tools/uisnap_dialogo (panel de dialogo a 3
+      resoluciones), tools/data_check (integridad de datos), capitulos_test
+      con reparacion de saves.
