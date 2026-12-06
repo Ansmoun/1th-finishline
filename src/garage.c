@@ -10,6 +10,7 @@
 #include "raymath.h"
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 typedef enum {
@@ -396,6 +397,16 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
 {
     float s = UIGetScale();
     int sw = GetScreenWidth(), sh = GetScreenHeight();
+
+    /* Soporte de verificacion (como 1TH_AUTOPLAY en main.c): fuerza la
+       pestaña activa para herramientas uisnap headless. */
+    {
+        const char *gt = getenv("1TH_GARAGE_TAB");
+        if (gt && gt[0]) {
+            int ti = atoi(gt);
+            if (ti >= 0 && ti < GAR_TAB_COUNT) s_tab = (GarageTab)ti;
+        }
+    }
 
     DrawRectangle(0, 0, sw, (int)(44 * s), Fade(BLACK, 0.65f));
     UIText("TALLER", (int)(16 * s), (int)(10 * s), (int)(24 * s), RED);

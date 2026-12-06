@@ -118,6 +118,10 @@ cambió o se añadió en la sesión día 3. Marcar OK/FALLO + nota.
 - [ ] [NUEVO] Ficha de pista (U8): muestra la longitud de vuelta jugable real
       (medida con tools/track_len_probe) y ya no corta "Record" ni "Te espera"
       en 960x540 (verificado por pixeles a 4 resoluciones, ambos modos).
+- [ ] [NUEVO] Barrido del TALLER a 3 resoluciones x 4 pestañas (12 capturas,
+      garage_t{0..3}_{640,960,1280}*.png): sin texto cortado en bordes y las
+      4 pestañas renderizan contenido distinto. Nuevo gancho de verificacion
+      1TH_GARAGE_TAB (garage.c, mismo patron que 1TH_AUTOPLAY en main.c).
 - [ ] [NUEVO] TALLER: flotante de gasto junto a la etiqueta de dinero
       ("- $ N" naranja / "+ $ N" lima, 0.9 s); captura garage_gasto_1280x720.png
       (flash x1136-1183, etiqueta x1204-1255, sin solape).
