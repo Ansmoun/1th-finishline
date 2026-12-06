@@ -105,6 +105,7 @@ const EventoDef *EventosNotifyLap(const char *trackName, float lapTime)
         EventoDef *e = &s_evts[i];
         if (e->done || e->objetivo <= 0.0f) continue;
         if (strcmp(e->pista, trackName) != 0) continue;
+        if (!strcmp(e->tipo, "duelo")) continue;
         if (lapTime > e->objetivo) continue;
         e->done = true;
         SaveSetOptionInt(SaveKey(e->id), 1);
@@ -115,6 +116,23 @@ const EventoDef *EventosNotifyLap(const char *trackName, float lapTime)
         return e;
     }
     return NULL;
+}
+
+void EventosNotifyDuel(const char *trackName, bool won)
+{
+    EventosLoad();
+    if (!trackName || !won) return;
+    for (int i = 0; i < s_count; i++) {
+        EventoDef *e = &s_evts[i];
+        if (e->done || strcmp(e->tipo, "duelo") != 0) continue;
+        if (strcmp(e->pista, trackName) != 0) continue;
+        e->done = true;
+        SaveSetOptionInt(SaveKey(e->id), 1);
+        SaveAddMoney(e->recompensa);
+        snprintf(s_toast, sizeof(s_toast), "EVENTO COMPLETADO: %s  (+$%d)",
+                 e->desc[0] ? e->desc : e->id, e->recompensa);
+        s_toastClock = 4.0f;
+    }
 }
 
 void EventosToastDraw(void)

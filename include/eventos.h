@@ -33,8 +33,13 @@ const EventoDef *EventosGet(int i);
 bool EventosIsDone(const char *id);
 
 /* Evalua al completar una vuelta; si completa un evento devuelve su
-   def (para el toast) y NULL si no hay novedad. */
+   def (para el toast) y NULL si no hay novedad. Los eventos tipo
+   "duelo" se ignoran aqui: se completan con EventosNotifyDuel. */
 const EventoDef *EventosNotifyLap(const char *trackName, float lapTime);
+
+/* Veredicto del duelo real contra el rival de la pista: completa los
+   eventos tipo "duelo" de esa pista al ganarlos (paga + toast). */
+void EventosNotifyDuel(const char *trackName, bool won);
 
 /* Toast de recompensa (4 s), dibujado por el HUD en carrera. */
 void EventosToastDraw(void);
