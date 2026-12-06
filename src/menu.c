@@ -224,6 +224,7 @@ static char s_codeBuf[CODIGO_INPUT_MAX + 1];
 static char s_codeMsg[96];
 static bool s_codeMsgOk = false;
 static bool s_ligaOpen = false;
+static int s_ligaSel = 0;
 static int s_creditsTop = 0;
 static float s_creditsRepeat = 0.0f;
 
@@ -247,10 +248,11 @@ void MenuExtrasSnapOpen(int screen, const char *codePrefill, bool codeOk)
 {
     s_creditsOpen = s_eventosOpen = s_statsOpen = s_codeOpen = s_ligaOpen = false;
     s_eventosSel = 0;
+    s_ligaSel = 0;
     switch (screen) {
     case 1: s_eventosOpen = true; break;
     case 2: s_statsOpen = true; break;
-    case 3: s_ligaOpen = true; break;
+    case 3: s_ligaOpen = true; s_ligaSel = 0; break;
     case 4:
         s_codeOpen = true;
         s_codeBuf[0] = '\0';
@@ -271,6 +273,20 @@ void MenuExtrasSnapOpen(int screen, const char *codePrefill, bool codeOk)
 void UpdateExtrasState(GameState *state) {
     EventosDisarm();
     if (s_ligaOpen) {
+        int n = LigaCount();
+        if (IsMenuDownPressed() && n > 0) { s_ligaSel = (s_ligaSel + 1) % n; AudioSysUiNavigate(); }
+        if (IsMenuUpPressed() && n > 0)   { s_ligaSel = (s_ligaSel - 1 + n) % n; AudioSysUiNavigate(); }
+        if (IsMenuConfirmPressed() && n > 0 && s_ligaSel < n) {
+            const LigaEntry *e = LigaGet(s_ligaSel);
+            for (int i = 0; i < TrackCount(); i++) {
+                if (strcmp(TrackName(i), e->pista) == 0) {
+                    AudioSysUiConfirm();
+                    TrackSelect(i);
+                    *state = GAME_STATE_CAR_SELECT;
+                    return;
+                }
+            }
+        }
         if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_L))
             s_ligaOpen = false;
         return;
@@ -341,8 +357,10 @@ void UpdateExtrasState(GameState *state) {
         }
         if (IsKeyPressed(KEY_S))
             s_statsOpen = true;
-        if (IsKeyPressed(KEY_L))
+        if (IsKeyPressed(KEY_L)) {
             s_ligaOpen = true;
+            s_ligaSel = 0;
+        }
         if (IsKeyPressed(KEY_G)) {
             s_codeOpen = true;
             s_codeBuf[0] = '\0';
@@ -405,8 +423,11 @@ void DrawExtrasState(void) {
         y += (int)(36*s);
         for (int i = 0; i < n; i++) {
             const LigaEntry *e = LigaGet(i);
+            if (i == s_ligaSel)
+                UIText(">", (int)(24*s), y, (int)(16*s), GOLD);
             snprintf(buf, sizeof(buf), "%d. %s", i + 1, e->nombre);
-            UIText(buf, (int)(40*s), y, (int)(16*s), e->done ? LIME : RAYWHITE);
+            UIText(buf, (int)(40*s), y, (int)(16*s),
+                   e->done ? LIME : (i == s_ligaSel ? GOLD : RAYWHITE));
             snprintf(buf, sizeof(buf), "%s", e->pista);
             UIText(buf, (int)(260*s), y, (int)(14*s), GRAY);
             float best = SaveGetBestRecordForTrack(e->pista);
@@ -426,7 +447,7 @@ void DrawExtrasState(void) {
         else
             UIText("Vence el duelo de cada pista para subir en la liga.",
                    (int)(24*s), y, (int)(14*s), SKYBLUE);
-        UIDrawFooter("[L/ESC] Volver");
+        UIDrawFooter("[ARRIBA/ABAJO] elegir   [ENTER] correr   [L/ESC] Volver");
         return;
     }
     if (s_statsOpen) {
