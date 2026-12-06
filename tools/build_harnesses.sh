@@ -60,3 +60,4 @@ build fontsnap tools/fontsnap.c
 build rival_snap tools/rival_snap.c
 
 echo "Harnesses en build/"
+build uisnap_options tools/uisnap_options.c
