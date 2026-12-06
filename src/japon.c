@@ -876,6 +876,7 @@ static float SpWrapGap(float playerS, float rivalS);
 static void RainTick(float dt);
 static void SprintGateDraw(void);
 static void SignalDraw(void);
+static void LampGlowDraw(void);
 static void SpTick(float dt, float playerS, float playerSpd);
 static bool s_rivalOn;
 static int RivalCollide(float x, float z, float radius, Vector2 *normal,
@@ -2611,6 +2612,24 @@ static void SignalDraw(void)
             DrawCube((Vector3) { lx, ly, lz }, 0.30f, 0.22f, 0.10f,
                      (ph == k) ? ON[k] : OFF[k]);
         }
+    }
+}
+
+/* M10: brillo nocturno de las farolas (el bulbo horneado se apaga con la
+ * luz ambiental; de noche se superpone un cubo calido brillante) */
+static void LampGlowDraw(void)
+{
+    if (s_furnN <= 0 || !s_dataLoaded) return;
+    float nightF = 0.0f;
+    JaponSkyPalette(s_timeOfDay, NULL, NULL, &nightF);
+    if (nightF <= 0.35f) return;
+    for (int i = 0; i < s_furnN; i++) {
+        if (s_furn[i].kind != 0) continue;
+        float dx = s_furn[i].x - s_listener.x;
+        float dz = s_furn[i].z - s_listener.z;
+        if (dx * dx + dz * dz > 300.0f * 300.0f) continue;
+        DrawCube((Vector3) { s_furn[i].x, s_furn[i].y + 4.72f, s_furn[i].z },
+                 0.30f, 0.14f, 0.30f, (Color) { 255, 240, 190, 255 });
     }
 }
 
@@ -4480,6 +4499,8 @@ void JaponDraw(void)
     SprintGateDraw();
     /* M10: lamparas de los semaforos (dinamicas) */
     SignalDraw();
+    /* M10: farolas encendidas de noche */
+    LampGlowDraw();
     /* M12: lluvia */
     RainTick(GetFrameTime());
     RainDraw();
