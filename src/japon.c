@@ -60,7 +60,8 @@ typedef struct {
 
 typedef struct {
     float x, z, y;
-    int kind;   /* 0 = farola, 1 = tienda/kiosco */
+    int kind;   /* 0 = farola, 1 = tienda/kiosco, 2 = basura, 3 = aviso,
+                 * 4 = marquesina de bus */
     int var;
 } FurnDef;
 
@@ -2133,6 +2134,7 @@ static void FurnitureBuild(void)
     if (!s_furn) return;
     float lastLamp = -1e9f;
     float lastShop = -1e9f;
+    float lastExtra = -1e9f;
     int side = 0;
     for (int i = 0; i < s_routeN && s_furnN < cap; i++) {
         float ddx = s_routeP[i].x - JPN_TOWN_X;
@@ -2159,6 +2161,42 @@ static void FurnitureBuild(void)
             s_furn[s_furnN].var = 0;
             s_furnN++;
             lastLamp = s_routeS[i];
+        }
+        /* M11: detalle menor urbano (basura/avisos cada ~55 m,
+         * marquesinas cada ~260 m) sobre la acera */
+        if (s_routeS[i] - lastExtra >= 55.0f) {
+            unsigned int h = (unsigned int)(s_routeS[i] * 7.91f);
+            float lat2 = 5.9f + (float)((h >> 6) & 0xF) / 15.0f * 1.3f;
+            float side2 = ((h >> 10) & 1) ? -1.0f : 1.0f;
+            float along2 = ((float)((h >> 14) & 0x3F) / 63.0f - 0.5f) * 24.0f;
+            int j = i + (int)(along2 / 8.0f);
+            if (j > 2 && j < s_routeN - 2) {
+                int a2 = j - 2;
+                int b2 = j + 2;
+                float tx2 = s_routeP[b2].x - s_routeP[a2].x;
+                float tz2 = s_routeP[b2].y - s_routeP[a2].y;
+                float ln2 = sqrtf(tx2 * tx2 + tz2 * tz2);
+                if (ln2 > 1e-6f) {
+                    tx2 /= ln2;
+                    tz2 /= ln2;
+                    float x2 = s_routeP[j].x - tz2 * side2 * lat2;
+                    float z2 = s_routeP[j].y + tx2 * side2 * lat2;
+                    float dd2x = x2 - JPN_TOWN_X, dd2z = z2 - JPN_TOWN_Z;
+                    if (dd2x * dd2x + dd2z * dd2z <
+                        JPN_TOWN_R * JPN_TOWN_R * 0.81f) {
+                        unsigned int hk = (h >> 18) & 0xFF;
+                        s_furn[s_furnN].x = x2;
+                        s_furn[s_furnN].z = z2;
+                        s_furn[s_furnN].y = JapHeightRaw(x2, z2);
+                        /* 45% basura, 35% aviso, 20% marquesina */
+                        s_furn[s_furnN].kind = hk < 115 ? 2
+                                               : (hk < 204 ? 3 : 4);
+                        s_furn[s_furnN].var = (int)((h >> 2) & 3);
+                        s_furnN++;
+                        lastExtra = s_routeS[i];
+                    }
+                }
+            }
         }
         if (s_routeS[i] - lastShop >= 165.0f) {
             unsigned int h = (unsigned int)(s_routeS[i] * 0.37f);
@@ -2232,9 +2270,10 @@ static void FurnitureBuild(void)
     free(cursor);
     int shops = 0;
     for (int k = 0; k < s_furnN; k++) {
-        if (s_furn[k].kind) shops++;
+        if (s_furn[k].kind == 1) shops++;
     }
-    printf("japon: mobiliario urbano %d piezas (%d tiendas)\n", s_furnN, shops);
+    printf("japon: mobiliario urbano %d piezas (%d tiendas, resto detalle M11)\n",
+           s_furnN, shops);
 }
 
 bool JaponLoadData(void)
@@ -2989,6 +3028,47 @@ static bool BuildFurnitureChunk(int ci, int cj, Model *out)
             MB_AddBox(&mb, fd->x, fd->y + 4.72f, fd->z, 0.26f, 0.07f, 0.26f,
                       0.0f, 0.0f, (Color) { 244, 226, 178, 255 });
             s_mbAlpha = 0;
+        } else if (fd->kind == 2) {
+            /* basura: cubo metalico + 1-2 bolsas segun var */
+            MB_AddBox(&mb, fd->x, fd->y + 0.45f, fd->z, 0.52f, 0.90f, 0.52f,
+                      0.0f, 0.0f, (Color) { 74, 80, 88, 255 });
+            MB_AddBox(&mb, fd->x, fd->y + 0.94f, fd->z, 0.58f, 0.08f, 0.58f,
+                      0.0f, 0.0f, (Color) { 62, 68, 76, 255 });
+            Color bag = (fd->var & 1) ? (Color) { 58, 62, 54, 255 }
+                                      : (Color) { 70, 64, 56, 255 };
+            MB_AddBox(&mb, fd->x + 0.55f, fd->y + 0.22f, fd->z + 0.18f,
+                      0.44f, 0.44f, 0.44f, 0.0f, 0.0f, bag);
+            if (fd->var & 2) {
+                MB_AddBox(&mb, fd->x - 0.48f, fd->y + 0.18f, fd->z - 0.30f,
+                          0.36f, 0.36f, 0.36f, 0.0f, 0.0f,
+                          (Color) { 64, 58, 62, 255 });
+            }
+        } else if (fd->kind == 3) {
+            /* aviso: poste + panel pintado */
+            MB_AddBox(&mb, fd->x, fd->y + 0.60f, fd->z, 0.05f, 1.20f, 0.05f,
+                      0.0f, 0.0f, pole);
+            Color panel = (fd->var & 1)
+                              ? (Color) { 232, 228, 214, 255 }
+                              : (Color) { 208, 224, 232, 255 };
+            Color marco = (fd->var & 2) ? (Color) { 150, 52, 44, 255 }
+                                        : (Color) { 44, 74, 118, 255 };
+            MB_AddBox(&mb, fd->x, fd->y + 1.55f, fd->z, 0.82f, 0.62f, 0.06f,
+                      0.0f, 0.0f, marco);
+            MB_AddBox(&mb, fd->x, fd->y + 1.55f, fd->z + 0.045f, 0.70f, 0.50f,
+                      0.02f, 0.0f, 0.0f, panel);
+        } else if (fd->kind == 4) {
+            /* marquesina de bus: postes + techo + banco + panel horario */
+            MB_AddBox(&mb, fd->x - 1.55f, fd->y + 1.10f, fd->z, 0.09f, 2.20f,
+                      0.09f, 0.0f, 0.0f, pole);
+            MB_AddBox(&mb, fd->x + 1.55f, fd->y + 1.10f, fd->z, 0.09f, 2.20f,
+                      0.09f, 0.0f, 0.0f, pole);
+            MB_AddBox(&mb, fd->x, fd->y + 2.30f, fd->z, 3.70f, 0.08f, 1.45f,
+                      0.0f, 0.0f, (Color) { 96, 104, 116, 255 });
+            MB_AddBox(&mb, fd->x, fd->y + 0.28f, fd->z + 0.40f, 3.10f, 0.14f,
+                      0.42f, 0.0f, 0.0f, (Color) { 118, 96, 78, 255 });
+            MB_AddBox(&mb, fd->x + 1.40f, fd->y + 1.45f, fd->z + 0.62f,
+                      0.55f, 0.75f, 0.05f, 0.0f, 0.0f,
+                      (Color) { 40, 44, 52, 255 });
         } else {
             float bx = fd->x, bz = fd->z, by = fd->y;
             Color body = { SHOPC[fd->var & 3][0], SHOPC[fd->var & 3][1],
