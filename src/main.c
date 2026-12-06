@@ -379,6 +379,12 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         car->position.z += wallN.y * wallPen;
         float vn = car->velocity.x * wallN.x + car->velocity.z * wallN.y;
         if (vn < 0.0f) {
+            float imp = -vn;
+            if (imp > 2.0f) {
+                float s = imp / 18.0f;
+                if (s > 1.0f) s = 1.0f;
+                AudioSysCrash(s);
+            }
             car->velocity.x -= 1.35f * vn * wallN.x;
             car->velocity.z -= 1.35f * vn * wallN.y;
             car->yawRate *= 0.80f;

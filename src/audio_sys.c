@@ -46,8 +46,12 @@ static float s_volWhoosh = 0.0f;
 /* A5: one-shots de UI por el bus sfx. */
 static AudioStream s_ui;
 static short *s_bufUi = NULL;
-static int s_uiKind = 0;      /* 0 = silencio, 1..4 = one-shot activo */
+static int s_uiKind = 0;      /* 0 = silencio, 1..6 = one-shot activo */
 static int s_uiPos = 0;       /* muestra dentro del one-shot */
+static float s_uiAmp = 1.0f;  /* amplitud del one-shot (choque escala por fuerza) */
+
+/* A2: deteccion de cambio de marcha para el blip. */
+static int s_lastGear = 0;
 
 /* A4: ambiente por region (grillos en el touge, viento en montana). */
 static AudioStream s_amb;
@@ -56,6 +60,7 @@ static float s_ambCricket = 0.0f;
 static float s_ambWind = 0.0f;
 static float s_ambPhase = 0.0f;
 static float s_ambLp1 = 0.0f, s_ambLp2 = 0.0f;
+static float s_lpCrash = 0.0f;
 static bool s_ambWasJapon = false;
 
 static float Clamp01(float v)
@@ -262,6 +267,19 @@ static float UiSample(int kind, int pos)
         float env = expf(-lt * 26.0f);
         return sinf(6.2831853f * coin[seg] * t) * env * 0.8f;
     }
+    case 5: {                                                    /* choque (A2) */
+        if (t >= 0.40f) return 0.0f;
+        float n = ((float)rand() / (float)RAND_MAX) * 2.0f - 1.0f;
+        s_lpCrash += 0.10f * (n - s_lpCrash);
+        float thump = sinf(6.2831853f * (70.0f + 40.0f * t) * t)
+                    * expf(-t * 18.0f);
+        return tanhf(s_lpCrash * 4.0f * expf(-t * 11.0f) + thump * 0.9f) * 0.95f;
+    }
+    case 6: {                                                    /* cambio de marcha (A2) */
+        if (t >= 0.06f) return 0.0f;
+        float env = expf(-t * 70.0f);
+        return (sinf(6.2831853f * 1800.0f * t) * 0.5f + 0.5f) * env * 0.5f;
+    }
     default: return 0.0f;
     }
     if (t >= dur) return 0.0f;
@@ -279,7 +297,7 @@ static void FillUi(void)
             s_uiPos++;
             if (s == 0.0f) s_uiKind = 0;
         }
-        s_bufUi[i] = (short)(s * s_busSfx * 32000.0f);
+        s_bufUi[i] = (short)(s * s_uiAmp * s_busSfx * 32000.0f);
     }
 }
 
@@ -319,6 +337,12 @@ void AudioSysUpdate(const Car *car, int curSlot, float dt)
     if (curSlot != s_wantSlot) {
         s_wantSlot = curSlot;
         EngineWavLoad(curSlot);
+    }
+    if (car != NULL && car->gear != s_lastGear) {
+        s_lastGear = car->gear;
+        s_uiKind = 6;
+        s_uiPos = 0;
+        s_uiAmp = 0.7f;
     }
     float k = 1.0f - expf(-9.0f * dt);
     float tEngine = 0.0f, tSkid = 0.0f, tRumble = 0.0f, tWhoosh = 0.0f;
@@ -393,6 +417,18 @@ void AudioSysUi(int kind)
     if (!s_ready) return;
     s_uiKind = kind;
     s_uiPos = 0;
+    s_uiAmp = 1.0f;
+}
+
+/* A2: golpe contra muro/obstaculo, fuerza 0..1 (escala volumen y agudeza). */
+void AudioSysCrash(float strength)
+{
+    if (!s_ready) return;
+    if (strength < 0.0f) strength = 0.0f;
+    if (strength > 1.0f) strength = 1.0f;
+    s_uiKind = 5;
+    s_uiPos = 0;
+    s_uiAmp = 0.4f + 0.6f * strength;
 }
 
 void AudioSysUiNavigate(void) { AudioSysUi(1); }

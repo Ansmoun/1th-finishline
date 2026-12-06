@@ -19,4 +19,7 @@ void AudioSysUiBack(void);
 void AudioSysUiCash(void);
 void AudioSysUi(int kind);   /* 1 navegar, 2 confirmar, 3 atras, 4 cobrar */
 
+/* A2: golpe contra muro/obstaculo, fuerza 0..1. */
+void AudioSysCrash(float strength);
+
 #endif
