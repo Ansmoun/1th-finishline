@@ -87,6 +87,29 @@ void DrawTrackStrip(void)
            x, y, (int)(16 * s), GREEN);
 }
 
+/* J1 en vivo: delta del sector contra el mejor ANTERIOR. TrackSectorDelta
+   compara contra el mejor ya actualizado (track.c), asi que un nuevo record
+   daria delta 0 y el tinte LIME seria inalcanzable; aqui guardamos el mejor
+   previo por sector y lo reseteamos cuando el sistema de sectores reinicia. */
+static bool SectorDeltaLive(int k, float *dOut)
+{
+    static float prevBest[3] = { 0, 0, 0 };
+    if (k < 0 || k >= 3 || dOut == NULL) return false;
+    float sl = TrackSectorLast(k);
+    float sb = TrackSectorBest(k);
+    if (sb <= 0.0f || sl <= 0.0f) {
+        prevBest[k] = 0.0f;
+        return false;
+    }
+    if (prevBest[k] <= 0.0f) {
+        prevBest[k] = sl;
+        return false;
+    }
+    *dOut = sl - prevBest[k];
+    if (sl < prevBest[k]) prevBest[k] = sl;
+    return true;
+}
+
 void DrawLapHud(const LapHudInfo *info)
 {
     if (info == NULL) return;
@@ -122,11 +145,26 @@ void DrawLapHud(const LapHudInfo *info)
     for (int k = 0; k < 3; k++) {
         Rectangle c = { (float)(cbX + k * (cbSize + (int)(6 * s))),
                         (float)cbY, (float)cbSize, (float)cbSize };
-        DrawRectangleRec(c, info->cp[k] ? GREEN : (Color){ 40, 40, 40, 255 });
+        Color fill = info->cp[k] ? GREEN : (Color){ 40, 40, 40, 255 };
+        /* J1 en vivo: el sector completado se tine por su delta contra el
+           mejor previo (verde = mas rapido, naranja = mas lento), igual que
+           el panel de resultados. */
+        float d = 0.0f;
+        bool conDelta = info->cp[k] && SectorDeltaLive(k, &d);
+        if (conDelta && fabsf(d) > 0.05f)
+            fill = d <= 0.0f ? LIME : ORANGE;
+        DrawRectangleRec(c, fill);
         DrawRectangleLinesEx(c, 1.0f, RAYWHITE);
         UIText(TextFormat("%d", k + 1), (int)c.x + cbSize / 2 - 3,
                (int)c.y + (int)(3 * s), (int)(13 * s),
                info->cp[k] ? BLACK : GRAY);
+        if (conDelta && fabsf(d) > 0.05f)
+            UIText(TextFormat("%+.2f", d),
+                   cbX + k * (cbSize + (int)(6 * s))
+                       + cbSize / 2 - (int)(UIMeasureText(TextFormat("%+.2f", d),
+                                                          (int)(11 * s)) / 2),
+                   cbY + cbSize + (int)(2 * s), (int)(11 * s),
+                   d <= 0.0f ? LIME : ORANGE);
     }
 }
 
@@ -357,8 +395,8 @@ void DrawResultsHud(const ResultsInfo *info)
             if (sl <= 0.0f) continue;
             char a[16], b[16];
             FmtTime(a, sizeof(a), sl);
-            float d = TrackSectorDelta(k);
-            if (TrackSectorBest(k) > 0.0f && fabsf(d) > 0.05f) {
+            float d = 0.0f;
+            if (SectorDeltaLive(k, &d) && fabsf(d) > 0.05f) {
                 FmtTime(b, sizeof(b), TrackSectorBest(k));
                 UIText(TextFormat("S%d %s  (MEJOR %s  %+.2f)", k + 1, a, b, d),
                        x + pad, yy, (int)(13 * s), d <= 0.0f ? LIME : ORANGE);
