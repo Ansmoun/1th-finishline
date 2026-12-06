@@ -188,7 +188,10 @@ static void CarPhysicsStep(Car *c, float dt) {
     c->steerAngle = steerEff;
 
     float wheelOmega = vx / sp->wheelRadius;
-    c->wheelSpin += wheelOmega * dt;
+    /* Front = -Z: una rotacion +X en raylib mueve la parte alta de la rueda
+     * hacia +Z (atras), asi que el giro visual se niega para coincidir con la
+     * marcha; en reversa vx<0 invierte el sentido solo. */
+    c->wheelSpin -= wheelOmega * dt;
     float ratio = (c->gear >= 1 && c->gear <= sp->gearCount)
                 ? sp->gears[c->gear - 1] * sp->finalDrive : sp->finalDrive;
     c->rpm = clampf(fmaxf(fabsf(wheelOmega) * ratio * 60.0f / 6.2831853f, sp->idle),
