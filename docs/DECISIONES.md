@@ -144,6 +144,14 @@ quedan a la espera de veredicto en la siguiente prueba del main:
   "reto" del rival (rivales.txt) en un panel arriba-centro que se apaga
   solo (6.5 s); antes la frase era dato muerto (solo victoria/derrota se
   veían, y al final). Capturas: docs/verificacion/p6_reto/.
+- **EXTRAS - [V] galería ELENCO** (P3/P4): revisor in-game de los 21 VRMs
+  con sus asignaciones reales (rivales, diálogos) o "SIN ASIGNAR", pensado
+  para que el admin haga los veredictos de P3 (mapeo hablante→VRM) y P4
+  (elenco final) DENTRO del juego con GL real. Navegación con izq/der.
+  Capturas: docs/verificacion/uisnap/extras_elenco_*.png. Nota RLSW: en el
+  sandbox el pool de 128 slots de textura no se recicla tras UnloadModel
+  (ver nota en tools/portraits_sheet.c), así que la navegación larga puede
+  degradar retratos aquí; en la máquina del admin no aplica.
 
 ### Q5 — auditoría de licencias (2026-12-06, sesión activa)
 

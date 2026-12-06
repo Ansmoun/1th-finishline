@@ -65,6 +65,18 @@ Los pre-checks automatizados de cada punto ya corren en el sandbox
 - [ ] SFX: choque escala por fuerza, UI navegar/confirmar/cobrar.
 - [ ] Música carrera 132 BPM: ¿la 2ª sección con lead gusta? (veredicto #18).
 
+## 5b. Personajes (veredictos P3/P4 pendientes) (~10 min)
+
+- [ ] EXTRAS - [V] (galería ELENCO): recorrer los 21 retratos con GL real;
+      ¿la calidad con la variante lo6000 (P1/#14) se sostiene de cerca?
+      Si algún rostro pierde, decir cuál (subo a lo16000, mitad del ahorro).
+- [ ] En la misma galería: anotar los "SIN ASIGNAR" que merecen entrar al
+      elenco y qué VRM asignar a cada hablante de diálogos (P3).
+- [ ] Duelo: ¿el banner con el reto del rival arranca bien el duelo y no
+      tapa nada? (docs/verificacion/p6_reto).
+- [ ] Diálogos: ¿los retratos cargan sin traba al cambiar de hablante?
+      (carga por VRM ~0.17 s con precarga escalonada; era ~0.65 s).
+
 ## 6. Cierre de sesión
 
 - [ ] Guardar/partir de save existente: dinero, veredictos de diálogo, capítulos
