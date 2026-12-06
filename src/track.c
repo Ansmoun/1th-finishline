@@ -13,6 +13,7 @@
 static void GhostDraw(void);
 static void GhostReset(void);
 static void GhostPlayLoad(void);
+static void SectorReset(void);
 
 typedef struct {
     const char *name;
@@ -89,6 +90,7 @@ void TrackUnload(void)
     if (IsJaponTrack()) JaponUnload();
     TrackModelUnload();
     GhostReset();
+    SectorReset();
 }
 
 float TrackHeightAt(float x, float z)
@@ -317,6 +319,140 @@ static void GhostPlayLoad(void)
     fclose(f);
 }
 
+/* ---- J1: tiempos por sectores (autocontenido, sin cambios en main.c) ----
+ *
+ * 3 sectores en u = 0.25/0.50/0.75 (los mismos checkpoints que usa el HUD de
+ * main.c) y meta en u = 0. Cada frame TrackSetListener consulta el progreso,
+ * acumula el reloj y corta el sector al cruzarlo en cualquier direccion.
+ * Para el HUD (ALFA, opcional): TrackSectorLast/Best/Delta por sector y
+ * TrackLastLapTime/TrackBestLapTime para la pantalla de resultados.
+ */
+#define SECT_N 3
+/* los 3 sectores PARTICIONAN la vuelta: cortes en u = 0.25 y 0.50, y la meta
+ * cierra el sector 3 (0.50 -> meta). La suma de los 3 = tiempo de vuelta */
+static const float SECT_U[SECT_N - 1] = { 0.25f, 0.50f };
+static float s_secClock = 0.0f;      /* reloj de la vuelta en curso */
+static float s_secAcc = 0.0f;        /* acumulado del sector en curso */
+static bool  s_secLapActive = false;
+static int   s_secNext = 0;          /* proximo sector esperado (0..2) */
+static float s_secLast[SECT_N];
+static float s_secBest[SECT_N];
+static float s_secLapLast = 0.0f;
+static float s_secLapBest = 0.0f;
+static float s_secPrevU = 0.0f;
+
+static void SectorReset(void)
+{
+    s_secClock = 0.0f;
+    s_secAcc = 0.0f;
+    s_secLapActive = false;
+    s_secNext = 0;
+    s_secPrevU = 0.0f;
+    for (int k = 0; k < SECT_N; k++) {
+        s_secLast[k] = 0.0f;
+        s_secBest[k] = 0.0f;
+    }
+    s_secLapLast = 0.0f;
+    s_secLapBest = 0.0f;
+}
+
+static void SectorUpdate(Vector3 pos)
+{
+    float dt = GetFrameTime();
+    if (dt <= 0.0f || dt < 0.001f) dt = 1.0f / 60.0f;
+    s_secClock += dt;
+    s_secAcc += dt;
+
+    float dist = 0.0f;
+    float u = TrackProgressAt(pos.x, pos.z, &dist);
+    if (dist >= 25.0f) {
+        s_secPrevU = u;
+        return;
+    }
+    if (!s_secLapActive) {
+        if (u < 0.05f || u > 0.95f) {
+            s_secLapActive = true;
+            s_secClock = 0.0f;
+            s_secAcc = 0.0f;
+            s_secNext = 0;
+        }
+        s_secPrevU = u;
+        return;
+    }
+
+    /* cruce de un punto de interes (sector o meta) en cualquier direccion */
+    bool crossedMeta = (s_secPrevU > 0.85f && u < 0.15f) ||
+                       (s_secPrevU < 0.15f && u > 0.85f);
+    bool crossedSector = false;
+    if (!crossedMeta && s_secNext < SECT_N - 1) {
+        float cu = SECT_U[s_secNext];
+        float prev = s_secPrevU;
+        if ((prev < cu && u >= cu && u - prev < 0.5f) ||
+            (prev > cu && u <= cu && prev - u < 0.5f)) {
+            crossedSector = true;
+        }
+    }
+
+    if (crossedSector) {
+        s_secLast[s_secNext] = s_secAcc;
+        if (s_secBest[s_secNext] <= 0.0f || s_secAcc < s_secBest[s_secNext]) {
+            s_secBest[s_secNext] = s_secAcc;
+        }
+        s_secAcc = 0.0f;
+        s_secNext++;
+    } else if (crossedMeta) {
+        if (s_secNext >= SECT_N - 1 && s_secClock >= 20.0f) {
+            s_secLast[SECT_N - 1] = s_secAcc;
+            if (s_secBest[SECT_N - 1] <= 0.0f || s_secAcc < s_secBest[SECT_N - 1]) {
+                s_secBest[SECT_N - 1] = s_secAcc;
+            }
+            s_secLapLast = s_secClock;
+            if (s_secLapBest <= 0.0f || s_secClock < s_secLapBest) {
+                s_secLapBest = s_secClock;
+            }
+        }
+        s_secLapActive = true;
+        s_secClock = 0.0f;
+        s_secAcc = 0.0f;
+        s_secNext = 0;
+    }
+    s_secPrevU = u;
+}
+
+int TrackSectorCount(void)
+{
+    return SECT_N;
+}
+
+float TrackSectorLast(int k)
+{
+    if (k < 0 || k >= SECT_N) return 0.0f;
+    return s_secLast[k];
+}
+
+float TrackSectorBest(int k)
+{
+    if (k < 0 || k >= SECT_N) return 0.0f;
+    return s_secBest[k];
+}
+
+float TrackSectorDelta(int k)
+{
+    if (k < 0 || k >= SECT_N) return 0.0f;
+    if (s_secLast[k] <= 0.0f || s_secBest[k] <= 0.0f) return 0.0f;
+    return s_secLast[k] - s_secBest[k];
+}
+
+float TrackLastLapTime(void)
+{
+    return s_secLapLast;
+}
+
+float TrackBestLapTime(void)
+{
+    return s_secLapBest;
+}
+
 bool TrackGhostActive(void)
 {
     return s_gPlay && s_gPlayN > 1 && s_gPlayTrack == TrackCurrent();
@@ -371,6 +507,7 @@ void TrackSetListener(Vector3 pos)
     if (IsWorldTrack()) WorldSetListener(pos);
     if (IsJaponTrack()) JaponSetListener(pos);
     GhostRecordUpdate(pos);
+    SectorUpdate(pos);
 }
 
 bool TrackOnRoad(float x, float z)

@@ -38,5 +38,15 @@ void    TrackDustPuff(float x, float z);
  * su tiempo de referencia */
 bool    TrackGhostActive(void);
 float   TrackGhostBestTime(void);
+/* sectores de contrarreloj (J1): 3 sectores en u = 0.25/0.50/0.75, mismos
+ * checkpoints que el HUD de main.c. Para el HUD/resultados (ALFA, opcional):
+ * TrackSectorLast/Best por sector, TrackSectorDelta (last-best, + = mas
+ * lento), TrackLastLapTime/TrackBestLapTime para la pantalla de resultados */
+int     TrackSectorCount(void);
+float   TrackSectorLast(int k);
+float   TrackSectorBest(int k);
+float   TrackSectorDelta(int k);
+float   TrackLastLapTime(void);
+float   TrackBestLapTime(void);
 
 #endif

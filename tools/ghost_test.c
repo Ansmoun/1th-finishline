@@ -193,6 +193,33 @@ int main(void)
     Check("vuelta lenta no sobreescribe (C3)",
           lap2 > lap1 && fabsf(best2 - best) < 0.5f && sz2 == sz, buf);
 
+    /* J1: sectores. Tras la vuelta 1, el reloj de sectores debe tener los
+     * 3 cortes coherentes: last ~ best en la primera vuelta, suma de los
+     * 3 sectores ~ tiempo de vuelta, y lastLap registrado */
+    Check("3 sectores definidos (J1)", TrackSectorCount() == 3, "u 0.25/0.50/0.75");
+    float sLast = TrackSectorLast(0) + TrackSectorLast(1) + TrackSectorLast(2);
+    snprintf(buf, sizeof(buf), "suma sectores %.1f s vs vuelta %.1f s",
+             sLast, TrackLastLapTime());
+    Check("suma de sectores = vuelta (J1)",
+          sLast > 100.0f && fabsf(sLast - TrackLastLapTime()) < 1.0f, buf);
+    /* la ultima vuelta fue la LENTA: los best de los sectores 1-2 vienen de
+     * la vuelta 1, el delta del sector 3 es 0 (la lenta fue su mejor marca
+     * en ese tramo si... no: la lenta tardo el doble, su best del sector 3
+     * tambien se actualizo con la vuelta 1). Esperado: delta(0) y delta(1)
+     * > 0 (la lenta fue mas lenta) y todos los best > 0 */
+    int bestOk = TrackSectorBest(0) > 0.0f && TrackSectorBest(1) > 0.0f &&
+                 TrackSectorBest(2) > 0.0f &&
+                 TrackSectorDelta(0) > 0.0f && TrackSectorDelta(1) > 0.0f;
+    snprintf(buf, sizeof(buf),
+             "best %.1f/%.1f/%.1f s, delta %.1f/%.1f/%.1f s",
+             TrackSectorBest(0), TrackSectorBest(1), TrackSectorBest(2),
+             TrackSectorDelta(0), TrackSectorDelta(1), TrackSectorDelta(2));
+    Check("best por sector y deltas positivos tras vuelta lenta (J1)",
+          bestOk, buf);
+    Check("bestLap accesible (J1)",
+          fabsf(TrackBestLapTime() - lap1) < 1.0f,
+          "TrackBestLapTime vs vuelta simulada");
+
     free(pts);
     printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS",
            g_fails);
