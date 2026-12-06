@@ -11,6 +11,7 @@
 #include "route.h"
 #include "world.h"
 #include "japon_debug.h"
+#include "japon.h"
 #include "rival_car.h"
 #include "portrait.h"
 #include "eventos.h"
@@ -457,10 +458,44 @@ void DrawSpFlashHud(bool won, float t)
            Fade(won ? LIME : ORANGE, a));
 }
 
+/* #17: unica transformacion mundo->minimapa de Japon (la misma de
+   japon_debug.c, aislada aqui para que todos los puntos usen la misma). */
+static Vector2 HudJpnMapPt(Vector3 p, float mapX)
+{
+    float u = (p.x - JPN_WIN_X0) / JPN_WIN_SIZE;
+    float v = (p.z - JPN_WIN_Z0) / JPN_WIN_SIZE;
+    if (u < 0.0f) u = 0.0f;
+    if (v < 0.0f) v = 0.0f;
+    if (u > 1.0f) u = 1.0f;
+    if (v > 1.0f) v = 1.0f;
+    return (Vector2){ mapX + 220.0f * u, 12.0f + 220.0f * v };
+}
+
 void DrawMinimap(const Vector3 *player, float playerYaw)
 {
     if (TrackIsJaponTrack()) {
         JaponDebugMinimapDraw(*player);
+        float jxJ = (float)GetScreenWidth() - 220.0f - 12.0f;
+        /* #17: la ruta dibujada sale de la ruta en RUNTIME
+           (JaponRoutePoint), no del PNG estatico: si el mundo cambia, el
+           mapa no queda desincronizado. */
+        {
+            int nR = JaponRouteCount();
+            if (nR > 1) {
+                int stride = 1 + nR / 220;
+                Vector2 prev = HudJpnMapPt(JaponRoutePoint(0), jxJ);
+                for (int i = stride; i <= nR; i += stride) {
+                    Vector2 cur = HudJpnMapPt(JaponRoutePoint(i % nR), jxJ);
+                    DrawLineEx(prev, cur, 1.5f, Fade(RAYWHITE, 0.4f));
+                    prev = cur;
+                }
+            }
+        }
+        /* #17: los rivales IA del mundo (BRAVO) ahora SI aparecen. */
+        for (int i = 0; i < JaponRivalCount(); i++) {
+            Vector2 rp = HudJpnMapPt(JaponRivalPos(i), jxJ);
+            DrawCircleV(rp, 3.0f, ORANGE);
+        }
         /* J4: meta del sprint armado en el mapa de Japon */
         {
             const EventoDef *sevJ = EventosArmada();
@@ -468,30 +503,13 @@ void DrawMinimap(const Vector3 *player, float playerYaw)
                 && !strcmp(sevJ->pista, TrackName(TrackCurrent()))) {
                 Vector3 mp;
                 float myYaw;
-                if (EventosSprintMeta(&mp, &myYaw)) {
-                    float mxJ = (mp.x - JPN_WIN_X0) / JPN_WIN_SIZE;
-                    float myJ = (mp.z - JPN_WIN_Z0) / JPN_WIN_SIZE;
-                    if (mxJ < 0.0f) mxJ = 0.0f;
-                    if (myJ < 0.0f) myJ = 0.0f;
-                    if (mxJ > 1.0f) mxJ = 1.0f;
-                    if (myJ > 1.0f) myJ = 1.0f;
-                    float jxJ = (float)GetScreenWidth() - 220.0f - 12.0f;
-                    DrawCircleV((Vector2){ jxJ + 220.0f * mxJ, 12.0f + 220.0f * myJ },
-                                4.0f, GOLD);
-                }
+                if (EventosSprintMeta(&mp, &myYaw))
+                    DrawCircleV(HudJpnMapPt(mp, jxJ), 4.0f, GOLD);
             }
         }
         if (RivalCarActive()) {
             const RivalCarState *rv = RivalCarGet();
-            float mx = (rv->pos.x - JPN_WIN_X0) / JPN_WIN_SIZE;
-            float my = (rv->pos.z - JPN_WIN_Z0) / JPN_WIN_SIZE;
-            if (mx < 0.0f) mx = 0.0f;
-            if (my < 0.0f) my = 0.0f;
-            if (mx > 1.0f) mx = 1.0f;
-            if (my > 1.0f) my = 1.0f;
-            float jx = (float)GetScreenWidth() - 220.0f - 12.0f;
-            DrawCircleV((Vector2){ jx + 220.0f * mx, 12.0f + 220.0f * my },
-                        4.0f, ORANGE);
+            DrawCircleV(HudJpnMapPt(rv->pos, jxJ), 4.0f, ORANGE);
         }
         return;
     }
