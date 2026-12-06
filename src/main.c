@@ -380,12 +380,45 @@ static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {
     rlPopMatrix();
 }
 
+/* J4: pilones y banda dorados en la meta del sprint armado. */
+static void DrawSprintMeta3D(void) {
+    const EventoDef *sev = EventosArmada();
+    if (sev == NULL || strcmp(sev->tipo, "sprint") != 0 || sev->meta <= 0.0f)
+        return;
+    if (strcmp(sev->pista, TrackName(TrackCurrent())) != 0) return;
+    int n = TrackSampleCount();
+    if (n <= 2) return;
+    int idx = (int)(sev->meta * (float)n) % n;
+    Vector3 p = TrackSamplePoint(idx);
+    float gy = TrackHeightAt(p.x, p.z);
+    if (gy < -999.0f) return;
+    Vector3 p2 = TrackSamplePoint((idx + 1) % n);
+    float tx = p2.x - p.x, tz = p2.z - p.z;
+    float tl = sqrtf(tx * tx + tz * tz);
+    if (tl < 1e-4f) return;
+    tx /= tl; tz /= tl;
+    float nx = -tz, nz = tx;
+    float hw = TrackHalfWidth() * 0.9f;
+    float t = (float)GetTime();
+    float h = 3.0f + 0.3f * sinf(t * 3.0f);
+    for (int side = -1; side <= 1; side += 2) {
+        Vector3 c = { p.x + nx * hw * (float)side, gy + h * 0.5f,
+                      p.z + nz * hw * (float)side };
+        DrawCylinder(c, 0.35f, 0.35f, h, 8, (Color){ 255, 200, 60, 140 });
+        DrawCylinderWires(c, 0.35f, 0.35f, h, 8, Fade(WHITE, 0.5f));
+    }
+    DrawLine3D((Vector3){ p.x - nx * hw, gy + h, p.z - nz * hw },
+               (Vector3){ p.x + nx * hw, gy + h, p.z + nz * hw },
+               Fade(GOLD, 0.85f));
+}
+
 static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const ModelSlot *slots) {
     BeginMode3D(cc->cam);
     PoisSetCamera((void *)&cc->cam);
     TrackDraw();
     DecorDraw(cc->cam.position);
     PoisDraw3D();
+    DrawSprintMeta3D();
     DrawCarSlot(car, curSlot, slots);
     RivalCarDraw();
     EndMode3D();
