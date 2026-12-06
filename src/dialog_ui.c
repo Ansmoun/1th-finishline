@@ -173,7 +173,7 @@ static int WrapTextLines(const char *text, int fontSize, int maxW,
             *lastSpace = '\0';
             fit = (int)(lastSpace - cur);
         }
-        snprintf(lines[line], 256, "%s", cur);
+        snprintf(lines[line], 256, "%.255s", cur);
         line++;
         cur += fit;
         while (*cur == ' ') cur++;
