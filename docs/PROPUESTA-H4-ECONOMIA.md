@@ -67,7 +67,7 @@ aprueba"). Nada de esto está cambiado en código salvo que se apruebe.
 | Capítulo | Disparador | Ingresos esperados al llegar | Compra esperada |
 |---|---|---|---|
 | Prólogo | 1 vuelta | ~$150-650 | nada |
-| Cap1 | record Mundo ≤ 75.0 | ~$500-900 | nada o neumáticos E1 |
+| Cap1 | record Mundo ≤ 240.0 (corregido 2026-12-06, era 75.0) | ~$500-900 | nada o neumáticos E1 |
 | Cap2 | dinero ≥ 2500 | $2.500 | neumáticos E1 + frenos E1 (~$1.100) |
 | Cap3 | 6 vueltas | ~$3.500-4.500 | motor E1 ($1.200) |
 | Cap4 | record Alpina2 ≤ 300 | ~$6.000-8.000 | motor E2 ($3.500) + rines |
@@ -88,3 +88,24 @@ jugar los eventos en lugar de dar vueltas.
   tabla de pagos (1º 500, 2º 300, crono 0+250 récord, drift techo 800).
 
 Veredicto necesario del admin: aprobar §4.1, §4.2 y §4.4 (sí/no por punto).
+
+## 7. Adenda 2026-12-06 (sesión activa de ALFA)
+
+- **APLICADO (datos):** el disparador de cap1 era inalcanzable — la ruta de
+  Mundo mide 5204 m (medido con `tools/duelo_probe`), ~158 s a ritmo ideal,
+  imposible en 75 s. Corregido a **240 s** en `assets/data/capitulos.txt`
+  (coherente con cap4: Alpina 2, 300 s) y verificado de extremo a extremo
+  con `tools/cap1_trigger_probe` (300 s no completa, 200 s completa).
+- **§4.1 (bonus de record), ubicación concreta:** `s_wasRecord` ya existe
+  (main.c:107, se fija en main.c:254 antes de `SaveSetRecord` en main.c:258);
+  el bonus se conecta en ese mismo bloque. Alternativa sin estado nuevo:
+  comparar `SaveGetBestRecordForTrack(track)` antes de `SaveSetRecord`
+  (API existente, save.c:187).
+- **§4.2 (drift), dos variantes al veredicto:** (a) techo de PAGO $800/vuelta
+  (la de esta propuesta, recomendada) o (b) techo de puntos 5000→3000
+  (economy.c:63) que también limita el HUD. No aplicar ambas.
+- **HALLAZGO cruzado (#15/BRAVO):** `WorldProgressAt` salta de corredor en
+  los cruces de Mundo (u 0.13→0.00 con el rival a 10 m/s; u 0.30→0.45 con el
+  coche PARADO) — degradaría también el cobro por vuelta en Mundo si el
+  salto cruza la meta. Mismo origen que #1/#6 (fusion de corredores).
+
