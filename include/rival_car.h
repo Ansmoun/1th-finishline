@@ -20,6 +20,7 @@ typedef struct {
     float   lastLap;
     int     laps;
     bool    active;
+    bool    braking;    /* C2: luces de freno (IA legible) */
 } RivalCarState;
 
 /* Activa el duelo con el rival de la pista (NULL lo desactiva).

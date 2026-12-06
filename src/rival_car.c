@@ -132,6 +132,7 @@ void RivalCarReset(void)
     s_rc.pos.y = TrackHeightAt(s_rc.pos.x, s_rc.pos.z) + 0.5f;
     s_rc.yaw = yaw;
     s_rc.speed = 0.0f;
+    s_rc.braking = false;
     s_rc.lapTime = 0.0f;
     s_rc.lastLap = 0.0f;
     s_rc.laps = 0;
@@ -211,6 +212,7 @@ void RivalCarUpdate(const Vector3 *playerPos, float dt)
             else              vTgt *= 1.0f - 0.12f * fminf(1.0f, -gapM / 120.0f);
         }
         float k = 1.0f - expf(-2.5f * dt);
+        s_rc.braking = vTgt < s_rc.speed - 0.8f;
         s_rc.speed += (vTgt - s_rc.speed) * k;
         s_rc.pos.x += -sinf(s_rc.yaw) * s_rc.speed * dt;
         s_rc.pos.z += -cosf(s_rc.yaw) * s_rc.speed * dt;
@@ -240,6 +242,7 @@ void RivalCarDraw(void)
     rlRotatef(s_rc.yaw * 57.2957795f, 0.0f, 1.0f, 0.0f);
     rlScalef(s_slot.scale, s_slot.scale, s_slot.scale);
     ModelDrawBody(&s_slot, (Vector3){ s_slot.ox, s_slot.oy, s_slot.oz }, WHITE);
+    ModelDrawCarLights(&s_slot, s_rc.braking, false, JaponIsNight());
     rlPopMatrix();
 }
 
