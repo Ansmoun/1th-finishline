@@ -60,8 +60,9 @@ typedef struct {
 
 typedef struct {
     float x, z, y;
+    float yaw;  /* solo kind 6 (paso de cebra): orientacion de la via */
     int kind;   /* 0 = farola, 1 = tienda/kiosco, 2 = basura, 3 = aviso,
-                 * 4 = marquesina de bus, 5 = semaforo */
+                 * 4 = marquesina de bus, 5 = semaforo, 6 = paso de cebra */
     int var;
 } FurnDef;
 
@@ -1339,7 +1340,10 @@ static void PedBuildMeshes(void)
 
 static void PedsInit(void)
 {
-    UrbanBuild();
+    /* UrbanBuild ya corre en JaponLoadData antes de FurnitureBuild (los
+     * pasos de cebra de M10 necesitan los rangos urbanos); solo se llama
+     * aqui si falta */
+    if (!s_urban) UrbanBuild();
     if (s_urbanN <= 0) return;
     for (int i = 0; i < JPN_PED_N; i++) {
         Ped *p = &s_peds[i];
@@ -2732,6 +2736,26 @@ static void FurnitureBuild(void)
                 }
             }
         }
+        /* M10: pasos de cebra en los bordes de los nucleos urbanos */
+        if (s_urban) {
+            for (int ur = 0; ur < s_urbanN; ur++) {
+                for (int edge = 0; edge < 2; edge++) {
+                    float se = edge ? (s_urban[ur].s1 - 8.0f)
+                                    : (s_urban[ur].s0 + 8.0f);
+                    if (s_routeS[i] < se || s_routeS[i] >= se + 8.0f) continue;
+                    if (s_furnN >= cap - 1) break;
+                    Vector3 pw; float yw;
+                    TrafficSample(se, 0, 0.0f, &pw, &yw);
+                    s_furn[s_furnN].x = pw.x;
+                    s_furn[s_furnN].z = pw.z;
+                    s_furn[s_furnN].y = JapHeightRaw(pw.x, pw.z);
+                    s_furn[s_furnN].yaw = yw;
+                    s_furn[s_furnN].kind = 6;
+                    s_furn[s_furnN].var = 0;
+                    s_furnN++;
+                }
+            }
+        }
         if (s_routeS[i] - lastShop >= 165.0f) {
             unsigned int h = (unsigned int)(s_routeS[i] * 0.37f);
             float r0 = (float)((h >> 4) & 0xFF) / 255.0f;
@@ -3023,6 +3047,7 @@ bool JaponLoadData(void)
     s_listener = s_start;
     s_dataLoaded = true;
     s_plazaY = JapHeightRaw(JPN_PLAZA_X, JPN_PLAZA_Z);
+    UrbanBuild();
     BuildSigns();
     FurnitureBuild();
     TrafficInit();
@@ -3645,6 +3670,29 @@ static bool BuildFurnitureChunk(int ci, int cj, Model *out)
                       0.0f, 0.0f, (Color) { 34, 38, 44, 255 });
             MB_AddBox(&mb, fd->x, fd->y + 5.25f, fd->z, 0.58f, 0.10f, 0.42f,
                       0.0f, 0.0f, (Color) { 28, 30, 36, 255 });
+        } else if (fd->kind == 6) {
+            /* paso de cebra: 6 franjas blancas cruzando la via (quads
+             * rotados por el yaw de la via, sobre la cinta) */
+            float fy = fd->yaw;
+            float fx2 = -sinf(fy), fz2 = -cosf(fy);
+            float rx2 = cosf(fy), rz2 = -sinf(fy);
+            float hw = JPN_ROAD_HALF - 0.4f;
+            Color zc = { 218, 220, 224, 255 };
+            float yz = fd->y + JPN_RIBBON_LIFT + 0.03f;
+            for (int st = 0; st < 6; st++) {
+                float d0 = 2.75f - 1.05f * (float)st;
+                float d1 = d0 + 0.55f;
+                int c0 = MB_VertUV(&mb, fd->x + fx2 * d0 + rx2 * hw, yz,
+                                   fd->z + fz2 * d0 + rz2 * hw, 0, 0, zc);
+                int c1 = MB_VertUV(&mb, fd->x + fx2 * d0 - rx2 * hw, yz,
+                                   fd->z + fz2 * d0 - rz2 * hw, 0, 0, zc);
+                int c2 = MB_VertUV(&mb, fd->x + fx2 * d1 - rx2 * hw, yz,
+                                   fd->z + fz2 * d1 - rz2 * hw, 0, 0, zc);
+                int c3 = MB_VertUV(&mb, fd->x + fx2 * d1 + rx2 * hw, yz,
+                                   fd->z + fz2 * d1 + rz2 * hw, 0, 0, zc);
+                MB_Tri(&mb, c0, c1, c2);
+                MB_Tri(&mb, c0, c2, c3);
+            }
         } else if (fd->kind == 4) {
             /* marquesina de bus: postes + techo + banco + panel horario */
             MB_AddBox(&mb, fd->x - 1.55f, fd->y + 1.10f, fd->z, 0.09f, 2.20f,
