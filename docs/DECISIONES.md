@@ -103,6 +103,32 @@ sigue hasta nueva orden. Triage técnico en `ia-read/BACKLOG-CALIDAD-DE-JUEGO.md
   H3 guion, H4 economía, M3 tintes, M4 regiones, U7 resultados, town2)
   siguen abiertas; este feedback no las aprueba ni las rechaza.
 
+## Decisiones de ALFA sin veredicto (sesión activa 2026-12-06)
+
+Tomadas con el admin dormido/desocupado según mandato de trabajo autónomo;
+quedan a la espera de veredicto en la siguiente prueba del main:
+
+- **#16 exclusión mutua de modos**: un solo modo por carrera dictado por el
+  evento armado en EXTRAS (RaceModeResolve en main.c: LIBRE/DUELO/TIEMPO/
+  SPRINT); sin evento armado = carrera libre sin rival ni SP. El toggle T de
+  select.c desapareció (el modo ya no se elige en dos sitios). Resta lado
+  BRAVO: SpTick (japon.c) auto-arranca duelos SP en Japon y no se puede
+  apagar desde fuera; propongo JaponSpDisable(bool).
+- **#18 recomposición musical**: dirección night-drive (Am7-Fmaj7-Cmaj7-G6,
+  giro Dm7-E7), menú 88 BPM / carrera 132 BPM en dos secciones con lead
+  melódico en la segunda; el motor de audio no se tocó.
+- **#17 minimapa**: la transform era correcta (mapcheck 400/400); el fix fue
+  informativo (ruta runtime + rivales IA en el mapa).
+- **C8 rines procedurales** (gancho de BRAVO): sets 9-11 conectados a
+  TuningCycleWheels vía ModelRimMake; FIX de UV faltantes que los
+  renderizaba negros con el shader del coche. Nota de diseño: el mesh del
+  rin sustituye la rueda base (contrato del hook) y su banda exterior hace
+  de neumático; si el admin prefiere neumático gomo aparte, es un ajuste en
+  ModelRimBuildMesh (BRAVO).
+- **Excepción puntual a la frontera BRAVO**: guard de 1 línea en track.c:275
+  (crash P0 del ghost en pista Mundo con s_gRec NULL). Documentado; sin
+  ningún otro cambio en archivos de BRAVO.
+
 ## MVP definido por el administrador
 
 "Una versión con carreras rápidas en la que me emocione: modificar mi coche,
