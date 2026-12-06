@@ -144,8 +144,10 @@ static void LapUpdate(Car *car, float dt)
                     s_results.clock = 5.0f;
                     const RivalDef *rv = RivalForTrack(TrackName(TrackCurrent()));
                     if (rv != NULL) {
+                        const RivalCarState *rcs = RivalCarGet();
                         bool beatRival = !RivalCarActive()
-                                     || s_lap.last <= RivalCarGet()->lastLap;
+                                     || rcs->laps == 0
+                                     || s_lap.last <= rcs->lastLap;
                         snprintf(s_results.rivalName, sizeof(s_results.rivalName),
                                  "%s", rv->nombre);
                         snprintf(s_results.rivalFrase, sizeof(s_results.rivalFrase),

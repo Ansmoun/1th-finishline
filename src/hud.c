@@ -8,6 +8,9 @@
 #include "hud.h"
 #include "ui_core.h"
 #include "track.h"
+#include "route.h"
+#include "world.h"
+#include "japon_debug.h"
 #include "rival_car.h"
 #include "raylib.h"
 #include <math.h>
@@ -268,12 +271,16 @@ void DrawResultsHud(const ResultsInfo *info)
     }
 }
 
-/* U12: minimapa/GPS general. Dibuja la trazada con TrackSamplePoint,
-   el inicio y la posicion del jugador. Decima los samples para no
-   pasar del presupuesto (Celeron 847). */
+/* U12: minimapa/GPS general. TrackSample* es un stub en track.c, asi que
+   la trazada sale de las fuentes reales por tipo de pista: route.h (modelo),
+   WorldRoute* (Mundo). Japon delega en JaponDebugMinimapDraw (mapa pintado). */
 void DrawMinimap(const Vector3 *player, float playerYaw)
 {
-    int n = TrackSampleCount();
+    if (TrackIsJaponTrack()) {
+        JaponDebugMinimapDraw(*player);
+        return;
+    }
+    int n = TrackIsModelTrack() ? RouteCount() : WorldRouteCount();
     if (n < 2 || !player) return;
     float s = UIHudS();
     int sw = GetScreenWidth();
@@ -291,7 +298,7 @@ void DrawMinimap(const Vector3 *player, float playerYaw)
         minx = minz = 1e9f;
         float maxx = -1e9f, maxz = -1e9f;
         for (int i = 0; i < n; i++) {
-            Vector3 p = TrackSamplePoint(i);
+            Vector3 p = TrackIsModelTrack() ? RoutePointAt(i) : WorldRoutePoint(i);
             if (p.x < minx) minx = p.x;
             if (p.x > maxx) maxx = p.x;
             if (p.z < minz) minz = p.z;
@@ -314,9 +321,10 @@ void DrawMinimap(const Vector3 *player, float playerYaw)
 #define MMY(wz) (y0 + pad + offy + ((wz) - minz) * scale)
 
     int stride = 1 + n / 240;
-    Vector3 prev = TrackSamplePoint(0);
+    Vector3 prev = TrackIsModelTrack() ? RoutePointAt(0) : WorldRoutePoint(0);
     for (int i = stride; i <= n; i += stride) {
-        Vector3 cur = TrackSamplePoint(i % n);
+        Vector3 cur = TrackIsModelTrack() ? RoutePointAt(i % n)
+                                          : WorldRoutePoint(i % n);
         DrawLineEx((Vector2){ MMX(prev.x), MMY(prev.z) },
                    (Vector2){ MMX(cur.x), MMY(cur.z) },
                    2.0f, Fade(RAYWHITE, 0.7f));

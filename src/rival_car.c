@@ -1,7 +1,12 @@
 /* Duelo en pista: coche rival con IA que sigue la centerline (ALFA).
-   Solo consume APIs publicas de track.h/model.h/rival.h. */
+   Solo consume APIs publicas: route.h (pistas de modelo), world.h (Mundo),
+   japon.h (Japon), track.h y model.h. TrackSample* esta sin implementar en
+   track.c (stub de BRAVO), asi que cada tipo de pista aporta su centerline. */
 #include "rival_car.h"
 #include "track.h"
+#include "route.h"
+#include "world.h"
+#include "japon.h"
 #include "model.h"
 #include "rlgl.h"
 #include <math.h>
@@ -12,8 +17,11 @@ static ModelSlot s_slot;
 static bool      s_slotReady = false;
 static char      s_loadedPath[128] = "";
 static RivalCarState s_rc;
-static int       s_nearIdx = 0;
 static float     s_prevU = 0.0f;
+static bool      s_lineCrossed = false;   /* el primer cruce de linea ARRANCA la vuelta 1, no la completa */
+
+#define RIVAL_LOOKAHEAD 16.0f
+#define RIVAL_VMAX      27.0f
 
 static float MaxDim3(float a, float b, float c)
 {
@@ -26,6 +34,54 @@ static float WrapAngle(float a)
     while (a > 3.14159265f) a -= 6.2831853f;
     while (a < -3.14159265f) a += 6.2831853f;
     return a;
+}
+
+/* Punto mas cercano de la carretera y su rumbo (yaw con la convencion
+   del coche: forward = -sin(yaw), -cos(yaw)). */
+static bool CenterlineNear(Vector3 pos, Vector3 *nearP, float *nearYaw)
+{
+    if (TrackIsJaponTrack()) {
+        float yw = 0.0f;
+        Vector3 p = JaponRespawnNearest(pos.x, pos.z, &yw);
+        if (p.y < -999.0f) return false;
+        *nearP = p;
+        *nearYaw = yw;
+        return true;
+    }
+    if (TrackIsModelTrack()) {
+        int n = RouteCount();
+        if (!RouteActive() || n < 2) return false;
+        float d = 0.0f;
+        float u = RouteProgressAt(pos.x, pos.z, &d);
+        int i = (int)(u * (float)n + 0.5f);
+        i %= n;
+        if (i < 0) i += n;
+        Vector3 a = RoutePointAt(i);
+        Vector3 b = RoutePointAt(i + 1);
+        *nearP = a;
+        *nearYaw = atan2f(-(b.x - a.x), -(b.z - a.z));
+        return true;
+    }
+    int n = WorldRouteCount();
+    if (n < 2) return false;
+    float d = 0.0f;
+    float u = WorldProgressAt(pos.x, pos.z, &d);
+    int i = (int)(u * (float)n + 0.5f);
+    i %= n;
+    if (i < 0) i += n;
+    Vector3 a = WorldRoutePoint(i);
+    Vector3 b = WorldRoutePoint((i + 1) % n);
+    *nearP = a;
+    *nearYaw = atan2f(-(b.x - a.x), -(b.z - a.z));
+    return true;
+}
+
+static float CenterlineU(Vector3 pos)
+{
+    float d = 0.0f;
+    if (TrackIsJaponTrack()) return JaponProgressAt(pos.x, pos.z, &d);
+    if (TrackIsModelTrack()) return RouteProgressAt(pos.x, pos.z, &d);
+    return WorldProgressAt(pos.x, pos.z, &d);
 }
 
 bool RivalCarStart(const RivalDef *rv)
@@ -76,64 +132,46 @@ void RivalCarReset(void)
     s_rc.lapTime = 0.0f;
     s_rc.lastLap = 0.0f;
     s_rc.laps = 0;
-    s_prevU = TrackProgressAt(s_rc.pos.x, s_rc.pos.z, NULL);
+    s_prevU = CenterlineU(s_rc.pos);
     s_rc.u = s_prevU;
-
-    int n = TrackSampleCount();
-    s_nearIdx = 0;
-    if (n > 4) {
-        float best = 1e30f;
-        for (int i = 0; i < n; i += 4) {
-            Vector3 sp = TrackSamplePoint(i);
-            float dx = sp.x - s_rc.pos.x, dz = sp.z - s_rc.pos.z;
-            float d = dx * dx + dz * dz;
-            if (d < best) { best = d; s_nearIdx = i; }
-        }
-    }
+    s_lineCrossed = false;
 }
 
 void RivalCarUpdate(const Vector3 *playerPos, float dt)
 {
     (void)playerPos;
     if (!s_rc.active || !s_slotReady) return;
-    int n = TrackSampleCount();
-    if (n > 8) {
-        float best = 1e30f;
-        int bestIdx = s_nearIdx;
-        for (int k = -48; k <= 48; k++) {
-            int i = (s_nearIdx + k + n) % n;
-            Vector3 sp = TrackSamplePoint(i);
-            float dx = sp.x - s_rc.pos.x, dz = sp.z - s_rc.pos.z;
-            float d = dx * dx + dz * dz;
-            if (d < best) { best = d; bestIdx = i; }
-        }
-        s_nearIdx = bestIdx;
+    Vector3 nearP;
+    float nearYaw = 0.0f;
+    if (CenterlineNear(s_rc.pos, &nearP, &nearYaw)) {
+        Vector3 rfwd = { -sinf(nearYaw), 0.0f, -cosf(nearYaw) };
+        Vector3 tgt = { nearP.x + rfwd.x * RIVAL_LOOKAHEAD,
+                        nearP.y,
+                        nearP.z + rfwd.z * RIVAL_LOOKAHEAD };
 
-        float spacing = (TrackLapLength() > 1.0f) ? TrackLapLength() / (float)n : 5.0f;
-        int lead = (int)(16.0f / spacing) + 1;
-        if (lead < 2) lead = 2;
-        if (lead > n / 4) lead = n / 4;
-        Vector3 tp = TrackSamplePoint((s_nearIdx + lead) % n);
-        float desired = atan2f(-(tp.x - s_rc.pos.x), -(tp.z - s_rc.pos.z));
+        float desired = atan2f(-(tgt.x - s_rc.pos.x), -(tgt.z - s_rc.pos.z));
         float diff = WrapAngle(desired - s_rc.yaw);
         float maxSteer = 2.4f * dt;
         if (diff > maxSteer) diff = maxSteer;
         if (diff < -maxSteer) diff = -maxSteer;
         s_rc.yaw += diff;
 
-        float vMax = 27.0f;
-        float tgt = vMax * (0.35f + 0.65f * (1.0f - fminf(1.0f, fabsf(diff) / 1.1f)));
+        float roadDiff = fabsf(WrapAngle(nearYaw - s_rc.yaw));
+        float vTgt = RIVAL_VMAX * (0.35f + 0.65f * (1.0f - fminf(1.0f, roadDiff / 1.1f)));
         float k = 1.0f - expf(-2.5f * dt);
-        s_rc.speed += (tgt - s_rc.speed) * k;
+        s_rc.speed += (vTgt - s_rc.speed) * k;
         s_rc.pos.x += -sinf(s_rc.yaw) * s_rc.speed * dt;
         s_rc.pos.z += -cosf(s_rc.yaw) * s_rc.speed * dt;
         float gY = TrackHeightAt(s_rc.pos.x, s_rc.pos.z);
         if (gY > -999.0f) s_rc.pos.y = gY + 0.5f;
 
-        float u = TrackProgressAt(s_rc.pos.x, s_rc.pos.z, NULL);
+        float u = CenterlineU(s_rc.pos);
         if (s_prevU > 0.9f && u < 0.1f) {
-            s_rc.laps++;
-            s_rc.lastLap = s_rc.lapTime;
+            if (s_lineCrossed) {
+                s_rc.laps++;
+                s_rc.lastLap = s_rc.lapTime;
+            }
+            s_lineCrossed = true;
             s_rc.lapTime = 0.0f;
         }
         s_prevU = u;
