@@ -839,6 +839,17 @@ cadena oficial, que preserva el trio `(vi,ni,ti)` y las normales del archivo
    BLEND y doubleSided, interior/rin con sus PNG originales, body con el
    albedo horneado del plan A (mismo uvremap del texel (0,1)).
 
+Dato que explicaba el fallo "textura negra y roja sin acoplar" (compartido
+por el loader nativo y ambas generaciones de GLB): el winding de los JOE no
+es uniforme entre partes. Body/glass/interior vienen CW respecto a sus
+normales (volumen firmado -6.12 m3, 0/4916 caras concuerdan) y el rin viene
+CCW. GL/raylib espera CCW: el coche se veia del reves (caras interiores de
+los paneles: negro, perdida de profundidad y z-fighting). `joe2glb.py`
+autodetecta por parte (concuerdo winding vs normal < 50% -> invertir). Las
+UVs y las normales del archivo estaban bien: el 84% de las esquinas del
+body colapsa al texel (0,1) (pintura via alpha=0 en VDrift) y el 15%
+restante cae 97.6% en decales opacos del atlas.
+
 Estado: solo ae86 (`manifest.txt` y `smoked.png` eliminados de
 `assets/cars/vd/ae86/`; los `.joe` se conservan como fuente). El juego
 renderiza el GLB (mismo camino que evo9/brz: vinilos, tint, tuning wheels,

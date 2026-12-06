@@ -17,8 +17,13 @@ Uso:
 Convenciones del juego (ver TECNICAS y convert.py):
 - coords VDrift (x lat, y fwd, z up) -> juego (x, z, -y); la transformada es
   una rotacion propia (det=+1): el winding y las normales se transforman igual
+- WINDING: el body/glass/interior del TL2 vienen CW respecto a sus normales
+  (volumen firmado -6.12 m3, 0/4916 caras concuerdan con vdconv) pero el rin
+  viene CCW correcto: la convencion NO es uniforme entre partes. Se
+  autodetecta por parte (concuerdo winding vs normal < 50% -> invertir
+  0,2,1), antes y despues del espejado del rin.
 - rin: malla cruda para el lado IZQUIERDO (asi viene authorizada en el .car),
-  espejada (x*=-1 + winding invertido) para el derecho
+  espejada (x*=-1) para el derecho
 - ruedas como nodos con translation; raylib hornea la transformada al cargar
 """
 
@@ -89,6 +94,27 @@ def scale_wheel(verts, sc_w, sc_d):
 
 def flip_winding(faces):
     return [[f[0], f[2], f[1]] for f in faces]
+
+
+def winding_agreement(verts, faces):
+    ok = 0
+    for f in faces:
+        p0, p1, p2 = verts[f[0]][0], verts[f[1]][0], verts[f[2]][0]
+        e1 = (p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2])
+        e2 = (p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2])
+        fc = (e1[1] * e2[2] - e1[2] * e2[1],
+              e1[2] * e2[0] - e1[0] * e2[2],
+              e1[0] * e2[1] - e1[1] * e2[0])
+        n = verts[f[0]][2]
+        if fc[0] * n[0] + fc[1] * n[1] + fc[2] * n[2] > 0.0:
+            ok += 1
+    return ok / max(len(faces), 1)
+
+
+def fix_winding(verts, faces):
+    if winding_agreement(verts, faces) < 0.5:
+        return verts, flip_winding(faces)
+    return verts, faces
 
 
 def parse_car_wheelpos(path):
@@ -204,15 +230,18 @@ def main():
 
     body_verts, body_faces = parse_obj(os.path.join(obj_dir, "body.obj"))
     body_verts = remap_collapsed(body_verts, (0.1329423, 0.9921799))
-    mesh_body = add_mesh(g, transform_part(body_verts), body_faces, body_png, name="body")
+    bv, bf = fix_winding(transform_part(body_verts), body_faces)
+    mesh_body = add_mesh(g, bv, bf, body_png, name="body")
 
     glass_verts, glass_faces = parse_obj(os.path.join(obj_dir, "glass.obj"))
-    mesh_glass = add_mesh(g, transform_part(glass_verts), glass_faces,
+    gv, gf = fix_winding(transform_part(glass_verts), glass_faces)
+    mesh_glass = add_mesh(g, gv, gf,
                           os.path.join(data_dir, "glass.png"),
                           alpha=True, double_sided=True, name="glass")
 
     int_verts, int_faces = parse_obj(os.path.join(obj_dir, "interior.obj"))
-    mesh_int = add_mesh(g, transform_part(int_verts), int_faces,
+    iv, iff = fix_winding(transform_part(int_verts), int_faces)
+    mesh_int = add_mesh(g, iv, iff,
                         os.path.join(data_dir, "interior.png"), name="interior")
 
     w_verts, w_faces = parse_obj(os.path.join(obj_dir, "oem_wheel.obj"))
@@ -221,10 +250,12 @@ def main():
     d = 14.0 * 0.0254 + 2.0 * (185.0 * 60.0 / 100.0) / 1000.0
     sc_d = d / md if md > 0 else 1.0
     sc_w = 0.185 / mw if mw > 0 else 1.0
-    mesh_wl = add_mesh(g, scale_wheel(transform_part(w_verts), sc_w, sc_d), w_faces,
+    wv_l, wf_l = fix_winding(scale_wheel(transform_part(w_verts), sc_w, sc_d), w_faces)
+    mesh_wl = add_mesh(g, wv_l, wf_l,
                        os.path.join(data_dir, "oem_wheel.png"), name="wheel_l")
-    wr_verts = scale_wheel(transform_part(w_verts, mirror=True), sc_w, sc_d)
-    mesh_wr = add_mesh(g, wr_verts, flip_winding(w_faces),
+    wv_r, wf_r = fix_winding(scale_wheel(transform_part(w_verts, mirror=True), sc_w, sc_d),
+                             w_faces)
+    mesh_wr = add_mesh(g, wv_r, wf_r,
                        os.path.join(data_dir, "oem_wheel.png"), name="wheel_r")
 
     g.nodes.append({"mesh": mesh_body, "name": "body"})
