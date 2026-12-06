@@ -15,6 +15,10 @@ técnicos nuevos van como sección nueva en `TECNICAS.md`, no como archivo suelt
 | `SISTEMAS.md` | Sistemas no-gráficos: save INI versionado, economía, records | Al cambiar save/economía/records |
 | `REPO_PESO.md` | Presupuesto de peso del repo y qué se puede subir | Antes de subir assets grandes |
 | `ai-skills/` | Agent Skills vendorizadas (MIT): guías hechas para IA, úsalas antes de improvisar (p.ej. `blender-agent-skills` para 3D) | Al vendorizar una skill nueva |
+| `PROPUESTA-*.md` | Propuestas de la IA a veredicto del admin (P2 toon, P4 elenco, U1 fuente, H3 guion, H4 economía) | Al crear/actualizar una propuesta; un doc canónico por veredicto |
+| `PLAYTEST-CHECKLIST-Q6.md` | Lista de verificación del playtest del admin, ordenada por los 6 criterios de §1 | Con cada tarea nueva que añada pre-checks |
+| `NOTAS-PARA-BRAVO.md` | Hallazgos y peticiones cruzadas ALFA→BRAVO (ganchos, bugs de frontera) | Al encontrar algo que necesita mano de BRAVO |
+| `PRESUPUESTO-CEL847.md` | Presupuesto de rendimiento del Celeron 847 y mediciones | Con cada medición nueva de frame |
 
 Histórico de sesiones y postmortem: `ia-read/reportes/` y
 `ia-read/POSTMORTEM-2026-12-04.md`. Veredictos antiguos ya condensados en
