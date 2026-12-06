@@ -76,6 +76,12 @@ Los pre-checks automatizados de cada punto ya corren en el sandbox
       tapa nada? (docs/verificacion/p6_reto).
 - [ ] Diálogos: ¿los retratos cargan sin traba al cambiar de hablante?
       (carga por VRM ~0.17 s con precarga escalonada; era ~0.65 s).
+- [ ] Historia completa sin input (verificación automática nueva):
+      `1TH_AUTOPLAY=1 1TH_AUTOPLAY_HISTORIA=1 ./build/1th-finishline`
+      recorre intro+cap1..cap5 encadenados (~25 s); comprobar en el log
+      "6/6 escenas" y que ningún retrato falte en pantalla. Además mirar
+      a mano una escena con opciones (cap3/cap5): ¿se leen bien las
+      opciones y el texto se revela a buen ritmo?
 
 ## 6. Cierre de sesión
 

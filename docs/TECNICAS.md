@@ -1094,3 +1094,28 @@ pruebas in-game (los 4 parametros son independientes y ajustables).
   en el probe (el juego real si dibuja RenderTextures de retrato, ver
   dialog_ui.c:244, asi que la limitacion afecta al patron del probe, no al
   juego).
+
+## 14. Autoplay de historia completa y barrido multires de UI (2026-12-06)
+
+- `1TH_AUTOPLAY_HISTORIA=1` (ademas de `1TH_AUTOPLAY=1`): al llegar a
+  GAMEPLAY recorre TODA la historia sin input (intro + cap1..cap5
+  encadenados, ~25 s, log "AUTOPLAY: historia escena ... t=X.Xs") y
+  `1TH_AUTOPLAY_DIALOGO=1` sigue abriendo solo cap5 (con guard de pasada
+  unica). Hallazgo y fix en el camino: `DialogAdvance` externo marca
+  `finished` pero NO saca del estado DIALOG (eso lo hace
+  `UpdateDialogState` al detectar confirm del jugador, dialog_ui.c:158);
+  en headless el juego quedaba colgado al final de cada escena. La rama
+  de autoplay detecta `finished` y devuelve GAMEPLAY (main.c). Cada
+  escena termina antes que la suma de sus nodos porque el camino por
+  opciones por defecto es mas corto (correcto). Capturas in-game:
+  docs/verificacion/historia_autoplay/ (3 momentos). La bateria
+  `tools/alfa_verif.sh` ahora exige cap5 x1 + >=1 retrato lo6000 y 6/6
+  escenas de historia.
+- Barrido U13 (criterio 6) en 640x360 / 960x540 / 1280x1024 / 1920x1080:
+  banner de reto con `rival_snap <out> <pista> <w> <h>` (extendido a la
+  formula de escala de main.c, cap 1.0 / floor 0.55), EXTRAS x11
+  subpantallas (uisnap_extras) y HUD (uisnap_hud). Metricas por pixels
+  (bright/gold/white, derrame fuera de zona, footer y bordes): sin
+  recortes ni desbordes; el banner escala con UIHudS (hasta 2.0), la UI
+  de menus con cap 1.0 — ambas consistentes con lo registrado.
+  Capturas locales en /tmp del sandbox (docs/verificacion/ no va a git).

@@ -17,7 +17,18 @@ int main(int argc, char **argv)
 {
     const char *out = (argc > 1) ? argv[1] : "rival_snap.png";
     int pista = (argc > 2) ? atoi(argv[2]) : -1;
-    InitWindow(960, 540, "rival_snap");
+    int w = (argc > 4) ? atoi(argv[3]) : 960;
+    int h = (argc > 4) ? atoi(argv[4]) : 540;
+    InitWindow(w, h, "rival_snap");
+    if (w != 960 || h != 540) {
+        /* U13: misma formula de escalado que main.c */
+        float sx = (float)w / 960.0f, sy = (float)h / 540.0f;
+        if (sy < sx) sx = sy;
+        if (sx > 1.0f) sx = 1.0f;
+        if (sx < 0.55f) sx = 0.55f;
+        extern void UI_SetScale(float s);
+        UI_SetScale(sx);
+    }
 
     if (pista >= 0 && pista < TrackCount())
         TrackSelect(pista);
