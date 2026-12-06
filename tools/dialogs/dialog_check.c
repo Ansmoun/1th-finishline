@@ -20,6 +20,15 @@ static int ValidateScene(const char *path)
     int errs = 0;
     for (int i = 0; i < st.scene.nodeCount; i++) {
         const DialogNode *n = &st.scene.nodes[i];
+        for (int j = 0; j < i; j++) {
+            if (strcmp(st.scene.nodes[j].id, n->id) == 0) {
+                printf("ERROR: %s: id de nodo duplicado '%s'\n", path, n->id);
+                errs++;
+                break;
+            }
+        }
+        if (n->text[0] == '\0' && n->optionCount == 0)
+            printf("AVISO: %s: nodo '%s' sin texto\n", path, n->id);
         for (int k = 0; k < n->optionCount; k++) {
             const char *t = n->options[k].target;
             if (t[0] == '\0' || strcmp(t, "fin") == 0) continue;
