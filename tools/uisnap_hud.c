@@ -10,6 +10,7 @@
 #include "rival.h"
 #include "rival_car.h"
 #include "hud.h"
+#include "eventos.h"
 #include "ui_core.h"
 #include "save.h"
 #include <stdio.h>
@@ -84,6 +85,12 @@ int main(int argc, char **argv)
         res.rivalTime = 84.10f;
     }
 
+    const bool sprintMode = (argc > 4 && !strcmp(argv[4], "sprint"));
+    if (sprintMode) {
+        EventosLoad();
+        EventosArm("sprint_alpina1_mitad");
+    }
+
     BeginDrawing();
     ClearBackground((Color){ 12, 12, 18, 255 });
     BeginMode3D(cc.cam);
@@ -97,10 +104,14 @@ int main(int argc, char **argv)
         .cp = { true, true, false },
     });
     DrawMoneyHud(12500);
-    DrawMinimap(&car.position, car.yaw);
-    DrawRivalHud(&car.position);
-    DrawDuelSpHud();
-    DrawResultsHud(&res);
+    if (sprintMode) {
+        DrawEventGoalHud(&car.position);
+    } else {
+        DrawMinimap(&car.position, car.yaw);
+        DrawRivalHud(&car.position);
+        DrawDuelSpHud();
+        DrawResultsHud(&res);
+    }
     EndDrawing();
 
     char path[256];

@@ -41,6 +41,9 @@ void DrawLapHud(const LapHudInfo *info);
 void DrawMoneyHud(int money);
 void DrawMinimap(const Vector3 *player, float playerYaw);
 void DrawRivalHud(const Vector3 *player);
+/* Pulido del bucle: objetivo del evento armado siempre visible en carrera
+   (sprint: progreso en vivo hacia la meta). */
+void DrawEventGoalHud(const Vector3 *player);
 void DrawResultsHud(const ResultsInfo *info);
 
 #endif

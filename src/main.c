@@ -806,6 +806,8 @@ int main(void) {
                 .cp = { s_lap.cp[0] != 0, s_lap.cp[1] != 0, s_lap.cp[2] != 0 },
             });
             DrawMoneyHud(SaveGetMoney());
+            /* Pulido del bucle: objetivo del evento armado siempre visible */
+            DrawEventGoalHud(&car.position);
             /* U7/Q6: mientras el panel de resultados esta en pantalla no se
                dibuja el HUD del duelista ni el minimapa (se solapaban con el
                panel, que ya muestra SU VUELTA y el veredicto). */

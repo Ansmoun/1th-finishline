@@ -337,6 +337,48 @@ void DrawResultsHud(const ResultsInfo *info)
 /* U12: minimapa/GPS general. TrackSample* es un stub en track.c, asi que
    la trazada sale de las fuentes reales por tipo de pista: route.h (modelo),
    WorldRoute* (Mundo). Japon delega en JaponDebugMinimapDraw (mapa pintado). */
+/* Pulido del bucle: el objetivo del evento armado (sprint) es visible
+   durante toda la carrera, con progreso en vivo; antes solo se veia en
+   EXTRAS y en el toast de 4 s al cobrar. */
+void DrawEventGoalHud(const Vector3 *player)
+{
+    const EventoDef *ev = EventosArmada();
+    if (ev == NULL) return;
+    if (ev->pista[0] == '\0'
+        || strcmp(ev->pista, TrackName(TrackCurrent())) != 0) return;
+    float s = UIHudS();
+
+    char obj[16];
+    FmtTime(obj, sizeof(obj), ev->objetivo);
+    char goal[128];
+    if (!strcmp(ev->tipo, "sprint") && ev->meta > 0.0f) {
+        int metaPct = (int)(ev->meta * 100.0f + 0.5f);
+        if (player != NULL) {
+            float dist;
+            float p = (!TrackIsJaponTrack() && !TrackIsModelTrack())
+                    ? WorldProgressAt(player->x, player->z, &dist)
+                    : TrackProgressAt(player->x, player->z, &dist);
+            snprintf(goal, sizeof(goal),
+                     "SPRINT  vas %d%%  -  meta %d%%  -  objetivo %s",
+                     (int)(p * 100.0f + 0.5f), metaPct, obj);
+        } else {
+            snprintf(goal, sizeof(goal), "SPRINT  meta %d%%  -  objetivo %s",
+                     metaPct, obj);
+        }
+    } else {
+        snprintf(goal, sizeof(goal), "RETO  -  objetivo %s", obj);
+    }
+
+    int fs = (int)(14 * s);
+    int x, y;
+    UIAnchor(0.0f, 0.0f, 12, 70, &x, &y);
+    int w = UIMeasureText(goal, fs) + (int)(18 * s);
+    int h = (int)(24 * s);
+    Panel((Rectangle){ (float)x - 6 * s, (float)y - 4 * s, (float)w, (float)h },
+          GOLD);
+    UIText(goal, x, y, fs, GOLD);
+}
+
 void DrawMinimap(const Vector3 *player, float playerYaw)
 {
     if (TrackIsJaponTrack()) {
