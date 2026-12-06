@@ -106,3 +106,18 @@ Reauditados por codigo (usan UIGetScale/UIHudS, sin layout fijo): TALLER
 (garage.c), seleccion (select.c), tutorial (tutorial.c) y creditos. Queda
 fuera de mi alcance el minimapa fijo de Japon (japon.c, BRAVO - ver
 docs/NOTAS-PARA-BRAVO.md).
+
+## Sexta pasada: uisnap_extras con escalado real + U8 (ficha de pista)
+
+`tools/uisnap_extras` no llamaba a `UI_SetScale` (capturaba siempre a escala
+1.0, sin reflejar el juego real en resoluciones pequenas). Corregido con la
+misma formula de main.c. Capturas regeneradas a 4 resoluciones (9 pantallas
+x 4 = 36). Barrido automatico a 640x360: ninguna pantalla EXTRAS con texto
+cortado en bordes (9/9 OK, ultima banda <= y=349 de 360).
+
+Ademas, U8: la ficha de pista (seleccion) ahora muestra la longitud de vuelta
+jugable real (medida con `tools/track_len_probe`) y se compacto el layout:
+"Record" y "Te espera: ..." quedaban por debajo de y=540 en la base 960x540
+(solo eran visibles a partir de 720p). Verificacion por pixeles: 8/8 filas de
+texto visibles en duelo y contrarreloj a 640x360, 1024x576, 1280x720 y
+1920x1080.
