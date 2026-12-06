@@ -249,7 +249,10 @@ void DrawResultsHud(const ResultsInfo *info)
     if (fade > 0.5f) fade = 0.5f;
     unsigned char alpha = (unsigned char)(255.0f * (fade / 0.5f));
 
-    int w = (int)(300 * s), h = (int)(176 * s);
+    int w = (int)(300 * s);
+    /* altura segun contenido: el bloque de duelo (frase, SU VUELTA y
+       retrato) no cabe en el panel base de 176 */
+    int h = (int)((info->rivalName[0] != '\0' ? 266.0f : 196.0f) * s);
     int x, y;
     UIAnchor(1.0f, 0.0f, -14 - w, 96, &x, &y);
     Rectangle p = { (float)x, (float)y, (float)w, (float)h };
