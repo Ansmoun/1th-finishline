@@ -5,6 +5,7 @@
 #include "menu.h"
 #include "options.h"
 #include "save.h"
+#include "select.h"
 #include <stdio.h>
 
 static void Snap(const char *dir, const char *name)
@@ -48,6 +49,22 @@ int main(int argc, char **argv)
         EndDrawing();
         Snap(dir, shots[i].name);
     }
+    /* J1: seleccion de pista en ambos modos (linea MODO) */
+    SaveSetOptionInt("modo", 0);
+    BeginDrawing();
+    ClearBackground((Color){ 12, 8, 30, 255 });
+    DrawTrackSelectState();
+    EndDrawing();
+    Snap(dir, "select_duelo");
+
+    SaveSetOptionInt("modo", 1);
+    BeginDrawing();
+    ClearBackground((Color){ 12, 8, 30, 255 });
+    DrawTrackSelectState();
+    EndDrawing();
+    Snap(dir, "select_crono");
+    SaveSetOptionInt("modo", 0);
+
     CloseWindow();
     printf("ok uisnap_extras\n");
     return 0;
