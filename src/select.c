@@ -6,6 +6,7 @@
 #include "track.h"
 #include "save.h"
 #include "vinyl.h"
+#include "audio_sys.h"
 #include "raylib.h"
 #include "rlgl.h"
 #include "raymath.h"
@@ -102,13 +103,14 @@ static const Texture2D *ThumbOf(int i)
 void UpdateTrackSelectState(GameState *state)
 {
     int prev = s_sel;
-    if (IsMenuUpPressed())   s_sel = (s_sel - 1 + SELECT_TRACK_N) % SELECT_TRACK_N;
-    if (IsMenuDownPressed()) s_sel = (s_sel + 1) % SELECT_TRACK_N;
+    if (IsMenuUpPressed())   { s_sel = (s_sel - 1 + SELECT_TRACK_N) % SELECT_TRACK_N; AudioSysUiNavigate(); }
+    if (IsMenuDownPressed()) { s_sel = (s_sel + 1) % SELECT_TRACK_N; AudioSysUiNavigate(); }
     if (s_sel < s_scroll) s_scroll = s_sel;
     if (s_sel >= s_scroll + SELECT_VISIBLE) s_scroll = s_sel - SELECT_VISIBLE + 1;
     if (s_sel != prev && (s_sel == 0 || s_sel == SELECT_TRACK_N - 1)) s_scroll = s_sel <= SELECT_VISIBLE - 1 ? 0 : s_sel - SELECT_VISIBLE + 1;
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) { *state = GAME_STATE_MENU; return; }
     if (IsMenuConfirmPressed()) {
+        AudioSysUiConfirm();
         TrackSelect(s_sel);
         *state = GAME_STATE_CAR_SELECT;
     }

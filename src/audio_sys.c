@@ -3,6 +3,7 @@
 #include "rlgl.h"
 #include "car.h"
 #include "model.h"
+#include "track.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,6 +42,21 @@ static float s_volEngine = 0.0f;
 static float s_volSkid = 0.0f;
 static float s_volRumble = 0.0f;
 static float s_volWhoosh = 0.0f;
+
+/* A5: one-shots de UI por el bus sfx. */
+static AudioStream s_ui;
+static short *s_bufUi = NULL;
+static int s_uiKind = 0;      /* 0 = silencio, 1..4 = one-shot activo */
+static int s_uiPos = 0;       /* muestra dentro del one-shot */
+
+/* A4: ambiente por region (grillos en el touge, viento en montana). */
+static AudioStream s_amb;
+static short *s_bufAmb = NULL;
+static float s_ambCricket = 0.0f;
+static float s_ambWind = 0.0f;
+static float s_ambPhase = 0.0f;
+static float s_ambLp1 = 0.0f, s_ambLp2 = 0.0f;
+static bool s_ambWasJapon = false;
 
 static float Clamp01(float v)
 {
@@ -204,19 +220,97 @@ bool AudioSysInit(void)
     SetAudioStreamBufferSizeDefault(BUF_FRAMES);
     s_engine = LoadAudioStream(SR, 16, 1);
     s_noise = LoadAudioStream(SR, 16, 1);
-    if (s_engine.buffer == NULL || s_noise.buffer == NULL) {
+    s_ui = LoadAudioStream(SR, 16, 1);
+    s_amb = LoadAudioStream(SR, 16, 1);
+    if (s_engine.buffer == NULL || s_noise.buffer == NULL
+        || s_ui.buffer == NULL || s_amb.buffer == NULL) {
         TRACELOG(LOG_WARNING, "AUDIO: no se pudieron crear los streams");
         return false;
     }
     s_bufEngine = (short *)MemAlloc(sizeof(short) * BUF_FRAMES * 2);
     s_bufNoise = (short *)MemAlloc(sizeof(short) * BUF_FRAMES);
+    s_bufUi = (short *)MemAlloc(sizeof(short) * BUF_FRAMES);
+    s_bufAmb = (short *)MemAlloc(sizeof(short) * BUF_FRAMES);
     SetAudioStreamVolume(s_engine, 1.0f);
     SetAudioStreamVolume(s_noise, 0.75f);
+    SetAudioStreamVolume(s_ui, 0.6f);
+    SetAudioStreamVolume(s_amb, 0.5f);
     PlayAudioStream(s_engine);
     PlayAudioStream(s_noise);
+    PlayAudioStream(s_ui);
+    PlayAudioStream(s_amb);
     s_ready = true;
-    TRACELOG(LOG_INFO, "AUDIO: motor y ruido procedurales activos (%d Hz)", SR);
+    TRACELOG(LOG_INFO, "AUDIO: motor, ruido, UI y ambiente procedurales activos (%d Hz)", SR);
     return true;
+}
+
+/* A5: sintetizador de one-shots de UI. Duraciones cortas, envolvente
+   exponencial para evitar clicks. */
+static float UiSample(int kind, int pos)
+{
+    float t = (float)pos / (float)SR;
+    float dur = 0.0f, f0 = 0.0f, f1 = 0.0f;
+    switch (kind) {
+    case 1: dur = 0.055f; f0 = f1 = 660.0f; break;              /* navegar */
+    case 2: dur = 0.14f;  f0 = 880.0f; f1 = 1320.0f; break;     /* confirmar */
+    case 3: dur = 0.10f;  f0 = 660.0f; f1 = 440.0f; break;      /* atras */
+    case 4: {                                                    /* cobrar */
+        static const float coin[3] = { 1200.0f, 1600.0f, 2400.0f };
+        int seg = (int)(t / 0.07f);
+        if (seg > 2) return 0.0f;
+        float lt = t - seg * 0.07f;
+        float env = expf(-lt * 26.0f);
+        return sinf(6.2831853f * coin[seg] * t) * env * 0.8f;
+    }
+    default: return 0.0f;
+    }
+    if (t >= dur) return 0.0f;
+    float env = expf(-t * (kind == 1 ? 60.0f : 30.0f));
+    float f = f0 + (f1 - f0) * (t / dur);
+    return sinf(6.2831853f * f * t) * env * 0.75f;
+}
+
+static void FillUi(void)
+{
+    for (int i = 0; i < BUF_FRAMES; i++) {
+        float s = 0.0f;
+        if (s_uiKind > 0) {
+            s = UiSample(s_uiKind, s_uiPos);
+            s_uiPos++;
+            if (s == 0.0f) s_uiKind = 0;
+        }
+        s_bufUi[i] = (short)(s * s_busSfx * 32000.0f);
+    }
+}
+
+/* A4: grillos (chirps AM a ~4.3 kHz) + viento (ruido low-pass con LFO). */
+static void FillAmb(void)
+{
+    for (int i = 0; i < BUF_FRAMES; i++) {
+        s_ambPhase += 1.0f / (float)SR;
+        float tt = s_ambPhase;
+        float s = 0.0f;
+        if (s_ambCricket > 0.001f) {
+            float ciclo = fmodf(tt, 0.65f);
+            float chirp = 0.0f;
+            for (int p = 0; p < 3; p++) {
+                float pt = ciclo - (float)p * 0.055f;
+                if (pt >= 0.0f && pt < 0.032f)
+                    chirp = sinf(6.2831853f * 4300.0f * pt)
+                          * expf(-pt * 90.0f);
+            }
+            s += chirp * 0.5f * s_ambCricket;
+        }
+        if (s_ambWind > 0.001f) {
+            float n = ((float)rand() / (float)RAND_MAX) * 2.0f - 1.0f;
+            s_ambLp1 += 0.02f * (n - s_ambLp1);
+            s_ambLp2 += 0.05f * (s_ambLp1 - s_ambLp2);
+            float lfo = 0.65f + 0.35f * sinf(6.2831853f * 0.13f * tt);
+            s += s_ambLp2 * 2.6f * lfo * s_ambWind;
+        }
+        s = tanhf(s);
+        s_bufAmb[i] = (short)(s * s_busSfx * 32000.0f);
+    }
 }
 
 void AudioSysUpdate(const Car *car, int curSlot, float dt)
@@ -263,7 +357,48 @@ void AudioSysUpdate(const Car *car, int curSlot, float dt)
         FillNoise(vs, vr, vw);
         UpdateAudioStream(s_noise, s_bufNoise, BUF_FRAMES);
     }
+
+    /* A4: ambiente solo en carrera, segun region (Japon = touge rural). */
+    {
+        float tCricket = 0.0f, tWind = 0.0f;
+        if (car != NULL) {
+            bool japon = TrackIsJaponTrack();
+            if (japon != s_ambWasJapon) {
+                s_ambWasJapon = japon;
+                s_ambCricket = s_ambWind = 0.0f;
+            }
+            if (japon) {
+                tCricket = 0.85f;
+                tWind = 0.18f;
+            } else {
+                tCricket = 0.30f;
+                tWind = 0.42f;
+            }
+        }
+        s_ambCricket += (tCricket - s_ambCricket) * k;
+        s_ambWind += (tWind - s_ambWind) * k;
+        if (IsAudioStreamProcessed(s_amb)) {
+            FillAmb();
+            UpdateAudioStream(s_amb, s_bufAmb, BUF_FRAMES);
+        }
+    }
+    if (IsAudioStreamProcessed(s_ui)) {
+        FillUi();
+        UpdateAudioStream(s_ui, s_bufUi, BUF_FRAMES);
+    }
 }
+
+void AudioSysUi(int kind)
+{
+    if (!s_ready) return;
+    s_uiKind = kind;
+    s_uiPos = 0;
+}
+
+void AudioSysUiNavigate(void) { AudioSysUi(1); }
+void AudioSysUiConfirm(void)  { AudioSysUi(2); }
+void AudioSysUiBack(void)     { AudioSysUi(3); }
+void AudioSysUiCash(void)     { AudioSysUi(4); }
 
 void AudioSysSetVolumes(float master, float engine, float sfx)
 {
@@ -288,12 +423,20 @@ void AudioSysShutdown(void)
     EngineWavUnload();
     StopAudioStream(s_engine);
     StopAudioStream(s_noise);
+    StopAudioStream(s_ui);
+    StopAudioStream(s_amb);
     UnloadAudioStream(s_engine);
     UnloadAudioStream(s_noise);
+    UnloadAudioStream(s_ui);
+    UnloadAudioStream(s_amb);
     if (s_bufEngine) MemFree(s_bufEngine);
     if (s_bufNoise) MemFree(s_bufNoise);
+    if (s_bufUi) MemFree(s_bufUi);
+    if (s_bufAmb) MemFree(s_bufAmb);
     s_bufEngine = NULL;
     s_bufNoise = NULL;
+    s_bufUi = NULL;
+    s_bufAmb = NULL;
     s_ready = false;
     CloseAudioDevice();
 }

@@ -5,6 +5,7 @@
 #include "credits.h"
 #include "capitulos.h"
 #include "eventos.h"
+#include "audio_sys.h"
 #include <stdio.h>
 #include "raylib.h"
 #include <math.h>
@@ -77,9 +78,10 @@ void UpdateMenuState(GameState *state) {
         return;
     }
     if (IsKeyPressed(KEY_ESCAPE)) { showExitConfirm = true; return; }
-    if (IsMenuDownPressed()) currentMainLine = (currentMainLine+1) % MAIN_MENU_COUNT;
-    if (IsMenuUpPressed())   currentMainLine = (currentMainLine-1+MAIN_MENU_COUNT) % MAIN_MENU_COUNT;
+    if (IsMenuDownPressed()) { currentMainLine = (currentMainLine+1) % MAIN_MENU_COUNT; AudioSysUiNavigate(); }
+    if (IsMenuUpPressed())   { currentMainLine = (currentMainLine-1+MAIN_MENU_COUNT) % MAIN_MENU_COUNT; AudioSysUiNavigate(); }
     if (IsMenuConfirmPressed()) {
+        AudioSysUiConfirm();
         fraseIdx = GetRandomValue(0, fraseCount-1);
         switch (currentMainLine) {
             case MAIN_MENU_QUICK_RACE: *state = GAME_STATE_TRACK_SELECT; break;
@@ -162,9 +164,10 @@ void UpdatePauseState(GameState *state, bool *restart) {
         *state = GAME_STATE_GAMEPLAY;
         return;
     }
-    if (IsMenuDownPressed()) pauseLine = (pauseLine + 1) % PAUSE_MENU_COUNT;
-    if (IsMenuUpPressed())   pauseLine = (pauseLine - 1 + PAUSE_MENU_COUNT) % PAUSE_MENU_COUNT;
+    if (IsMenuDownPressed()) { pauseLine = (pauseLine + 1) % PAUSE_MENU_COUNT; AudioSysUiNavigate(); }
+    if (IsMenuUpPressed())   { pauseLine = (pauseLine - 1 + PAUSE_MENU_COUNT) % PAUSE_MENU_COUNT; AudioSysUiNavigate(); }
     if (IsMenuConfirmPressed()) {
+        AudioSysUiConfirm();
         switch (pauseLine) {
             case PAUSE_CONTINUE:
                 *state = GAME_STATE_GAMEPLAY;

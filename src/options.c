@@ -141,8 +141,8 @@ void UpdateOptionsMenu(GameState *state) {
         return;
     }
 
-    if (IsMenuDownPressed()) currentLine = (currentLine + 1) % OPT_TOTAL_COUNT;
-    if (IsMenuUpPressed())   currentLine = (currentLine - 1 + OPT_TOTAL_COUNT) % OPT_TOTAL_COUNT;
+    if (IsMenuDownPressed()) { currentLine = (currentLine + 1) % OPT_TOTAL_COUNT; AudioSysUiNavigate(); }
+    if (IsMenuUpPressed())   { currentLine = (currentLine - 1 + OPT_TOTAL_COUNT) % OPT_TOTAL_COUNT; AudioSysUiNavigate(); }
 
     switch (currentLine) {
         case OPT_RESOLUTION:

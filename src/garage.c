@@ -4,6 +4,7 @@
 #include "parts.h"
 #include "save.h"
 #include "vinyl.h"
+#include "audio_sys.h"
 #include "raylib.h"
 #include "rlgl.h"
 #include "raymath.h"
@@ -159,6 +160,7 @@ static void TryInstallPerf(int carIndex, int cat)
             return;
         }
         SaveAddMoney(-coste);
+        AudioSysUiCash();
         Msg("Instalado: %s %s (-%d)", kPerfCat[cat], kPerfEtapa[cat][cand], coste);
     } else {
         Msg("Desmontado: %s vuelve a %s", kPerfCat[cat], kPerfEtapa[cat][cand]);
@@ -184,6 +186,7 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
     if (IsKeyPressed(KEY_TAB)) {
         s_tab = (GarageTab)((s_tab + 1) % GAR_TAB_COUNT);
         s_item = 0;
+        AudioSysUiNavigate();
     }
 
     if (!vinylEdit) {
@@ -258,6 +261,7 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
                                precio - SaveGetMoney());
                     } else {
                         SaveAddMoney(-precio);
+                        AudioSysUiCash();
                         SaveSetOptionInt(WsetOwnKey(carIdx, idx), 1);
                         sl->tuning.wheelSet = idx;
                         TuningRebakeWheels(sl);
