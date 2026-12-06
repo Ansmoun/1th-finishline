@@ -27,6 +27,7 @@
 #include "tutorial.h"
 #include "capitulos.h"
 #include "eventos.h"
+#include "pois.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -307,8 +308,10 @@ static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {
 
 static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const ModelSlot *slots) {
     BeginMode3D(cc->cam);
+    PoisSetCamera((void *)&cc->cam);
     TrackDraw();
     DecorDraw(cc->cam.position);
+    PoisDraw3D();
     DrawCarSlot(car, curSlot, slots);
     EndMode3D();
 }
@@ -409,6 +412,11 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     LapUpdate(car, dt);
     TutorialUpdate(car, dt);
     {
+        const PoiDef *poi = PoisDrawOverlay(car->position.x, car->position.z);
+        if (poi && !strcmp(poi->tipo, "taller") && IsKeyPressed(KEY_ENTER)) {
+            *state = GAME_STATE_GARAGE;
+            return;
+        }
         const CapituloDef *capDone = CapitulosCheckTriggers();
         if (capDone && capDone->intro[0] && FileExists(capDone->intro)) {
             DialogUiSetReturnState(GAME_STATE_GAMEPLAY);
