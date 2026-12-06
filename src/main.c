@@ -806,11 +806,11 @@ int main(void) {
                 .cp = { s_lap.cp[0] != 0, s_lap.cp[1] != 0, s_lap.cp[2] != 0 },
             });
             DrawMoneyHud(SaveGetMoney());
-            DrawMinimap(&car.position, car.yaw);
             /* U7/Q6: mientras el panel de resultados esta en pantalla no se
-               dibuja el HUD del duelista (se solapaba con el panel, que ya
-               muestra SU VUELTA y el veredicto). */
+               dibuja el HUD del duelista ni el minimapa (se solapaban con el
+               panel, que ya muestra SU VUELTA y el veredicto). */
             if (s_results.clock <= 0.0f) {
+                DrawMinimap(&car.position, car.yaw);
                 DrawRivalHud(&car.position);
                 DrawDuelSpHud();
             }

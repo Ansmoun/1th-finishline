@@ -512,7 +512,11 @@ void DrawRivalHud(const Vector3 *player)
     int sw = GetScreenWidth();
     int box = (int)(150 * s);
     int x0 = sw - box - (int)(14 * s);
-    int y0 = (int)(64 * s) + box + (int)(8 * s);
+    /* U12: en Japon el minimapa es de tamano fijo (220 px, hoy sin
+       escalar): la caja va debajo del mapa, no del minimapa escalado */
+    int y0 = TrackIsJaponTrack()
+           ? 12 + 220 + (int)(8 * s)
+           : (int)(64 * s) + box + (int)(8 * s);
 
     float dP = 0.0f;
     float uPlayer = (!TrackIsJaponTrack() && !TrackIsModelTrack())
