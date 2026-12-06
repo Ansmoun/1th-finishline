@@ -972,6 +972,13 @@ int main(void)
         }
     }
 
+    /* ---- M10: mobiliario urbano ---- */
+    {
+        int nF = JaponFurnitureCount();
+        snprintf(buf, sizeof(buf), "%d piezas de mobiliario en el pueblo", nF);
+        Check("mobiliario urbano presente (M10)", nF >= 24 && nF <= 512, buf);
+    }
+
     free(rs);
     printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS", g_fails);
     return g_fails == 0 ? 0 : 1;

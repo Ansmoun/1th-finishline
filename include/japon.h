@@ -52,5 +52,8 @@ Vector3 JaponTrafficPos(int i);
  * decoracion viva); se actualizan con JaponTrafficTick */
 int     JaponPedCount(void);
 Vector3 JaponPedPos(int i);
+/* mobiliario urbano (M10): farolas y tiendas del pueblo del pie; las farolas
+ * brillan de noche (shader de ventanas, alpha 254) */
+int     JaponFurnitureCount(void);
 
 #endif

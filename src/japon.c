@@ -58,6 +58,12 @@ typedef struct {
 } SignDef;
 
 typedef struct {
+    float x, z, y;
+    int kind;   /* 0 = farola, 1 = tienda/kiosco */
+    int var;
+} FurnDef;
+
+typedef struct {
     float *verts;
     float *uvs;
     unsigned char *colors;
@@ -166,6 +172,11 @@ static SignDef *s_signs = NULL;
 static int s_signN = 0;
 static int *s_signChunkStart = NULL;
 static int *s_signChunkItems = NULL;
+static FurnDef *s_furn = NULL;
+static int s_furnN = 0;
+static int *s_furnChunkStart = NULL;
+static int *s_furnChunkItems = NULL;
+static Model s_furnC[JPN_SLOT_N];
 
 static Model s_chunks[JPN_SLOT_N];
 static Model s_chunksMid[JPN_SLOT_N];
@@ -996,6 +1007,11 @@ bool JaponTrafficGhost(void)
     return s_trafficGhost;
 }
 
+int JaponFurnitureCount(void)
+{
+    return (s_furn && s_dataLoaded) ? s_furnN : 0;
+}
+
 int JaponTrafficCount(void)
 {
     return (s_trafficOn && s_dataLoaded) ? JPN_TRAFFIC_N : 0;
@@ -1764,6 +1780,126 @@ static void BuildSigns(void)
     free(cursor);
 }
 
+/* M10: mobiliario urbano del pueblo del pie (farolas + tiendas) */
+static void FurnitureBuild(void)
+{
+    free(s_furn);
+    s_furn = NULL;
+    s_furnN = 0;
+    free(s_furnChunkStart);
+    s_furnChunkStart = NULL;
+    free(s_furnChunkItems);
+    s_furnChunkItems = NULL;
+    if (!s_dataLoaded || s_routeN < 16) return;
+    int cap = 512;
+    s_furn = (FurnDef *)malloc(sizeof(FurnDef) * (size_t)cap);
+    if (!s_furn) return;
+    float lastLamp = -1e9f;
+    float lastShop = -1e9f;
+    int side = 0;
+    for (int i = 0; i < s_routeN && s_furnN < cap; i++) {
+        float ddx = s_routeP[i].x - JPN_TOWN_X;
+        float ddz = s_routeP[i].y - JPN_TOWN_Z;
+        if (ddx * ddx + ddz * ddz > JPN_TOWN_R * JPN_TOWN_R * 0.81f) continue;
+        float ds = s_routeS[i] - lastLamp;
+        if (ds >= 42.0f) {
+            int a = i > 2 ? i - 2 : 0;
+            int b = i + 2 < s_routeN ? i + 2 : s_routeN - 1;
+            float tx = s_routeP[b].x - s_routeP[a].x;
+            float tz = s_routeP[b].y - s_routeP[a].y;
+            float ln = sqrtf(tx * tx + tz * tz);
+            if (ln < 1e-6f) continue;
+            tx /= ln;
+            tz /= ln;
+            side ^= 1;
+            float lat = (side ? -1.0f : 1.0f) * (JPN_ROAD_HALF + 1.0f);
+            float x = s_routeP[i].x - tz * lat;
+            float z = s_routeP[i].y + tx * lat;
+            s_furn[s_furnN].x = x;
+            s_furn[s_furnN].z = z;
+            s_furn[s_furnN].y = JapHeightRaw(x, z);
+            s_furn[s_furnN].kind = 0;
+            s_furn[s_furnN].var = 0;
+            s_furnN++;
+            lastLamp = s_routeS[i];
+        }
+        if (s_routeS[i] - lastShop >= 165.0f) {
+            unsigned int h = (unsigned int)(s_routeS[i] * 0.37f);
+            float r0 = (float)((h >> 4) & 0xFF) / 255.0f;
+            float r1 = (float)((h >> 12) & 0xFF) / 255.0f;
+            float lat = 8.5f + r0 * 4.5f;
+            float along = (r1 - 0.5f) * 30.0f;
+            int j = i + (int)(along / 8.0f);
+            if (j >= 0 && j < s_routeN) {
+                int a = j > 2 ? j - 2 : 0;
+                int b = j + 2 < s_routeN ? j + 2 : s_routeN - 1;
+                float tx = s_routeP[b].x - s_routeP[a].x;
+                float tz = s_routeP[b].y - s_routeP[a].y;
+                float ln = sqrtf(tx * tx + tz * tz);
+                if (ln > 1e-6f) {
+                    tx /= ln;
+                    tz /= ln;
+                    float side2 = ((h >> 20) & 1) ? -1.0f : 1.0f;
+                    float x = s_routeP[j].x - tz * side2 * lat;
+                    float z = s_routeP[j].y + tx * side2 * lat;
+                    float ddx2 = x - JPN_TOWN_X, ddz2 = z - JPN_TOWN_Z;
+                    if (ddx2 * ddx2 + ddz2 * ddz2 <
+                        JPN_TOWN_R * JPN_TOWN_R * 0.81f) {
+                        s_furn[s_furnN].x = x;
+                        s_furn[s_furnN].z = z;
+                        s_furn[s_furnN].y = JapHeightRaw(x, z);
+                        s_furn[s_furnN].kind = 1;
+                        s_furn[s_furnN].var = (int)((h >> 8) & 3);
+                        s_furnN++;
+                        lastShop = s_routeS[i];
+                    }
+                }
+            }
+        }
+    }
+    if (s_furnN == 0) {
+        free(s_furn);
+        s_furn = NULL;
+        return;
+    }
+    s_furnChunkStart = (int *)malloc(sizeof(int) * (size_t)(JPN_SLOT_N + 1));
+    s_furnChunkItems = (int *)malloc(sizeof(int) * (size_t)s_furnN);
+    if (!s_furnChunkStart || !s_furnChunkItems) {
+        free(s_furn); s_furn = NULL; s_furnN = 0;
+        free(s_furnChunkStart); s_furnChunkStart = NULL;
+        free(s_furnChunkItems); s_furnChunkItems = NULL;
+        return;
+    }
+    for (int k = 0; k <= JPN_SLOT_N; k++) s_furnChunkStart[k] = 0;
+    for (int k = 0; k < s_furnN; k++) {
+        int ci = (int)((s_furn[k].x - JPN_WIN_X0) / JPN_CHUNK_SIZE);
+        int cj = (int)((s_furn[k].z - JPN_WIN_Z0) / JPN_CHUNK_SIZE);
+        if (ci < 0) ci = 0;
+        if (cj < 0) cj = 0;
+        if (ci >= JPN_CHUNK_N) ci = JPN_CHUNK_N - 1;
+        if (cj >= JPN_CHUNK_N) cj = JPN_CHUNK_N - 1;
+        s_furnChunkStart[cj * JPN_CHUNK_N + ci + 1]++;
+    }
+    for (int k = 0; k < JPN_SLOT_N; k++) s_furnChunkStart[k + 1] += s_furnChunkStart[k];
+    int *cursor = (int *)malloc(sizeof(int) * (size_t)JPN_SLOT_N);
+    for (int k = 0; k < JPN_SLOT_N; k++) cursor[k] = s_furnChunkStart[k];
+    for (int k = 0; k < s_furnN; k++) {
+        int ci = (int)((s_furn[k].x - JPN_WIN_X0) / JPN_CHUNK_SIZE);
+        int cj = (int)((s_furn[k].z - JPN_WIN_Z0) / JPN_CHUNK_SIZE);
+        if (ci < 0) ci = 0;
+        if (cj < 0) cj = 0;
+        if (ci >= JPN_CHUNK_N) ci = JPN_CHUNK_N - 1;
+        if (cj >= JPN_CHUNK_N) cj = JPN_CHUNK_N - 1;
+        s_furnChunkItems[cursor[cj * JPN_CHUNK_N + ci]++] = k;
+    }
+    free(cursor);
+    int shops = 0;
+    for (int k = 0; k < s_furnN; k++) {
+        if (s_furn[k].kind) shops++;
+    }
+    printf("japon: mobiliario urbano %d piezas (%d tiendas)\n", s_furnN, shops);
+}
+
 bool JaponLoadData(void)
 {
     if (s_dataLoaded) return true;
@@ -1976,6 +2112,7 @@ bool JaponLoadData(void)
     s_dataLoaded = true;
     s_plazaY = JapHeightRaw(JPN_PLAZA_X, JPN_PLAZA_Z);
     BuildSigns();
+    FurnitureBuild();
     TrafficInit();
     return true;
 }
@@ -2492,6 +2629,50 @@ static bool BuildSecRailsChunk(int ci, int cj, Model *out)
     return false;
 }
 
+static bool BuildFurnitureChunk(int ci, int cj, Model *out)
+{
+    int slot = cj * JPN_CHUNK_N + ci;
+    if (!s_furnChunkStart || s_furnChunkStart[slot] == s_furnChunkStart[slot + 1])
+        return false;
+    MeshBuilder mb;
+    MB_Init(&mb);
+    static const unsigned char SHOPC[4][3] = {
+        { 206, 188, 168 }, { 188, 198, 206 }, { 208, 198, 178 }, { 198, 188, 198 }
+    };
+    static const unsigned char AWN[4][3] = {
+        { 168, 52, 44 }, { 44, 88, 148 }, { 208, 148, 40 }, { 60, 128, 84 }
+    };
+    Color pole = { 92, 96, 104, 255 };
+    for (int k = s_furnChunkStart[slot]; k < s_furnChunkStart[slot + 1]; k++) {
+        FurnDef *fd = &s_furn[s_furnChunkItems[k]];
+        if (fd->kind == 0) {
+            MB_AddBox(&mb, fd->x, fd->y + 2.30f, fd->z, 0.06f, 2.30f, 0.06f,
+                      0.0f, 0.0f, pole);
+            s_mbAlpha = 254;
+            MB_AddBox(&mb, fd->x, fd->y + 4.72f, fd->z, 0.26f, 0.07f, 0.26f,
+                      0.0f, 0.0f, (Color) { 244, 226, 178, 255 });
+            s_mbAlpha = 0;
+        } else {
+            float bx = fd->x, bz = fd->z, by = fd->y;
+            Color body = { SHOPC[fd->var & 3][0], SHOPC[fd->var & 3][1],
+                           SHOPC[fd->var & 3][2], 255 };
+            Color awn = { AWN[fd->var & 3][0], AWN[fd->var & 3][1],
+                          AWN[fd->var & 3][2], 255 };
+            MB_AddBox(&mb, bx, by + 1.55f, bz, 2.30f, 1.55f, 1.80f,
+                      0.0f, 0.0f, body);
+            MB_AddBox(&mb, bx, by + 3.20f, bz, 2.55f, 0.10f, 2.05f,
+                      0.0f, 0.0f, awn);
+            MB_AddBox(&mb, bx, by + 1.05f, bz, 0.65f, 1.05f, 1.84f,
+                      0.0f, 0.0f, (Color) { 52, 48, 56, 255 });
+        }
+    }
+    if (MB_Build(&mb, out)) {
+        if (s_bldShaderLoaded) out->materials[0].shader = s_bldShader;
+        return true;
+    }
+    return false;
+}
+
 static void BuildChunkExtras(int slot)
 {
     if (s_extrasBuilt[slot]) return;
@@ -2514,6 +2695,9 @@ static void BuildChunkExtras(int slot)
     }
     if (!BuildSignsChunk(ci, cj, &s_signsC[slot])) {
         s_signsC[slot] = (Model) { 0 };
+    }
+    if (!BuildFurnitureChunk(ci, cj, &s_furnC[slot])) {
+        s_furnC[slot] = (Model) { 0 };
     }
     s_extrasBuilt[slot] = true;
 }
@@ -2788,6 +2972,8 @@ static void UnloadChunk(int slot)
         if (s_bldsC[slot].meshCount > 0) UnloadModel(s_bldsC[slot]);
         if (s_curbsC[slot].meshCount > 0) UnloadModel(s_curbsC[slot]);
         if (s_signsC[slot].meshCount > 0) UnloadModel(s_signsC[slot]);
+        if (s_furnC[slot].meshCount > 0) UnloadModel(s_furnC[slot]);
+        s_furnC[slot] = (Model) { 0 };
         s_ribbonC[slot] = (Model) { 0 };
         s_railsC[slot] = (Model) { 0 };
         s_secRailsC[slot] = (Model) { 0 };
@@ -3040,6 +3226,10 @@ void JaponDraw(void)
                     if (s_signsC[slot].meshCount > 0) {
                         s_signsC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                         DrawModel(s_signsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+                    }
+                    if (s_furnC[slot].meshCount > 0) {
+                        s_furnC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
+                        DrawModel(s_furnC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
                 }
             }
