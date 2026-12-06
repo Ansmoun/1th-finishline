@@ -118,43 +118,127 @@ static void DrawPanelBg(Rectangle r, Color fill, Color border) {
     DrawRectangleLinesEx(r, 1.0f, border);
 }
 
-static void DrawTelemetry(const Car *car, int curSlot, const ModelSlot *slots) {
-    int screenH = GetScreenHeight();
-    Rectangle tel = { 10.0f, (float)screenH - 241.0f, 340.0f, 197.0f };
-    DrawPanelBg(tel, (Color){ 0, 0, 0, 190 }, RAYWHITE);
+/* U4: telemetria real — G-G, slip por eje, transferencia de carga e inputs,
+   todo derivado de lo que car.c ya calcula (sin tocar BRAVO). */
+static void DrawTelemetry(const Car *car, int curSlot, const ModelSlot *slots,
+                          bool devMode) {
+    float s = UIHudS();
+    int sh = GetScreenHeight();
+    int W = (int)(340 * s), H = (int)(200 * s);
+    int px = (int)(10 * s);
+    int py = sh - H - (int)(70 * s);
+    DrawPanelBg((Rectangle){ (float)px, (float)py, (float)W, (float)H },
+                (Color){ 0, 0, 0, 190 }, RAYWHITE);
 
-    int x = 18;
-    int y = (int)tel.y + 8;
+    /* --- G-G diagram --- */
+    int gs = (int)(86 * s);
+    int gx = px + (int)(14 * s), gy = py + (int)(30 * s);
+    float gcx = gx + gs * 0.5f, gcy = gy + gs * 0.5f;
+    DrawRectangleLinesEx((Rectangle){ (float)gx, (float)gy, (float)gs, (float)gs },
+                         1.0f, DARKGRAY);
+    DrawCircleLines((int)gcx, (int)gcy, gs * 0.5f, (Color){ 70, 70, 80, 255 });
+    DrawLine(gx, (int)gcy, gx + gs, (int)gcy, (Color){ 70, 70, 80, 255 });
+    DrawLine((int)gcx, gy, (int)gcx, gy + gs, (Color){ 70, 70, 80, 255 });
+    float gLat = car->accelLocal.y / 9.81f;
+    float gLong = car->accelLocal.x / 9.81f;
+    float dotX = gLat, dotY = -gLong;
+    float m = fabsf(dotX) > fabsf(dotY) ? fabsf(dotX) : fabsf(dotY);
+    if (m > 1.6f) { dotX *= 1.6f / m; dotY *= 1.6f / m; }
+    DrawCircleV((Vector2){ gcx + dotX * gs * 0.3125f, gcy + dotY * gs * 0.3125f },
+                4.0f * s, car->drifting ? ORANGE : LIME);
+    UIText("G-G", gx + 4, gy + 4, (int)(12 * s), GRAY);
 
-    UIText(TextFormat("Vel %6.2f m/s  (%5.1f km/h)", car->t_vF, car->t_vF * 3.6f),
-             x, y, 18, LIGHTGRAY);
-    UIText(TextFormat("vLat %+5.2f  Slip %+5.1f deg", car->t_vR, car->t_slipDeg),
-             x, y + 22, 18, SKYBLUE);
-    UIText(TextFormat("Yaw %+5.2f  YawRate %+5.2f", car->yaw, car->yawRate),
-             x, y + 44, 18, LIGHTGRAY);
-    UIText(TextFormat("Steer %+0.2f", car->steerCurrent),
-             x, y + 66, 18, SKYBLUE);
-    UIText(TextFormat("Drift %s  t %+4.2fs  grip %+5.1f",
-                        car->drifting ? "ON " : "off",
-                        car->driftTime, car->currentGrip),
-             x, y + 88, 16, car->drifting ? ORANGE : DARKGRAY);
+    int nx = gx + gs + (int)(12 * s);
+    UIText(TextFormat("gLat  %+4.2f", gLat), nx, gy, (int)(14 * s), SKYBLUE);
+    UIText(TextFormat("gLong %+4.2f", gLong), nx, gy + (int)(18 * s),
+           (int)(14 * s), SKYBLUE);
 
-    if (curSlot < 0) {
-        UIText("Modelo: ninguno (cubo)", x, y + 115, 16, LIGHTGRAY);
-    } else if (slots[curSlot].loaded) {
-        UIText(TextFormat("Modelo %d  esc %.3f  yOff %+.2f  yawOff %+.2f  uvFlipV %d",
-                            curSlot, slots[curSlot].scale,
-                            slots[curSlot].yOffset,
-                            slots[curSlot].yawOffset,
-                            ModelUvFlipActive() ? 1 : 0),
-                 x, y + 115, 16, GREEN);
-    } else {
-        UIText(TextFormat("Modelo %d: %s", curSlot, ModelStatus()),
-                 x, y + 115, 16, RED);
+    /* slip por eje (frontal derivado igual que car.c; trasero expuesto) */
+    const CarSpec *sp = &car->spec;
+    float a = sp->wheelBase * sp->cgFrontRatio;
+    float b = sp->wheelBase - a;
+    float vx = car->t_vF, vy = car->t_vR;
+    float absVx = fmaxf(fabsf(vx), 0.5f);
+    float dir = (vx < 0.0f) ? -1.0f : 1.0f;
+    float slipF = (atan2f(vy + a * car->yawRate, absVx) - dir * car->steerAngle)
+                  * 57.2957795f;
+    float slipR = car->slipRear * 57.2957795f;
+    UIText(TextFormat("slipF %+5.1f\xC2\xB0", slipF), nx, gy + (int)(40 * s),
+           (int)(14 * s), fabsf(slipF) > 8.0f ? ORANGE : LIGHTGRAY);
+    UIText(TextFormat("slipR %+5.1f\xC2\xB0", slipR), nx, gy + (int)(58 * s),
+           (int)(14 * s), fabsf(slipR) > 8.0f ? ORANGE : LIGHTGRAY);
+    UIText(TextFormat("yawR  %+5.2f", car->yawRate), nx, gy + (int)(76 * s),
+           (int)(14 * s), LIGHTGRAY);
+
+    /* transferencia de carga (formula de car.c: -m*aLong*hcg/L) */
+    float transfer = -sp->mass * car->accelLocal.x * sp->cgHeight / sp->wheelBase;
+    float statF = sp->mass * 9.81f * (b / sp->wheelBase);
+    float statR = sp->mass * 9.81f * (a / sp->wheelBase);
+    float loadF = statF + transfer, loadR = statR - transfer;
+    float fShare = (loadF + loadR) > 1.0f ? loadF / (loadF + loadR) : 0.5f;
+    int bw = (int)(150 * s);
+    int bby = gy + (int)(96 * s);
+    DrawRectangle(nx, bby, bw, (int)(10 * s), (Color){ 60, 60, 70, 255 });
+    DrawRectangle(nx, bby, (int)(bw * fShare), (int)(10 * s), SKYBLUE);
+    DrawRectangleLines(nx, bby, bw, (int)(10 * s), RAYWHITE);
+    UIText("F", nx - (int)(12 * s), bby - (int)(2 * s), (int)(12 * s), SKYBLUE);
+    UIText("R", nx + bw + (int)(4 * s), bby - (int)(2 * s), (int)(12 * s), SKYBLUE);
+    UIText(TextFormat("carga F%02.0f%% R%02.0f%%", fShare * 100.0f,
+                      (1.0f - fShare) * 100.0f),
+           nx, bby + (int)(14 * s), (int)(12 * s), LIGHTGRAY);
+
+    /* inputs */
+    int iby = gy + (int)(120 * s);
+    int ibw = (int)(150 * s);
+    struct { const char *lb; float v; Color c; } ins[] = {
+        { "TH", car->throttleInput, GREEN },
+        { "BR", car->brakeInput, RED },
+        { "HB", car->ebrakeInput, ORANGE },
+        { "NI", car->nitroActive ? 1.0f : car->nitroInput, SKYBLUE },
+    };
+    for (int i = 0; i < 4; i++) {
+        int iy = iby + (int)(i * 15 * s);
+        UIText(ins[i].lb, nx, iy, (int)(12 * s), LIGHTGRAY);
+        DrawRectangle(nx + (int)(26 * s), iy, ibw, (int)(10 * s),
+                      (Color){ 50, 50, 60, 255 });
+        float v = ins[i].v;
+        if (v < 0) v = 0;
+        if (v > 1) v = 1;
+        DrawRectangle(nx + (int)(26 * s), iy, (int)(ibw * v), (int)(10 * s),
+                      ins[i].c);
     }
 
-    UIText(TextFormat("FPS %d", GetFPS()), x, y + 145, 18, GREEN);
-    UIText(TextFormat("Decor %d inst", DecorInstanceCount()), x, y + 169, 16, ORANGE);
+    /* derrape y estado */
+    int dx = px + (int)(14 * s);
+    UIText(TextFormat("Drift %s  t %+.1fs", car->drifting ? "ON" : "--",
+                      car->driftTime),
+           dx, py + H - (int)(38 * s), (int)(13 * s),
+           car->drifting ? ORANGE : DARKGRAY);
+    UIText(TextFormat("grip %.2f  %s", car->currentGrip,
+                      car->offroad ? "FUERA" : "pista"),
+           dx, py + H - (int)(22 * s), (int)(13 * s),
+           car->offroad ? RED : DARKGRAY);
+
+    if (devMode) {
+        if (curSlot < 0) {
+            UIText("Modelo: ninguno (cubo)", dx, py + (int)(64 * s),
+                   (int)(12 * s), LIGHTGRAY);
+        } else if (slots[curSlot].loaded) {
+            UIText(TextFormat("M%d esc %.3f yOff %+.2f uvFlip %d FPS %d decor %d",
+                                curSlot, slots[curSlot].scale,
+                                slots[curSlot].yOffset,
+                                ModelUvFlipActive() ? 1 : 0, GetFPS(),
+                                DecorInstanceCount()),
+                   dx, py + (int)(64 * s), (int)(12 * s), GREEN);
+        } else {
+            UIText(TextFormat("Modelo %d: %s FPS %d", curSlot, ModelStatus(),
+                              GetFPS()),
+                   dx, py + (int)(64 * s), (int)(12 * s), RED);
+        }
+    } else {
+        UIText(TextFormat("FPS %d", GetFPS()), dx, py + (int)(64 * s),
+               (int)(12 * s), GRAY);
+    }
 }
 
 static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {
@@ -429,7 +513,7 @@ int main(void) {
                 s_results.clock -= dt;
                 DrawResultsHud(&s_results);
             }
-            if (showHud) DrawTelemetry(&car, curSlot, slots);
+            if (showHud) DrawTelemetry(&car, curSlot, slots, devMode);
             if (state == GAME_STATE_PAUSE) {
                 DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, 0.65f));
                 DrawPauseState();
