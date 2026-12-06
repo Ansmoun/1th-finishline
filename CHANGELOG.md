@@ -8,17 +8,24 @@ Formato: tipo de tarea + resumen. Ramas de trabajo IA: `vibe/alfa`.
 - P4: PROPUESTA de elenco final (8 candidatos con roles y tabla de licencias en `docs/PROPUESTA-P4-ELESCO.md`) + hoja de contactos de los 21 VRMs (`docs/verificacion/retratos/contact_sheet.png`); diagnosticado bug de RLSW (pool de 128 texturas no reciclado al UnloadModel, solo headless).
 - P5: clips de pose por datos en diálogos: la escena admite `anim = <clip>` (`assets/animations/*.anim`, p.ej. `thinking` en cap5); talking prima mientras el texto se escribe; `dialog_check` valida que el clip exista.
 
+- P6: retrato del rival en el panel de resultados (precarga en ResetRace para evitar tirones).
+
 ### UI / HUD / PANTALLAS
 - U10: INGRESAR CODIGO en EXTRAS (tecla G): códigos data-driven (`assets/data/codigos.txt`), input A-Z/0-9, recompensa única persistida (`cod:<id>`), feedback verde/rojo; test permanente `codigos_test` (12 checks).
 - U12+: el punto naranja del rival ya se dibuja también en el minimapa de Japón (mapeo `japon_meta.h`).
 - U13: barrido de verificación a 5 resoluciones (640x360 → 2560x1440) con `tools/uisnap_multires.c`; sin cortes ni regresiones (`docs/verificacion/UISNAP-U13.md`).
-- J5: puntuación de drift en vivo: el indicador DRIFT del HUD muestra los puntos pendientes creciendo y los retiene 1.5 s al cerrar la cadena.
+- J4: sprint punto-a-punto como tipo de evento data-driven (`meta` en progreso 0..1, armado desde EXTRAS, termina en la meta con panel 'SPRINT COMPLETADO'); 2 eventos en datos.
+- J4 CRITICO corregido: el bloque de sprint estaba tras el retorno de pistas no-modelo y el sprint de Akagi nunca se disparaba; movido antes del guard (`if (TrackIsJaponTrack()) return;`) y checkpoints exigidos solo en pistas modelo.
+- J4: meta de sprint en cualquier tipo de pista: `EventosSprintMeta()` (indice de centerline en modelo/Mundo; caminata por la carretera cacheada en Japon con JaponRespawnNearest), marcador 3D (pilones dorados) y punto dorado en los 3 minimapas.
+- J5: puntuacion de drift en vivo: el indicador DRIFT del HUD muestra los puntos pendientes creciendo y los retiene 1.5 s al cerrar la cadena.
 
 ### MODOS DE JUEGO
 - J2: posicion del duelo (1o/2o) en el panel del rival y en el pago (Economy_OnLapComplete con puesto real).
 - J3: batalla estilo TXR - barras de SP duales en el HUD; el que va detras sangra; SP a 0 decide el veredicto (rendicion).
 - J4: sprint punto-a-punto como tipo de evento data-driven (`meta` en progreso 0..1, armado desde EXTRAS, termina en la meta con panel 'SPRINT COMPLETADO'); 2 eventos en datos.
 - J6 (v1): LIGA NOCTURNA en EXTRAS (L) - orden de rivales con pista, victorias del duelo real persistidas, bolsa de campeon (+$3000 una vez); modulo `src/liga.c` + `liga_test` (7 checks).
+- H1/J6: nuevo disparador de capitulo `liga <N>` en capitulos.c; cap5 FINAL se dispara al vencer 4 rivales de la liga (antes por vueltas).
+- CRITICO corregido: las vueltas en "Mundo (prototipo)" nunca se completaban (guard `TrackIsModelTrack()` excluye ese tipo); el duelo de Rin y el trigger del cap1 (record en Mundo) eran inalcanzables; ahora el Mundo usa `RaceProgressAny()`/`WorldProgressAt`; test permanente `worldprog_test` (monotonia y cierre de vuelta sobre la ruta).
 
 ### HISTORIA
 - H3: PROPUESTA de guion completo (intro + cap1–cap5 con nuevas elecciones/flags y 2 finales; `docs/PROPUESTA-H3-GUION.md`); validador permanente `tools/dialogs/dialog_check.c` (6 escenas, 0 errores).
