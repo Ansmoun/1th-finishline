@@ -244,6 +244,125 @@ def make_tree(size=256, seed=15):
     return Image.fromarray(a.astype(np.uint8))
 
 
+
+def _veg_conifer(dr, S, rng):
+    """Sugi/matsu: copa estratificada osca, tronco fino."""
+    W = 256 * S
+    cx = W * 0.5
+    base_y, top_y = W * 0.98, W * 0.05
+    for i in range(12):
+        t = i / 11.0
+        y = base_y - (base_y - top_y) * (0.18 + 0.80 * t)
+        half = W * (0.34 - 0.26 * t) * (1.0 + 0.05 * math.sin(i * 2.3))
+        cnt = max(3, int(9 - 5 * t))
+        for c in range(cnt):
+            fx = cx + (c / max(1, cnt - 1) - 0.5) * 2.0 * half * (0.6 + 0.4 * rng.random())
+            fx += (rng.random() - 0.5) * W * 0.03
+            fy = y + (rng.random() - 0.5) * W * 0.05
+            r = W * (0.045 + 0.030 * (1.0 - t)) * (0.7 + 0.6 * rng.random())
+            light = 0.55 + 0.45 * (1.0 - t)
+            dr.ellipse([fx - r, fy - r * 0.85, fx + r, fy + r * 0.85],
+                       fill=(int(18 + 30 * light), int(40 + 38 * light),
+                             int(20 + 20 * light), 255))
+    tw = W * 0.024
+    for i in range(8):
+        t0 = i / 8.0
+        t1 = (i + 1) / 8.0
+        y0 = base_y - (base_y - top_y - W * 0.5) * t0
+        y1 = base_y - (base_y - top_y - W * 0.5) * t1
+        w0 = tw * (1.0 - 0.55 * t0)
+        w1 = tw * (1.0 - 0.55 * t1)
+        dr.polygon([(cx - w0, y0), (cx + w0, y0), (cx + w1, y1), (cx - w1, y1)],
+                   fill=(88, 72, 58, 255))
+
+
+def _veg_broadleaf(dr, S, rng):
+    """Frondoso (keyaki/cerco): copa redondeada ancha, verde mas calido."""
+    W = 256 * S
+    cx = W * 0.5
+    base_y, top_y = W * 0.98, W * 0.16
+    for i in range(8):
+        t0 = i / 8.0
+        t1 = (i + 1) / 8.0
+        y0 = base_y - (base_y - top_y - W * 0.42) * t0
+        y1 = base_y - (base_y - top_y - W * 0.42) * t1
+        w0 = W * 0.035 * (1.0 - 0.6 * t0)
+        w1 = W * 0.035 * (1.0 - 0.6 * t1)
+        dr.polygon([(cx - w0, y0), (cx + w0, y0), (cx + w1, y1), (cx - w1, y1)],
+                   fill=(92, 76, 60, 255))
+    for i in range(26):
+        ang = rng.random() * 2.0 * math.pi
+        rr = rng.random() * W * 0.30
+        fx = cx + math.cos(ang) * rr
+        fy = W * 0.46 + math.sin(ang) * rr * 0.78
+        r = W * (0.055 + 0.05 * rng.random())
+        light = 0.35 + 0.65 * (1.0 - max(0.0, (fy / W - 0.18)) )
+        dr.ellipse([fx - r, fy - r * 0.9, fx + r, fy + r * 0.9],
+                   fill=(int(40 + 52 * light), int(72 + 66 * light),
+                         int(30 + 34 * light), 255))
+
+
+def _veg_bush(dr, S, rng):
+    """Arbusto bajo y ancho (sasa/akebia), sin tronco."""
+    W = 256 * S
+    cx = W * 0.5
+    base_y = W * 0.97
+    for i in range(20):
+        fx = cx + (rng.random() - 0.5) * W * 0.72
+        fy = base_y - rng.random() * W * 0.30
+        r = W * (0.06 + 0.07 * rng.random())
+        light = 0.45 + 0.55 * (1.0 - fy / base_y)
+        dr.ellipse([fx - r, fy - r * 0.75, fx + r, fy + r * 0.75],
+                   fill=(int(46 + 50 * light), int(84 + 60 * light),
+                         int(34 + 30 * light), 255))
+    dr.rectangle([cx - W * 0.36, base_y - W * 0.06, cx + W * 0.36, base_y],
+                 fill=(0, 0, 0, 0))
+
+
+def _veg_bamboo(dr, S, rng):
+    """Grove de bambu: culmos finos verticales con hojas altas."""
+    W = 256 * S
+    base_y = W * 0.98
+    for b in range(7):
+        bx = W * (0.30 + 0.40 * rng.random())
+        top = W * (0.10 + 0.25 * rng.random())
+        drift = (rng.random() - 0.5) * W * 0.10
+        bw = W * (0.008 + 0.006 * rng.random())
+        dr.polygon([(bx - bw, base_y), (bx + bw, base_y),
+                    (bx + bw + drift, top), (bx - bw + drift, top)],
+                   fill=(96, 128, 74, 255))
+        for k in range(9):
+            hy = top + (base_y - top) * (0.08 + 0.9 * rng.random())
+            hx = bx + drift * ((base_y - hy) / (base_y - top))
+            la = (rng.random() - 0.5) * W * 0.16
+            dr.line([hx, hy, hx + la, hy - W * 0.02], fill=(70, 110, 58, 255),
+                    width=max(2, int(W * 0.006)))
+            dr.line([hx, hy, hx - la, hy - W * 0.01], fill=(84, 122, 62, 255),
+                    width=max(2, int(W * 0.006)))
+
+
+def make_veg(size=512, seed=21):
+    """Atlas 2x2 de vegetacion (512): sugi | frondoso / arbusto | bambu.
+    Cada cuadrante es un billboard completo (UV por cuadrante en japon.c)."""
+    half = size // 2
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    rng = np.random.default_rng(seed)
+    for q, fn in enumerate((_veg_conifer, _veg_broadleaf, _veg_bush,
+                            _veg_bamboo)):
+        qi = (q % 2) * half
+        qj = (q // 2) * half
+        sub = Image.new("RGBA", (half, half), (0, 0, 0, 0))
+        dr = ImageDraw.Draw(sub)
+        fn(dr, 1, rng)
+        img.paste(sub, (qi, qj))
+    a = np.asarray(img, dtype=np.float32)
+    alpha = a[:, :, 3]
+    alpha = np.clip((alpha - 90.0) / (200.0 - 90.0), 0.0, 1.0) * 255.0
+    a[:, :, 3] = alpha
+    return Image.fromarray(a.astype(np.uint8))
+
+
+
 def write_all(out_dir=OUT_DIR_DEFAULT, asphalt_path=None):
     os.makedirs(out_dir, exist_ok=True)
     if asphalt_path is None:
@@ -254,6 +373,7 @@ def write_all(out_dir=OUT_DIR_DEFAULT, asphalt_path=None):
     make_road(asphalt_path).save(os.path.join(out_dir, "road.png"),
                                  optimize=True)
     make_tree().save(os.path.join(out_dir, "tree.png"), optimize=True)
+    make_veg().save(os.path.join(out_dir, "veg.png"), optimize=True)
 
 
 if __name__ == "__main__":

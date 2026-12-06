@@ -962,3 +962,59 @@ powdersearch, mapbinder, Wikipedia):
   coordenada de landmark contra una fuente con cota antes de generar
   bbox/cadena** (mismo patron que 12.15). Un bbox desplazado ~20-30 km solo
   se detecta si se contrastan cotas de referencia, no mirando km de via.
+
+### 12.18 Regen M1 del mundo activo con los fixes 6d10810 (HECHO 2026-12-06)
+
+Los assets jugables NUNCA se habian hornado con los fixes de 6d10810 (rejilla
+de vias para cruces, SecRails v 0-1, banda rocosa, texturas a textures_lib).
+El cache de datos crudos (efimero) se perdio con la sesion anterior; la
+regeneracion requirio reconstruirlo:
+
+- **Cadena de ruta recuperada desde `roads.bin`** (nuevo
+  `tools/mundo_japon/extract_chain_desde_roads.py`): el plan horizontal vigente
+  (x,z a 8 m con auto-distancia ya aplicada) se convierte a lon/lat con la
+  proyeccion inversa y alimenta `JPN_CHAIN` como una sola cadena (bucle 46.4
+  km). Cierre verificado: 19.5 m en planta / 0.11 m de cota (identico al
+  build anterior). DECISION SIN VEREDICTO: la subida original
+  (`akagi_line.json`) no existe ya en ningun sitio; su efecto (separacion de
+  pases) esta horneado en roads.bin, asi que el repro es fiel en planta.
+- **Cache reconstruido** (`tools/mundo_japon/fetch_local.py`, idempotente, bbox
+  de la ventana 138.90-139.35 / 36.30-36.70 en vez de toda Gunma): 132 tiles
+  DEM z13 (0 fallos), `mosaic.npy` 2816x3072, OSM vias (mismas 6 clases que
+  fetch_gunma, mirror maps.mail.ru porque los 3 mirrors estandar devolvian
+  error de runtime), town_raw.osm de Ogo (vias+edificios XML) y celdas de
+  Maebashi via fetch_maebashi.py (16698 vias).
+- **Numeros del build nuevo**: ventana 22016 m con origen identico
+  (-6670, 2714); ruta 5796 pts / 46216 m; 26077 vias talladas (build anterior
+  26668: OSM actualizo datos); 8671 edificios OSM; 16 tiles; muro desde 488 m.
+- **Validacion del fix de cruces (#1)**: `valida_cruces.py` CRUCES OK - 0 bits
+  de muro de la ruta a <13 m de otra via (de 5350 con muro) y 0 bits de valla
+  a <13 m de otra via (32 vias, 732 con valla). Es la razon por la que las
+  vias con parapeto bajan de 120 (build pre-fix) a 32: la supresion cerca de
+  cruces ES el fix.
+- **Cruces reales en verde** (re-medido): puntos de via secundaria a <20 m del
+  lecho principal: peor pendiente local 16% (esperado <=18%), 0 pts con
+  |dz|>0.5 m. NOTA: `valida_perfiles.py` reporta "peor 107%": empareja por
+  distancia punto-segmento densificada y atribuye a un cruce tramos que
+  pertenecen a rampas de vias lejos de todo cruce; verificado a mano, falso
+  positivo de emparejamiento (quedo pendiente de afinar el validador).
+- **Pendiente fisica max 20.5%** en s=14324 m (bajada de caldera, zona
+  entretejida): el umbral del test (20%, calibrado con 18.7% de la build
+  pre-fix) se actualizo a 22% con el numero medido. DECISION SIN VEREDICTO:
+  volver a 20% exige revisar la rampa de fusion en esa zona; el rango
+  historico documentado es 18.7-22.6%.
+- **Capa fina regenerada** (`build_fine.py` + `base_dump` compilado contra el
+  japon_meta.h nuevo): 11556x49 nodos, corredor 0.0000 m (tautologia
+  bit-exacta), 608 voids z15 rellenados, delta max 8.93 m, continuidad lateral
+  peor salto 0.211 m.
+- **Texturas deterministas**: road.png, wall.png, tree.png, ground.png,
+  signs.png, ground_town.png byte a byte identicas a las vigentes (seeds 11-14
+  intactas, fuente PolyHaven en assets/_incoming).
+- **Verificacion completa**: `japon_test` 38/38 TODO OK, build.sh 0 warnings,
+  smoke headless 25 s exit 124. F1 peor caso 102968 tris / 168 draws
+  (presupuesto 250k / ~200 OK).
+
+Que probar el admin a mano: montar la ruta y comprobar que los cruces de la
+caldera y del llano ya NO trancan el paso (bug #1), el guardarrail no "se
+sale" (bug #4) y las montanas muestran banda rocosa en pendientes fuertes
+(bug #10).

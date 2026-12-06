@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "japon.h"
+#include "parts.h"
 #include "rlgl.h"
 #include "raymath.h"
 #include "../assets/mundo_japon/japon_meta.h"
@@ -18,6 +19,23 @@
 #define JPN_SLOT_N (JPN_CHUNK_N * JPN_CHUNK_N)
 
 #define JPN_ASSET_DIR "assets/mundo_japon/"
+
+static const char *JPN_BLD_FS =
+    "#version 330                       \n"
+    "in vec2 fragTexCoord;              \n"
+    "in vec4 fragColor;                 \n"
+    "out vec4 finalColor;               \n"
+    "uniform sampler2D texture0;        \n"
+    "uniform vec4 colDiffuse;           \n"
+    "uniform float uNight;              \n"
+    "void main()                        \n"
+    "{                                  \n"
+    "    vec4 texelColor = texture(texture0, fragTexCoord); \n"
+    "    finalColor = texelColor*colDiffuse*fragColor; \n"
+    "    if (fragColor.a > 0.990 && fragColor.a < 0.9999) { \n"
+    "        finalColor.rgb += vec3(1.0, 0.78, 0.45) * uNight; \n"
+    "    }                                \n"
+    "}                                  \n";
 
 static const char *JPN_CUTOUT_FS =
     "#version 330                       \n"
@@ -41,6 +59,47 @@ typedef struct {
 } SignDef;
 
 typedef struct {
+    float x, z, y;
+    float yaw;  /* solo kind 6 (paso de cebra): orientacion de la via */
+    int kind;   /* 0 = farola, 1 = tienda/kiosco, 2 = basura, 3 = aviso,
+                 * 4 = marquesina de bus, 5 = semaforo, 6 = paso de cebra */
+    int var;
+} FurnDef;
+
+/* M10: semaforos urbanos. El poste/caja van horneados en el chunk; las
+ * lamparas son dinamicas (ciclo rojo/amarillo/verde) en s_signals */
+typedef struct {
+    float x, y, z;
+    float yaw;
+    int dir;
+} SignalDef;
+
+#define JPN_SIGNAL_MAX 32
+static SignalDef s_signals[JPN_SIGNAL_MAX];
+static int s_signalN = 0;
+
+/* fase del semaforo para un sentido: 0 = rojo, 1 = amarillo, 2 = verde.
+ * Ciclo de 16 s con fases complementarias por sentido (dir +1 / -1) */
+int JaponSignalPhase(float t, int dir)
+{
+    float ph = fmodf(t, 16.0f);
+    if (ph < 0.0f) ph += 16.0f;
+    if (dir >= 0) {
+        if (ph < 7.0f) return 2;
+        if (ph < 8.5f) return 1;
+        return 0;
+    }
+    if (ph < 8.5f) return 0;
+    if (ph < 15.0f) return 2;
+    return 1;
+}
+
+int JaponSignalCount(void)
+{
+    return s_signalN;
+}
+
+typedef struct {
     float *verts;
     float *uvs;
     unsigned char *colors;
@@ -54,6 +113,11 @@ typedef struct {
     int n;
     float *poly;
 } BldDef;
+
+/* alpha de vertice con marcador: 0 = 255 opaco; 254 = ventana (glow de noche,
+ * ver JPN_BLD_FS). MB_VertUV lo consume y lo restaura el emisor */
+static int s_mbAlpha = 0;
+static int s_winBudget = 0;
 
 static unsigned short *s_hm = NULL;
 static bool s_dataLoaded = false;
@@ -144,6 +208,11 @@ static SignDef *s_signs = NULL;
 static int s_signN = 0;
 static int *s_signChunkStart = NULL;
 static int *s_signChunkItems = NULL;
+static FurnDef *s_furn = NULL;
+static int s_furnN = 0;
+static int *s_furnChunkStart = NULL;
+static int *s_furnChunkItems = NULL;
+static Model s_furnC[JPN_SLOT_N];
 
 static Model s_chunks[JPN_SLOT_N];
 static Model s_chunksMid[JPN_SLOT_N];
@@ -179,15 +248,30 @@ static Texture2D s_wallTex;
 static bool s_wallTexLoaded = false;
 static Texture2D s_treeTex;
 static bool s_treeTexLoaded = false;
+static Texture2D s_vegTex;
+static bool s_vegTexLoaded = false;
 static Texture2D s_signTex;
 static bool s_signTexLoaded = false;
 static Shader s_cutout;
 static bool s_cutoutLoaded = false;
+static Shader s_bldShader;
+static bool s_bldShaderLoaded = false;
+static int s_bldNightLoc = -1;
+
+/* ---- ciclo dia/noche (M5): la identidad del juego es nocturna. La paleta
+ * (cielo, luz ambiental, factor noche) es funcion de la hora; la niebla va
+ * horneada en vertex color con el cielo del momento, asi que un cambio de
+ * hora bumpa s_envVersion y los chunks se rebakean con el presupuesto de 2
+ * por frame (mismo camino que el rebake por movimiento del listener). */
+static float s_timeOfDay = 20.5f;
+static unsigned int s_envVersion = 1u;
+static unsigned int s_chunkEnvVer[JPN_SLOT_N];
 
 static Vector3 s_start;
 static float s_startYaw;
 static float s_progressHint;
 static Vector3 s_listener;
+static float s_listenerSpd = 0.0f;
 
 static float HmDecode(unsigned short v)
 {
@@ -761,9 +845,1463 @@ static void JaponFineLoad(void)
            (float)s_fineNs * (float)s_fineNt * 4.0f / 1024.0f);
 }
 
+/* ---- M7: trafico NPC (dos sentidos, mano japonesa) ---- */
+#define JPN_TRAFFIC_N 14
+#define JPN_TRAFFIC_VARIANTS 4
+#define JPN_TRAFFIC_R 1.25f
+#define JPN_TRAFFIC_RECYCLE 900.0f
+
+typedef struct {
+    float s;
+    int   rev;
+    float lane;
+    float base;
+    float spd;
+    int   variant;
+    Vector3 pos;
+    float yaw;
+} TrafficCar;
+
+static TrafficCar s_traffic[JPN_TRAFFIC_N];
+static bool s_trafficOn = false;
+static bool s_trafficGhost = false;
+static Model s_trafficModel[JPN_TRAFFIC_VARIANTS];
+static bool s_trafficMeshMade = false;
+static void PedsInit(void);
+static void PedsTick(float dt);
+static void EffectsTick(float dt);
+static void RivalInit(void);
+static void RivalTick(float dt);
+static float SpWrapGap(float playerS, float rivalS);
+static void RainTick(float dt);
+static void SprintGateDraw(void);
+static void SignalDraw(void);
+static void LampGlowDraw(void);
+static void SpTick(float dt, float playerS, float playerSpd);
+static bool s_rivalOn;
+static int RivalCollide(float x, float z, float radius, Vector2 *normal,
+                        float *pen);
+
+static float WrapS(float s)
+{
+    if (s_routeLen <= 1.0f) return 0.0f;
+    s = fmodf(s, s_routeLen);
+    if (s < 0.0f) s += s_routeLen;
+    return s;
+}
+
+static int SegAtS(float s)
+{
+    int lo = 0, hi = s_routeN - 1;
+    while (lo + 1 < hi) {
+        int mid = (lo + hi) / 2;
+        if (s_routeS[mid] <= s) lo = mid; else hi = mid;
+    }
+    return lo;
+}
+
+static void TrafficSample(float s, int rev, float lane, Vector3 *pos, float *yaw)
+{
+    s = WrapS(s);
+    int i = SegAtS(s);
+    int j = i + 1 < s_routeN ? i + 1 : i;
+    float segLen = s_routeS[j] - s_routeS[i];
+    float t = segLen > 1e-6f ? (s - s_routeS[i]) / segLen : 0.0f;
+    float px = s_routeP[i].x + (s_routeP[j].x - s_routeP[i].x) * t;
+    float pz = s_routeP[i].y + (s_routeP[j].y - s_routeP[i].y) * t;
+    int a = i > 0 ? i - 1 : i;
+    int b = j < s_routeN - 1 ? j + 1 : j;
+    float tx = s_routeP[b].x - s_routeP[a].x;
+    float tz = s_routeP[b].y - s_routeP[a].y;
+    float tl = sqrtf(tx * tx + tz * tz);
+    if (tl > 1e-6f) { tx /= tl; tz /= tl; }
+    float d = rev ? -1.0f : 1.0f;
+    float dirx = tx * d, dirz = tz * d;
+    /* lateral>0 en RoadQuery = lado derecho del sentido de la ruta;
+     * mano japonesa: cada sentido circula por su izquierda */
+    px += d * tz * lane;
+    pz -= d * tx * lane;
+    pos->x = px;
+    pos->y = JapHeightRaw(px, pz) + 0.5f;
+    pos->z = pz;
+    if (yaw) *yaw = atan2f(-dirx, -dirz);
+}
+
+static void TrafficAddBox(float *v, float *n, float *c, unsigned short *idx,
+                          int *nv, int *ni,
+                          float cx, float cy, float cz,
+                          float sx, float sy, float sz,
+                          float r, float g, float b)
+{
+    float hx = sx * 0.5f, hy = sy * 0.5f, hz = sz * 0.5f;
+    static const float FACES[6][4][3] = {
+        { { -1, 0, 0 }, { -1, 0, 0 }, { -1, 0, 0 }, { -1, 0, 0 } },
+        { { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 } },
+        { { 0, -1, 0 }, { 0, -1, 0 }, { 0, -1, 0 }, { 0, -1, 0 } },
+        { { 0, 1, 0 }, { 0, 1, 0 }, { 0, 1, 0 }, { 0, 1, 0 } },
+        { { 0, 0, -1 }, { 0, 0, -1 }, { 0, 0, -1 }, { 0, 0, -1 } },
+        { { 0, 0, 1 }, { 0, 0, 1 }, { 0, 0, 1 }, { 0, 0, 1 } }
+    };
+    static const float CORNERS[6][4][3] = {
+        { { -1, -1, -1 }, { -1, -1, 1 }, { -1, 1, 1 }, { -1, 1, -1 } },
+        { { 1, -1, 1 }, { 1, -1, -1 }, { 1, 1, -1 }, { 1, 1, 1 } },
+        { { -1, -1, 1 }, { 1, -1, 1 }, { 1, -1, -1 }, { -1, -1, -1 } },
+        { { -1, 1, -1 }, { 1, 1, -1 }, { 1, 1, 1 }, { -1, 1, 1 } },
+        { { 1, -1, -1 }, { -1, -1, -1 }, { -1, 1, -1 }, { 1, 1, -1 } },
+        { { -1, -1, 1 }, { 1, -1, 1 }, { 1, 1, 1 }, { -1, 1, 1 } }
+    };
+    int base = *nv;
+    for (int f = 0; f < 6; f++) {
+        for (int k = 0; k < 4; k++) {
+            int vi = *nv;
+            v[vi * 3 + 0] = cx + CORNERS[f][k][0] * hx;
+            v[vi * 3 + 1] = cy + CORNERS[f][k][1] * hy;
+            v[vi * 3 + 2] = cz + CORNERS[f][k][2] * hz;
+            n[vi * 3 + 0] = FACES[f][k][0];
+            n[vi * 3 + 1] = FACES[f][k][1];
+            n[vi * 3 + 2] = FACES[f][k][2];
+            c[vi * 3 + 0] = r;
+            c[vi * 3 + 1] = g;
+            c[vi * 3 + 2] = b;
+            (*nv)++;
+        }
+        idx[(*ni)++] = (unsigned short)(base + f * 4 + 0);
+        idx[(*ni)++] = (unsigned short)(base + f * 4 + 1);
+        idx[(*ni)++] = (unsigned short)(base + f * 4 + 2);
+        idx[(*ni)++] = (unsigned short)(base + f * 4 + 0);
+        idx[(*ni)++] = (unsigned short)(base + f * 4 + 2);
+        idx[(*ni)++] = (unsigned short)(base + f * 4 + 3);
+    }
+}
+
+static void TrafficBuildMeshes(void)
+{
+    if (s_trafficMeshMade) return;
+    static const unsigned char BODY[JPN_TRAFFIC_VARIANTS][3] = {
+        { 232, 232, 228 }, { 178, 182, 188 }, { 168, 44, 40 }, { 44, 74, 148 }
+    };
+    for (int v = 0; v < JPN_TRAFFIC_VARIANTS; v++) {
+        const int MAXV = 6 * 24;
+        const int MAXI = 6 * 36;
+        float *vt = (float *)malloc(sizeof(float) * 3 * MAXV);
+        float *nt = (float *)malloc(sizeof(float) * 3 * MAXV);
+        float *ct = (float *)malloc(sizeof(float) * 3 * MAXV);
+        unsigned short *it = (unsigned short *)malloc(sizeof(unsigned short) * MAXI);
+        int nv = 0, ni = 0;
+        float r = (float)BODY[v][0] / 255.0f;
+        float g = (float)BODY[v][1] / 255.0f;
+        float b = (float)BODY[v][2] / 255.0f;
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.0f, 0.42f, 0.0f, 1.66f, 0.52f, 3.94f, r, g, b);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.0f, 0.94f, 0.25f, 1.50f, 0.46f, 1.90f,
+                      0.14f, 0.16f, 0.20f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      -0.72f, 0.20f, -1.25f, 0.22f, 0.40f, 0.62f,
+                      0.10f, 0.10f, 0.11f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.72f, 0.20f, -1.25f, 0.22f, 0.40f, 0.62f,
+                      0.10f, 0.10f, 0.11f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      -0.72f, 0.20f, 1.25f, 0.22f, 0.40f, 0.62f,
+                      0.10f, 0.10f, 0.11f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.72f, 0.20f, 1.25f, 0.22f, 0.40f, 0.62f,
+                      0.10f, 0.10f, 0.11f);
+        Mesh m = { 0 };
+        m.vertexCount = nv;
+        m.triangleCount = ni / 3;
+        m.vertices = vt;
+        m.normals = nt;
+        m.colors = (unsigned char *)malloc((size_t)nv * 4);
+        for (int i = 0; i < nv; i++) {
+            m.colors[i * 4 + 0] = (unsigned char)(ct[i * 3 + 0] * 255.0f + 0.5f);
+            m.colors[i * 4 + 1] = (unsigned char)(ct[i * 3 + 1] * 255.0f + 0.5f);
+            m.colors[i * 4 + 2] = (unsigned char)(ct[i * 3 + 2] * 255.0f + 0.5f);
+            m.colors[i * 4 + 3] = 255;
+        }
+        m.indices = it;
+        UploadMesh(&m, false);
+        s_trafficModel[v] = LoadModelFromMesh(m);
+        free(ct);
+    }
+    s_trafficMeshMade = true;
+}
+
+static void TrafficInit(void)
+{
+    s_trafficOn = false;
+    if (!s_dataLoaded || s_routeN < 8 || s_routeLen < 500.0f) return;
+    for (int i = 0; i < JPN_TRAFFIC_N; i++) {
+        TrafficCar *tc = &s_traffic[i];
+        tc->s = WrapS((float)i / (float)JPN_TRAFFIC_N * s_routeLen + 137.0f);
+        tc->rev = i & 1;
+        tc->lane = 1.9f;
+        tc->base = (tc->rev ? 8.5f : 11.0f) + 2.5f * ((float)((i * 37) % 10) / 9.0f);
+        tc->spd = tc->base;
+        tc->variant = i % JPN_TRAFFIC_VARIANTS;
+        tc->yaw = 0.0f;
+        TrafficSample(tc->s, tc->rev, tc->lane, &tc->pos, &tc->yaw);
+    }
+    TrafficBuildMeshes();
+    s_trafficOn = true;
+    PedsInit();
+    RivalInit();
+}
+
+void JaponTrafficSetGhost(bool ghost)
+{
+    s_trafficGhost = ghost;
+}
+
+bool JaponTrafficGhost(void)
+{
+    return s_trafficGhost;
+}
+
+int JaponFurnitureCount(void)
+{
+    return (s_furn && s_dataLoaded) ? s_furnN : 0;
+}
+
+Vector3 JaponFurniturePos(int i, int *kindOut)
+{
+    Vector3 out = { 0.0f, 0.0f, 0.0f };
+    if (!s_furn || !s_dataLoaded || i < 0 || i >= s_furnN) return out;
+    out.x = s_furn[i].x;
+    out.y = s_furn[i].y;
+    out.z = s_furn[i].z;
+    if (kindOut) *kindOut = s_furn[i].kind;
+    return out;
+}
+
+int JaponTrafficCount(void)
+{
+    return (s_trafficOn && s_dataLoaded) ? JPN_TRAFFIC_N : 0;
+}
+
+Vector3 JaponTrafficPos(int i)
+{
+    Vector3 out = { 0.0f, 0.0f, 0.0f };
+    if (!s_trafficOn || !s_dataLoaded || i < 0 || i >= JPN_TRAFFIC_N) return out;
+    return s_traffic[i].pos;
+}
+
+void JaponTrafficTick(float dt)
+{
+    if (!s_trafficOn || !s_dataLoaded || !s_routeP || s_routeN < 2 ||
+        dt <= 0.0f) return;
+    if (dt > 0.1f) dt = 0.1f;
+    RoadHit lh;
+    RoadQuery(s_listener.x, s_listener.z, &lh);
+    float ls = (lh.idx >= 0) ? lh.along : -1.0f;
+    for (int i = 0; i < JPN_TRAFFIC_N; i++) {
+        TrafficCar *tc = &s_traffic[i];
+        /* reciclado: mantener la bateria cerca del oyente */
+        if (ls >= 0.0f) {
+            float delta = tc->s - ls;
+            float half = s_routeLen * 0.5f;
+            if (delta > half) delta -= s_routeLen;
+            if (delta < -half) delta += s_routeLen;
+            if (fabsf(delta) > JPN_TRAFFIC_RECYCLE) {
+                float sign = (delta > 0.0f) ? 1.0f : -1.0f;
+                tc->s = WrapS(ls + sign * (350.0f + 450.0f *
+                          (float)((i * 53 + (int)(GetTime() * 7.0)) % 10) / 9.0f));
+                tc->spd = tc->base;
+            }
+        }
+        /* velocidad por curvatura local */
+        float sA = WrapS(tc->s - 14.0f);
+        float sB = WrapS(tc->s + 14.0f);
+        Vector3 pa, pb;
+        TrafficSample(sA, tc->rev, tc->lane, &pa, NULL);
+        TrafficSample(sB, tc->rev, tc->lane, &pb, NULL);
+        Vector3 pc;
+        TrafficSample(tc->s, tc->rev, tc->lane, &pc, NULL);
+        float v1x = pc.x - pa.x, v1z = pc.z - pa.z;
+        float v2x = pb.x - pc.x, v2z = pb.z - pc.z;
+        float l1 = sqrtf(v1x * v1x + v1z * v1z);
+        float l2 = sqrtf(v2x * v2x + v2z * v2z);
+        float target = tc->base;
+        if (l1 > 1e-4f && l2 > 1e-4f) {
+            float dot = (v1x / l1) * (v2x / l2) + (v1z / l1) * (v2z / l2);
+            if (dot < -1.0f) dot = -1.0f;
+            if (dot > 1.0f) dot = 1.0f;
+            float ang = acosf(dot);
+            target = tc->base * (1.0f - 0.6f * (ang / 0.55f < 1.0f ? ang / 0.55f : 1.0f));
+        }
+        /* mantener hueco con el coche de delante en el mismo sentido */
+        for (int k = 0; k < JPN_TRAFFIC_N; k++) {
+            if (k == i || s_traffic[k].rev != tc->rev) continue;
+            float gap = s_traffic[k].s - tc->s;
+            if (tc->rev) gap = -gap;
+            if (gap <= 0.0f) gap += s_routeLen;
+            if (gap < 5.5f) target = 0.0f;
+            else if (gap < 14.0f && target > s_traffic[k].spd * 0.9f)
+                target = s_traffic[k].spd * 0.9f;
+        }
+        if (tc->spd < target) {
+            tc->spd += 4.5f * dt;
+            if (tc->spd > target) tc->spd = target;
+        } else {
+            tc->spd -= 9.0f * dt;
+            if (tc->spd < target) tc->spd = target;
+        }
+        tc->s = WrapS(tc->s + (tc->rev ? -1.0f : 1.0f) * tc->spd * dt);
+        TrafficSample(tc->s, tc->rev, tc->lane, &tc->pos, &tc->yaw);
+    }
+    PedsTick(dt);
+    EffectsTick(dt);
+    RivalTick(dt);
+    RainTick(dt);
+    if (s_rivalOn && s_dataLoaded) {
+        RoadHit spq;
+        RoadQuery(s_listener.x, s_listener.z, &spq);
+        float pS = (spq.idx >= 0) ? spq.along : 0.0f;
+        float pSpd = s_listenerSpd;
+        SpTick(dt, pS, pSpd);
+    }
+}
+
+/* ---- M8: peatones NPC en nucleos urbanos ---- */
+#define JPN_PED_N 12
+#define JPN_PED_VARIANTS 3
+#define JPN_PED_RECYCLE 900.0f
+
+typedef struct {
+    int   urban;
+    float s0;
+    float s1;
+} UrbanRange;
+
+static UrbanRange *s_urban = NULL;
+static int s_urbanN = 0;
+
+typedef struct {
+    float s;
+    int   range;
+    int   dir;
+    float lane;
+    float spd;
+    float phase;
+    int   variant;
+    Vector3 pos;
+    float yaw;
+} Ped;
+
+static Ped s_peds[JPN_PED_N];
+static Model s_pedModel[JPN_PED_VARIANTS];
+static bool s_pedMeshMade = false;
+
+static void UrbanBuild(void)
+{
+    free(s_urban);
+    s_urban = NULL;
+    s_urbanN = 0;
+    if (s_bldN <= 0 || s_routeN < 8) return;
+    int cellSz = 64;
+    int dim = 1;
+    while (dim * cellSz < 40000) dim++;
+    int cells = dim * dim;
+    int *start = (int *)calloc((size_t)cells + 1, sizeof(int));
+    int *items = (int *)malloc(sizeof(int) * (size_t)s_bldN);
+    float *cx = (float *)malloc(sizeof(float) * (size_t)s_bldN);
+    float *cz = (float *)malloc(sizeof(float) * (size_t)s_bldN);
+    if (!start || !items || !cx || !cz) {
+        free(start); free(items); free(cx); free(cz);
+        return;
+    }
+    for (int b = 0; b < s_bldN; b++) {
+        float mx = 0.0f, mz = 0.0f;
+        for (int k = 0; k < s_blds[b].n; k++) {
+            mx += s_blds[b].poly[k * 2 + 0];
+            mz += s_blds[b].poly[k * 2 + 1];
+        }
+        cx[b] = mx / (float)s_blds[b].n;
+        cz[b] = mz / (float)s_blds[b].n;
+        int ix = (int)(cx[b] / (float)cellSz);
+        int iz = (int)(cz[b] / (float)cellSz);
+        if (ix < 0) ix = 0;
+        if (iz < 0) iz = 0;
+        if (ix >= dim) ix = dim - 1;
+        if (iz >= dim) iz = dim - 1;
+        start[iz * dim + ix + 1]++;
+    }
+    for (int c = 0; c < cells; c++) start[c + 1] += start[c];
+    int *cur = (int *)malloc(sizeof(int) * (size_t)cells);
+    memcpy(cur, start, sizeof(int) * (size_t)cells);
+    for (int b = 0; b < s_bldN; b++) {
+        int ix = (int)(cx[b] / (float)cellSz);
+        int iz = (int)(cz[b] / (float)cellSz);
+        if (ix < 0) ix = 0;
+        if (iz < 0) iz = 0;
+        if (ix >= dim) ix = dim - 1;
+        if (iz >= dim) iz = dim - 1;
+        items[cur[iz * dim + ix]++] = b;
+    }
+    free(cur);
+    int step = 6;
+    int m = s_routeN / step + 1;
+    unsigned char *urb = (unsigned char *)calloc((size_t)m, 1);
+    if (urb) {
+        for (int i = 0; i < s_routeN; i += step) {
+            int ix = (int)(s_routeP[i].x / (float)cellSz);
+            int iz = (int)(s_routeP[i].y / (float)cellSz);
+            int cnt = 0;
+            for (int dz = iz - 1; dz <= iz + 1 && cnt < 10; dz++) {
+                for (int dx = ix - 1; dx <= ix + 1 && cnt < 10; dx++) {
+                    if (dx < 0 || dz < 0 || dx >= dim || dz >= dim) continue;
+                    for (int k = start[dz * dim + dx]; k < start[dz * dim + dx + 1]; k++) {
+                        int b = items[k];
+                        float ddx = cx[b] - s_routeP[i].x;
+                        float ddz = cz[b] - s_routeP[i].y;
+                        if (ddx * ddx + ddz * ddz < 55.0f * 55.0f) cnt++;
+                    }
+                }
+            }
+            urb[i / step] = cnt >= 8;
+        }
+        /* el pueblo del pie (JPN_TOWN) no tiene edificios en OSM pero es el
+         * nucleo que la ruta atraviesa: marcarlo urbano tambien */
+        for (int i = 0; i < s_routeN; i += step) {
+            float ddx = s_routeP[i].x - JPN_TOWN_X;
+            float ddz = s_routeP[i].y - JPN_TOWN_Z;
+            if (ddx * ddx + ddz * ddz < JPN_TOWN_R * JPN_TOWN_R * 0.64f)
+                urb[i / step] = 1;
+        }
+        int cap = 32, n = 0;
+        s_urban = (UrbanRange *)malloc(sizeof(UrbanRange) * (size_t)cap);
+        int i = 0;
+        while (i < m) {
+            if (!urb[i]) { i++; continue; }
+            int j = i;
+            while (j < m && (urb[j] || (j + 4 < m &&
+                   (urb[j + 1] || urb[j + 2] || urb[j + 3])))) j++;
+            if (n >= cap) {
+                cap *= 2;
+                s_urban = (UrbanRange *)realloc(s_urban,
+                                                sizeof(UrbanRange) * (size_t)cap);
+            }
+            if (s_urban) {
+                s_urban[n].s0 = s_routeS[i * step < s_routeN ? i * step : s_routeN - 1];
+                s_urban[n].s1 = s_routeS[(j * step) < s_routeN ? (j * step) : s_routeN - 1];
+                if (s_urban[n].s1 - s_urban[n].s0 > 120.0f) {
+                    s_urban[n].urban = 1;
+                    n++;
+                }
+            }
+            i = j + 1;
+        }
+        s_urbanN = n;
+    }
+    free(urb);
+    free(start);
+    free(items);
+    free(cx);
+    free(cz);
+}
+
+static void PedBuildMeshes(void)
+{
+    if (s_pedMeshMade) return;
+    static const unsigned char COAT[JPN_PED_VARIANTS][3] = {
+        { 52, 60, 96 }, { 148, 148, 152 }, { 168, 62, 52 }
+    };
+    for (int v = 0; v < JPN_PED_VARIANTS; v++) {
+        const int MAXV = 5 * 24;
+        const int MAXI = 5 * 36;
+        float *vt = (float *)malloc(sizeof(float) * 3 * MAXV);
+        float *nt = (float *)malloc(sizeof(float) * 3 * MAXV);
+        float *ct = (float *)malloc(sizeof(float) * 3 * MAXV);
+        unsigned short *it = (unsigned short *)malloc(sizeof(unsigned short) * MAXI);
+        int nv = 0, ni = 0;
+        float cr = (float)COAT[v][0] / 255.0f;
+        float cg = (float)COAT[v][1] / 255.0f;
+        float cb = (float)COAT[v][2] / 255.0f;
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.0f, 0.30f, 0.0f, 0.30f, 0.60f, 0.20f,
+                      0.16f, 0.16f, 0.18f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.0f, 0.92f, 0.0f, 0.40f, 0.66f, 0.26f, cr, cg, cb);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.0f, 1.44f, 0.0f, 0.24f, 0.24f, 0.24f,
+                      0.82f, 0.66f, 0.54f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      -0.24f, 0.98f, 0.0f, 0.12f, 0.50f, 0.16f, cr, cg, cb);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.24f, 0.98f, 0.0f, 0.12f, 0.50f, 0.16f, cr, cg, cb);
+        Mesh m = { 0 };
+        m.vertexCount = nv;
+        m.triangleCount = ni / 3;
+        m.vertices = vt;
+        m.normals = nt;
+        m.colors = (unsigned char *)malloc((size_t)nv * 4);
+        for (int i = 0; i < nv; i++) {
+            m.colors[i * 4 + 0] = (unsigned char)(ct[i * 3 + 0] * 255.0f + 0.5f);
+            m.colors[i * 4 + 1] = (unsigned char)(ct[i * 3 + 1] * 255.0f + 0.5f);
+            m.colors[i * 4 + 2] = (unsigned char)(ct[i * 3 + 2] * 255.0f + 0.5f);
+            m.colors[i * 4 + 3] = 255;
+        }
+        m.indices = it;
+        UploadMesh(&m, false);
+        s_pedModel[v] = LoadModelFromMesh(m);
+        free(ct);
+    }
+    s_pedMeshMade = true;
+}
+
+static void PedsInit(void)
+{
+    /* UrbanBuild ya corre en JaponLoadData antes de FurnitureBuild (los
+     * pasos de cebra de M10 necesitan los rangos urbanos); solo se llama
+     * aqui si falta */
+    if (!s_urban) UrbanBuild();
+    if (s_urbanN <= 0) return;
+    for (int i = 0; i < JPN_PED_N; i++) {
+        Ped *p = &s_peds[i];
+        int r = i % s_urbanN;
+        p->range = r;
+        float span = s_urban[r].s1 - s_urban[r].s0;
+        p->s = s_urban[r].s0 + span * (float)((i * 29) % 16) / 16.0f;
+        p->dir = (i & 1) ? -1 : 1;
+        p->lane = 5.4f + 1.1f * (float)((i * 13) % 5) / 4.0f;
+        p->spd = 0.9f + 0.5f * (float)((i * 7) % 5) / 4.0f;
+        p->phase = (float)(i % 7);
+        p->variant = i % JPN_PED_VARIANTS;
+        p->yaw = 0.0f;
+        TrafficSample(p->s, p->dir > 0, p->lane, &p->pos, &p->yaw);
+    }
+    PedBuildMeshes();
+}
+
+int JaponPedCount(void)
+{
+    return (s_urbanN > 0 && s_dataLoaded) ? JPN_PED_N : 0;
+}
+
+Vector3 JaponPedPos(int i)
+{
+    Vector3 out = { 0.0f, 0.0f, 0.0f };
+    if (!s_dataLoaded || s_urbanN <= 0 || i < 0 || i >= JPN_PED_N) return out;
+    return s_peds[i].pos;
+}
+
+static void PedsTick(float dt)
+{
+    if (!s_dataLoaded || s_urbanN <= 0) return;
+    RoadHit lh;
+    RoadQuery(s_listener.x, s_listener.z, &lh);
+    float ls = (lh.idx >= 0) ? lh.along : -1.0f;
+    for (int i = 0; i < JPN_PED_N; i++) {
+        Ped *p = &s_peds[i];
+        if (ls >= 0.0f) {
+            float delta = p->s - ls;
+            float half = s_routeLen * 0.5f;
+            if (delta > half) delta -= s_routeLen;
+            if (delta < -half) delta += s_routeLen;
+            if (fabsf(delta) > JPN_PED_RECYCLE) {
+                int r = -1;
+                float bestD = 1e9f;
+                for (int k = 0; k < s_urbanN; k++) {
+                    float mid = 0.5f * (s_urban[k].s0 + s_urban[k].s1);
+                    float d = mid - ls;
+                    if (d > half) d -= s_routeLen;
+                    if (d < -half) d += s_routeLen;
+                    if (fabsf(d) < bestD) {
+                        bestD = fabsf(d);
+                        r = k;
+                    }
+                }
+                if (r < 0 || bestD > JPN_PED_RECYCLE) continue;
+                p->range = r;
+                float span = s_urban[r].s1 - s_urban[r].s0;
+                p->s = s_urban[r].s0 + span * 0.5f;
+                p->dir = (i & 1) ? -1 : 1;
+            }
+        }
+        UrbanRange *ur = &s_urban[p->range];
+        p->s += p->dir * p->spd * dt;
+        if (p->s > ur->s1) { p->s = ur->s1; p->dir = -1; }
+        if (p->s < ur->s0) { p->s = ur->s0; p->dir = 1; }
+        p->phase += p->spd * dt * 3.0f;
+        TrafficSample(p->s, p->dir > 0, p->lane, &p->pos, &p->yaw);
+        p->pos.y += 0.04f * fabsf(sinf(p->phase));
+    }
+}
+
+static int TrafficCollide(float x, float z, float radius, Vector2 *normal,
+                          float *pen)
+{
+    if (s_trafficGhost || !s_trafficOn || !s_dataLoaded) return 0;
+    for (int i = 0; i < JPN_TRAFFIC_N; i++) {
+        float dx = x - s_traffic[i].pos.x;
+        float dz = z - s_traffic[i].pos.z;
+        float d2 = dx * dx + dz * dz;
+        float rr = radius + JPN_TRAFFIC_R;
+        if (d2 < rr * rr && d2 > 1e-8f) {
+            float d = sqrtf(d2);
+            normal->x = dx / d;
+            normal->y = dz / d;
+            *pen = rr - d;
+            return 1;
+        }
+        if (d2 <= 1e-8f) {
+            normal->x = 0.0f;
+            normal->y = 1.0f;
+            *pen = rr;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* ---- C2/C4: rivales IA (fisica real, pure pursuit, rubber-banding) ---- */
+#define JPN_RIVAL_N 3
+#define JPN_RIVAL_R 1.30f
+
+static Car s_rivalCar[JPN_RIVAL_N];
+static float s_rivalS[JPN_RIVAL_N];
+static float s_rivalSkill[JPN_RIVAL_N];
+static float s_rivalStuckT[JPN_RIVAL_N];
+static Model s_rivalModel[JPN_RIVAL_N];
+static bool s_rivalMeshMade = false;
+
+static void RivalBuildMeshes(void)
+{
+    if (s_rivalMeshMade) return;
+    static const unsigned char RC[JPN_RIVAL_N][3] = {
+        { 236, 122, 28 }, { 244, 208, 64 }, { 64, 68, 78 }
+    };
+    for (int v = 0; v < JPN_RIVAL_N; v++) {
+        const int MAXV = 7 * 24;
+        const int MAXI = 7 * 36;
+        float *vt = (float *)malloc(sizeof(float) * 3 * MAXV);
+        float *nt = (float *)malloc(sizeof(float) * 3 * MAXV);
+        float *ct = (float *)malloc(sizeof(float) * 3 * MAXV);
+        unsigned short *it = (unsigned short *)malloc(sizeof(unsigned short) * MAXI);
+        int nv = 0, ni = 0;
+        float r = (float)RC[v][0] / 255.0f;
+        float g = (float)RC[v][1] / 255.0f;
+        float b = (float)RC[v][2] / 255.0f;
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.0f, 0.40f, 0.0f, 1.76f, 0.48f, 4.10f, r, g, b);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.0f, 0.90f, -0.20f, 1.52f, 0.42f, 1.80f,
+                      0.12f, 0.13f, 0.17f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.0f, 0.78f, 1.85f, 1.55f, 0.06f, 0.30f, r * 0.7f, g * 0.7f, b * 0.7f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      -0.72f, 0.19f, -1.30f, 0.24f, 0.38f, 0.64f,
+                      0.10f, 0.10f, 0.11f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.72f, 0.19f, -1.30f, 0.24f, 0.38f, 0.64f,
+                      0.10f, 0.10f, 0.11f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      -0.72f, 0.19f, 1.30f, 0.24f, 0.38f, 0.64f,
+                      0.10f, 0.10f, 0.11f);
+        TrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                      0.72f, 0.19f, 1.30f, 0.24f, 0.38f, 0.64f,
+                      0.10f, 0.10f, 0.11f);
+        Mesh m = { 0 };
+        m.vertexCount = nv;
+        m.triangleCount = ni / 3;
+        m.vertices = vt;
+        m.normals = nt;
+        m.colors = (unsigned char *)malloc((size_t)nv * 4);
+        for (int i = 0; i < nv; i++) {
+            m.colors[i * 4 + 0] = (unsigned char)(ct[i * 3 + 0] * 255.0f + 0.5f);
+            m.colors[i * 4 + 1] = (unsigned char)(ct[i * 3 + 1] * 255.0f + 0.5f);
+            m.colors[i * 4 + 2] = (unsigned char)(ct[i * 3 + 2] * 255.0f + 0.5f);
+            m.colors[i * 4 + 3] = 255;
+        }
+        m.indices = it;
+        UploadMesh(&m, false);
+        s_rivalModel[v] = LoadModelFromMesh(m);
+        free(ct);
+    }
+    s_rivalMeshMade = true;
+}
+
+static void RivalInit(void)
+{
+    s_rivalOn = false;
+    if (!s_dataLoaded || s_routeN < 8) return;
+    RoadHit h0;
+    RoadQuery(s_start.x, s_start.z, &h0);
+    float s0 = (h0.idx >= 0) ? h0.along : 0.0f;
+    for (int i = 0; i < JPN_RIVAL_N; i++) {
+        CarInit(&s_rivalCar[i]);
+        const CarBuild *build = PartsBuildFor(0);
+        if (build) {
+            CarSpec sp;
+            PartsCompose(&sp, build);
+            CarApplySpec(&s_rivalCar[i], &sp);
+        }
+        /* parrilla DELANTE del jugador: con s0 pequeño, el offset negativo
+         * daba la vuelta al bucle y caia en el portillo del mirador */
+        s_rivalS[i] = WrapS(s0 + 14.0f + 12.0f * (float)i);
+        s_rivalSkill[i] = 0.90f + 0.07f * (float)i;
+        s_rivalStuckT[i] = 0.0f;
+        Vector3 p;
+        TrafficSample(s_rivalS[i], 0, 1.2f * (float)((i & 1) ? -1 : 1), &p,
+                      &s_rivalCar[i].yaw);
+        p.y = JapHeightRaw(p.x, p.z) + 0.5f;
+        s_rivalCar[i].position = p;
+    }
+    RivalBuildMeshes();
+    s_rivalOn = true;
+}
+
+static void RivalRespawn(int i)
+{
+    Vector3 p;
+    TrafficSample(s_rivalS[i], 0, 0.0f, &p, &s_rivalCar[i].yaw);
+    p.y = JapHeightRaw(p.x, p.z) + 0.5f;
+    s_rivalCar[i].position = p;
+    s_rivalCar[i].velocity = (Vector3) { 0.0f, 0.0f, 0.0f };
+    s_rivalCar[i].yawRate = 0.0f;
+    s_rivalStuckT[i] = 0.0f;
+}
+
+static void RivalTick(float dt)
+{
+    if (!s_rivalOn || !s_dataLoaded || dt <= 0.0f) return;
+    if (dt > 0.05f) dt = 0.05f;
+    RoadHit lp;
+    RoadQuery(s_listener.x, s_listener.z, &lp);
+    float playerS = (lp.idx >= 0) ? lp.along : 0.0f;
+    for (int i = 0; i < JPN_RIVAL_N; i++) {
+        Car *c = &s_rivalCar[i];
+        RoadHit rh;
+        RoadQuery(c->position.x, c->position.z, &rh);
+        if (rh.idx >= 0 && rh.dist < 15.0f) s_rivalS[i] = rh.along;
+        /* rebase tras respawn o despiste */
+        if (rh.idx < 0 || rh.dist > 40.0f) {
+            RivalRespawn(i);
+            continue;
+        }
+        /* objetivo: pure pursuit sobre la ruta */
+        float spd = c->absVel;
+        float look = 10.0f + 0.9f * spd;
+        if (look > 45.0f) look = 45.0f;
+        Vector3 tp;
+        TrafficSample(WrapS(s_rivalS[i] + look), 0, 0.0f, &tp, NULL);
+        float dx = tp.x - c->position.x;
+        float dz = tp.z - c->position.z;
+        float sy = sinf(c->yaw), cyw = cosf(c->yaw);
+        float lf = -dx * sy - dz * cyw;
+        float lr = dx * cyw - dz * sy;
+        float ang = atan2f(lr, fmaxf(lf, 0.05f));
+        float steer = -1.4f * ang;
+        if (steer > 1.0f) steer = 1.0f;
+        if (steer < -1.0f) steer = -1.0f;
+        /* velocidad objetivo por curvatura + skill + rubber-banding.
+         * Sondas de curvatura anticipadas: la de la posicion pesa entera y
+         * las que estan mas adelante pesan menos (frena ANTES de la curva
+         * en vez de dentro) */
+        float vTarget = 19.0f * s_rivalSkill[i];
+        float curveMax = 0.0f;
+        const float probeOff[4] = { -18.0f, 18.0f, 42.0f, 66.0f };
+        const float probeW[4] = { 1.00f, 0.80f, 0.62f, 0.45f };
+        for (int pr = 0; pr < 4; pr++) {
+            Vector3 qa, qb, qc;
+            TrafficSample(WrapS(s_rivalS[i] + probeOff[pr] - 18.0f), 0, 0.0f, &qa, NULL);
+            TrafficSample(WrapS(s_rivalS[i] + probeOff[pr]), 0, 0.0f, &qb, NULL);
+            TrafficSample(WrapS(s_rivalS[i] + probeOff[pr] + 18.0f), 0, 0.0f, &qc, NULL);
+            float vax = qb.x - qa.x, vaz = qb.z - qa.z;
+            float vbx = qc.x - qb.x, vbz = qc.z - qb.z;
+            float la = sqrtf(vax * vax + vaz * vaz);
+            float lb = sqrtf(vbx * vbx + vbz * vbz);
+            if (la > 1e-4f && lb > 1e-4f) {
+                float dot = (vax / la) * (vbx / lb) + (vaz / la) * (vbz / lb);
+                if (dot < -1.0f) dot = -1.0f;
+                if (dot > 1.0f) dot = 1.0f;
+                float curve = acosf(dot) / 36.0f;
+                if (curve > 1.0f) curve = 1.0f;
+                curve *= probeW[pr];
+                if (curve > curveMax) curveMax = curve;
+            }
+        }
+        vTarget *= 1.0f - 0.75f * curveMax;
+        float ds = s_rivalS[i] - playerS;
+        float half = s_routeLen * 0.5f;
+        if (ds > half) ds -= s_routeLen;
+        if (ds < -half) ds += s_routeLen;
+        if (ds < -250.0f) vTarget *= 1.25f;
+        else if (ds > 250.0f) vTarget *= 0.90f;
+        float th = 0.0f, br = 0.0f;
+        /* evitacion entre rivales: no embestir al de delante; si hay hueco,
+         * intento de adelantamiento con sesgo lateral alterno */
+        for (int k = 0; k < JPN_RIVAL_N; k++) {
+            if (k == i) continue;
+            float gap = SpWrapGap(s_rivalS[i], s_rivalS[k]);
+            if (gap > 0.0f && gap < 16.0f && spd > s_rivalCar[k].absVel - 0.5f) {
+                vTarget = fminf(vTarget, s_rivalCar[k].absVel * 0.95f);
+                steer += (i & 1) ? 0.18f : -0.18f;
+                if (gap < 7.0f) {
+                    th = 0.0f;
+                    br = 0.6f;
+                }
+            }
+        }
+        if (steer > 1.0f) steer = 1.0f;
+        if (steer < -1.0f) steer = -1.0f;
+        if (spd < vTarget) th = 1.0f;
+        else if (spd > vTarget + 2.5f) br = 1.0f;
+        CarTestSetInputs(c, steer, th, br, 0.0f);
+        CarTestStep(c, dt);
+        /* terreno */
+        float sX, sZ;
+        JaponSlopeAt(c->position.x, c->position.z, &sX, &sZ);
+        Vector3 cf = CarForward(c);
+        Vector3 cr = CarRight(c);
+        float hF = JapHeightRaw(c->position.x + cf.x * 1.3f,
+                                c->position.z + cf.z * 1.3f);
+        float hR = JapHeightRaw(c->position.x - cf.x * 1.3f,
+                                c->position.z - cf.z * 1.3f);
+        float hRt = JapHeightRaw(c->position.x + cr.x * 0.9f,
+                                 c->position.z + cr.z * 0.9f);
+        float hLt = JapHeightRaw(c->position.x - cr.x * 0.9f,
+                                 c->position.z - cr.z * 0.9f);
+        float gY = JapHeightRaw(c->position.x, c->position.z);
+        CarSetTerrain(c, gY, sX * cf.x + sZ * cf.z, sX * cr.x + sZ * cr.z,
+                      atan2f(hF - hR, 2.6f), atan2f(hRt - hLt, 1.8f), true);
+        c->position.y = gY + 0.5f;
+        /* atasco */
+        if (spd < 1.0f) {
+            s_rivalStuckT[i] += dt;
+            if (s_rivalStuckT[i] > 4.0f) RivalRespawn(i);
+        } else {
+            s_rivalStuckT[i] = 0.0f;
+        }
+    }
+}
+
+int JaponRivalCount(void)
+{
+    return (s_rivalOn && s_dataLoaded) ? JPN_RIVAL_N : 0;
+}
+
+Vector3 JaponRivalPos(int i)
+{
+    Vector3 out = { 0.0f, 0.0f, 0.0f };
+    if (!s_rivalOn || !s_dataLoaded || i < 0 || i >= JPN_RIVAL_N) return out;
+    return s_rivalCar[i].position;
+}
+
+float JaponRivalProgress(int i)
+{
+    if (!s_rivalOn || !s_dataLoaded || i < 0 || i >= JPN_RIVAL_N) return 0.0f;
+    return s_rivalS[i];
+}
+
+static int RivalCollide(float x, float z, float radius, Vector2 *normal,
+                        float *pen)
+{
+    for (int i = 0; i < JPN_RIVAL_N; i++) {
+        float dx = x - s_rivalCar[i].position.x;
+        float dz = z - s_rivalCar[i].position.z;
+        float rr = radius + JPN_RIVAL_R;
+        float d2 = dx * dx + dz * dz;
+        if (d2 < rr * rr && d2 > 1e-8f) {
+            float d = sqrtf(d2);
+            normal->x = dx / d;
+            normal->y = dz / d;
+            *pen = rr - d;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+
+/* ---- M12: lluvia ligera (particulas alrededor del oyente) ---- */
+#define JPN_RAIN_N 260
+typedef struct {
+    float x, y, z, spd;
+} RainDrop;
+static RainDrop s_rain[JPN_RAIN_N];
+static bool s_rainSeeded = false;
+static float s_rainLevel = 0.0f;   /* 0 = seco, 1 = diluvio ligero */
+/* M12 auto: ciclo de clima opcional (JaponSetRainAuto) */
+static bool s_rainAuto = false;
+static float s_rainAutoT = 0.0f;
+static float s_rainAutoTarget = 0.0f;
+static int s_rainAutoStep = 0;
+
+void JaponSetRainAuto(bool on)
+{
+    s_rainAuto = on;
+    if (!on) s_rainAutoT = 0.0f;
+}
+
+void JaponSetRain(float level)
+{
+    if (level < 0.0f) level = 0.0f;
+    if (level > 1.0f) level = 1.0f;
+    s_rainLevel = level;
+}
+
+float JaponRainLevel(void)
+{
+    return s_rainLevel;
+}
+
+static void RainTick(float dt)
+{
+    /* ciclo automatico: cada 70-160 s cambia entre seco/ligero/medio con
+     * transicion lenta (0.04/s); determinista por paso (hash) */
+    if (s_rainAuto && s_dataLoaded) {
+        s_rainAutoT += dt;
+        if (s_rainAutoT >= 70.0f + 90.0f *
+            ((float)((s_rainAutoStep * 2654435761u) & 0xFF) / 255.0f)) {
+            s_rainAutoT = 0.0f;
+            s_rainAutoStep++;
+            int pick = (int)((s_rainAutoStep * 1103515245u) & 0x7) % 3;
+            s_rainAutoTarget = (pick == 0) ? 0.0f : (pick == 1) ? 0.35f : 0.7f;
+        }
+        if (s_rainLevel < s_rainAutoTarget) {
+            s_rainLevel += 0.04f * dt;
+            if (s_rainLevel > s_rainAutoTarget) s_rainLevel = s_rainAutoTarget;
+        } else if (s_rainLevel > s_rainAutoTarget) {
+            s_rainLevel -= 0.04f * dt;
+            if (s_rainLevel < s_rainAutoTarget) s_rainLevel = s_rainAutoTarget;
+        }
+    }
+    if (s_rainLevel <= 0.01f || !s_dataLoaded) return;
+    if (!s_rainSeeded) {
+        for (int i = 0; i < JPN_RAIN_N; i++) {
+            float a = (float)(i * 47) * 0.61f;
+            float r = 6.0f + (float)(i % 36);
+            s_rain[i].x = s_listener.x + cosf(a) * r;
+            s_rain[i].z = s_listener.z + sinf(a) * r;
+            s_rain[i].y = JapHeightRaw(s_rain[i].x, s_rain[i].z) + 3.0f +
+                          (float)(i % 21);
+            s_rain[i].spd = 9.0f + (float)(i % 5);
+        }
+        s_rainSeeded = true;
+    }
+    for (int i = 0; i < JPN_RAIN_N; i++) {
+        RainDrop *d = &s_rain[i];
+        d->y -= d->spd * dt;
+        d->x += 2.2f * dt;
+        float g = JapHeightRaw(d->x, d->z);
+        if (d->y < g) {
+            float a = (float)((i * 131 + (int)(d->x)) & 0x7F) / 127.0f *
+                      2.0f * PI;
+            float r = 6.0f + (float)((i * 29 + (int)(d->z)) & 0x3F);
+            d->x = s_listener.x + cosf(a) * r;
+            d->z = s_listener.z + sinf(a) * r;
+            d->y = g + 16.0f + 8.0f * (float)((i * 17) & 0xF) / 15.0f;
+        }
+    }
+}
+
+static void RainDraw(void)
+{
+    if (s_rainLevel <= 0.01f || !s_dataLoaded || !s_rainSeeded) return;
+    unsigned char al = (unsigned char)(s_rainLevel * 84.0f);
+    Color rain = { 178, 198, 226, al };
+    for (int i = 0; i < JPN_RAIN_N; i++) {
+        RainDrop *d = &s_rain[i];
+        float dx = d->x - s_listener.x;
+        float dz = d->z - s_listener.z;
+        if (dx * dx + dz * dz > 48.0f * 48.0f) continue;
+        DrawCube((Vector3) { d->x, d->y, d->z }, 0.025f, 0.85f, 0.025f, rain);
+    }
+}
+
+
+/* ---- J2/J3/J6: posiciones de carrera, duelo SP (TXR) y liga nocturna ----
+ *
+ * Todo autocontenido en japon.c: JaponSetListener ya recibe la posicion del
+ * jugador cada frame, asi que el progreso del jugador se calcula aqui.
+ * Ganchos para ALFA (documentados en japon.h):
+ *   - J2: en el fin de vuelta de main.c, pasar
+ *     Economy_OnLapComplete(lapTime, JaponRaceRank(pos.x, pos.z)).
+ *   - J3/J6: dibujar las barras SP con JaponSpPlayer/JaponSpRival; la liga
+ *     nocturna encadena duelos sola (resultado via JaponSpResult).
+ */
+static int s_spActive = 0;
+static int s_spRivalIdx = -1;
+static float s_spPlayer = 0.0f;
+static float s_spRival = 0.0f;
+static int s_spResult = 0;        /* 0 nada, 1 victoria, -1 derrota */
+static float s_spCooldown = 0.0f;
+static float s_spCloseT = 0.0f;
+static int s_spLeague = 0;        /* duelos ganados en la liga */
+static bool s_spNightBoost = false;
+
+int JaponRaceTotal(void)
+{
+    return JPN_RIVAL_N + 1;
+}
+
+int JaponRaceRank(float x, float z)
+{
+    if (!s_rivalOn || !s_dataLoaded) return 1;
+    RoadHit ph;
+    RoadQuery(x, z, &ph);
+    if (ph.idx < 0) return 1;
+    float ps = ph.along;
+    int rank = 1;
+    float half = s_routeLen * 0.5f;
+    for (int i = 0; i < JPN_RIVAL_N; i++) {
+        float d = ps - s_rivalS[i];
+        if (d > half) d -= s_routeLen;
+        if (d < -half) d += s_routeLen;
+        if (d < 0.0f) rank++;
+    }
+    return rank;
+}
+
+static float SpWrapGap(float playerS, float rivalS)
+{
+    float d = rivalS - playerS;
+    float half = s_routeLen * 0.5f;
+    if (d > half) d -= s_routeLen;
+    if (d < -half) d += s_routeLen;
+    return d;
+}
+
+static void SpStart(int idx)
+{
+    s_spActive = 1;
+    s_spRivalIdx = idx;
+    s_spPlayer = 100.0f;
+    s_spRival = 100.0f;
+    s_spResult = 0;
+    s_spCloseT = 0.0f;
+}
+
+void JaponSpReset(void)
+{
+    s_spActive = 0;
+    s_spRivalIdx = -1;
+    s_spResult = 0;
+    s_spCooldown = 0.0f;
+    s_spLeague = 0;
+}
+
+bool JaponSpActive(void)
+{
+    return s_spActive && s_dataLoaded;
+}
+
+float JaponSpPlayer(void)
+{
+    return s_spPlayer;
+}
+
+float JaponSpRival(void)
+{
+    return s_spRival;
+}
+
+int JaponSpRivalIdx(void)
+{
+    return s_spRivalIdx;
+}
+
+/* 0 = sin resultado nuevo, 1 = duelo ganado, -1 = perdido (se consume) */
+int JaponSpResult(void)
+{
+    int r = s_spResult;
+    s_spResult = 0;
+    return r;
+}
+
+int JaponSpLeagueWins(void)
+{
+    return s_spLeague;
+}
+
+static void SpTick(float dt, float playerS, float playerSpd)
+{
+    if (s_spCooldown > 0.0f) s_spCooldown -= dt;
+    if (!s_rivalOn || !s_dataLoaded) {
+        s_spActive = 0;
+        return;
+    }
+    if (!s_spActive) {
+        /* J6: liga nocturna — entre 21:00 y 24:00 los rivales empujan mas
+         * y los duelos se encadenan con skill creciente */
+        float hours = JaponGetTimeOfDay();
+        s_spNightBoost = hours >= 21.0f;
+        if (s_spCooldown <= 0.0f && playerSpd > 8.0f) {
+            int best = -1;
+            float bestGap = 1e9f;
+            for (int i = 0; i < JPN_RIVAL_N; i++) {
+                float gap = SpWrapGap(playerS, s_rivalS[i]);
+                if (gap < 0.0f) gap = -gap;
+                if (gap < 45.0f && gap < bestGap) {
+                    bestGap = gap;
+                    best = i;
+                }
+            }
+            if (best >= 0) SpStart(best);
+        }
+        return;
+    }
+    float gap = SpWrapGap(playerS, s_rivalS[s_spRivalIdx]);
+    float rate = 3.0f + 0.10f * fabsf(gap);
+    if (s_spNightBoost) rate *= 1.35f;
+    if (gap > 0.0f) {
+        /* rival delante: si la brecha crece, el jugador pierde SP */
+        s_spPlayer -= rate * dt;
+        s_spRival += 1.2f * dt;
+    } else {
+        /* jugador delante: el rival cede SP */
+        s_spRival -= rate * dt;
+        s_spPlayer += 1.2f * dt;
+    }
+    if (s_spRival > 100.0f) s_spRival = 100.0f;
+    if (s_spPlayer > 100.0f) s_spPlayer = 100.0f;
+    if (fabsf(gap) < 8.0f) s_spCloseT += dt;
+    else s_spCloseT = 0.0f;
+    /* huida: >130 m de ventaja termina el duelo (gana el que escapa) */
+    if (gap > 130.0f) {
+        s_spPlayer = 0.0f;
+    } else if (gap < -130.0f) {
+        s_spRival = 0.0f;
+    }
+    if (s_spRival <= 0.0f || s_spPlayer <= 0.0f) {
+        s_spResult = (s_spRival <= 0.0f) ? 1 : -1;
+        if (s_spResult > 0) {
+            s_spLeague++;
+            if (s_spNightBoost && s_spLeague < 3) {
+                /* el siguiente retador de la liga es mas rapido */
+                s_rivalSkill[(s_spRivalIdx + 1) % JPN_RIVAL_N] += 0.04f;
+            }
+        }
+        s_spActive = 0;
+        s_spRivalIdx = -1;
+        s_spCooldown = 8.0f;
+    }
+}
+
+/* ---- J4: sprint punto-a-punto sobre la ruta ---- */
+static bool s_sprintOn = false;
+static float s_sprintS0 = 0.0f;
+static float s_sprintS1 = 0.0f;
+
+bool JaponSprintActive(void)
+{
+    return s_sprintOn && s_dataLoaded;
+}
+
+/* arranca un sprint de lenKm kilometros desde la posicion actual */
+bool JaponSprintStart(float x, float z, float lenKm)
+{
+    if (!s_dataLoaded || s_routeN < 8) return false;
+    RoadHit h;
+    RoadQuery(x, z, &h);
+    if (h.idx < 0) return false;
+    s_sprintS0 = h.along;
+    s_sprintS1 = WrapS(s_sprintS0 + lenKm * 1000.0f);
+    s_sprintOn = true;
+    return true;
+}
+
+void JaponSprintStop(void)
+{
+    s_sprintOn = false;
+}
+
+/* puertas de salida/meta del sprint (J4): postes + pancarta sobre la via,
+ * dibujo dinamico mientras el sprint esta activo (barato, ~12 cubos) */
+static void SprintGateDraw(void)
+{
+    if (!s_sprintOn || !s_dataLoaded) return;
+    Vector3 pa, pb;
+    float yawA, yawB;
+    TrafficSample(s_sprintS0, 0, 0.0f, &pa, &yawA);
+    TrafficSample(s_sprintS1, 0, 0.0f, &pb, &yawB);
+    for (int k = 0; k < 2; k++) {
+        Vector3 p = (k == 0) ? pa : pb;
+        float yaw = (k == 0) ? yawA : yawB;
+        float hx = cosf(yaw), hz = -sinf(yaw);
+        float postR = JPN_ROAD_HALF + 0.7f;
+        Color postC = { 228, 230, 234, 255 };
+        for (int side = -1; side <= 1; side += 2) {
+            Vector3 q = { p.x + hx * postR * side,
+                          JapHeightRaw(p.x + hx * postR * side,
+                                       p.z + hz * postR * side),
+                          p.z + hz * postR * side };
+            DrawCube((Vector3) { q.x, q.y + 2.6f, q.z }, 0.22f, 5.2f, 0.22f,
+                     postC);
+        }
+        float bx = p.x, bz = p.z;
+        float by = JapHeightRaw(p.x, p.z) + 5.45f;
+        Color banC = (k == 0) ? (Color) { 40, 190, 220, 255 }
+                              : (Color) { 235, 130, 30, 255 };
+        rlPushMatrix();
+        rlTranslatef(bx, by, bz);
+        rlRotatef(yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+        DrawCube((Vector3) { 0.0f, 0.0f, 0.0f }, 2.0f * postR + 0.5f, 0.75f,
+                 0.10f, banC);
+        if (k == 1) {
+            /* cuadros de meta */
+            for (int sq = 0; sq < 6; sq++) {
+                DrawCube((Vector3) { -postR + 1.0f + 1.1f * (float)sq, 0.0f,
+                                     0.06f }, 0.55f, 0.45f, 0.02f,
+                         (Color) { 20, 20, 24, 255 });
+            }
+        }
+        rlPopMatrix();
+    }
+}
+
+/* progreso 0..1 del sprint para la posicion dada (-1 si no activo) */
+float JaponSprintProgress(float x, float z)
+{
+    if (!s_sprintOn || !s_dataLoaded) return -1.0f;
+    RoadHit h;
+    RoadQuery(x, z, &h);
+    if (h.idx < 0) return -1.0f;
+    float d = SpWrapGap(s_sprintS0, h.along);
+    float total = SpWrapGap(s_sprintS0, s_sprintS1);
+    if (total <= 0.0f) return -1.0f;
+    float p = d / total;
+    if (p < 0.0f) p = 0.0f;
+    if (p > 1.0f) p = 1.0f;
+    return p;
+}
+
+/* ---- J5: puntuacion de drift (muestreo desde main.c, gancho documentado) ---- */
+static float s_driftCur = 0.0f;
+static float s_driftTotal = 0.0f;
+static float s_driftChainT = 0.0f;
+
+void JaponDriftSample(float driftAmount, float dt)
+{
+    if (dt <= 0.0f) return;
+    if (driftAmount > 0.25f) {
+        s_driftCur += driftAmount * 12.0f * dt;
+        s_driftChainT += dt;
+    } else if (s_driftCur > 0.0f) {
+        float combo = 1.0f + 0.15f * (s_driftChainT > 10.0f ? 10.0f
+                                                            : s_driftChainT);
+        s_driftTotal += s_driftCur * combo;
+        s_driftCur = 0.0f;
+        s_driftChainT = 0.0f;
+    }
+}
+
+float JaponDriftScore(void)
+{
+    return s_driftTotal;
+}
+
+float JaponDriftCurrent(void)
+{
+    return s_driftCur;
+}
+
+void JaponDriftReset(void)
+{
+    s_driftCur = 0.0f;
+    s_driftTotal = 0.0f;
+    s_driftChainT = 0.0f;
+}
+
+/* ---- C6: efectos del coche (marcas de neumatico + polvo) ---- */
+#define JPN_SKID_N 512
+#define JPN_DUST_N 64
+
+typedef struct {
+    float x, z, y;
+    float strength;
+    float age;
+} SkidMark;
+
+typedef struct {
+    float x, z, y;
+    float t;
+} DustPuff;
+
+static SkidMark s_skid[JPN_SKID_N];
+static int s_skidHead = 0;
+static int s_skidCount = 0;
+static DustPuff s_dust[JPN_DUST_N];
+static int s_dustHead = 0;
+
+void JaponSkidAdd(float x, float z, float strength)
+{
+    if (!s_dataLoaded || strength <= 0.01f) return;
+    SkidMark *m = &s_skid[s_skidHead];
+    m->x = x;
+    m->z = z;
+    m->y = JapHeightRaw(x, z) + 0.03f;
+    m->strength = strength > 1.0f ? 1.0f : strength;
+    m->age = 0.0f;
+    s_skidHead = (s_skidHead + 1) % JPN_SKID_N;
+    if (s_skidCount < JPN_SKID_N) s_skidCount++;
+}
+
+void JaponDustAdd(float x, float z)
+{
+    if (!s_dataLoaded) return;
+    DustPuff *d = &s_dust[s_dustHead];
+    d->x = x;
+    d->z = z;
+    d->y = JapHeightRaw(x, z) + 0.35f;
+    d->t = 0.0f;
+    s_dustHead = (s_dustHead + 1) % JPN_DUST_N;
+}
+
+int JaponSkidCount(void)
+{
+    return s_dataLoaded ? s_skidCount : 0;
+}
+
+static void EffectsTick(float dt)
+{
+    if (!s_dataLoaded) return;
+    for (int i = 0; i < JPN_SKID_N; i++) {
+        s_skid[i].age += dt;
+    }
+    for (int i = 0; i < JPN_DUST_N; i++) {
+        if (s_dust[i].t > 0.0f || s_dust[i].y != 0.0f) s_dust[i].t += dt;
+    }
+}
+
+static void EffectsDraw(void)
+{
+    for (int i = 0; i < JPN_SKID_N; i++) {
+        if (s_skid[i].age > 12.0f) continue;
+        float fade = 1.0f - s_skid[i].age / 12.0f;
+        unsigned char al = (unsigned char)(150.0f * s_skid[i].strength * fade);
+        if (al < 4) continue;
+        rlPushMatrix();
+        rlTranslatef(s_skid[i].x, s_skid[i].y, s_skid[i].z);
+        rlRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+        DrawCircle3D((Vector3) { 0.0f, 0.0f, 0.0f }, 0.17f,
+                     (Vector3) { 0.0f, 0.0f, 1.0f }, 0.0f,
+                     (Color) { 18, 16, 16, al });
+        rlPopMatrix();
+    }
+    for (int i = 0; i < JPN_DUST_N; i++) {
+        if (s_dust[i].t <= 0.0f || s_dust[i].t > 1.4f) continue;
+        float k = s_dust[i].t / 1.4f;
+        float r = 0.4f + 1.6f * k;
+        unsigned char al = (unsigned char)(110.0f * (1.0f - k));
+        if (al < 4) continue;
+        rlPushMatrix();
+        rlTranslatef(s_dust[i].x, s_dust[i].y + 0.5f * k, s_dust[i].z);
+        rlRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+        DrawCircle3D((Vector3) { 0.0f, 0.0f, 0.0f }, r,
+                     (Vector3) { 0.0f, 0.0f, 1.0f }, 0.0f,
+                     (Color) { 178, 160, 132, al });
+        rlPopMatrix();
+    }
+}
+
 static float GClamp01(float t)
 {
     return t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+}
+
+static void Lerp3(const unsigned char a[3], const unsigned char b[3], float t,
+                  unsigned char out[3])
+{
+    for (int k = 0; k < 3; k++) {
+        float v = (float)a[k] + ((float)b[k] - (float)a[k]) * t;
+        out[k] = (unsigned char)(v + 0.5f);
+    }
+}
+
+void JaponSkyPalette(float hours, Color *sky, Color *ambient, float *night)
+{
+    static const unsigned char SKY_NIGHT[3] = { 8, 11, 24 };
+    static const unsigned char SKY_DAWN[3] = { 232, 150, 96 };
+    static const unsigned char SKY_DAY[3] = { 135, 206, 235 };
+    static const unsigned char SKY_GOLD[3] = { 252, 164, 84 };
+    static const unsigned char SKY_DUSK[3] = { 86, 58, 92 };
+    static const unsigned char AMB_NIGHT[3] = { 88, 98, 146 };
+    static const unsigned char AMB_DAWN[3] = { 214, 176, 152 };
+    static const unsigned char AMB_DAY[3] = { 255, 255, 255 };
+    static const unsigned char AMB_GOLD[3] = { 244, 198, 148 };
+    static const unsigned char AMB_DUSK[3] = { 148, 128, 152 };
+    /* 8 paradas horarias (7 tramos); tras las 21:00 noche fija */
+    static const float HS[8] = { 0.0f, 5.0f, 6.5f, 8.0f, 16.5f, 18.0f, 19.5f,
+                                 21.0f };
+    static const unsigned char *SKYS[8] = { SKY_NIGHT, SKY_NIGHT, SKY_DAWN,
+                                            SKY_DAY,   SKY_DAY,   SKY_GOLD,
+                                            SKY_DUSK,  SKY_NIGHT };
+    static const unsigned char *AMBS[8] = { AMB_NIGHT, AMB_NIGHT, AMB_DAWN,
+                                            AMB_DAY,   AMB_DAY,   AMB_GOLD,
+                                            AMB_DUSK,  AMB_NIGHT };
+    static const float NIGHTS[8] = { 1.0f, 1.0f, 0.5f, 0.0f,
+                                     0.0f, 0.35f, 0.8f, 1.0f };
+    if (hours < 0.0f) hours = 0.0f;
+    if (hours >= 24.0f) hours -= 24.0f;
+    int seg = 0;
+    while (seg < 7 && hours >= HS[seg + 1]) seg++;
+    float t = (seg == 7)
+                  ? 1.0f
+                  : (hours - HS[seg]) / (HS[seg + 1] - HS[seg]);
+    int seg2 = seg < 7 ? seg + 1 : 7;
+    unsigned char sk[3], am[3];
+    Lerp3(SKYS[seg], SKYS[seg2], t, sk);
+    Lerp3(AMBS[seg], AMBS[seg2], t, am);
+    float nf = NIGHTS[seg] + (NIGHTS[seg2] - NIGHTS[seg]) * t;
+    if (sky) {
+        sky->r = sk[0];
+        sky->g = sk[1];
+        sky->b = sk[2];
+        sky->a = 255;
+    }
+    if (ambient) {
+        ambient->r = am[0];
+        ambient->g = am[1];
+        ambient->b = am[2];
+        ambient->a = 255;
+    }
+    if (night) *night = nf;
+}
+
+float JaponGetTimeOfDay(void)
+{
+    return s_timeOfDay;
+}
+
+void JaponSetTimeOfDay(float hours)
+{
+    while (hours < 0.0f) hours += 24.0f;
+    while (hours >= 24.0f) hours -= 24.0f;
+    s_timeOfDay = hours;
+    /* la niebla esta horneada: cambiar de franja (cuanto de 15 min) invalida */
+    static int lastBucket = -999;
+    int bucket = (int)(hours * 4.0f);
+    if (lastBucket != -999 && bucket != lastBucket) s_envVersion++;
+    lastBucket = bucket;
+    if (s_bldShaderLoaded && s_bldNightLoc >= 0) {
+        float nf = 0.0f;
+        JaponSkyPalette(s_timeOfDay, NULL, NULL, &nf);
+        BeginShaderMode(s_bldShader);
+        SetShaderValue(s_bldShader, s_bldNightLoc, &nf, SHADER_UNIFORM_FLOAT);
+        EndShaderMode();
+    }
+}
+
+Color JaponGetSkyColor(void)
+{
+    Color sky;
+    JaponSkyPalette(s_timeOfDay, &sky, NULL, NULL);
+    return sky;
+}
+
+float JaponGetNightFactor(void)
+{
+    float nf;
+    JaponSkyPalette(s_timeOfDay, NULL, NULL, &nf);
+    return nf;
+}
+
+bool JaponIsNight(void)
+{
+    return JaponGetNightFactor() >= 0.6f;
 }
 
 static Color FogColor(float x, float z)
@@ -774,7 +2312,7 @@ static Color FogColor(float x, float z)
     float t = (d - 90.0f) / (s_fogDist - 90.0f);
     if (t < 0.0f) t = 0.0f;
     if (t > 1.0f) t = 1.0f;
-    Color sky = { 135, 206, 235, 255 };
+    Color sky = JaponGetSkyColor();
     Color ground = { 255, 255, 255, 255 };
     ground.r = (unsigned char)(ground.r + (sky.r - ground.r) * t);
     ground.g = (unsigned char)(ground.g + (sky.g - ground.g) * t);
@@ -863,7 +2401,7 @@ static int MB_VertUV(MeshBuilder *mb, float x, float y, float z, float u, float 
     mb->colors[i * 4 + 0] = (unsigned char)(c.r * f.r / 255);
     mb->colors[i * 4 + 1] = (unsigned char)(c.g * f.g / 255);
     mb->colors[i * 4 + 2] = (unsigned char)(c.b * f.b / 255);
-    mb->colors[i * 4 + 3] = 255;
+    mb->colors[i * 4 + 3] = s_mbAlpha ? (unsigned char)s_mbAlpha : 255;
     return i;
 }
 
@@ -1058,6 +2596,270 @@ static void BuildSigns(void)
         s_signChunkItems[cursor[cj * JPN_CHUNK_N + ci]++] = k;
     }
     free(cursor);
+}
+
+/* M10: lamparas dinamicas de los semaforos (el ciclo vive en
+ * JaponSignalPhase; solo se dibuja la lampara encendida con brillo) */
+static void SignalDraw(void)
+{
+    if (s_signalN <= 0 || !s_dataLoaded) return;
+    float t = (float)GetTime();
+    for (int i = 0; i < s_signalN; i++) {
+        float dx = s_signals[i].x - s_listener.x;
+        float dz = s_signals[i].z - s_listener.z;
+        if (dx * dx + dz * dz > 350.0f * 350.0f) continue;
+        int ph = JaponSignalPhase(t, s_signals[i].dir);
+        static const Color ON[3] = {
+            { 255, 44, 30, 255 }, { 255, 200, 40, 255 }, { 70, 232, 92, 255 }
+        };
+        static const Color OFF[3] = {
+            { 66, 22, 20, 255 }, { 74, 64, 22, 255 }, { 24, 66, 30, 255 }
+        };
+        float fx = -sinf(s_signals[i].yaw), fz = -cosf(s_signals[i].yaw);
+        float lx = s_signals[i].x + fx * 0.20f;
+        float lz = s_signals[i].z + fz * 0.20f;
+        for (int k = 0; k < 3; k++) {
+            float ly = s_signals[i].y + 4.85f - 0.30f * (float)k;
+            DrawCube((Vector3) { lx, ly, lz }, 0.30f, 0.22f, 0.10f,
+                     (ph == k) ? ON[k] : OFF[k]);
+        }
+    }
+}
+
+/* M10: brillo nocturno de las farolas (el bulbo horneado se apaga con la
+ * luz ambiental; de noche se superpone un cubo calido brillante) */
+static void LampGlowDraw(void)
+{
+    if (s_furnN <= 0 || !s_dataLoaded) return;
+    float nightF = 0.0f;
+    JaponSkyPalette(s_timeOfDay, NULL, NULL, &nightF);
+    if (nightF <= 0.35f) return;
+    for (int i = 0; i < s_furnN; i++) {
+        if (s_furn[i].kind != 0) continue;
+        float dx = s_furn[i].x - s_listener.x;
+        float dz = s_furn[i].z - s_listener.z;
+        if (dx * dx + dz * dz > 300.0f * 300.0f) continue;
+        DrawCube((Vector3) { s_furn[i].x, s_furn[i].y + 4.72f, s_furn[i].z },
+                 0.30f, 0.14f, 0.30f, (Color) { 255, 240, 190, 255 });
+    }
+}
+
+/* M10: mobiliario urbano del pueblo del pie (farolas + tiendas) */
+static void FurnitureBuild(void)
+{
+    free(s_furn);
+    s_furn = NULL;
+    s_furnN = 0;
+    free(s_furnChunkStart);
+    s_furnChunkStart = NULL;
+    free(s_furnChunkItems);
+    s_furnChunkItems = NULL;
+    int cap = 768;
+    s_furn = (FurnDef *)malloc(sizeof(FurnDef) * (size_t)cap);
+    if (!s_furn) return;
+    /* M10: mobiliario en AMBOS nucleos (pueblo del pie + pueblo OSM) */
+    const float twc[2][3] = { { JPN_TOWN_X, JPN_TOWN_Z, JPN_TOWN_R },
+                              { JPN_TOWN2_X, JPN_TOWN2_Z, JPN_TOWN2_R } };
+    s_signalN = 0;
+    for (int tn = 0; tn < 2; tn++) {
+    float tcx = twc[tn][0], tcz = twc[tn][1], tcr = twc[tn][2];
+    float lastLamp = -1e9f;
+    float lastShop = -1e9f;
+    float lastExtra = -1e9f;
+    float lastSig = -1e9f;
+    int side = 0;
+    for (int i = 0; i < s_routeN && s_furnN < cap; i++) {
+        float ddx = s_routeP[i].x - tcx;
+        float ddz = s_routeP[i].y - tcz;
+        if (ddx * ddx + ddz * ddz > tcr * tcr * 0.81f) continue;
+        float ds = s_routeS[i] - lastLamp;
+        if (ds >= 42.0f) {
+            int a = i > 2 ? i - 2 : 0;
+            int b = i + 2 < s_routeN ? i + 2 : s_routeN - 1;
+            float tx = s_routeP[b].x - s_routeP[a].x;
+            float tz = s_routeP[b].y - s_routeP[a].y;
+            float ln = sqrtf(tx * tx + tz * tz);
+            if (ln < 1e-6f) continue;
+            tx /= ln;
+            tz /= ln;
+            side ^= 1;
+            float lat = (side ? -1.0f : 1.0f) * (JPN_ROAD_HALF + 1.0f);
+            float x = s_routeP[i].x - tz * lat;
+            float z = s_routeP[i].y + tx * lat;
+            s_furn[s_furnN].x = x;
+            s_furn[s_furnN].z = z;
+            s_furn[s_furnN].y = JapHeightRaw(x, z);
+            s_furn[s_furnN].kind = 0;
+            s_furn[s_furnN].var = 0;
+            s_furnN++;
+            lastLamp = s_routeS[i];
+        }
+        /* M11: detalle menor urbano (basura/avisos cada ~55 m,
+         * marquesinas cada ~260 m) sobre la acera */
+        if (s_routeS[i] - lastExtra >= 55.0f) {
+            unsigned int h = (unsigned int)(s_routeS[i] * 7.91f);
+            float lat2 = 5.9f + (float)((h >> 6) & 0xF) / 15.0f * 1.3f;
+            float side2 = ((h >> 10) & 1) ? -1.0f : 1.0f;
+            float along2 = ((float)((h >> 14) & 0x3F) / 63.0f - 0.5f) * 24.0f;
+            int j = i + (int)(along2 / 8.0f);
+            if (j > 2 && j < s_routeN - 2) {
+                int a2 = j - 2;
+                int b2 = j + 2;
+                float tx2 = s_routeP[b2].x - s_routeP[a2].x;
+                float tz2 = s_routeP[b2].y - s_routeP[a2].y;
+                float ln2 = sqrtf(tx2 * tx2 + tz2 * tz2);
+                if (ln2 > 1e-6f) {
+                    tx2 /= ln2;
+                    tz2 /= ln2;
+                    float x2 = s_routeP[j].x - tz2 * side2 * lat2;
+                    float z2 = s_routeP[j].y + tx2 * side2 * lat2;
+                    float dd2x = x2 - tcx, dd2z = z2 - tcz;
+                    if (dd2x * dd2x + dd2z * dd2z <
+                        tcr * tcr * 0.81f) {
+                        unsigned int hk = (h >> 18) & 0xFF;
+                        s_furn[s_furnN].x = x2;
+                        s_furn[s_furnN].z = z2;
+                        s_furn[s_furnN].y = JapHeightRaw(x2, z2);
+                        /* 45% basura, 35% aviso, 20% marquesina */
+                        s_furn[s_furnN].kind = hk < 115 ? 2
+                                               : (hk < 204 ? 3 : 4);
+                        s_furn[s_furnN].var = (int)((h >> 2) & 3);
+                        s_furnN++;
+                        lastExtra = s_routeS[i];
+                    }
+                }
+            }
+        }
+        /* M10: semaforo urbano cada ~380 m (lamparas dinamicas) */
+        if (s_routeS[i] - lastSig >= 380.0f && s_signalN < JPN_SIGNAL_MAX) {
+            int a3 = i > 2 ? i - 2 : 0;
+            int b3 = i + 2 < s_routeN ? i + 2 : s_routeN - 1;
+            float tx3 = s_routeP[b3].x - s_routeP[a3].x;
+            float tz3 = s_routeP[b3].y - s_routeP[a3].y;
+            float ln3 = sqrtf(tx3 * tx3 + tz3 * tz3);
+            if (ln3 > 1e-6f) {
+                tx3 /= ln3;
+                tz3 /= ln3;
+                float lat3 = JPN_ROAD_HALF + 0.9f;
+                float x3 = s_routeP[i].x + tz3 * lat3;
+                float z3 = s_routeP[i].y - tx3 * lat3;
+                float dd3x = x3 - tcx, dd3z = z3 - tcz;
+                if (dd3x * dd3x + dd3z * dd3z <
+                    tcr * tcr * 0.81f) {
+                    s_furn[s_furnN].x = x3;
+                    s_furn[s_furnN].z = z3;
+                    s_furn[s_furnN].y = JapHeightRaw(x3, z3);
+                    s_furn[s_furnN].kind = 5;
+                    s_furn[s_furnN].var = s_signalN & 1;
+                    s_furnN++;
+                    s_signals[s_signalN].x = x3;
+                    s_signals[s_signalN].y = s_furn[s_furnN - 1].y;
+                    s_signals[s_signalN].z = z3;
+                    s_signals[s_signalN].yaw = atan2f(-tx3, -tz3);
+                    s_signals[s_signalN].dir = (s_signalN & 1) ? -1 : 1;
+                    s_signalN++;
+                    lastSig = s_routeS[i];
+                }
+            }
+        }
+        /* M10: pasos de cebra en los bordes de los nucleos urbanos */
+        if (s_urban) {
+            for (int ur = 0; ur < s_urbanN; ur++) {
+                for (int edge = 0; edge < 2; edge++) {
+                    float se = edge ? (s_urban[ur].s1 - 8.0f)
+                                    : (s_urban[ur].s0 + 8.0f);
+                    if (s_routeS[i] < se || s_routeS[i] >= se + 8.0f) continue;
+                    if (s_furnN >= cap - 1) break;
+                    Vector3 pw; float yw;
+                    TrafficSample(se, 0, 0.0f, &pw, &yw);
+                    s_furn[s_furnN].x = pw.x;
+                    s_furn[s_furnN].z = pw.z;
+                    s_furn[s_furnN].y = JapHeightRaw(pw.x, pw.z);
+                    s_furn[s_furnN].yaw = yw;
+                    s_furn[s_furnN].kind = 6;
+                    s_furn[s_furnN].var = 0;
+                    s_furnN++;
+                }
+            }
+        }
+        if (s_routeS[i] - lastShop >= 165.0f) {
+            unsigned int h = (unsigned int)(s_routeS[i] * 0.37f);
+            float r0 = (float)((h >> 4) & 0xFF) / 255.0f;
+            float r1 = (float)((h >> 12) & 0xFF) / 255.0f;
+            float lat = 8.5f + r0 * 4.5f;
+            float along = (r1 - 0.5f) * 30.0f;
+            int j = i + (int)(along / 8.0f);
+            if (j >= 0 && j < s_routeN) {
+                int a = j > 2 ? j - 2 : 0;
+                int b = j + 2 < s_routeN ? j + 2 : s_routeN - 1;
+                float tx = s_routeP[b].x - s_routeP[a].x;
+                float tz = s_routeP[b].y - s_routeP[a].y;
+                float ln = sqrtf(tx * tx + tz * tz);
+                if (ln > 1e-6f) {
+                    tx /= ln;
+                    tz /= ln;
+                    float side2 = ((h >> 20) & 1) ? -1.0f : 1.0f;
+                    float x = s_routeP[j].x - tz * side2 * lat;
+                    float z = s_routeP[j].y + tx * side2 * lat;
+                    float ddx2 = x - tcx, ddz2 = z - tcz;
+                    if (ddx2 * ddx2 + ddz2 * ddz2 <
+                        tcr * tcr * 0.81f) {
+                        s_furn[s_furnN].x = x;
+                        s_furn[s_furnN].z = z;
+                        s_furn[s_furnN].y = JapHeightRaw(x, z);
+                        s_furn[s_furnN].kind = 1;
+                        s_furn[s_furnN].var = (int)((h >> 8) & 3);
+                        s_furnN++;
+                        lastShop = s_routeS[i];
+                    }
+                }
+            }
+        }
+    }
+    }
+    if (s_furnN == 0) {
+        free(s_furn);
+        s_furn = NULL;
+        s_signalN = 0;
+        return;
+    }
+    s_furnChunkStart = (int *)malloc(sizeof(int) * (size_t)(JPN_SLOT_N + 1));
+    s_furnChunkItems = (int *)malloc(sizeof(int) * (size_t)s_furnN);
+    if (!s_furnChunkStart || !s_furnChunkItems) {
+        free(s_furn); s_furn = NULL; s_furnN = 0;
+        free(s_furnChunkStart); s_furnChunkStart = NULL;
+        free(s_furnChunkItems); s_furnChunkItems = NULL;
+        return;
+    }
+    for (int k = 0; k <= JPN_SLOT_N; k++) s_furnChunkStart[k] = 0;
+    for (int k = 0; k < s_furnN; k++) {
+        int ci = (int)((s_furn[k].x - JPN_WIN_X0) / JPN_CHUNK_SIZE);
+        int cj = (int)((s_furn[k].z - JPN_WIN_Z0) / JPN_CHUNK_SIZE);
+        if (ci < 0) ci = 0;
+        if (cj < 0) cj = 0;
+        if (ci >= JPN_CHUNK_N) ci = JPN_CHUNK_N - 1;
+        if (cj >= JPN_CHUNK_N) cj = JPN_CHUNK_N - 1;
+        s_furnChunkStart[cj * JPN_CHUNK_N + ci + 1]++;
+    }
+    for (int k = 0; k < JPN_SLOT_N; k++) s_furnChunkStart[k + 1] += s_furnChunkStart[k];
+    int *cursor = (int *)malloc(sizeof(int) * (size_t)JPN_SLOT_N);
+    for (int k = 0; k < JPN_SLOT_N; k++) cursor[k] = s_furnChunkStart[k];
+    for (int k = 0; k < s_furnN; k++) {
+        int ci = (int)((s_furn[k].x - JPN_WIN_X0) / JPN_CHUNK_SIZE);
+        int cj = (int)((s_furn[k].z - JPN_WIN_Z0) / JPN_CHUNK_SIZE);
+        if (ci < 0) ci = 0;
+        if (cj < 0) cj = 0;
+        if (ci >= JPN_CHUNK_N) ci = JPN_CHUNK_N - 1;
+        if (cj >= JPN_CHUNK_N) cj = JPN_CHUNK_N - 1;
+        s_furnChunkItems[cursor[cj * JPN_CHUNK_N + ci]++] = k;
+    }
+    free(cursor);
+    int shops = 0;
+    for (int k = 0; k < s_furnN; k++) {
+        if (s_furn[k].kind == 1) shops++;
+    }
+    printf("japon: mobiliario urbano %d piezas (%d tiendas, resto detalle M11)\n",
+           s_furnN, shops);
 }
 
 bool JaponLoadData(void)
@@ -1271,13 +3073,17 @@ bool JaponLoadData(void)
     s_listener = s_start;
     s_dataLoaded = true;
     s_plazaY = JapHeightRaw(JPN_PLAZA_X, JPN_PLAZA_Z);
+    UrbanBuild();
     BuildSigns();
+    FurnitureBuild();
+    TrafficInit();
     return true;
 }
 
 void JaponDataUnload(void)
 {
     if (!s_dataLoaded) return;
+    s_trafficOn = false;
     JaponWorldUnload();
     free(s_hm);
     s_hm = NULL;
@@ -1370,7 +3176,62 @@ static bool FrustumSphere(float x, float y, float z, float r)
     return true;
 }
 
+/* test horizontal (4 planos laterales): para chunks SIN hornear, cuya cota
+ * real se desconoce (bounds y=0); el test 3D completo los rechaza en
+ * terreno de cota alta y jamas se hornean (mundo vacio en los puertos) */
+static bool FrustumSphereH(float x, float z, float r)
+{
+    static const int ks[4] = { 0, 1, 4, 5 };
+    for (int k = 0; k < 4; k++) {
+        const float *p = s_frustum[ks[k]];
+        if (p[0] * x + p[2] * z + p[3] < -r) return false;
+    }
+    return true;
+}
+
 static void SideNormal(int i, float *nx, float *nz);
+
+/* M3: tinte de la cinta por vertice. Variacion por region (hormigon claro
+ * en los dos pueblos, asfalto neutro en montana, grava calida en rural) y
+ * rotura de la repeticion de la textura (manchas de repavimentacion a baja
+ * frecuencia de s, deterministas por lo que los chunks empalman) */
+static Color RibbonTint(float x, float z, float s)
+{
+    float dxT = x - JPN_TOWN_X, dzT = z - JPN_TOWN_Z;
+    float d2T = dxT * dxT + dzT * dzT;
+    float dx2 = x - JPN_TOWN2_X, dz2 = z - JPN_TOWN2_Z;
+    float d22 = dx2 * dx2 + dz2 * dz2;
+    float town = 0.0f;
+    if (d2T < JPN_TOWN_R * JPN_TOWN_R) town = 1.0f - d2T / (JPN_TOWN_R * JPN_TOWN_R);
+    if (d22 < JPN_TOWN2_R * JPN_TOWN2_R) {
+        float t2 = 1.0f - d22 / (JPN_TOWN2_R * JPN_TOWN2_R);
+        if (t2 > town) town = t2;
+    }
+    /* parches de repavimentacion: seno lento + hash por tramo de 24 m */
+    int seg = (int)(s / 24.0f);
+    float h = (float)((seg * 2654435761u) & 0xFFFF) / 65535.0f;
+    float patch = 0.06f * sinf(s * 0.011f) + 0.05f * (h - 0.5f);
+    float r, g, b;
+    if (town > 0.02f) {
+        /* hormigon urbano: mas claro y menos saturado */
+        r = 236.0f + 14.0f * town + patch * 60.0f;
+        g = 234.0f + 14.0f * town + patch * 60.0f;
+        b = 228.0f + 14.0f * town + patch * 60.0f;
+    } else {
+        /* rural/montana: asfalto con un punto calido y los parches */
+        r = 244.0f + patch * 60.0f;
+        g = 241.0f + patch * 60.0f;
+        b = 234.0f + patch * 60.0f;
+    }
+    if (r < 0.0f) r = 0.0f;
+    if (g < 0.0f) g = 0.0f;
+    if (b < 0.0f) b = 0.0f;
+    if (r > 255.0f) r = 255.0f;
+    if (g > 255.0f) g = 255.0f;
+    if (b > 255.0f) b = 255.0f;
+    Color c = { (unsigned char)r, (unsigned char)g, (unsigned char)b, 255 };
+    return c;
+}
 
 static void RibbonRow(MeshBuilder *mb, int i, float t, int *v0, int *v1)
 {
@@ -1385,8 +3246,10 @@ static void RibbonRow(MeshBuilder *mb, int i, float t, int *v0, int *v1)
     float vx1 = x + nx * JPN_ROAD_HALF, vz1 = z + nz * JPN_ROAD_HALF;
     float y0 = JapHeightRaw(vx0, vz0) + JPN_RIBBON_LIFT;
     float y1 = JapHeightRaw(vx1, vz1) + JPN_RIBBON_LIFT;
-    *v0 = MB_VertUV(mb, vx0, y0, vz0, 0.0f, vv, WHITE);
-    *v1 = MB_VertUV(mb, vx1, y1, vz1, 1.0f, vv, WHITE);
+    Color c0 = RibbonTint(vx0, vz0, s);
+    Color c1 = RibbonTint(vx1, vz1, s);
+    *v0 = MB_VertUV(mb, vx0, y0, vz0, 0.0f, vv, c0);
+    *v1 = MB_VertUV(mb, vx1, y1, vz1, 1.0f, vv, c1);
 }
 
 static bool BuildRibbonChunk(int ci, int cj, Model *out)
@@ -1636,6 +3499,66 @@ static void EmitBuilding(MeshBuilder *mb, int b)
         MB_Tri(mb, a0, a1, b0);
         MB_Tri(mb, a1, b1, b0);
     }
+    /* ventanas emisivas (M5): quads marcados con alpha 254 que JPN_BLD_FS
+     * enciende de noche. Presupuesto: 64 quads por chunk, solo en las 2
+     * aristas mas largas y edificios con >= 2 plantas */
+    if (s_winBudget > 0 && s_blds[b].h >= 5.5f) {
+        float cx = 0.0f, cz = 0.0f;
+        for (int k = 0; k < m; k++) {
+            cx += s_blds[b].poly[k * 2 + 0];
+            cz += s_blds[b].poly[k * 2 + 1];
+        }
+        cx /= (float)m;
+        cz /= (float)m;
+        int floors = (int)(s_blds[b].h / 3.1f);
+        if (floors > 3) floors = 3;
+        int b1st = -1, b2nd = -1;
+        float l1st = 3.5f, l2nd = 3.5f;
+        for (int k = 0; k < m; k++) {
+            int k2 = (k + 1) % m;
+            float ex = s_blds[b].poly[k2 * 2 + 0] - s_blds[b].poly[k * 2 + 0];
+            float ez = s_blds[b].poly[k2 * 2 + 1] - s_blds[b].poly[k * 2 + 1];
+            float el = sqrtf(ex * ex + ez * ez);
+            if (el > l1st) {
+                l2nd = l1st;
+                b2nd = b1st;
+                l1st = el;
+                b1st = k;
+            } else if (el > l2nd) {
+                l2nd = el;
+                b2nd = k;
+            }
+        }
+        int edges[2] = { b1st, b2nd };
+        for (int pass = 0; pass < 2 && s_winBudget > 0; pass++) {
+            int bk = edges[pass];
+            if (bk < 0) continue;
+            int bk2 = (bk + 1) % m;
+            float ax = s_blds[b].poly[bk * 2 + 0], az = s_blds[b].poly[bk * 2 + 1];
+            float bx = s_blds[b].poly[bk2 * 2 + 0], bz = s_blds[b].poly[bk2 * 2 + 1];
+            float ex = bx - ax, ez = bz - az;
+            float el = sqrtf(ex * ex + ez * ez);
+            if (el < 3.5f) continue;
+            float nx = -ez / el, nz = ex / el;
+            float mx = 0.5f * (ax + bx), mz = 0.5f * (az + bz);
+            if ((mx - cx) * nx + (mz - cz) * nz < 0.0f) {
+                nx = -nx;
+                nz = -nz;
+            }
+            float yaw = atanf(ex / ez);
+            if (ez < 0.0f) yaw += 3.14159f;
+            Color win = { 58, 62, 82, 255 };
+            for (int f = 0; f < floors && s_winBudget > 0; f++) {
+                float y0 = base + 1.2f + (float)f * 3.1f;
+                if (y0 + 0.9f > top) break;
+                s_mbAlpha = 254;
+                MB_AddFace(mb, mx + nx * 0.05f, mz + nz * 0.05f, y0, y0 + 0.9f,
+                           yaw, el * 0.55f, 0.0f, 0.0f, 0.0f, 0.0f, win);
+                s_mbAlpha = 0;
+                s_winBudget--;
+            }
+        }
+    }
     free(ring);
 }
 
@@ -1645,10 +3568,13 @@ static bool BuildBuildingsChunk(int ci, int cj, Model *out)
     if (!s_bldChunkStart || s_bldChunkStart[slot] == s_bldChunkStart[slot + 1]) return false;
     MeshBuilder mb;
     MB_Init(&mb);
+    s_winBudget = 64;
     for (int k = s_bldChunkStart[slot]; k < s_bldChunkStart[slot + 1]; k++) {
         EmitBuilding(&mb, s_bldChunkItems[k]);
     }
-    return MB_Build(&mb, out);
+    if (!MB_Build(&mb, out)) return false;
+    if (s_bldShaderLoaded) out->materials[0].shader = s_bldShader;
+    return true;
 }
 
 static void SecNormal(int i, int s0, int s1, float *nx, float *nz)
@@ -1723,6 +3649,123 @@ static bool BuildSecRailsChunk(int ci, int cj, Model *out)
     return false;
 }
 
+static bool BuildFurnitureChunk(int ci, int cj, Model *out)
+{
+    int slot = cj * JPN_CHUNK_N + ci;
+    if (!s_furnChunkStart || s_furnChunkStart[slot] == s_furnChunkStart[slot + 1])
+        return false;
+    MeshBuilder mb;
+    MB_Init(&mb);
+    static const unsigned char SHOPC[4][3] = {
+        { 206, 188, 168 }, { 188, 198, 206 }, { 208, 198, 178 }, { 198, 188, 198 }
+    };
+    static const unsigned char AWN[4][3] = {
+        { 168, 52, 44 }, { 44, 88, 148 }, { 208, 148, 40 }, { 60, 128, 84 }
+    };
+    Color pole = { 92, 96, 104, 255 };
+    for (int k = s_furnChunkStart[slot]; k < s_furnChunkStart[slot + 1]; k++) {
+        FurnDef *fd = &s_furn[s_furnChunkItems[k]];
+        if (fd->kind == 0) {
+            MB_AddBox(&mb, fd->x, fd->y + 2.30f, fd->z, 0.06f, 2.30f, 0.06f,
+                      0.0f, 0.0f, pole);
+            s_mbAlpha = 254;
+            MB_AddBox(&mb, fd->x, fd->y + 4.72f, fd->z, 0.26f, 0.07f, 0.26f,
+                      0.0f, 0.0f, (Color) { 244, 226, 178, 255 });
+            s_mbAlpha = 0;
+        } else if (fd->kind == 2) {
+            /* basura: cubo metalico + 1-2 bolsas segun var */
+            MB_AddBox(&mb, fd->x, fd->y + 0.45f, fd->z, 0.52f, 0.90f, 0.52f,
+                      0.0f, 0.0f, (Color) { 74, 80, 88, 255 });
+            MB_AddBox(&mb, fd->x, fd->y + 0.94f, fd->z, 0.58f, 0.08f, 0.58f,
+                      0.0f, 0.0f, (Color) { 62, 68, 76, 255 });
+            Color bag = (fd->var & 1) ? (Color) { 58, 62, 54, 255 }
+                                      : (Color) { 70, 64, 56, 255 };
+            MB_AddBox(&mb, fd->x + 0.55f, fd->y + 0.22f, fd->z + 0.18f,
+                      0.44f, 0.44f, 0.44f, 0.0f, 0.0f, bag);
+            if (fd->var & 2) {
+                MB_AddBox(&mb, fd->x - 0.48f, fd->y + 0.18f, fd->z - 0.30f,
+                          0.36f, 0.36f, 0.36f, 0.0f, 0.0f,
+                          (Color) { 64, 58, 62, 255 });
+            }
+        } else if (fd->kind == 3) {
+            /* aviso: poste + panel pintado */
+            MB_AddBox(&mb, fd->x, fd->y + 0.60f, fd->z, 0.05f, 1.20f, 0.05f,
+                      0.0f, 0.0f, pole);
+            Color panel = (fd->var & 1)
+                              ? (Color) { 232, 228, 214, 255 }
+                              : (Color) { 208, 224, 232, 255 };
+            Color marco = (fd->var & 2) ? (Color) { 150, 52, 44, 255 }
+                                        : (Color) { 44, 74, 118, 255 };
+            MB_AddBox(&mb, fd->x, fd->y + 1.55f, fd->z, 0.82f, 0.62f, 0.06f,
+                      0.0f, 0.0f, marco);
+            MB_AddBox(&mb, fd->x, fd->y + 1.55f, fd->z + 0.045f, 0.70f, 0.50f,
+                      0.02f, 0.0f, 0.0f, panel);
+        } else if (fd->kind == 5) {
+            /* semaforo: poste + caja con 3 pozos de lampara (las lamparas
+             * encendidas las pinta SignalDraw, dinamicas) */
+            MB_AddBox(&mb, fd->x, fd->y + 2.10f, fd->z, 0.12f, 4.20f, 0.12f,
+                      0.0f, 0.0f, pole);
+            MB_AddBox(&mb, fd->x, fd->y + 4.55f, fd->z, 0.52f, 1.30f, 0.36f,
+                      0.0f, 0.0f, (Color) { 34, 38, 44, 255 });
+            MB_AddBox(&mb, fd->x, fd->y + 5.25f, fd->z, 0.58f, 0.10f, 0.42f,
+                      0.0f, 0.0f, (Color) { 28, 30, 36, 255 });
+        } else if (fd->kind == 6) {
+            /* paso de cebra: 6 franjas blancas cruzando la via (quads
+             * rotados por el yaw de la via, sobre la cinta) */
+            float fy = fd->yaw;
+            float fx2 = -sinf(fy), fz2 = -cosf(fy);
+            float rx2 = cosf(fy), rz2 = -sinf(fy);
+            float hw = JPN_ROAD_HALF - 0.4f;
+            Color zc = { 218, 220, 224, 255 };
+            float yz = fd->y + JPN_RIBBON_LIFT + 0.03f;
+            for (int st = 0; st < 6; st++) {
+                float d0 = 2.75f - 1.05f * (float)st;
+                float d1 = d0 + 0.55f;
+                int c0 = MB_VertUV(&mb, fd->x + fx2 * d0 + rx2 * hw, yz,
+                                   fd->z + fz2 * d0 + rz2 * hw, 0, 0, zc);
+                int c1 = MB_VertUV(&mb, fd->x + fx2 * d0 - rx2 * hw, yz,
+                                   fd->z + fz2 * d0 - rz2 * hw, 0, 0, zc);
+                int c2 = MB_VertUV(&mb, fd->x + fx2 * d1 - rx2 * hw, yz,
+                                   fd->z + fz2 * d1 - rz2 * hw, 0, 0, zc);
+                int c3 = MB_VertUV(&mb, fd->x + fx2 * d1 + rx2 * hw, yz,
+                                   fd->z + fz2 * d1 + rz2 * hw, 0, 0, zc);
+                MB_Tri(&mb, c0, c1, c2);
+                MB_Tri(&mb, c0, c2, c3);
+            }
+        } else if (fd->kind == 4) {
+            /* marquesina de bus: postes + techo + banco + panel horario */
+            MB_AddBox(&mb, fd->x - 1.55f, fd->y + 1.10f, fd->z, 0.09f, 2.20f,
+                      0.09f, 0.0f, 0.0f, pole);
+            MB_AddBox(&mb, fd->x + 1.55f, fd->y + 1.10f, fd->z, 0.09f, 2.20f,
+                      0.09f, 0.0f, 0.0f, pole);
+            MB_AddBox(&mb, fd->x, fd->y + 2.30f, fd->z, 3.70f, 0.08f, 1.45f,
+                      0.0f, 0.0f, (Color) { 96, 104, 116, 255 });
+            MB_AddBox(&mb, fd->x, fd->y + 0.28f, fd->z + 0.40f, 3.10f, 0.14f,
+                      0.42f, 0.0f, 0.0f, (Color) { 118, 96, 78, 255 });
+            MB_AddBox(&mb, fd->x + 1.40f, fd->y + 1.45f, fd->z + 0.62f,
+                      0.55f, 0.75f, 0.05f, 0.0f, 0.0f,
+                      (Color) { 40, 44, 52, 255 });
+        } else {
+            float bx = fd->x, bz = fd->z, by = fd->y;
+            Color body = { SHOPC[fd->var & 3][0], SHOPC[fd->var & 3][1],
+                           SHOPC[fd->var & 3][2], 255 };
+            Color awn = { AWN[fd->var & 3][0], AWN[fd->var & 3][1],
+                          AWN[fd->var & 3][2], 255 };
+            MB_AddBox(&mb, bx, by + 1.55f, bz, 2.30f, 1.55f, 1.80f,
+                      0.0f, 0.0f, body);
+            MB_AddBox(&mb, bx, by + 3.20f, bz, 2.55f, 0.10f, 2.05f,
+                      0.0f, 0.0f, awn);
+            MB_AddBox(&mb, bx, by + 1.05f, bz, 0.65f, 1.05f, 1.84f,
+                      0.0f, 0.0f, (Color) { 52, 48, 56, 255 });
+        }
+    }
+    if (MB_Build(&mb, out)) {
+        if (s_bldShaderLoaded) out->materials[0].shader = s_bldShader;
+        return true;
+    }
+    return false;
+}
+
 static void BuildChunkExtras(int slot)
 {
     if (s_extrasBuilt[slot]) return;
@@ -1745,6 +3788,9 @@ static void BuildChunkExtras(int slot)
     }
     if (!BuildSignsChunk(ci, cj, &s_signsC[slot])) {
         s_signsC[slot] = (Model) { 0 };
+    }
+    if (!BuildFurnitureChunk(ci, cj, &s_furnC[slot])) {
+        s_furnC[slot] = (Model) { 0 };
     }
     s_extrasBuilt[slot] = true;
 }
@@ -1926,7 +3972,10 @@ static bool BuildChunk(int ci, int cj, int lod)
         dst->materials[0].maps[MATERIAL_MAP_DIFFUSE].texture =
             town ? s_groundTownTex : s_groundTex;
     }
-    if (lod == 0) s_chunkBuilt[slot] = true;
+    if (lod == 0) {
+        s_chunkBuilt[slot] = true;
+        s_chunkEnvVer[slot] = s_envVersion;
+    }
     else if (lod == 1) s_chunkMidBuilt[slot] = true;
     else s_chunkFarBuilt[slot] = true;
 
@@ -1969,24 +4018,67 @@ static bool BuildChunk(int ci, int cj, int lod)
         float sB = JapHeightRaw(x, z + 4.0f) - JapHeightRaw(x, z - 4.0f);
         float slope = sqrtf(sA * sA + sB * sB) / 8.0f;
         if (slope > 0.55f) continue;
-        float th = 1.1f + r3 * 1.2f;
-        MB_AddBox(&mb, x, y + th * 0.5f, z, 0.11f + r3 * 0.05f, th * 0.5f,
-                  0.11f + r3 * 0.05f, 0.95f, 0.10f, WHITE);
-        float fw = 2.4f + r0 * 2.6f;
-        float fh = 3.0f + r1 * 2.8f;
-        float cy = y + th + fh * 0.42f;
+        /* M9: vegetacion variada por altitud (atlas veg.png 2x2:
+         * q0 sugi, q1 frondoso, q2 arbusto, q3 bambu) */
+        float px01 = r1;
+        int q;
+        if (y > 1180.0f) {
+            q = 0;
+        } else if (y < 620.0f) {
+            if (px01 < 0.34f) q = 1;
+            else if (px01 < 0.60f) q = 2;
+            else if (px01 < 0.80f) q = 3;
+            else q = 1;
+        } else {
+            if (px01 < 0.55f) q = 0;
+            else if (px01 < 0.85f) q = 1;
+            else q = 2;
+        }
+        int qx = q & 1, qy = q >> 1;
+        float u0 = (float)qx * 0.5f;
+        float v0 = (float)qy * 0.5f;
+        float ya = r2 * 3.14159f;
         unsigned char tv = (unsigned char)(200.0f + r3 * 55.0f);
         Color tint = { tv, tv, tv, 255 };
-        float ya = r2 * 3.14159f;
+        if (q == 2) {
+            float fw = 2.0f + r0 * 2.2f;
+            float fh = 1.3f + r1 * 1.1f;
+            float cy = y + fh * 0.5f;
+            MB_AddFace(&mb, x, z, cy - fh * 0.5f, cy + fh * 0.5f, ya,
+                       fw * 0.5f, u0 + 0.005f, u0 + 0.455f, v0 + 0.005f,
+                       v0 + 0.455f, tint);
+            MB_AddFace(&mb, x, z, cy - fh * 0.42f, cy + fh * 0.42f, ya + 1.5708f,
+                       fw * 0.42f, u0 + 0.005f, u0 + 0.455f, v0 + 0.005f,
+                       v0 + 0.455f, tint);
+            continue;
+        }
+        float th = (q == 3) ? (1.6f + r3 * 1.6f) : (1.1f + r3 * 1.2f);
+        float tw = (q == 3) ? (0.045f + r0 * 0.02f) : (0.11f + r3 * 0.05f);
+        MB_AddBox(&mb, x, y + th * 0.5f, z, tw, th * 0.5f, tw,
+                  u0 + 0.475f, v0 + 0.475f, WHITE);
+        float fw, fh;
+        if (q == 0) {
+            fw = 2.4f + r0 * 2.6f;
+            fh = 3.0f + r1 * 2.8f;
+        } else if (q == 1) {
+            fw = 2.8f + r0 * 2.4f;
+            fh = 2.8f + r1 * 2.2f;
+        } else {
+            fw = 1.6f + r0 * 1.2f;
+            fh = 3.2f + r1 * 2.4f;
+        }
+        float cy = y + th + fh * 0.42f;
         MB_AddFace(&mb, x, z, cy - fh * 0.5f, cy + fh * 0.5f, ya,
-                   fw * 0.5f, 0.0f, 0.8125f, 0.0f, 1.0f, tint);
+                   fw * 0.5f, u0 + 0.005f, u0 + 0.455f, v0 + 0.005f,
+                   v0 + 0.455f, tint);
         MB_AddFace(&mb, x, z, cy - fh * 0.42f, cy + fh * 0.42f, ya + 1.5708f,
-                   fw * 0.42f, 0.0f, 0.8125f, 0.0f, 1.0f, tint);
+                   fw * 0.42f, u0 + 0.005f, u0 + 0.455f, v0 + 0.005f,
+                   v0 + 0.455f, tint);
     }
     if (!MB_Build(&mb, &s_decor[slot])) {
         s_decor[slot] = (Model) { 0 };
     } else {
-        s_decor[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = s_treeTex;
+        s_decor[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = s_vegTexLoaded ? s_vegTex : s_treeTex;
         if (s_cutoutLoaded) s_decor[slot].materials[0].shader = s_cutout;
     }
     s_chunkBuilt[slot] = true;
@@ -1997,14 +4089,17 @@ static void UnloadChunk(int slot)
 {
     if (s_chunkBuilt[slot]) {
         UnloadModel(s_chunks[slot]);
+        s_chunks[slot] = (Model) { 0 };
         s_chunkBuilt[slot] = false;
     }
     if (s_chunkMidBuilt[slot]) {
         UnloadModel(s_chunksMid[slot]);
+        s_chunksMid[slot] = (Model) { 0 };
         s_chunkMidBuilt[slot] = false;
     }
     if (s_chunkFarBuilt[slot]) {
         UnloadModel(s_chunksFar[slot]);
+        s_chunksFar[slot] = (Model) { 0 };
         s_chunkFarBuilt[slot] = false;
     }
     if (s_decor[slot].meshCount > 0) UnloadModel(s_decor[slot]);
@@ -2016,6 +4111,8 @@ static void UnloadChunk(int slot)
         if (s_bldsC[slot].meshCount > 0) UnloadModel(s_bldsC[slot]);
         if (s_curbsC[slot].meshCount > 0) UnloadModel(s_curbsC[slot]);
         if (s_signsC[slot].meshCount > 0) UnloadModel(s_signsC[slot]);
+        if (s_furnC[slot].meshCount > 0) UnloadModel(s_furnC[slot]);
+        s_furnC[slot] = (Model) { 0 };
         s_ribbonC[slot] = (Model) { 0 };
         s_railsC[slot] = (Model) { 0 };
         s_secRailsC[slot] = (Model) { 0 };
@@ -2114,6 +4211,11 @@ bool JaponBuild(void)
         SetTextureFilter(s_treeTex, TEXTURE_FILTER_BILINEAR);
         s_treeTexLoaded = true;
     }
+    if (!s_vegTexLoaded) {
+        s_vegTex = LoadTexture(JPN_ASSET_DIR "veg.png");
+        SetTextureFilter(s_vegTex, TEXTURE_FILTER_BILINEAR);
+        s_vegTexLoaded = true;
+    }
     if (!s_signTexLoaded) {
         s_signTex = LoadTexture(JPN_ASSET_DIR "signs.png");
         SetTextureFilter(s_signTex, TEXTURE_FILTER_BILINEAR);
@@ -2124,6 +4226,20 @@ bool JaponBuild(void)
             s_cutout = LoadShaderFromMemory(NULL, JPN_CUTOUT_FS);
         }
         if (s_cutout.id != 0) s_cutoutLoaded = true;
+    }
+    if (!s_bldShaderLoaded) {
+        if (getenv("JPN_NO_CUTOUT") == NULL) {
+            s_bldShader = LoadShaderFromMemory(NULL, JPN_BLD_FS);
+        }
+        if (s_bldShader.id != 0) {
+            s_bldShaderLoaded = true;
+            s_bldNightLoc = GetShaderLocation(s_bldShader, "uNight");
+            float nf = 0.0f;
+            JaponSkyPalette(s_timeOfDay, NULL, NULL, &nf);
+            BeginShaderMode(s_bldShader);
+            SetShaderValue(s_bldShader, s_bldNightLoc, &nf, SHADER_UNIFORM_FLOAT);
+            EndShaderMode();
+        }
     }
 
     int scx = (int)((s_listener.x - JPN_WIN_X0) / JPN_CHUNK_SIZE);
@@ -2141,7 +4257,16 @@ bool JaponBuild(void)
 
 void JaponSetListener(Vector3 pos)
 {
+    float ldt = GetFrameTime();
+    if (ldt <= 0.0f || ldt < 0.001f) ldt = 1.0f / 60.0f;
+    {
+        float vx = (pos.x - s_listener.x) / ldt;
+        float vz = (pos.z - s_listener.z) / ldt;
+        float sp = sqrtf(vx * vx + vz * vz);
+        if (sp < 400.0f) s_listenerSpd = sp;
+    }
     s_listener = pos;
+    JaponTrafficTick(ldt);
     if (s_multi && s_tileSize > 0.0f) {
         float nearR = s_tileSize * 1.5f;
         JaponEnsureTiles(pos.x, pos.z, nearR < s_drawDist ? nearR : s_drawDist);
@@ -2167,9 +4292,15 @@ void JaponDraw(void)
     double tDraw = GetTime();
     double buildAtStart = s_perfBuildMs;
     UpdateFrustum();
-    float cullD2 = s_drawDist * s_drawDist;
-    float lod1D2 = (0.35f * s_drawDist) * (0.35f * s_drawDist);
-    float lod2D2 = (0.70f * s_drawDist) * (0.70f * s_drawDist);
+    Color amb;
+    float nightF = 0.0f;
+    JaponSkyPalette(s_timeOfDay, NULL, &amb, &nightF);
+    /* M6: recorte de dibujado de noche (la niebla lo acompana al rebake) */
+    float effDist = s_drawDist * (1.0f - 0.55f * nightF);
+    if (effDist < 700.0f) effDist = 700.0f;
+    float cullD2 = effDist * effDist;
+    float lod1D2 = (0.35f * effDist) * (0.35f * effDist);
+    float lod2D2 = (0.70f * effDist) * (0.70f * effDist);
     int budget = 3;
     int rebake = 2;
     int scx = (int)((s_listener.x - JPN_WIN_X0) / JPN_CHUNK_SIZE);
@@ -2186,13 +4317,17 @@ void JaponDraw(void)
                 float dx = ccx - s_listener.x, dz = ccz - s_listener.z;
                 float d2 = dx * dx + dz * dz;
                 if (d2 > cullD2) continue;
-                float cy = 0.5f * (s_chunkMinY[slot] + s_chunkMaxY[slot]);
-                float hy = 0.5f * (s_chunkMaxY[slot] - s_chunkMinY[slot]);
-                float rad = 181.0f + ((hy > 0.0f) ? hy : 0.0f);
-                if (!FrustumSphere(ccx, cy, ccz, rad)) continue;
                 int lod = (d2 > lod2D2) ? 2 : ((d2 > lod1D2) ? 1 : 0);
                 bool built = (lod == 0) ? s_chunkBuilt[slot]
                            : ((lod == 1) ? s_chunkMidBuilt[slot] : s_chunkFarBuilt[slot]);
+                float cy = 0.5f * (s_chunkMinY[slot] + s_chunkMaxY[slot]);
+                float hy = 0.5f * (s_chunkMaxY[slot] - s_chunkMinY[slot]);
+                float rad = 181.0f + ((hy > 0.0f) ? hy : 0.0f);
+                if (built) {
+                    if (!FrustumSphere(ccx, cy, ccz, rad)) continue;
+                } else if (!FrustumSphereH(ccx, ccz, rad)) {
+                    continue;
+                }
                 if (!built) {
                     if (budget > 0) {
                         double tBuild = GetTime();
@@ -2203,40 +4338,61 @@ void JaponDraw(void)
                     continue;
                 }
                 if (rebake > 0 &&
-                    (fabsf(s_listener.x - s_chunkBakeX[slot]) > 256.0f ||
+                    (s_chunkEnvVer[slot] != s_envVersion ||
+                     fabsf(s_listener.x - s_chunkBakeX[slot]) > 256.0f ||
                      fabsf(s_listener.z - s_chunkBakeZ[slot]) > 256.0f)) {
                     double tBuild = GetTime();
                     UnloadChunk(slot);
                     BuildChunk(i, j, lod);
+                    s_chunkEnvVer[slot] = s_envVersion;
                     s_perfBuildMs += PerfMsSince(tBuild);
                     rebake--;
                 }
                 Model *m = (lod == 0) ? &s_chunks[slot]
                          : ((lod == 1) ? &s_chunksMid[slot] : &s_chunksFar[slot]);
                 if (m->meshCount > 0) {
+                    m->materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                     DrawModel(*m, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                 }
                 if (lod == 0 && s_decor[slot].meshCount > 0) {
+                    s_decor[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                     DrawModel(s_decor[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                 }
                 if (s_extrasBuilt[slot]) {
                     if (s_ribbonC[slot].meshCount > 0) {
+                        /* M12: asfalto mojado con lluvia (mas oscuro y
+                         * azulado, se intensifica con el nivel) */
+                        Color wet = amb;
+                        float rl = s_rainLevel;
+                        wet.r = (unsigned char)(amb.r * (1.0f - 0.30f * rl));
+                        wet.g = (unsigned char)(amb.g * (1.0f - 0.28f * rl));
+                        wet.b = (unsigned char)(amb.b * (1.0f - 0.20f * rl));
+                        s_ribbonC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = wet;
                         DrawModel(s_ribbonC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
                     if (s_railsC[slot].meshCount > 0) {
+                        s_railsC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                         DrawModel(s_railsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
                     if (s_secRailsC[slot].meshCount > 0) {
+                        s_secRailsC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                         DrawModel(s_secRailsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
                     if (s_bldsC[slot].meshCount > 0) {
+                        s_bldsC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                         DrawModel(s_bldsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
                     if (s_curbsC[slot].meshCount > 0) {
+                        s_curbsC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                         DrawModel(s_curbsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
                     if (s_signsC[slot].meshCount > 0) {
+                        s_signsC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                         DrawModel(s_signsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+                    }
+                    if (s_furnC[slot].meshCount > 0) {
+                        s_furnC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
+                        DrawModel(s_furnC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
                 }
             }
@@ -2254,6 +4410,127 @@ void JaponDraw(void)
             UnloadChunk(slot);
         }
     }
+    /* M7: trafico NPC */
+    if (s_trafficOn && s_trafficMeshMade) {
+        for (int i = 0; i < JPN_TRAFFIC_N; i++) {
+            float dx = s_traffic[i].pos.x - s_listener.x;
+            float dz = s_traffic[i].pos.z - s_listener.z;
+            if (dx * dx + dz * dz > JPN_TRAFFIC_RECYCLE * JPN_TRAFFIC_RECYCLE) continue;
+            Matrix tr = MatrixMultiply(MatrixRotateY(s_traffic[i].yaw),
+                                       MatrixTranslate(s_traffic[i].pos.x,
+                                                       s_traffic[i].pos.y,
+                                                       s_traffic[i].pos.z));
+            Model *m = &s_trafficModel[s_traffic[i].variant];
+            m->materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
+            DrawMesh(m->meshes[0], m->materials[0], tr);
+        }
+    }
+    /* C5: luces de los coches del trafico de noche (trasera roja, delantera
+     * blanca calida); la trasera siempre visible como luz de posicion tenue */
+    if (s_trafficOn) {
+        bool nightLights = nightF > 0.35f;
+        if (nightLights) {
+            for (int i = 0; i < JPN_TRAFFIC_N; i++) {
+                float dx = s_traffic[i].pos.x - s_listener.x;
+                float dz = s_traffic[i].pos.z - s_listener.z;
+                if (dx * dx + dz * dz > JPN_TRAFFIC_RECYCLE * JPN_TRAFFIC_RECYCLE)
+                    continue;
+                float sy = sinf(s_traffic[i].yaw), cy = cosf(s_traffic[i].yaw);
+                float rx = sy * 2.02f, rz = cy * 2.02f;
+                float fx = -rx, fz = -rz;
+                Vector3 pr = { s_traffic[i].pos.x + rx, s_traffic[i].pos.y + 0.10f,
+                               s_traffic[i].pos.z + rz };
+                Vector3 pf = { s_traffic[i].pos.x + fx, s_traffic[i].pos.y + 0.10f,
+                               s_traffic[i].pos.z + fz };
+                rlPushMatrix();
+                rlTranslatef(pr.x, pr.y, pr.z);
+                rlRotatef(s_traffic[i].yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+                DrawCube((Vector3) { 0.60f, 0.0f, 0.0f }, 0.14f, 0.08f, 0.03f,
+                         (Color) { 255, 34, 26, 255 });
+                DrawCube((Vector3) { -0.60f, 0.0f, 0.0f }, 0.14f, 0.08f, 0.03f,
+                         (Color) { 255, 34, 26, 255 });
+                rlPopMatrix();
+                rlPushMatrix();
+                rlTranslatef(pf.x, pf.y, pf.z);
+                rlRotatef(s_traffic[i].yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+                DrawCube((Vector3) { 0.58f, 0.0f, 0.0f }, 0.13f, 0.07f, 0.03f,
+                         (Color) { 255, 244, 200, 255 });
+                DrawCube((Vector3) { -0.58f, 0.0f, 0.0f }, 0.13f, 0.07f, 0.03f,
+                         (Color) { 255, 244, 200, 255 });
+                rlPopMatrix();
+            }
+        }
+    }
+    /* M8: peatones en nucleos urbanos */
+    if (s_dataLoaded && s_urbanN > 0 && s_pedMeshMade) {
+        for (int i = 0; i < JPN_PED_N; i++) {
+            float dx = s_peds[i].pos.x - s_listener.x;
+            float dz = s_peds[i].pos.z - s_listener.z;
+            if (dx * dx + dz * dz > JPN_PED_RECYCLE * JPN_PED_RECYCLE) continue;
+            Matrix tr = MatrixMultiply(MatrixRotateY(s_peds[i].yaw),
+                                       MatrixTranslate(s_peds[i].pos.x,
+                                                       s_peds[i].pos.y,
+                                                       s_peds[i].pos.z));
+            Model *m = &s_pedModel[s_peds[i].variant];
+            m->materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
+            DrawMesh(m->meshes[0], m->materials[0], tr);
+        }
+    }
+    /* C2: rivales IA */
+    if (s_rivalOn && s_rivalMeshMade) {
+        bool rivalNight = nightF > 0.35f;
+        for (int i = 0; i < JPN_RIVAL_N; i++) {
+            float dx = s_rivalCar[i].position.x - s_listener.x;
+            float dz = s_rivalCar[i].position.z - s_listener.z;
+            if (dx * dx + dz * dz > effDist * effDist) continue;
+            Matrix tr = MatrixMultiply(MatrixRotateY(s_rivalCar[i].yaw),
+                                       MatrixTranslate(s_rivalCar[i].position.x,
+                                                       s_rivalCar[i].position.y,
+                                                       s_rivalCar[i].position.z));
+            Model *m = &s_rivalModel[i % JPN_RIVAL_N];
+            m->materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
+            DrawMesh(m->meshes[0], m->materials[0], tr);
+            /* C5: luces nocturnas de los rivales (trasera roja + frontal
+             * blanca calida, igual que el trafico) */
+            if (rivalNight) {
+                float sy = sinf(s_rivalCar[i].yaw), cyw = cosf(s_rivalCar[i].yaw);
+                float rx = sy * 2.02f, rz = cyw * 2.02f;
+                Vector3 pr = { s_rivalCar[i].position.x + rx,
+                               s_rivalCar[i].position.y + 0.10f,
+                               s_rivalCar[i].position.z + rz };
+                Vector3 pf = { s_rivalCar[i].position.x - rx,
+                               s_rivalCar[i].position.y + 0.10f,
+                               s_rivalCar[i].position.z - rz };
+                rlPushMatrix();
+                rlTranslatef(pr.x, pr.y, pr.z);
+                rlRotatef(s_rivalCar[i].yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+                DrawCube((Vector3) { 0.60f, 0.0f, 0.0f }, 0.14f, 0.08f, 0.03f,
+                         (Color) { 255, 34, 26, 255 });
+                DrawCube((Vector3) { -0.60f, 0.0f, 0.0f }, 0.14f, 0.08f, 0.03f,
+                         (Color) { 255, 34, 26, 255 });
+                rlPopMatrix();
+                rlPushMatrix();
+                rlTranslatef(pf.x, pf.y, pf.z);
+                rlRotatef(s_rivalCar[i].yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+                DrawCube((Vector3) { 0.58f, 0.0f, 0.0f }, 0.13f, 0.07f, 0.03f,
+                         (Color) { 255, 244, 200, 255 });
+                DrawCube((Vector3) { -0.58f, 0.0f, 0.0f }, 0.13f, 0.07f, 0.03f,
+                         (Color) { 255, 244, 200, 255 });
+                rlPopMatrix();
+            }
+        }
+    }
+    /* C6: marcas de neumatico y polvo */
+    EffectsDraw();
+    /* J4: puertas del sprint */
+    SprintGateDraw();
+    /* M10: lamparas de los semaforos (dinamicas) */
+    SignalDraw();
+    /* M10: farolas encendidas de noche */
+    LampGlowDraw();
+    /* M12: lluvia */
+    RainTick(GetFrameTime());
+    RainDraw();
     s_perfDrawMs += PerfMsSince(tDraw) - (s_perfBuildMs - buildAtStart);
 }
 
@@ -2274,6 +4551,29 @@ void JaponUnload(void)
     for (int slot = 0; slot < JPN_SLOT_N; slot++) {
         UnloadChunk(slot);
     }
+    if (s_trafficMeshMade) {
+        for (int v = 0; v < JPN_TRAFFIC_VARIANTS; v++) {
+            UnloadModel(s_trafficModel[v]);
+        }
+        s_trafficMeshMade = false;
+        s_trafficOn = false;
+    }
+    if (s_pedMeshMade) {
+        for (int v = 0; v < JPN_PED_VARIANTS; v++) {
+            UnloadModel(s_pedModel[v]);
+        }
+        s_pedMeshMade = false;
+    }
+    if (s_rivalMeshMade) {
+        for (int v = 0; v < JPN_RIVAL_N; v++) {
+            UnloadModel(s_rivalModel[v]);
+        }
+        s_rivalMeshMade = false;
+        s_rivalOn = false;
+    }
+    free(s_urban);
+    s_urban = NULL;
+    s_urbanN = 0;
     if (s_groundTexLoaded) {
         UnloadTexture(s_groundTex);
         s_groundTexLoaded = false;
@@ -2289,6 +4589,10 @@ void JaponUnload(void)
     if (s_wallTexLoaded) {
         UnloadTexture(s_wallTex);
         s_wallTexLoaded = false;
+    }
+    if (s_vegTexLoaded) {
+        UnloadTexture(s_vegTex);
+        s_vegTexLoaded = false;
     }
     if (s_treeTexLoaded) {
         UnloadTexture(s_treeTex);
@@ -2461,6 +4765,20 @@ bool JaponWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
             }
         }
     }
+    Vector2 tn;
+    float tp;
+    if (TrafficCollide(pos.x, pos.z, radius, &tn, &tp)) {
+        normal->x = tn.x;
+        normal->y = tn.y;
+        *pen = tp;
+        return true;
+    }
+    if (RivalCollide(pos.x, pos.z, radius, &tn, &tp)) {
+        normal->x = tn.x;
+        normal->y = tn.y;
+        *pen = tp;
+        return true;
+    }
     return SecWallHit(pos.x, pos.z, normal, pen);
 }
 
@@ -2482,6 +4800,21 @@ Vector3 JaponRespawnNearest(float x, float z, float *yawOut)
         *yawOut = atan2f(s_routeP[b].x - s_routeP[a].x,
                          s_routeP[b].y - s_routeP[a].y);
     }
+    return out;
+}
+
+int JaponRouteCount(void)
+{
+    return (s_routeP && s_dataLoaded) ? s_routeN : 0;
+}
+
+Vector3 JaponRoutePoint(int i)
+{
+    Vector3 out = { 0.0f, 0.0f, 0.0f };
+    if (!s_dataLoaded || i < 0 || i >= s_routeN) return out;
+    out.x = s_routeP[i].x;
+    out.z = s_routeP[i].y;
+    out.y = JapHeightRaw(out.x, out.z);
     return out;
 }
 

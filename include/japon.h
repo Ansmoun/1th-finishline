@@ -21,6 +21,10 @@ bool    JaponOnRoad(float x, float z);
 bool    JaponWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen);
 Vector3 JaponStartPos(void);
 float   JaponStartYaw(void);
+/* acceso de lectura al eje de la ruta principal (gancho ALFA: minimapa,
+ * colocacion de rivales/eventos); y = altura del terreno en el punto */
+int     JaponRouteCount(void);
+Vector3 JaponRoutePoint(int i);
 float   JaponProgressAt(float x, float z, float *distOut);
 void    JaponProgressReset(void);
 float   JaponRoadLength(void);
@@ -28,8 +32,82 @@ int     JaponTriangleCount(void);
 int     JaponSignCount(void);
 void    JaponSetListener(Vector3 pos);
 void    JaponSetDrawDistance(float d);
+/* ciclo dia/noche (M5): horas 0-24; por defecto 20.5 (noche, identidad del
+ * juego). JaponGetSkyColor es para que main.c lo use en ClearBackground;
+ * JaponSetTimeOfDay invalida chunks si cambia la franja de niebla */
+void    JaponSetTimeOfDay(float hours);
+float   JaponGetTimeOfDay(void);
+void    JaponSkyPalette(float hours, Color *sky, Color *ambient, float *night);
+Color   JaponGetSkyColor(void);
+float   JaponGetNightFactor(void);
+bool    JaponIsNight(void);
 float   JaponGetDrawDistance(void);
 const char *JaponPerfLine(void);
 Vector3 JaponRespawnNearest(float x, float z, float *yawOut);
+/* trafico NPC (M7): 14 coches en dos sentidos (mano japonesa) sobre la ruta;
+ * JaponTrafficTick avanza la simulacion (JaponSetListener ya lo llama cada
+ * frame con GetFrameTime) y JaponWallHit los colisiona salvo ghost=true */
+void    JaponTrafficTick(float dt);
+void    JaponTrafficSetGhost(bool ghost);
+bool    JaponTrafficGhost(void);
+int     JaponTrafficCount(void);
+Vector3 JaponTrafficPos(int i);
+/* peatones NPC (M8): 12 figuras low-poly en nucleos urbanos (sin colision,
+ * decoracion viva); se actualizan con JaponTrafficTick */
+int     JaponPedCount(void);
+Vector3 JaponPedPos(int i);
+/* efectos C6: marcas de derrape (anillo 512, se desvanecen en 12 s) y
+ * polvo fuera de pista (64 puffs); wrappers TrackSkidMark/TrackDustPuff */
+void    JaponSkidAdd(float x, float z, float strength);
+void    JaponDustAdd(float x, float z);
+int     JaponSkidCount(void);
+/* mobiliario urbano (M10): farolas y tiendas de los dos pueblos; las farolas
+ * brillan de noche (LampGlowDraw) y las ventanas via shader (alpha 254) */
+int     JaponFurnitureCount(void);
+/* acceso de lectura al mobiliario (gancho ALFA: minimapa/HUD); kind:
+ * 0 farola, 1 tienda, 2 basura, 3 aviso, 4 marquesina, 5 semaforo, 6 cebra */
+Vector3 JaponFurniturePos(int i, int *kindOut);
+/* lluvia ligera (M12): 260 gotas alrededor del oyente; nivel 0 = seco,
+ * 1 = maximo. JaponRainLevel es para el hook de sonido de M11 (ALFA) */
+void    JaponSetRain(float level);
+float   JaponRainLevel(void);
+/* ciclo de clima automatico (M12): si se activa, el nivel de lluvia cambia
+ * solo cada 70-160 s entre seco/ligero/medio con transicion lenta. Gancho
+ * ALFA: activarlo al empezar partida (o atarlo a capitulo/region) */
+void    JaponSetRainAuto(bool on);
+/* semaforos urbanos (M10): ciclo de 16 s con fases complementarias por
+ * sentido; para tests/debug, la UI no lo necesita */
+int     JaponSignalCount(void);
+int     JaponSignalPhase(float t, int dir);
+/* rivales IA (C2): 3 coches con fisica real, pure pursuit sobre la ruta y
+ * rubber-banding +-250 m; colision coche-coche via JaponWallHit (C4) */
+int     JaponRivalCount(void);
+Vector3 JaponRivalPos(int i);
+float   JaponRivalProgress(int i);
+/* J2: posiciones de carrera. Gancho ALFA: en el fin de vuelta de main.c,
+ * llamar Economy_OnLapComplete(lapTime, JaponRaceRank(pos.x, pos.z)) */
+int     JaponRaceRank(float x, float z);
+int     JaponRaceTotal(void);
+/* J3/J6: duelo SP estilo TXR (auto-arranca con un rival a <45 m a >8 m/s;
+ * liga nocturna 21-24 h encadena duelos con skill creciente). Gancho ALFA:
+ * dibujar barras con JaponSpPlayer/JaponSpRival; resultado por polling */
+void    JaponSpReset(void);
+bool    JaponSpActive(void);
+float   JaponSpPlayer(void);
+float   JaponSpRival(void);
+int     JaponSpRivalIdx(void);
+int     JaponSpResult(void);
+int     JaponSpLeagueWins(void);
+/* J4: sprint punto-a-punto sobre la ruta */
+bool    JaponSprintStart(float x, float z, float lenKm);
+void    JaponSprintStop(void);
+bool    JaponSprintActive(void);
+float   JaponSprintProgress(float x, float z);
+/* J5: puntuacion de drift. Gancho ALFA: cada frame en main.c llamar
+ * JaponDriftSample(car->driftAmount, dt) y pintar JaponDriftScore() */
+void    JaponDriftSample(float driftAmount, float dt);
+float   JaponDriftScore(void);
+float   JaponDriftCurrent(void);
+void    JaponDriftReset(void);
 
 #endif

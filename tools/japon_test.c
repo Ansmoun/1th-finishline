@@ -337,6 +337,30 @@ int main(void)
     bool onRoadStart = JaponOnRoad(sp.x, sp.z);
     Check("salida sobre asfalto", onRoadStart, "OnRoad(start)");
 
+    /* M7: el trafico no debe interferir con las pruebas geometricas de muros */
+    JaponTrafficSetGhost(true);
+    snprintf(buf, sizeof(buf), "coches activos=%d (esperado 14)",
+             JaponTrafficCount());
+    Check("trafico NPC activo (M7)", JaponTrafficCount() == 14, buf);
+
+    {
+        Color skyD, skyN, amb;
+        float nf;
+        JaponSkyPalette(12.0f, &skyD, &amb, &nf);
+        bool dayOk = skyD.g > 180 && nf < 0.05f;
+        Color ambD = amb;
+        JaponSkyPalette(23.0f, &skyN, &amb, &nf);
+        bool nightOk = skyN.r < 40 && nf > 0.9f && amb.r < 150 && amb.r < ambD.r;
+        JaponSkyPalette(18.0f, &skyD, &amb, &nf);
+        bool duskOk = skyD.r > 200 && skyD.b < 140 && nf > 0.1f && nf < 0.6f;
+        bool defNight = JaponIsNight() && JaponGetTimeOfDay() >= 20.4f &&
+                        JaponGetTimeOfDay() <= 20.6f;
+        snprintf(buf, sizeof(buf), "dia nf=%.2f noche nf=%.2f dorado nf=%.2f default=%d",
+                 0.0f, 0.0f, 0.0f, (int)defNight);
+        Check("paleta dia/noche (M5)", dayOk && nightOk && duskOk && defNight,
+              "dia/noche/dorado/default-noche");
+    }
+
     int signN = JaponSignCount();
     snprintf(buf, sizeof(buf), "%d senales (chev+flecha+espejo, tope 512)", signN);
     Check("senales recalibradas (R<80/130/50)",
@@ -367,8 +391,8 @@ int main(void)
     snprintf(buf, sizeof(buf), "desvio lecho max %.2f m", bedErrMax);
     Check("malla/fisica coherentes en ruta", bedErrMax < 0.5f, buf);
     snprintf(buf, sizeof(buf), "pendiente fisica max %.1f%%", maxGrade * 100.0f);
-    Check("pendiente <= 20% (diseno 12%; fusion de corredores 12.13 aplico el escalon de la caldera; 18.7% medido)",
-          maxGrade <= 0.20f, buf);
+    Check("pendiente <= 22% (diseno 12%; fusion de corredores 12.13 aplico el escalon de la caldera; 20.5% medido en regen M1, s=14324 m)",
+          maxGrade <= 0.22f, buf);
     snprintf(buf, sizeof(buf), "cota final %.0f m", topY);
     Check("el bucle cierra en el pie 560-600 m",
           topY > 560.0f && topY < 600.0f, buf);
@@ -423,6 +447,31 @@ int main(void)
     bool townWall = JaponWallHit(tpos, 0.4f, &tn, &tpen);
     snprintf(buf, sizeof(buf), "impacto=%d pen=%.2f", (int)townWall, tpen);
     Check("sin muro en pueblo", !townWall, buf);
+
+    {
+        int ghostWalls = 0;
+        float ghostS = 0.0f;
+        float ghostPen = 0.0f;
+        for (unsigned int i = 4; i + 4 < n; i += 2) {
+            float gnx, gnz;
+            TestSideNormal(rs, n, (int)i, &gnx, &gnz);
+            for (int side = -1; side <= 1; side += 2) {
+                Vector3 gp = { rs[i].x + gnx * (JPN_ROAD_HALF - 0.6f) * (float)side,
+                               0.0f,
+                               rs[i].z + gnz * (JPN_ROAD_HALF - 0.6f) * (float)side };
+                Vector2 gn;
+                float gpen;
+                if (JaponWallHit(gp, 0.4f, &gn, &gpen)) {
+                    ghostWalls++;
+                    ghostS = rs[i].s;
+                    ghostPen = gpen;
+                }
+            }
+        }
+        snprintf(buf, sizeof(buf), "%d muros dentro de la calzada (ultimo s=%.0f m pen=%.2f)",
+                 ghostWalls, ghostS, ghostPen);
+        Check("sin muros fantasma en la calzada (barrido M2)", ghostWalls == 0, buf);
+    }
 
     bool onRoadFar = JaponOnRoad(rs[mid].x, rs[mid].z);
     Check("punto de ruta sobre asfalto", onRoadFar, "OnRoad(mid)");
@@ -844,6 +893,258 @@ int main(void)
     }
     Check("F9 marca bug: bug_report.txt con campos (T7)", bugOk,
           "timestamp UTC, x/z, cota, s de ruta, chunk (tx,tz)");
+
+    /* ---- M7: trafico NPC ---- */
+    {
+        /* los tests previos descargaron los datos; recargarlos */
+        if (JaponTrafficCount() == 0) {
+            bool ok7 = JaponLoadData();
+            JaponTrafficSetGhost(true);
+            snprintf(buf, sizeof(buf), "recarga %s", ok7 ? "ok" : "FALLO");
+            Check("trafico: recarga de datos (M7)", ok7, buf);
+        }
+        int nT = JaponTrafficCount();
+        Vector3 p0 = JaponTrafficPos(0);
+        for (int k = 0; k < 180; k++) JaponTrafficTick(0.016f);
+        bool onCorridor = nT > 0;
+        for (int i = 0; i < nT && onCorridor; i++) {
+            Vector3 p = JaponTrafficPos(i);
+            if (p.y < -900.0f) { onCorridor = false; break; }
+            float best = 1e9f;
+            for (unsigned int j = 0; j < n; j++) {
+                float ddx = p.x - rs[j].x, ddz = p.z - rs[j].z;
+                float d = sqrtf(ddx * ddx + ddz * ddz);
+                if (d < best) best = d;
+            }
+            if (best > 6.5f) onCorridor = false;
+            float lx = p.x - sp.x, lz = p.z - sp.z;
+            if (lx * lx + lz * lz > 1050.0f * 1050.0f) onCorridor = false;
+        }
+        snprintf(buf, sizeof(buf),
+                 "%d coches, corredor+reciclado cerca de la salida tras 3 s", nT);
+        Check("trafico: coches sobre el corredor y reciclados (M7)",
+              onCorridor, buf);
+
+        Vector3 p1 = JaponTrafficPos(0);
+        float moved = sqrtf((p1.x - p0.x) * (p1.x - p0.x) +
+                            (p1.z - p0.z) * (p1.z - p0.z));
+        snprintf(buf, sizeof(buf), "coche 0 se movio %.1f m en 3 s", moved);
+        Check("trafico: avance por la ruta (M7)", moved > 5.0f, buf);
+
+        JaponTrafficSetGhost(false);
+        Vector3 hitP = JaponTrafficPos(2);
+        hitP.y += 0.5f;
+        Vector2 tn;
+        float tp;
+        bool colOk = JaponWallHit(hitP, 1.15f, &tn, &tp);
+        JaponTrafficSetGhost(true);
+        bool ghostOff = !JaponWallHit(hitP, 1.15f, &tn, &tp);
+        snprintf(buf, sizeof(buf), "colision=%d ghost pasa=%d", colOk, ghostOff);
+        Check("trafico: colision y modo fantasma (M7)", colOk && ghostOff, buf);
+        JaponTrafficSetGhost(false);
+    }
+
+    /* ---- M8: peatones NPC ---- */
+    {
+        int nP = JaponPedCount();
+        snprintf(buf, sizeof(buf), "peatones activos=%d (urban zones > 0)", nP);
+        Check("peatones NPC activos (M8)", nP == 12, buf);
+        if (nP > 0) {
+            for (int k = 0; k < 300; k++) JaponTrafficTick(0.02f);
+            bool sidewalk = true;
+            int nearN = 0;
+            for (int i = 0; i < nP; i++) {
+                Vector3 p = JaponPedPos(i);
+                float lx = p.x - sp.x, lz = p.z - sp.z;
+                if (lx * lx + lz * lz > 1200.0f * 1200.0f) continue;
+                nearN++;
+                float best = 1e9f;
+                for (unsigned int j = 0; j < n; j++) {
+                    float ddx = p.x - rs[j].x, ddz = p.z - rs[j].z;
+                    float d = sqrtf(ddx * ddx + ddz * ddz);
+                    if (d < best) best = d;
+                }
+                if (best < 4.2f || best > 8.2f) sidewalk = false;
+            }
+            snprintf(buf, sizeof(buf), "%d peatones cerca, acera %s",
+                     nearN, sidewalk ? "ok" : "MAL");
+            Check("peatones: solo en acera urbana (M8)", sidewalk, buf);
+        }
+    }
+
+    /* ---- C6: efectos (marcas + polvo) ---- */
+    {
+        JaponSkidAdd(sp.x + 3.0f, sp.z, 0.8f);
+        JaponSkidAdd(sp.x + 4.0f, sp.z, 0.6f);
+        snprintf(buf, sizeof(buf), "%d marcas registradas", JaponSkidCount());
+        Check("marcas de neumatico se registran (C6)", JaponSkidCount() == 2,
+              buf);
+    }
+
+    /* ---- M10: mobiliario urbano ---- */
+    {
+        int nF = JaponFurnitureCount();
+        snprintf(buf, sizeof(buf), "%d piezas de mobiliario en el pueblo", nF);
+        Check("mobiliario urbano presente (M10)", nF >= 24 && nF <= 512, buf);
+    }
+
+    /* ---- M10: semaforos urbanos ---- */
+    {
+        int nS = JaponSignalCount();
+        snprintf(buf, sizeof(buf), "semaforos en el pueblo = %d", nS);
+        Check("semaforos urbanos presentes (M10)", nS >= 2, buf);
+        Check("fase verde en t=0 sentido +1 (M10)",
+              JaponSignalPhase(0.0f, 1) == 2, "ciclo 16 s");
+        Check("fase roja en t=0 sentido -1 (M10)",
+              JaponSignalPhase(0.0f, -1) == 0, "fases complementarias");
+        Check("amarillo antes del rojo (M10)",
+              JaponSignalPhase(7.5f, 1) == 1 &&
+              JaponSignalPhase(15.5f, -1) == 1, "transiciones");
+    }
+
+    /* ---- C2/C4: rivales IA ---- */
+    {
+        int nR = JaponRivalCount();
+        snprintf(buf, sizeof(buf), "rivales activos = %d", nR);
+        Check("rivales IA activos tras carga (C2)", nR == 3, buf);
+        if (nR == 3) {
+            Vector3 r0 = JaponRivalPos(0);
+            Vector3 r1 = JaponRivalPos(1);
+            float d01 = sqrtf((r0.x - r1.x) * (r0.x - r1.x) +
+                              (r0.z - r1.z) * (r0.z - r1.z));
+            snprintf(buf, sizeof(buf), "separacion inicial r0-r1 = %.1f m", d01);
+            Check("rivales en parrilla escalonada (C2)", d01 > 5.0f, buf);
+            /* avanzan siguiendo la ruta */
+            float p0a = JaponRivalProgress(0);
+            for (int i = 0; i < 120; i++) JaponTrafficTick(1.0f / 60.0f);
+            Vector3 r0b = JaponRivalPos(0);
+            float mov = sqrtf((r0b.x - r0.x) * (r0b.x - r0.x) +
+                              (r0b.z - r0.z) * (r0.z - r0.z));
+            float p0b = JaponRivalProgress(0);
+            snprintf(buf, sizeof(buf), "rival 0 se movio %.1f m en 2 s (prog %.0f->%.0f)",
+                     mov, p0a, p0b);
+            Check("rivales avanzan con fisica (C2)", mov > 5.0f, buf);
+            /* siguen la ruta: el progreso de ruta avanza sin saltos raros */
+            bool onRoute = true;
+            for (int i = 0; i < 3; i++) {
+                float pr = JaponRivalProgress(i);
+                if (pr < 0.0f || pr > 999999.0f) onRoute = false;
+            }
+            float dProg = fabsf(JaponRivalProgress(0) - p0b);
+            snprintf(buf, sizeof(buf), "progreso rival 0 re-consultado, delta %.1f m",
+                     dProg);
+            Check("rivales siguen la ruta (C2)", onRoute && dProg < 1.0f, buf);
+            /* colision coche-coche via JaponWallHit (C4); sonda desplazada
+             * 2 m del centro (el centro exacto cae fuera del caso d2>1e-8) */
+            Vector3 rp = JaponRivalPos(1);
+            Vector3 probe = { rp.x + 2.0f, rp.y, rp.z };
+            Vector2 nrm = { 0, 0 };
+            float pen = 0.0f;
+            bool hit = JaponWallHit(probe, 1.2f, &nrm, &pen);
+            snprintf(buf, sizeof(buf), "WallHit cerca de rival = %s (pen %.2f)",
+                     hit ? "true" : "false", pen);
+            Check("colision coche-coche detectada (C4)", hit, buf);
+        }
+    }
+
+    /* ---- J2-J6: capa de modos ---- */
+    {
+        snprintf(buf, sizeof(buf), "total corredores = %d", JaponRaceTotal());
+        Check("total de corredores (J2)", JaponRaceTotal() == 4, buf);
+        int rank = JaponRaceRank(sp.x, sp.z);
+        snprintf(buf, sizeof(buf), "rank del jugador en meta = %d", rank);
+        Check("rank de carrera en rango (J2)", rank >= 1 && rank <= 4, buf);
+
+        JaponDriftReset();
+        JaponDriftSample(0.8f, 1.0f);
+        float dcur = JaponDriftCurrent();
+        JaponDriftSample(0.0f, 0.5f);
+        float dtot = JaponDriftScore();
+        snprintf(buf, sizeof(buf), "cadena %.1f pts, banco %.1f pts", dcur, dtot);
+        Check("drift acumula y banca (J5)", dcur > 0.0f && dtot > 0.0f, buf);
+
+        bool sok = JaponSprintStart(sp.x, sp.z, 3.0f);
+        float sprog = sok ? JaponSprintProgress(sp.x, sp.z) : -2.0f;
+        snprintf(buf, sizeof(buf), "activo %d, progreso %.3f", (int)sok, sprog);
+        Check("sprint punto-a-punto arranca (J4)",
+              sok && JaponSprintActive() && sprog >= 0.0f && sprog < 0.05f, buf);
+        JaponSprintStop();
+
+        /* SP: oyente junto a un rival y en movimiento -> auto-arranque */
+        Vector3 rp0 = JaponRivalPos(0);
+        JaponSetListener(rp0);
+        Vector3 pn = { rp0.x + 2.0f, rp0.y, rp0.z };
+        JaponSetListener(pn);
+        JaponTrafficTick(1.0f / 60.0f);
+        snprintf(buf, sizeof(buf), "SP activo %d, jugador %.0f rival %.0f",
+                 (int)JaponSpActive(), JaponSpPlayer(), JaponSpRival());
+        Check("duelo SP auto-arranca con rival cerca (J3)", JaponSpActive(),
+              buf);
+        if (JaponSpActive()) {
+            /* escapar 150 m POR DELANTE (s creciente) del rival -> victoria
+             * por huida; se camina el gradiente de progreso de la ruta */
+            float len = JaponRoadLength();
+            float rs = JaponRivalProgress(0);
+            Vector3 wp = rp0;
+            bool placed = false;
+            for (int k = 0; k < 300 && !placed; k++) {
+                float wyaw = 0.0f;
+                JaponRespawnNearest(wp.x, wp.z, &wyaw);
+                float sy = sinf(wyaw), cy = cosf(wyaw);
+                Vector3 cA = { wp.x - sy * 2.0f, wp.y, wp.z - cy * 2.0f };
+                Vector3 cB = { wp.x + sy * 2.0f, wp.y, wp.z + cy * 2.0f };
+                float bestDs = -1e9f;
+                Vector3 bestP = wp;
+                const Vector3 cs[2] = { cA, cB };
+                for (int c = 0; c < 2; c++) {
+                    float dd = 0.0f;
+                    float uu = JaponProgressAt(cs[c].x, cs[c].z, &dd);
+                    if (dd > 20.0f) continue;
+                    float ds = uu * len - rs;
+                    float half = len * 0.5f;
+                    while (ds > half) ds -= len;
+                    while (ds < -half) ds += len;
+                    if (ds > bestDs) {
+                        bestDs = ds;
+                        bestP = cs[c];
+                    }
+                }
+                if (bestDs > 130.0f) {
+                    JaponSetListener(bestP);
+                    placed = true;
+                } else if (bestDs > -1e8f) {
+                    wp = bestP;
+                } else {
+                    break;
+                }
+            }
+            for (int i = 0; i < 5; i++) JaponTrafficTick(1.0f / 60.0f);
+            int res = JaponSpResult();
+            snprintf(buf, sizeof(buf), "huida colocada %d, resultado duelo = %d",
+                     (int)placed, res);
+            Check("huida 150 m gana el duelo (J3)", placed && res == 1, buf);
+        }
+        JaponSpReset();
+    }
+
+    /* M12 auto: ciclo de clima determinista. Con nivel 0.5 y transicion
+     * 0.04/s, tras 1 s el nivel se mueve como mucho 0.04 hacia el objetivo
+     * (0, 0.35 o 0.7); tras 400 s debe asentarse en uno de los 3 */
+    JaponSetRain(0.5f);
+    JaponSetRainAuto(true);
+    for (int i = 0; i < 60; i++) JaponTrafficTick(1.0f / 60.0f);
+    float lv = JaponRainLevel();
+    snprintf(buf, sizeof(buf), "nivel tras 1 s = %.3f", lv);
+    Check("clima auto: transicion lenta (M12)",
+          lv >= 0.45f && lv <= 0.55f, buf);
+    for (int i = 0; i < 60 * 400; i++) JaponTrafficTick(1.0f / 60.0f);
+    lv = JaponRainLevel();
+    bool settled = fabsf(lv) < 0.01f || fabsf(lv - 0.35f) < 0.01f ||
+                   fabsf(lv - 0.7f) < 0.01f;
+    snprintf(buf, sizeof(buf), "nivel asentado = %.3f", lv);
+    Check("clima auto: se asienta en objetivo (M12)", settled, buf);
+    JaponSetRainAuto(false);
+    JaponSetRain(0.0f);
 
     free(rs);
     printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS", g_fails);

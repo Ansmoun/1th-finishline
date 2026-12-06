@@ -82,7 +82,23 @@ void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt);
 void ModelUnloadAll(ModelSlot *slots);
 bool ModelSplitWheels(ModelSlot *slot);
 void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint);
+/* C5: luces emisivas (cola/freno/marcha atras + faros de noche). Llamar
+ * DENTRO de la transformacion del coche en DrawCarSlot (main.c) tras
+ * ModelDrawWheels: ModelDrawCarLights(s, car->brakeInput > 0.5f,
+ * car->reversing, JaponIsNight()); PENDIENTE conectar por ALFA. */
+void ModelDrawCarLights(const ModelSlot *slot, bool braking, bool reversing,
+                        bool headlights);
 void ModelDrawWheels(ModelSlot *slot, Vector3 offset, float steerAngle, float spinAngle);
+/* C8: rines procedurales (3 estilos sin GLB, eje X, diametro dia en Y/Z,
+ * ancho wid en X, color por vertico con el tinte del coche). Para ALFA:
+ * en TuningCycleWheels se puede extender wheelSet por encima de
+ * TUNING_WHEELSET_COUNT con ModelRimMake(style = wheelSet -
+ * TUNING_WHEELSET_COUNT - 1, dia, wid, tint, &out) sustituyendo cada
+ * sub-Modelo de slot->wheelM[k]. PENDIENTE conectar por ALFA. */
+int ModelRimStyleCount(void);
+const char *ModelRimName(int style);
+bool ModelRimBuildMesh(int style, float dia, float wid, Color tint, Mesh *out);
+bool ModelRimMake(int style, float dia, float wid, Color tint, Model *out);
 const char *ModelStatus(void);
 
 #endif
