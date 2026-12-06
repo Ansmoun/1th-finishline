@@ -14,7 +14,7 @@ aprueba"). Nada de esto está cambiado en código salvo que se apruebe.
 | Vuelta limpia | $50 | `Economy_CleanBonus()` (economy.c:33) |
 | Drift | $2/punto, techo 5000 pts = $10.000 | `kDriftCreditsPerPoint` (economy.c:6), `Economy_AddDrift` (economy.c:63) |
 | Contrarreloj | **paga siempre puesto 1º ($500)** | main.c:187-196 (`pos = 1` si no hay rival) |
-| Eventos one-shot | 1500+900+700+1800+400+400 = **$5.700** | assets/data/eventos.txt |
+| Eventos one-shot | 1500+900+700+1800+400+400 + **sprint Mundo 500 + sprint Alpina2 500 + crono Akagi 800** = **$7.300** | assets/data/eventos.txt (los 3 ultimos añadidos en esta sesion, H2) |
 | Códigos | 500+250 = **$750** | assets/data/codigos.txt |
 | Bolsa de liga | **$3.000** (una vez, 4/4) | main.c:242 |
 | Dinero inicial | **$0** | save.c:55/669 |
