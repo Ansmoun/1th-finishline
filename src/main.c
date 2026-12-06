@@ -121,6 +121,40 @@ static void LapUpdate(Car *car, float dt)
         s_lap.prevValid = 0;
         return;
     }
+    /* J4: sprint armado - la carrera termina en la meta, no al cruzar
+       la linea de vuelta. Requiere los checkpoints previos a la meta. */
+    const EventoDef *sev = EventosArmada();
+    if (sev != NULL && !strcmp(sev->tipo, "sprint") && sev->meta > 0.0f
+        && strcmp(sev->pista, TrackName(TrackCurrent())) == 0) {
+        static const float kCpS[3] = { 0.25f, 0.50f, 0.75f };
+        bool cpOk = true;
+        for (int k = 0; k < 3; k++)
+            if (kCpS[k] < sev->meta && !s_lap.cp[k]) cpOk = false;
+        if (u >= sev->meta && cpOk) {
+            s_lap.last = s_lap.cur;
+            s_lap.cur = 0.0f;
+            memset(s_lap.cp, 0, sizeof(s_lap.cp));
+            s_lap.prevValid = 0;
+            memset(&s_results, 0, sizeof(s_results));
+            s_results.time = s_lap.last;
+            s_results.best = s_lap.best;
+            s_results.sprint = true;
+            s_results.clock = 5.0f;
+            EventosNotifySprint(TrackName(TrackCurrent()), s_lap.last);
+            if (!s_introDone) s_introPending = true;
+            return;
+        }
+        if (u < sev->meta - 0.1f && s_lap.prevValid) {
+            float dS = fmodf(u - s_lap.prevU + 1.0f, 1.0f);
+            if (dS < 0.5f) {
+                for (int k = 0; k < 3; k++) {
+                    float relS = fmodf(kCpS[k] - s_lap.prevU + 1.0f, 1.0f);
+                    if (relS > 0.0f && relS <= dS && kCpS[k] < sev->meta)
+                        s_lap.cp[k] = 1;
+                }
+            }
+        }
+    }
     if (s_lap.prevValid) {
         float d = fmodf(u - s_lap.prevU + 1.0f, 1.0f);
         if (d < 0.5f) {

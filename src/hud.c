@@ -257,7 +257,8 @@ void DrawResultsHud(const ResultsInfo *info)
     FmtTime(t, sizeof(t), info->time);
     int pad = (int)(14 * s);
     int yy = y + (int)(10 * s);
-    UIText("VUELTA COMPLETADA", x + pad, yy, (int)(17 * s), GOLD);
+    UIText(info->sprint ? "SPRINT COMPLETADO" : "VUELTA COMPLETADA",
+           x + pad, yy, (int)(17 * s), GOLD);
     yy += (int)(26 * s);
     int fs = (int)(30 * s);
     UIText(t, x + pad, yy, fs, RAYWHITE);

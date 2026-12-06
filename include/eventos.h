@@ -7,8 +7,10 @@
  * H2: plantillas de eventos sandbox instanciables por datos
  * (assets/data/eventos.txt). Tipos: duelo (bate el tiempo de un
  * rival), tiempo (reto cronometrado), entrega (vuelta rapida con
- * carga). Todos se evaluan al completar vuelta en su pista y pagan
- * recompensa una sola vez ("ev:<id>" en el save).
+ * carga), sprint (J4: punto-a-punto hasta "meta" en progreso 0..1,
+ * se arma desde el navegador de EXTRAS). Los no-sprint se evaluan
+ * al completar vuelta en su pista y pagan recompensa una sola vez
+ * ("ev:<id>" en el save).
  */
 
 #define EVENTO_ID_MAX   48
@@ -24,6 +26,7 @@ typedef struct {
     float rivalTime;        /* (duelo) tiempo del rival */
     char rivalName[48];
     int  recompensa;
+    float meta;             /* (sprint) progreso de la meta, 0..1 */
     bool done;
 } EventoDef;
 
@@ -40,6 +43,15 @@ const EventoDef *EventosNotifyLap(const char *trackName, float lapTime);
 /* Veredicto del duelo real contra el rival de la pista: completa los
    eventos tipo "duelo" de esa pista al ganarlos (paga + toast). */
 void EventosNotifyDuel(const char *trackName, bool won);
+
+/* J4: evento sprint armado (se corre uno por carrera, se elige en
+   EXTRAS). NULL si no hay ninguno. */
+const EventoDef *EventosArmada(void);
+void EventosArm(const char *id);
+void EventosDisarm(void);
+/* Evalua el sprint armado al cruzar su meta: completa si bate el
+   objetivo (paga + toast) y desarma en cualquier caso. */
+const EventoDef *EventosNotifySprint(const char *trackName, float time);
 
 /* Toast de recompensa (4 s), dibujado por el HUD en carrera. */
 void EventosToastDraw(void);

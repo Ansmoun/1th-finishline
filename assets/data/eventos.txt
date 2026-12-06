@@ -33,3 +33,19 @@ rival_time = 240.0
 objetivo = 240.0
 recompensa = 1800
 desc = Duelo contra Kaito en la variante nevada: 240 s
+
+[sprint_akagi_mitad]
+tipo = sprint
+pista = Japon (Akagi)
+desc = Sprint: media bajada del touge contra el reloj
+objetivo = 35.0
+meta = 0.5
+recompensa = 400
+
+[sprint_alpina1_mitad]
+tipo = sprint
+pista = Alpina 1 (TORCS)
+desc = Sprint: mitad de la colina, sin errores
+objetivo = 120.0
+meta = 0.5
+recompensa = 400

@@ -14,6 +14,8 @@ static char s_toast[192];
 static float s_toastClock = 0.0f;
 
 static char s_key[EVENTO_ID_MAX + 8];
+static char s_armedId[EVENTO_ID_MAX] = "";
+static bool s_armed = false;
 
 static const char *SaveKey(const char *id)
 {
@@ -76,6 +78,8 @@ void EventosLoad(void)
                 snprintf(cur->rivalName, sizeof(cur->rivalName), "%.47s", val);
             else if (!strcmp(key, "recompensa"))
                 cur->recompensa = atoi(val);
+            else if (!strcmp(key, "meta"))
+                cur->meta = (float)atof(val);
         }
     }
     fclose(f);
@@ -105,7 +109,7 @@ const EventoDef *EventosNotifyLap(const char *trackName, float lapTime)
         EventoDef *e = &s_evts[i];
         if (e->done || e->objetivo <= 0.0f) continue;
         if (strcmp(e->pista, trackName) != 0) continue;
-        if (!strcmp(e->tipo, "duelo")) continue;
+        if (!strcmp(e->tipo, "duelo") || !strcmp(e->tipo, "sprint")) continue;
         if (lapTime > e->objetivo) continue;
         e->done = true;
         SaveSetOptionInt(SaveKey(e->id), 1);
@@ -133,6 +137,65 @@ void EventosNotifyDuel(const char *trackName, bool won)
                  e->desc[0] ? e->desc : e->id, e->recompensa);
         s_toastClock = 4.0f;
     }
+}
+
+const EventoDef *EventosArmada(void)
+{
+    EventosLoad();
+    if (!s_armed) return NULL;
+    for (int i = 0; i < s_count; i++)
+        if (strcmp(s_evts[i].id, s_armedId) == 0) return &s_evts[i];
+    return NULL;
+}
+
+void EventosArm(const char *id)
+{
+    EventosLoad();
+    if (!id) { s_armed = false; return; }
+    for (int i = 0; i < s_count; i++) {
+        if (strcmp(s_evts[i].id, id) != 0) continue;
+        if (strcmp(s_evts[i].tipo, "sprint") != 0 || s_evts[i].done) {
+            s_armed = false;
+            return;
+        }
+        snprintf(s_armedId, sizeof(s_armedId), "%s", s_evts[i].id);
+        s_armed = true;
+        return;
+    }
+    s_armed = false;
+}
+
+void EventosDisarm(void)
+{
+    s_armed = false;
+}
+
+const EventoDef *EventosNotifySprint(const char *trackName, float time)
+{
+    EventosLoad();
+    s_armed = false;
+    if (!trackName || time <= 0.0f) return NULL;
+    for (int i = 0; i < s_count; i++) {
+        EventoDef *e = &s_evts[i];
+        if (e->done || strcmp(e->tipo, "sprint") != 0) continue;
+        if (strcmp(e->pista, trackName) != 0) continue;
+        if (strcmp(e->id, s_armedId) != 0 && s_armedId[0] != '\0') continue;
+        if (e->objetivo > 0.0f && time > e->objetivo) {
+            snprintf(s_toast, sizeof(s_toast),
+                     "SPRINT FALLIDO: %s  (%.2fs > %.2fs)",
+                     e->desc[0] ? e->desc : e->id, time, e->objetivo);
+            s_toastClock = 4.0f;
+            return NULL;
+        }
+        e->done = true;
+        SaveSetOptionInt(SaveKey(e->id), 1);
+        SaveAddMoney(e->recompensa);
+        snprintf(s_toast, sizeof(s_toast), "SPRINT COMPLETADO: %s  (+$%d)",
+                 e->desc[0] ? e->desc : e->id, e->recompensa);
+        s_toastClock = 4.0f;
+        return e;
+    }
+    return NULL;
 }
 
 void EventosToastDraw(void)

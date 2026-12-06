@@ -25,6 +25,7 @@ typedef struct {
     char  rivalName[48];
     char  rivalFrase[128];
     bool  beatRival;   /* duelo: el jugador llego antes que el rival */
+    bool  sprint;      /* J4: linea de sprint, no de vuelta */
 } ResultsInfo;
 
 void DrawCarHUD(const Car *car);

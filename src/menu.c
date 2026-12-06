@@ -229,6 +229,7 @@ static float s_creditsRepeat = 0.0f;
 #define CREDITS_VISIBLE 18
 
 void UpdateExtrasState(GameState *state) {
+    EventosDisarm();
     if (s_ligaOpen) {
         if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_L))
             s_ligaOpen = false;
@@ -249,6 +250,7 @@ void UpdateExtrasState(GameState *state) {
                 for (int i = 0; i < TrackCount(); i++) {
                     if (strcmp(TrackName(i), ev->pista) == 0) {
                         AudioSysUiConfirm();
+                        EventosArm(ev->id);
                         TrackSelect(i);
                         s_eventosOpen = false;
                         *state = GAME_STATE_CAR_SELECT;
