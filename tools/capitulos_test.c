@@ -50,12 +50,14 @@ int main(void) {
     Check("prologo se completa con 1 vuelta", c && !strcmp(c->id, "prologo"));
     Check("prologo queda marcado hecho", CapitulosIsDone("prologo"));
 
-    /* cap1: trigger record Mundo (prototipo) <= 75.0 */
-    SaveSetRecord("Mundo (prototipo)", "test", 80.0f);
-    Check("cap1 no con record 80.0", CapitulosCheckTriggers() == NULL);
-    SaveSetRecord("Mundo (prototipo)", "test", 74.0f);
+    /* cap1: trigger record Mundo (prototipo) <= 240.0 (corregido 2026-12-06:
+       la ruta mide 5204 m y 75 s era inalcanzable; verificado con
+       tools/cap1_trigger_probe: 200 s completa, 300 s no) */
+    SaveSetRecord("Mundo (prototipo)", "test", 300.0f);
+    Check("cap1 no con record 300.0", CapitulosCheckTriggers() == NULL);
+    SaveSetRecord("Mundo (prototipo)", "test", 200.0f);
     c = CapitulosCheckTriggers();
-    Check("cap1 se completa con record 74.0", c && !strcmp(c->id, "cap1"));
+    Check("cap1 se completa con record 200.0", c && !strcmp(c->id, "cap1"));
 
     /* cap2: trigger dinero 2500 */
     SaveAddMoney(1000);
