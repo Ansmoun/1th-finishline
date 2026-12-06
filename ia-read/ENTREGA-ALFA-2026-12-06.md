@@ -106,6 +106,16 @@ commit+push cada <= 20 min. Condición única de parada: el reloj.
     larga desbordaria). Captura del menu regenerada sin cambios visuales.
     Tambien el TALLER suena "atras" al salir (src/garage.c).
 
+## Verificacion de la maqueta Q4 (fin de sesion)
+
+Las 4 capturas que usa `docs/web/maqueta.html` (icono, duelo_hud_1280x720,
+extras_liga/menu/select_duelo a 1280x720) son frescas de hoy y la ficha de
+seleccion muestra la linea dorada de U8 (1124 px dorados) — la maqueta esta
+al dia, sin regeneraciones pendientes. Descarte: barrido del HUD en Japon a
+baja resolucion depende del minimapa pintado de BRAVO (japon_debug.c,
+MapReady() = false en headless no dibuja), no verificable de forma fiable
+sin tocar archivos prohibidos.
+
 ## Estado final de validacion (cierre)
 
 - Build limpio, smoke 25 s exit 124.
@@ -149,6 +159,5 @@ anterior) quedó terminado y verificado en esta parte final (commit `7bdbd57`,
    las usa para decidir).
 2. Si hay veredictos del admin sobre las PROPUESTAS: ejecutar el que toque
    (P2 toon F1 o U1 fuente son los de mayor impacto visual).
-3. Continuar pulido Q6 según `docs/verificacion/CHECKLIST-Q6.md`: quedan
-   items de playtest manual (HUMANO) y el barrido del HUD en Japon a baja
-   resolucion es el unico modo de pista sin captura dedicada.
+3. Continuar pulido Q6 según `docs/verificacion/CHECKLIST-Q6.md`
+   (quedan items de playtest manual HUMANO).
