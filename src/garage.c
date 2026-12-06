@@ -301,12 +301,39 @@ void DrawGarageScene(const ModelSlot *slots, int curSlot)
 
 static void DrawMoneyTag(float s, int x, int y)
 {
+    /* Juice de gasto: al variar el dinero en el taller, un flotante
+       "- $ N" naranja / "+ $ N" lima junto a la etiqueta (espejo del
+       flotante del HUD de carrera). */
+    static int lastMoney = -1;
+    static int delta = 0;
+    static float flashT = 0.0f;
+    int money = SaveGetMoney();
+    if (lastMoney >= 0 && money != lastMoney && flashT <= 0.0f) {
+        delta = money - lastMoney;
+        flashT = 0.9f;
+    }
+    lastMoney = money;
+
     char buf[48];
-    snprintf(buf, sizeof(buf), "$ %d", SaveGetMoney());
+    snprintf(buf, sizeof(buf), "$ %d", money);
     int w = UIMeasureText(buf, (int)(20 * s));
     DrawRectangle(x - w - (int)(24 * s), y, w + (int)(18 * s), (int)(30 * s),
                   Fade(BLACK, 0.6f));
     UIText(buf, x - w - (int)(14 * s), y + (int)(5 * s), (int)(20 * s), GOLD);
+
+    if (flashT > 0.0f) {
+        float t = 1.0f - flashT / 0.9f;
+        unsigned char a = (unsigned char)(255.0f * (1.0f - t));
+        Color c = delta < 0 ? ORANGE : LIME;
+        c.a = a;
+        char fb[32];
+        snprintf(fb, sizeof(fb), "%s $ %d", delta < 0 ? "-" : "+",
+                 delta < 0 ? -delta : delta);
+        int fw = UIMeasureText(fb, (int)(15 * s));
+        UIText(fb, x - w - (int)(24 * s) - fw - (int)(8 * s),
+               y + (int)(8 * s) - (int)(16 * s * t), (int)(15 * s), c);
+        flashT -= GetFrameTime();
+    }
 }
 
 static void DrawStatsPanel(float s, int x, int y, int carIdx)

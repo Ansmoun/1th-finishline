@@ -16,6 +16,9 @@ Formato: tipo de tarea + resumen. Ramas de trabajo IA: `vibe/alfa`.
 - P6: retrato del rival en el panel de resultados (precarga en ResetRace para evitar tirones).
 
 ### UI / HUD / PANTALLAS
+- Juice de gasto en el TALLER: la etiqueta de dinero anade un flotante
+  "- $ N" naranja (o "+ $ N" lima) al variar el dinero (0.9 s, espejo del
+  flotante del HUD de carrera); verificado con captura.
 - Consejo al perder el duelo: el panel de resultados anade "Consejo: mejora el coche en el TALLER" en naranja bajo "SU VUELTA" (altura del panel +24*s); siguiente paso claro dentro del bucle de progresion.
 - Feedback TXR en duelo (J3): cartel instantaneo al romperse una SP (lima/naranja, 3.5 s) via nuevo `DrawSpFlashHud`; antes el veredicto solo llegaba al completar la vuelta.
 - Juice del cobro: "+ $ N" flotante en lima junto al HUD de dinero al ganar dinero (sube y se apaga en 1.4 s, cobros consecutivos se acumulan); verificado con captura.

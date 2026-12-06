@@ -118,6 +118,9 @@ cambió o se añadió en la sesión día 3. Marcar OK/FALLO + nota.
 - [ ] [NUEVO] Ficha de pista (U8): muestra la longitud de vuelta jugable real
       (medida con tools/track_len_probe) y ya no corta "Record" ni "Te espera"
       en 960x540 (verificado por pixeles a 4 resoluciones, ambos modos).
+- [ ] [NUEVO] TALLER: flotante de gasto junto a la etiqueta de dinero
+      ("- $ N" naranja / "+ $ N" lima, 0.9 s); captura garage_gasto_1280x720.png
+      (flash x1136-1183, etiqueta x1204-1255, sin solape).
 - [ ] [NUEVO] Al perder un duelo, el panel de resultados anade "Consejo:
       mejora el coche en el TALLER" (naranja, bajo SU VUELTA); panel crece
       +24*s y el consejo queda dentro del borde (verificado por pixeles:
