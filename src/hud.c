@@ -321,6 +321,27 @@ void DrawMinimap(const Vector3 *player, float playerYaw)
 {
     if (TrackIsJaponTrack()) {
         JaponDebugMinimapDraw(*player);
+        /* J4: meta del sprint armado en el mapa de Japon */
+        {
+            const EventoDef *sevJ = EventosArmada();
+            if (sevJ != NULL && !strcmp(sevJ->tipo, "sprint") && sevJ->meta > 0.0f
+                && !strcmp(sevJ->pista, TrackName(TrackCurrent()))) {
+                int nJ = TrackSampleCount();
+                if (nJ > 2) {
+                    int idxJ = (int)(sevJ->meta * (float)nJ) % nJ;
+                    Vector3 mp = TrackSamplePoint(idxJ);
+                    float mxJ = (mp.x - JPN_WIN_X0) / JPN_WIN_SIZE;
+                    float myJ = (mp.z - JPN_WIN_Z0) / JPN_WIN_SIZE;
+                    if (mxJ < 0.0f) mxJ = 0.0f;
+                    if (myJ < 0.0f) myJ = 0.0f;
+                    if (mxJ > 1.0f) mxJ = 1.0f;
+                    if (myJ > 1.0f) myJ = 1.0f;
+                    float jxJ = (float)GetScreenWidth() - 220.0f - 12.0f;
+                    DrawCircleV((Vector2){ jxJ + 220.0f * mxJ, 12.0f + 220.0f * myJ },
+                                4.0f, GOLD);
+                }
+            }
+        }
         if (RivalCarActive()) {
             const RivalCarState *rv = RivalCarGet();
             float mx = (rv->pos.x - JPN_WIN_X0) / JPN_WIN_SIZE;
