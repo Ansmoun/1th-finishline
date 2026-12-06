@@ -337,6 +337,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     float gndY = TrackHeightAt(car->position.x, car->position.z);
     if (gndY > -999.0f) car->position.y = gndY + 0.5f;
     ChaseCamUpdate(cc, car, dt);
+    cc->cam.fovy = (float)OptionsGetFov();
 
     if (IsKeyPressed(KEY_F1)) *showHud = !*showHud;
     if (IsKeyPressed(KEY_F7)) ModelToggleUvFlipV();
@@ -501,6 +502,18 @@ int main(void) {
         } else {
             ClearBackground(SKYBLUE);
             DrawScene3D(&car, &cc, curSlot, slots);
+            /* U11: brillo sin postproceso (overlay multiplicativo barato) */
+            {
+                int br = OptionsGetBrillo();
+                if (br > 0)
+                    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(),
+                                  (Color){ 255, 255, 255,
+                                           (unsigned char)(br * 13) });
+                else if (br < 0)
+                    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(),
+                                  (Color){ 0, 0, 0,
+                                           (unsigned char)(-br * 18) });
+            }
             DrawTrackStrip();
             DrawCarHUD(&car);
             DrawLapHud(&(LapHudInfo){

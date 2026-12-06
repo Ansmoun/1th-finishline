@@ -5,6 +5,7 @@
 #include "japon.h"
 #include "raylib.h"
 #include "rlgl.h"
+#include "audio_sys.h"
 
 typedef struct {
     int width;
@@ -25,6 +26,10 @@ typedef enum {
     OPT_FULLSCREEN,
     OPT_VSYNC,
     OPT_VOLUME,
+    OPT_VOL_MOTOR,
+    OPT_VOL_SFX,
+    OPT_FOV,
+    OPT_BRILLO,
     OPT_DRAW_DIST,
     OPT_MAP_ACCEL,
     OPT_MAP_BRAKE,
@@ -50,10 +55,29 @@ static const float kVolumeLevels[] = { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f };
 static const char *kVolumeNames[] = { "0%", "25%", "50%", "75%", "100%" };
 #define VOLUME_N ((int)(sizeof(kVolumeLevels) / sizeof(kVolumeLevels[0])))
 static int selectedVolumeIdx = 4;
+static int selectedMotorIdx = 4;
+static int selectedSfxIdx = 4;
+
+static const int kFovLevels[] = { 50, 60, 70, 80, 90 };
+static const char *kFovNames[] = { "50 (cerrado)", "60", "70", "80", "90 (abierto)" };
+#define FOV_N ((int)(sizeof(kFovLevels) / sizeof(kFovLevels[0])))
+static int selectedFovIdx = 1;
+
+static const char *kBrilloNames[] = { "-2 oscuro", "-1", "0", "+1", "+2 claro" };
+#define BRILLO_N 5
+static int selectedBrilloIdx = 2;
+
+/* U11: aplica los buses de volumen con el master existente */
+static void ApplyVolumes(void)
+{
+    AudioSysSetVolumes(kVolumeLevels[selectedVolumeIdx],
+                       kVolumeLevels[selectedMotorIdx],
+                       kVolumeLevels[selectedSfxIdx]);
+}
 
 static void ApplyVolume(void)
 {
-    SetMasterVolume(kVolumeLevels[selectedVolumeIdx]);
+    ApplyVolumes();
 }
 
 static void ApplyDrawDistance(void)
@@ -84,6 +108,14 @@ void OptionsApplyPersisted(void) {
     if (vol >= 0 && vol < VOLUME_N) {
         selectedVolumeIdx = vol;
     }
+    int vm = SaveGetOptionInt("vol_motor", VOLUME_N - 1);
+    if (vm >= 0 && vm < VOLUME_N) selectedMotorIdx = vm;
+    int vs = SaveGetOptionInt("vol_sfx", VOLUME_N - 1);
+    if (vs >= 0 && vs < VOLUME_N) selectedSfxIdx = vs;
+    int fov = SaveGetOptionInt("fov", 1);
+    if (fov >= 0 && fov < FOV_N) selectedFovIdx = fov;
+    int br = SaveGetOptionInt("brillo", 2);
+    if (br >= 0 && br < BRILLO_N) selectedBrilloIdx = br;
     ApplyVolume();
     isFullscreen = SaveGetOptionInt("fullscreen", 0) != 0;
     if (isFullscreen) ToggleFullscreen();
@@ -156,6 +188,54 @@ void UpdateOptionsMenu(GameState *state) {
             }
             break;
 
+        case OPT_VOL_MOTOR:
+            if (IsMenuRightPressed()) {
+                selectedMotorIdx = (selectedMotorIdx + 1) % VOLUME_N;
+                ApplyVolume();
+                SaveSetOptionInt("vol_motor", selectedMotorIdx);
+            }
+            if (IsMenuLeftPressed()) {
+                selectedMotorIdx = (selectedMotorIdx - 1 + VOLUME_N) % VOLUME_N;
+                ApplyVolume();
+                SaveSetOptionInt("vol_motor", selectedMotorIdx);
+            }
+            break;
+
+        case OPT_VOL_SFX:
+            if (IsMenuRightPressed()) {
+                selectedSfxIdx = (selectedSfxIdx + 1) % VOLUME_N;
+                ApplyVolume();
+                SaveSetOptionInt("vol_sfx", selectedSfxIdx);
+            }
+            if (IsMenuLeftPressed()) {
+                selectedSfxIdx = (selectedSfxIdx - 1 + VOLUME_N) % VOLUME_N;
+                ApplyVolume();
+                SaveSetOptionInt("vol_sfx", selectedSfxIdx);
+            }
+            break;
+
+        case OPT_FOV:
+            if (IsMenuRightPressed()) {
+                selectedFovIdx = (selectedFovIdx + 1) % FOV_N;
+                SaveSetOptionInt("fov", selectedFovIdx);
+            }
+            if (IsMenuLeftPressed()) {
+                selectedFovIdx = (selectedFovIdx - 1 + FOV_N) % FOV_N;
+                SaveSetOptionInt("fov", selectedFovIdx);
+            }
+            break;
+
+        case OPT_BRILLO:
+            if (IsMenuRightPressed()) {
+                selectedBrilloIdx = (selectedBrilloIdx + 1) % BRILLO_N;
+                SaveSetOptionInt("brillo", selectedBrilloIdx);
+            }
+            if (IsMenuLeftPressed()) {
+                selectedBrilloIdx = (selectedBrilloIdx - 1 + BRILLO_N) % BRILLO_N;
+                SaveSetOptionInt("brillo", selectedBrilloIdx);
+            }
+            break;
+
         case OPT_DRAW_DIST:
             if (IsMenuRightPressed()) {
                 selectedDrawDistIdx = (selectedDrawDistIdx + 1) % DRAW_DIST_N;
@@ -200,7 +280,11 @@ void DrawOptionsMenu(void) {
         "Pantalla Completa:",
         "V-Sync:",
         "Volumen:",
-        "Distancia de dibujo:",
+        "Volumen motor:",
+        "Volumen efectos:",
+        "FOV de camara:",
+        "Brillo:",
+        "Distancia de dibujo:
         "Acelerar:",
         "Frenar / Reversa:",
         "Girar Izquierda:",
@@ -238,7 +322,71 @@ void DrawOptionsMenu(void) {
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
                                             kVolumeNames[selectedVolumeIdx]));
                 break;
-            case OPT_DRAW_DIST:
+            case OPT_VOL_MOTOR:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kVolumeNames[selectedMotorIdx]));
+                break;
+            case OPT_VOL_SFX:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kVolumeNames[selectedSfxIdx]));
+                break;
+            case OPT_FOV:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kFovNames[selectedFovIdx]));
+                break;
+            case OPT_BRILLO:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kBrilloNames[selectedBrilloIdx]));
+                break;
+            case OPT_VOL_MOTOR:
+            if (IsMenuRightPressed()) {
+                selectedMotorIdx = (selectedMotorIdx + 1) % VOLUME_N;
+                ApplyVolume();
+                SaveSetOptionInt("vol_motor", selectedMotorIdx);
+            }
+            if (IsMenuLeftPressed()) {
+                selectedMotorIdx = (selectedMotorIdx - 1 + VOLUME_N) % VOLUME_N;
+                ApplyVolume();
+                SaveSetOptionInt("vol_motor", selectedMotorIdx);
+            }
+            break;
+
+        case OPT_VOL_SFX:
+            if (IsMenuRightPressed()) {
+                selectedSfxIdx = (selectedSfxIdx + 1) % VOLUME_N;
+                ApplyVolume();
+                SaveSetOptionInt("vol_sfx", selectedSfxIdx);
+            }
+            if (IsMenuLeftPressed()) {
+                selectedSfxIdx = (selectedSfxIdx - 1 + VOLUME_N) % VOLUME_N;
+                ApplyVolume();
+                SaveSetOptionInt("vol_sfx", selectedSfxIdx);
+            }
+            break;
+
+        case OPT_FOV:
+            if (IsMenuRightPressed()) {
+                selectedFovIdx = (selectedFovIdx + 1) % FOV_N;
+                SaveSetOptionInt("fov", selectedFovIdx);
+            }
+            if (IsMenuLeftPressed()) {
+                selectedFovIdx = (selectedFovIdx - 1 + FOV_N) % FOV_N;
+                SaveSetOptionInt("fov", selectedFovIdx);
+            }
+            break;
+
+        case OPT_BRILLO:
+            if (IsMenuRightPressed()) {
+                selectedBrilloIdx = (selectedBrilloIdx + 1) % BRILLO_N;
+                SaveSetOptionInt("brillo", selectedBrilloIdx);
+            }
+            if (IsMenuLeftPressed()) {
+                selectedBrilloIdx = (selectedBrilloIdx - 1 + BRILLO_N) % BRILLO_N;
+                SaveSetOptionInt("brillo", selectedBrilloIdx);
+            }
+            break;
+
+        case OPT_DRAW_DIST:
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
                                             kDrawDistNames[selectedDrawDistIdx]));
                 break;
@@ -269,4 +417,14 @@ void DrawOptionsMenu(void) {
     }
 
     UIDrawFooter("[Flechas/WASD] Navegar  |  [ENTER] Modificar Tecla / Opcion  |  [ESC] Volver");
+}
+
+int OptionsGetFov(void)
+{
+    return kFovLevels[selectedFovIdx];
+}
+
+int OptionsGetBrillo(void)
+{
+    return selectedBrilloIdx - 2;
 }

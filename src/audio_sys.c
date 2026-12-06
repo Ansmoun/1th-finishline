@@ -34,6 +34,9 @@ static float s_lpSkid = 0.0f;
 static float s_lpWhoosh = 0.0f;
 static float s_lpRumble = 0.0f;
 
+static float s_busMaster = 1.0f;
+static float s_busEngine = 1.0f;
+static float s_busSfx = 1.0f;
 static float s_volEngine = 0.0f;
 static float s_volSkid = 0.0f;
 static float s_volRumble = 0.0f;
@@ -242,20 +245,38 @@ void AudioSysUpdate(const Car *car, int curSlot, float dt)
     s_volSkid += (tSkid - s_volSkid) * k;
     s_volRumble += (tRumble - s_volRumble) * k;
     s_volWhoosh += (tWhoosh - s_volWhoosh) * k;
+    float ve = s_volEngine * s_busEngine;
+    float vs = s_volSkid * s_busSfx;
+    float vr = s_volRumble * s_busSfx;
+    float vw = s_volWhoosh * s_busSfx;
 
     if (s_wavData != NULL) {
         if (IsAudioStreamProcessed(s_wav)) {
-            FillEngineWav(rpm, s_volEngine);
+            FillEngineWav(rpm, ve);
             UpdateAudioStream(s_wav, s_bufEngine, BUF_FRAMES);
         }
     } else if (IsAudioStreamProcessed(s_engine)) {
-        FillEngine(rpm, s_volEngine);
+        FillEngine(rpm, ve);
         UpdateAudioStream(s_engine, s_bufEngine, BUF_FRAMES);
     }
     if (IsAudioStreamProcessed(s_noise)) {
-        FillNoise(s_volSkid, s_volRumble, s_volWhoosh);
+        FillNoise(vs, vr, vw);
         UpdateAudioStream(s_noise, s_bufNoise, BUF_FRAMES);
     }
+}
+
+void AudioSysSetVolumes(float master, float engine, float sfx)
+{
+    if (master < 0.0f) master = 0.0f;
+    if (master > 1.0f) master = 1.0f;
+    if (engine < 0.0f) engine = 0.0f;
+    if (engine > 1.0f) engine = 1.0f;
+    if (sfx < 0.0f) sfx = 0.0f;
+    if (sfx > 1.0f) sfx = 1.0f;
+    s_busMaster = master;
+    s_busEngine = engine;
+    s_busSfx = sfx;
+    if (IsAudioDeviceReady()) SetMasterVolume(master);
 }
 
 void AudioSysShutdown(void)

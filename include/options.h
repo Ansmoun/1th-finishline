@@ -6,5 +6,8 @@
 void UpdateOptionsMenu(GameState *state);
 void DrawOptionsMenu(void);
 void OptionsApplyPersisted(void);
+/* U11: FOV de camara (grados) y correccion de brillo (-2..+2). */
+int  OptionsGetFov(void);
+int  OptionsGetBrillo(void);
 
 #endif
