@@ -2,6 +2,32 @@
 
 Formato: tipo de tarea + resumen. Ramas de trabajo IA: `vibe/alfa`.
 
+## [0.5.0-alpha] — sesión de trabajo autónomo ALFA (día 3)
+
+### PERSONAJES
+- P4: PROPUESTA de elenco final (8 candidatos con roles y tabla de licencias en `docs/PROPUESTA-P4-ELESCO.md`) + hoja de contactos de los 21 VRMs (`docs/verificacion/retratos/contact_sheet.png`); diagnosticado bug de RLSW (pool de 128 texturas no reciclado al UnloadModel, solo headless).
+- P5: clips de pose por datos en diálogos: la escena admite `anim = <clip>` (`assets/animations/*.anim`, p.ej. `thinking` en cap5); talking prima mientras el texto se escribe; `dialog_check` valida que el clip exista.
+
+### UI / HUD / PANTALLAS
+- U10: INGRESAR CODIGO en EXTRAS (tecla G): códigos data-driven (`assets/data/codigos.txt`), input A-Z/0-9, recompensa única persistida (`cod:<id>`), feedback verde/rojo; test permanente `codigos_test` (12 checks).
+- U12+: el punto naranja del rival ya se dibuja también en el minimapa de Japón (mapeo `japon_meta.h`).
+- U13: barrido de verificación a 5 resoluciones (640x360 → 2560x1440) con `tools/uisnap_multires.c`; sin cortes ni regresiones (`docs/verificacion/UISNAP-U13.md`).
+- J5: puntuación de drift en vivo: el indicador DRIFT del HUD muestra los puntos pendientes creciendo y los retiene 1.5 s al cerrar la cadena.
+
+### HISTORIA
+- H3: PROPUESTA de guion completo (intro + cap1–cap5 con nuevas elecciones/flags y 2 finales; `docs/PROPUESTA-H3-GUION.md`); validador permanente `tools/dialogs/dialog_check.c` (6 escenas, 0 errores).
+- H2: los eventos tipo "duelo" se completan con el duelo real (`EventosNotifyDuel`: paga + toast al ganar; `EventosNotifyLap` ya no los evalúa por tiempo estático).
+
+### AUDIO
+- A3: costuras de loop de motor arregladas de verdad (de-click smoothstep de 128 muestras hacia la primera muestra en los 5 WAVs; medición RMS 11697 → 0) y saturación suave de pitch fuera de [0.45, 2.2].
+
+### COCHE (aporte a BRAVO, en main.c)
+- C4: colisión física jugador-rival: empujón mutuo con separación mínima 2.2 m y golpe amortiguado con cooldown de sonido.
+
+### CALIDAD
+- CRÍTICO corregido: heap-buffer-overflow leyendo WAVs estéreo de motor (`FillEngineWav` mezclaba índice de muestra y de frame); reescrito en unidades de frame. ASan del juego completo: 0 errores (antes abortaba a los ~28 s). Barrido ASan de harnesses (rival_snap x4 pistas, dialog_check, uisnap_options): limpio.
+- EXTRAS: navegador de eventos con lanzamiento directo y pantalla de ESTADISTICAS real (dinero, slot, campaña, eventos, records por pista).
+
 ## [0.4.0-alpha] — sesión de trabajo autónomo ALFA (día 2)
 
 ### PERSONAJES
