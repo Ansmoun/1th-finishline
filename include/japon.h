@@ -28,6 +28,15 @@ int     JaponTriangleCount(void);
 int     JaponSignCount(void);
 void    JaponSetListener(Vector3 pos);
 void    JaponSetDrawDistance(float d);
+/* ciclo dia/noche (M5): horas 0-24; por defecto 20.5 (noche, identidad del
+ * juego). JaponGetSkyColor es para que main.c lo use en ClearBackground;
+ * JaponSetTimeOfDay invalida chunks si cambia la franja de niebla */
+void    JaponSetTimeOfDay(float hours);
+float   JaponGetTimeOfDay(void);
+void    JaponSkyPalette(float hours, Color *sky, Color *ambient, float *night);
+Color   JaponGetSkyColor(void);
+float   JaponGetNightFactor(void);
+bool    JaponIsNight(void);
 float   JaponGetDrawDistance(void);
 const char *JaponPerfLine(void);
 Vector3 JaponRespawnNearest(float x, float z, float *yawOut);

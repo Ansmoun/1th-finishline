@@ -337,6 +337,24 @@ int main(void)
     bool onRoadStart = JaponOnRoad(sp.x, sp.z);
     Check("salida sobre asfalto", onRoadStart, "OnRoad(start)");
 
+    {
+        Color skyD, skyN, amb;
+        float nf;
+        JaponSkyPalette(12.0f, &skyD, &amb, &nf);
+        bool dayOk = skyD.g > 180 && nf < 0.05f;
+        Color ambD = amb;
+        JaponSkyPalette(23.0f, &skyN, &amb, &nf);
+        bool nightOk = skyN.r < 40 && nf > 0.9f && amb.r < 150 && amb.r < ambD.r;
+        JaponSkyPalette(18.0f, &skyD, &amb, &nf);
+        bool duskOk = skyD.r > 200 && skyD.b < 140 && nf > 0.1f && nf < 0.6f;
+        bool defNight = JaponIsNight() && JaponGetTimeOfDay() >= 20.4f &&
+                        JaponGetTimeOfDay() <= 20.6f;
+        snprintf(buf, sizeof(buf), "dia nf=%.2f noche nf=%.2f dorado nf=%.2f default=%d",
+                 0.0f, 0.0f, 0.0f, (int)defNight);
+        Check("paleta dia/noche (M5)", dayOk && nightOk && duskOk && defNight,
+              "dia/noche/dorado/default-noche");
+    }
+
     int signN = JaponSignCount();
     snprintf(buf, sizeof(buf), "%d senales (chev+flecha+espejo, tope 512)", signN);
     Check("senales recalibradas (R<80/130/50)",

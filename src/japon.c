@@ -19,6 +19,23 @@
 
 #define JPN_ASSET_DIR "assets/mundo_japon/"
 
+static const char *JPN_BLD_FS =
+    "#version 330                       \n"
+    "in vec2 fragTexCoord;              \n"
+    "in vec4 fragColor;                 \n"
+    "out vec4 finalColor;               \n"
+    "uniform sampler2D texture0;        \n"
+    "uniform vec4 colDiffuse;           \n"
+    "uniform float uNight;              \n"
+    "void main()                        \n"
+    "{                                  \n"
+    "    vec4 texelColor = texture(texture0, fragTexCoord); \n"
+    "    finalColor = texelColor*colDiffuse*fragColor; \n"
+    "    if (fragColor.a > 0.990 && fragColor.a < 0.9999) { \n"
+    "        finalColor.rgb += vec3(1.0, 0.78, 0.45) * uNight; \n"
+    "    }                                \n"
+    "}                                  \n";
+
 static const char *JPN_CUTOUT_FS =
     "#version 330                       \n"
     "in vec2 fragTexCoord;              \n"
@@ -54,6 +71,11 @@ typedef struct {
     int n;
     float *poly;
 } BldDef;
+
+/* alpha de vertice con marcador: 0 = 255 opaco; 254 = ventana (glow de noche,
+ * ver JPN_BLD_FS). MB_VertUV lo consume y lo restaura el emisor */
+static int s_mbAlpha = 0;
+static int s_winBudget = 0;
 
 static unsigned short *s_hm = NULL;
 static bool s_dataLoaded = false;
@@ -183,6 +205,18 @@ static Texture2D s_signTex;
 static bool s_signTexLoaded = false;
 static Shader s_cutout;
 static bool s_cutoutLoaded = false;
+static Shader s_bldShader;
+static bool s_bldShaderLoaded = false;
+static int s_bldNightLoc = -1;
+
+/* ---- ciclo dia/noche (M5): la identidad del juego es nocturna. La paleta
+ * (cielo, luz ambiental, factor noche) es funcion de la hora; la niebla va
+ * horneada en vertex color con el cielo del momento, asi que un cambio de
+ * hora bumpa s_envVersion y los chunks se rebakean con el presupuesto de 2
+ * por frame (mismo camino que el rebake por movimiento del listener). */
+static float s_timeOfDay = 20.5f;
+static unsigned int s_envVersion = 1u;
+static unsigned int s_chunkEnvVer[JPN_SLOT_N];
 
 static Vector3 s_start;
 static float s_startYaw;
@@ -766,6 +800,108 @@ static float GClamp01(float t)
     return t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
 }
 
+static void Lerp3(const unsigned char a[3], const unsigned char b[3], float t,
+                  unsigned char out[3])
+{
+    for (int k = 0; k < 3; k++) {
+        float v = (float)a[k] + ((float)b[k] - (float)a[k]) * t;
+        out[k] = (unsigned char)(v + 0.5f);
+    }
+}
+
+void JaponSkyPalette(float hours, Color *sky, Color *ambient, float *night)
+{
+    static const unsigned char SKY_NIGHT[3] = { 8, 11, 24 };
+    static const unsigned char SKY_DAWN[3] = { 232, 150, 96 };
+    static const unsigned char SKY_DAY[3] = { 135, 206, 235 };
+    static const unsigned char SKY_GOLD[3] = { 252, 164, 84 };
+    static const unsigned char SKY_DUSK[3] = { 86, 58, 92 };
+    static const unsigned char AMB_NIGHT[3] = { 88, 98, 146 };
+    static const unsigned char AMB_DAWN[3] = { 214, 176, 152 };
+    static const unsigned char AMB_DAY[3] = { 255, 255, 255 };
+    static const unsigned char AMB_GOLD[3] = { 244, 198, 148 };
+    static const unsigned char AMB_DUSK[3] = { 148, 128, 152 };
+    /* 8 paradas horarias (7 tramos); tras las 21:00 noche fija */
+    static const float HS[8] = { 0.0f, 5.0f, 6.5f, 8.0f, 16.5f, 18.0f, 19.5f,
+                                 21.0f };
+    static const unsigned char *SKYS[8] = { SKY_NIGHT, SKY_NIGHT, SKY_DAWN,
+                                            SKY_DAY,   SKY_DAY,   SKY_GOLD,
+                                            SKY_DUSK,  SKY_NIGHT };
+    static const unsigned char *AMBS[8] = { AMB_NIGHT, AMB_NIGHT, AMB_DAWN,
+                                            AMB_DAY,   AMB_DAY,   AMB_GOLD,
+                                            AMB_DUSK,  AMB_NIGHT };
+    static const float NIGHTS[8] = { 1.0f, 1.0f, 0.5f, 0.0f,
+                                     0.0f, 0.35f, 0.8f, 1.0f };
+    if (hours < 0.0f) hours = 0.0f;
+    if (hours >= 24.0f) hours -= 24.0f;
+    int seg = 0;
+    while (seg < 7 && hours >= HS[seg + 1]) seg++;
+    float t = (seg == 7)
+                  ? 1.0f
+                  : (hours - HS[seg]) / (HS[seg + 1] - HS[seg]);
+    int seg2 = seg < 7 ? seg + 1 : 7;
+    unsigned char sk[3], am[3];
+    Lerp3(SKYS[seg], SKYS[seg2], t, sk);
+    Lerp3(AMBS[seg], AMBS[seg2], t, am);
+    float nf = NIGHTS[seg] + (NIGHTS[seg2] - NIGHTS[seg]) * t;
+    if (sky) {
+        sky->r = sk[0];
+        sky->g = sk[1];
+        sky->b = sk[2];
+        sky->a = 255;
+    }
+    if (ambient) {
+        ambient->r = am[0];
+        ambient->g = am[1];
+        ambient->b = am[2];
+        ambient->a = 255;
+    }
+    if (night) *night = nf;
+}
+
+float JaponGetTimeOfDay(void)
+{
+    return s_timeOfDay;
+}
+
+void JaponSetTimeOfDay(float hours)
+{
+    while (hours < 0.0f) hours += 24.0f;
+    while (hours >= 24.0f) hours -= 24.0f;
+    s_timeOfDay = hours;
+    /* la niebla esta horneada: cambiar de franja (cuanto de 15 min) invalida */
+    static int lastBucket = -999;
+    int bucket = (int)(hours * 4.0f);
+    if (lastBucket != -999 && bucket != lastBucket) s_envVersion++;
+    lastBucket = bucket;
+    if (s_bldShaderLoaded && s_bldNightLoc >= 0) {
+        float nf = 0.0f;
+        JaponSkyPalette(s_timeOfDay, NULL, NULL, &nf);
+        BeginShaderMode(s_bldShader);
+        SetShaderValue(s_bldShader, s_bldNightLoc, &nf, SHADER_UNIFORM_FLOAT);
+        EndShaderMode();
+    }
+}
+
+Color JaponGetSkyColor(void)
+{
+    Color sky;
+    JaponSkyPalette(s_timeOfDay, &sky, NULL, NULL);
+    return sky;
+}
+
+float JaponGetNightFactor(void)
+{
+    float nf;
+    JaponSkyPalette(s_timeOfDay, NULL, NULL, &nf);
+    return nf;
+}
+
+bool JaponIsNight(void)
+{
+    return JaponGetNightFactor() >= 0.6f;
+}
+
 static Color FogColor(float x, float z)
 {
     float dx = x - s_listener.x;
@@ -774,7 +910,7 @@ static Color FogColor(float x, float z)
     float t = (d - 90.0f) / (s_fogDist - 90.0f);
     if (t < 0.0f) t = 0.0f;
     if (t > 1.0f) t = 1.0f;
-    Color sky = { 135, 206, 235, 255 };
+    Color sky = JaponGetSkyColor();
     Color ground = { 255, 255, 255, 255 };
     ground.r = (unsigned char)(ground.r + (sky.r - ground.r) * t);
     ground.g = (unsigned char)(ground.g + (sky.g - ground.g) * t);
@@ -863,7 +999,7 @@ static int MB_VertUV(MeshBuilder *mb, float x, float y, float z, float u, float 
     mb->colors[i * 4 + 0] = (unsigned char)(c.r * f.r / 255);
     mb->colors[i * 4 + 1] = (unsigned char)(c.g * f.g / 255);
     mb->colors[i * 4 + 2] = (unsigned char)(c.b * f.b / 255);
-    mb->colors[i * 4 + 3] = 255;
+    mb->colors[i * 4 + 3] = s_mbAlpha ? (unsigned char)s_mbAlpha : 255;
     return i;
 }
 
@@ -1636,6 +1772,66 @@ static void EmitBuilding(MeshBuilder *mb, int b)
         MB_Tri(mb, a0, a1, b0);
         MB_Tri(mb, a1, b1, b0);
     }
+    /* ventanas emisivas (M5): quads marcados con alpha 254 que JPN_BLD_FS
+     * enciende de noche. Presupuesto: 64 quads por chunk, solo en las 2
+     * aristas mas largas y edificios con >= 2 plantas */
+    if (s_winBudget > 0 && s_blds[b].h >= 5.5f) {
+        float cx = 0.0f, cz = 0.0f;
+        for (int k = 0; k < m; k++) {
+            cx += s_blds[b].poly[k * 2 + 0];
+            cz += s_blds[b].poly[k * 2 + 1];
+        }
+        cx /= (float)m;
+        cz /= (float)m;
+        int floors = (int)(s_blds[b].h / 3.1f);
+        if (floors > 3) floors = 3;
+        int b1st = -1, b2nd = -1;
+        float l1st = 3.5f, l2nd = 3.5f;
+        for (int k = 0; k < m; k++) {
+            int k2 = (k + 1) % m;
+            float ex = s_blds[b].poly[k2 * 2 + 0] - s_blds[b].poly[k * 2 + 0];
+            float ez = s_blds[b].poly[k2 * 2 + 1] - s_blds[b].poly[k * 2 + 1];
+            float el = sqrtf(ex * ex + ez * ez);
+            if (el > l1st) {
+                l2nd = l1st;
+                b2nd = b1st;
+                l1st = el;
+                b1st = k;
+            } else if (el > l2nd) {
+                l2nd = el;
+                b2nd = k;
+            }
+        }
+        int edges[2] = { b1st, b2nd };
+        for (int pass = 0; pass < 2 && s_winBudget > 0; pass++) {
+            int bk = edges[pass];
+            if (bk < 0) continue;
+            int bk2 = (bk + 1) % m;
+            float ax = s_blds[b].poly[bk * 2 + 0], az = s_blds[b].poly[bk * 2 + 1];
+            float bx = s_blds[b].poly[bk2 * 2 + 0], bz = s_blds[b].poly[bk2 * 2 + 1];
+            float ex = bx - ax, ez = bz - az;
+            float el = sqrtf(ex * ex + ez * ez);
+            if (el < 3.5f) continue;
+            float nx = -ez / el, nz = ex / el;
+            float mx = 0.5f * (ax + bx), mz = 0.5f * (az + bz);
+            if ((mx - cx) * nx + (mz - cz) * nz < 0.0f) {
+                nx = -nx;
+                nz = -nz;
+            }
+            float yaw = atanf(ex / ez);
+            if (ez < 0.0f) yaw += 3.14159f;
+            Color win = { 58, 62, 82, 255 };
+            for (int f = 0; f < floors && s_winBudget > 0; f++) {
+                float y0 = base + 1.2f + (float)f * 3.1f;
+                if (y0 + 0.9f > top) break;
+                s_mbAlpha = 254;
+                MB_AddFace(mb, mx + nx * 0.05f, mz + nz * 0.05f, y0, y0 + 0.9f,
+                           yaw, el * 0.55f, 0.0f, 0.0f, 0.0f, 0.0f, win);
+                s_mbAlpha = 0;
+                s_winBudget--;
+            }
+        }
+    }
     free(ring);
 }
 
@@ -1645,10 +1841,13 @@ static bool BuildBuildingsChunk(int ci, int cj, Model *out)
     if (!s_bldChunkStart || s_bldChunkStart[slot] == s_bldChunkStart[slot + 1]) return false;
     MeshBuilder mb;
     MB_Init(&mb);
+    s_winBudget = 64;
     for (int k = s_bldChunkStart[slot]; k < s_bldChunkStart[slot + 1]; k++) {
         EmitBuilding(&mb, s_bldChunkItems[k]);
     }
-    return MB_Build(&mb, out);
+    if (!MB_Build(&mb, out)) return false;
+    if (s_bldShaderLoaded) out->materials[0].shader = s_bldShader;
+    return true;
 }
 
 static void SecNormal(int i, int s0, int s1, float *nx, float *nz)
@@ -1926,7 +2125,10 @@ static bool BuildChunk(int ci, int cj, int lod)
         dst->materials[0].maps[MATERIAL_MAP_DIFFUSE].texture =
             town ? s_groundTownTex : s_groundTex;
     }
-    if (lod == 0) s_chunkBuilt[slot] = true;
+    if (lod == 0) {
+        s_chunkBuilt[slot] = true;
+        s_chunkEnvVer[slot] = s_envVersion;
+    }
     else if (lod == 1) s_chunkMidBuilt[slot] = true;
     else s_chunkFarBuilt[slot] = true;
 
@@ -2125,6 +2327,20 @@ bool JaponBuild(void)
         }
         if (s_cutout.id != 0) s_cutoutLoaded = true;
     }
+    if (!s_bldShaderLoaded) {
+        if (getenv("JPN_NO_CUTOUT") == NULL) {
+            s_bldShader = LoadShaderFromMemory(NULL, JPN_BLD_FS);
+        }
+        if (s_bldShader.id != 0) {
+            s_bldShaderLoaded = true;
+            s_bldNightLoc = GetShaderLocation(s_bldShader, "uNight");
+            float nf = 0.0f;
+            JaponSkyPalette(s_timeOfDay, NULL, NULL, &nf);
+            BeginShaderMode(s_bldShader);
+            SetShaderValue(s_bldShader, s_bldNightLoc, &nf, SHADER_UNIFORM_FLOAT);
+            EndShaderMode();
+        }
+    }
 
     int scx = (int)((s_listener.x - JPN_WIN_X0) / JPN_CHUNK_SIZE);
     int scz = (int)((s_listener.z - JPN_WIN_Z0) / JPN_CHUNK_SIZE);
@@ -2167,9 +2383,15 @@ void JaponDraw(void)
     double tDraw = GetTime();
     double buildAtStart = s_perfBuildMs;
     UpdateFrustum();
-    float cullD2 = s_drawDist * s_drawDist;
-    float lod1D2 = (0.35f * s_drawDist) * (0.35f * s_drawDist);
-    float lod2D2 = (0.70f * s_drawDist) * (0.70f * s_drawDist);
+    Color amb;
+    float nightF = 0.0f;
+    JaponSkyPalette(s_timeOfDay, NULL, &amb, &nightF);
+    /* M6: recorte de dibujado de noche (la niebla lo acompana al rebake) */
+    float effDist = s_drawDist * (1.0f - 0.55f * nightF);
+    if (effDist < 700.0f) effDist = 700.0f;
+    float cullD2 = effDist * effDist;
+    float lod1D2 = (0.35f * effDist) * (0.35f * effDist);
+    float lod2D2 = (0.70f * effDist) * (0.70f * effDist);
     int budget = 3;
     int rebake = 2;
     int scx = (int)((s_listener.x - JPN_WIN_X0) / JPN_CHUNK_SIZE);
@@ -2203,39 +2425,49 @@ void JaponDraw(void)
                     continue;
                 }
                 if (rebake > 0 &&
-                    (fabsf(s_listener.x - s_chunkBakeX[slot]) > 256.0f ||
+                    (s_chunkEnvVer[slot] != s_envVersion ||
+                     fabsf(s_listener.x - s_chunkBakeX[slot]) > 256.0f ||
                      fabsf(s_listener.z - s_chunkBakeZ[slot]) > 256.0f)) {
                     double tBuild = GetTime();
                     UnloadChunk(slot);
                     BuildChunk(i, j, lod);
+                    s_chunkEnvVer[slot] = s_envVersion;
                     s_perfBuildMs += PerfMsSince(tBuild);
                     rebake--;
                 }
                 Model *m = (lod == 0) ? &s_chunks[slot]
                          : ((lod == 1) ? &s_chunksMid[slot] : &s_chunksFar[slot]);
                 if (m->meshCount > 0) {
+                    m->materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                     DrawModel(*m, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                 }
                 if (lod == 0 && s_decor[slot].meshCount > 0) {
+                    s_decor[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                     DrawModel(s_decor[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                 }
                 if (s_extrasBuilt[slot]) {
                     if (s_ribbonC[slot].meshCount > 0) {
+                        s_ribbonC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                         DrawModel(s_ribbonC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
                     if (s_railsC[slot].meshCount > 0) {
+                        s_railsC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                         DrawModel(s_railsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
                     if (s_secRailsC[slot].meshCount > 0) {
+                        s_secRailsC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                         DrawModel(s_secRailsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
                     if (s_bldsC[slot].meshCount > 0) {
+                        s_bldsC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                         DrawModel(s_bldsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
                     if (s_curbsC[slot].meshCount > 0) {
+                        s_curbsC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                         DrawModel(s_curbsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
                     if (s_signsC[slot].meshCount > 0) {
+                        s_signsC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                         DrawModel(s_signsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
                 }
