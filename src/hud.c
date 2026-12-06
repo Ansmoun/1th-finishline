@@ -411,6 +411,10 @@ void DrawRivalHud(const Vector3 *player)
     DrawRectangleLinesEx((Rectangle){ (float)x0, (float)y0,
                           (float)box, 44.0f * s }, 1.0f, Fade(ahead ? GREEN : RED, 0.6f));
     UIText(rv->nombre, x0 + (int)(6 * s), y0 + (int)(4 * s), (int)(15 * s), RAYWHITE);
+    /* J2: posicion del duelo (2 coches) */
+    UIText(ahead ? "1\u00ba" : "2\u00ba", x0 + box - (int)(6 * s)
+                - UIMeasureText(ahead ? "1\u00ba" : "2\u00ba", (int)(15 * s)),
+           y0 + (int)(4 * s), (int)(15 * s), ahead ? LIME : ORANGE);
     char gapTxt[20];
     snprintf(gapTxt, sizeof(gapTxt), "%+.0f m", gap);
     UIText(gapTxt, x0 + (int)(6 * s), y0 + (int)(23 * s), (int)(16 * s),
