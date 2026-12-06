@@ -53,6 +53,8 @@ int main(int argc, char **argv)
         { 4, "codigo_ok",      "TOUGE2026", true  },
         { 4, "codigo_error",   "XX",        false },
         { 5, "creditos",       NULL,        false },
+        { 6, "elenco_0",       "0",         false },
+        { 6, "elenco_13",      "13",        false },
     };
     for (int i = 0; i < (int)(sizeof(shots) / sizeof(shots[0])); i++) {
         BeginDrawing();

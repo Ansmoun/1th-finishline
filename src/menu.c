@@ -10,10 +10,13 @@
 #include "save.h"
 #include "audio_sys.h"
 #include "dialog_ui.h"
+#include "portrait.h"
+#include "rival.h"
 #include <stdio.h>
 #include "raylib.h"
 #include <math.h>
 #include <string.h>
+#include <stdlib.h>
 
 #define FRASES_MAX 40
 #define FRASE_LEN 128
@@ -271,6 +274,14 @@ static bool s_codeMsgOk = false;
 static bool s_ligaOpen = false;
 static int s_ligaSel = 0;
 static int s_creditsTop = 0;
+
+static bool s_elencoOpen = false;
+static int s_elencoIdx = 0;
+static int s_elencoN = 0;
+static char s_elencoIds[64][96];
+static char s_elencoDialogs[24][40];
+static int s_elencoDialogN = 0;
+static float s_elencoRepeat = 0.0f;
 static float s_creditsRepeat = 0.0f;
 
 #define CREDITS_VISIBLE 18
@@ -289,11 +300,92 @@ static const char *FormatoReloj(float t)
    EXTRAS sin input; para la pantalla de codigos permite prefijar texto
    y mensaje de feedback. screen: 0 menu, 1 eventos, 2 stats, 3 liga,
    4 codigo, 5 creditos. */
+static void ElencoBuildList(void)
+{
+    s_elencoN = 0;
+    s_elencoDialogN = 0;
+    FilePathList files = LoadDirectoryFilesEx("assets/characters", ".vrm", false);
+    for (unsigned int i = 0; i < files.count && s_elencoN < 64; i++) {
+        const char *fn = GetFileName(files.paths[i]);
+        const char *dot = strrchr(fn, '.');
+        size_t bl = (dot != NULL) ? (size_t)(dot - fn) : strlen(fn);
+        if (bl == 0 || bl >= sizeof(s_elencoIds[0])) continue;
+        char tmp[96];
+        snprintf(tmp, sizeof(tmp), "%.*s", (int)bl, fn);
+        int pos = s_elencoN;
+        while (pos > 0 && strcmp(s_elencoIds[pos - 1], tmp) > 0) pos--;
+        memmove(s_elencoIds[pos + 1], s_elencoIds[pos],
+                (size_t)(s_elencoN - pos) * sizeof(s_elencoIds[0]));
+        snprintf(s_elencoIds[pos], sizeof(s_elencoIds[pos]), "%s", tmp);
+        s_elencoN++;
+    }
+    UnloadDirectoryFiles(files);
+
+    FilePathList dlgs = LoadDirectoryFilesEx("assets/dialogos", ".txt", false);
+    for (unsigned int i = 0; i < dlgs.count && s_elencoDialogN < 24; i++) {
+        const char *fn = GetFileName(dlgs.paths[i]);
+        if (strcmp(fn, "LICENSES.md") == 0) continue;
+        snprintf(s_elencoDialogs[s_elencoDialogN], sizeof(s_elencoDialogs[0]),
+                 "%s", fn);
+        s_elencoDialogN++;
+    }
+    UnloadDirectoryFiles(dlgs);
+}
+
+void MenuElencoOpen(void)
+{
+    ElencoBuildList();
+    s_elencoIdx = 0;
+    s_elencoRepeat = 0.0f;
+    s_elencoOpen = true;
+}
+
+void MenuElencoClose(void)
+{
+    s_elencoOpen = false;
+    PortraitsUnloadAll();
+}
+
+void MenuElencoSetIndex(int idx)
+{
+    if (s_elencoN <= 0) return;
+    if (idx < 0) idx = 0;
+    if (idx >= s_elencoN) idx = s_elencoN - 1;
+    s_elencoIdx = idx;
+}
+
+static void ElencoMapping(const char *id, char *buf, size_t cap)
+{
+    buf[0] = '\0';
+    size_t len = 0;
+    for (int i = 0; i < RivalCount(); i++) {
+        const RivalDef *rv = RivalGet(i);
+        if (strcmp(rv->retrato, id) != 0) continue;
+        len += (size_t)snprintf(buf + len, cap - len, "RIVAL: %s (%s)  ",
+                                rv->nombre, rv->pista);
+        if (len >= cap - 1) return;
+    }
+    for (int i = 0; i < s_elencoDialogN; i++) {
+        char path[128];
+        snprintf(path, sizeof(path), "assets/dialogos/%s", s_elencoDialogs[i]);
+        char *txt = LoadFileText(path);
+        if (txt == NULL) continue;
+        if (strstr(txt, id) != NULL) {
+            len += (size_t)snprintf(buf + len, cap - len, "DIALOGO: %s  ",
+                                    s_elencoDialogs[i]);
+        }
+        UnloadFileText(txt);
+        if (len >= cap - 1) return;
+    }
+    if (len == 0) snprintf(buf, cap, "SIN ASIGNAR");
+}
+
 void MenuExtrasSnapOpen(int screen, const char *codePrefill, bool codeOk)
 {
     s_creditsOpen = s_eventosOpen = s_statsOpen = s_codeOpen = s_ligaOpen = false;
     s_eventosSel = 0;
     s_ligaSel = 0;
+    s_elencoOpen = false;
     switch (screen) {
     case 1: s_eventosOpen = true; break;
     case 2: s_statsOpen = true; break;
@@ -311,6 +403,11 @@ void MenuExtrasSnapOpen(int screen, const char *codePrefill, bool codeOk)
         }
         break;
     case 5: s_creditsOpen = true; break;
+    case 6:
+        MenuElencoOpen();
+        if (codePrefill != NULL && codePrefill[0] != '\0')
+            MenuElencoSetIndex(atoi(codePrefill));
+        break;
     default: break;
     }
 }
@@ -397,6 +494,26 @@ void UpdateExtrasState(GameState *state) {
         }
         return;
     }
+    if (s_elencoOpen) {
+        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)
+            || IsKeyPressed(KEY_V)) {
+            AudioSysUiBack();
+            MenuElencoClose();
+            return;
+        }
+        s_elencoRepeat -= GetFrameTime();
+        int dir = 0;
+        if (IsKeyPressed(KEY_RIGHT)) dir = 1;
+        else if (IsKeyPressed(KEY_LEFT)) dir = -1;
+        else if (IsKeyDown(KEY_RIGHT) && s_elencoRepeat <= 0.0f) { dir = 1; s_elencoRepeat = 0.25f; }
+        else if (IsKeyDown(KEY_LEFT) && s_elencoRepeat <= 0.0f) { dir = -1; s_elencoRepeat = 0.25f; }
+        if (dir != 0) {
+            MenuElencoSetIndex((s_elencoIdx + dir + s_elencoN) % s_elencoN);
+            AudioSysUiNavigate();
+            PortraitsUnloadAll();
+        }
+        return;
+    }
     if (!s_creditsOpen) {
         if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
             AudioSysUiBack();
@@ -421,6 +538,10 @@ void UpdateExtrasState(GameState *state) {
             s_codeOpen = true;
             s_codeBuf[0] = '\0';
             s_codeMsg[0] = '\0';
+        }
+        if (IsKeyPressed(KEY_V)) {
+            AudioSysUiConfirm();
+            MenuElencoOpen();
         }
         if (IsMenuConfirmPressed()) {
             /* H6: repite la intro del ultimo capitulo completado (recap);
@@ -603,6 +724,67 @@ void DrawExtrasState(void) {
         UIDrawFooter("[ARRIBA/ABAJO] elegir   [ENTER] correr   [E/ESC] Volver");
         return;
     }
+    if (s_elencoOpen) {
+        int sw = GetScreenWidth();
+        int sh = GetScreenHeight();
+        DrawRectangle(0, 0, sw, sh, (Color){ 8, 8, 12, 245 });
+        UIText("ELENCO DE PERSONAJES",
+               sw/2 - UIMeasureText("ELENCO DE PERSONAJES", (int)(26*s))/2,
+               (int)(20*s), (int)(26*s), GOLD);
+        char prog[32];
+        snprintf(prog, sizeof(prog), "%d / %d", s_elencoIdx + 1, s_elencoN);
+        UIText(prog, sw/2 - UIMeasureText(prog, (int)(16*s))/2,
+               (int)(52*s), (int)(16*s), GRAY);
+        const char *id = s_elencoIds[s_elencoIdx];
+        RenderTexture pr;
+        int psize = (int)(360*s);
+        int px = (int)(60*s), py = (int)(90*s);
+        if (LoadPortraitVrm(id, &pr) && pr.texture.id != 0) {
+            DrawTexturePro(pr.texture,
+                           (Rectangle){ 0.0f, 0.0f, (float)pr.texture.width,
+                                        -(float)pr.texture.height },
+                           (Rectangle){ (float)px, (float)py,
+                                        (float)psize, (float)psize },
+                           (Vector2){ 0, 0 }, 0.0f, WHITE);
+            DrawRectangleLinesEx((Rectangle){ (float)px, (float)py,
+                                  (float)psize, (float)psize }, 1.0f, SKYBLUE);
+        } else {
+            DrawRectangle(px, py, psize, psize, (Color){ 26, 26, 32, 255 });
+            UIText("retrato no disponible", px + (int)(20*s), py + psize/2,
+                   (int)(14*s), GRAY);
+        }
+        int tx = px + psize + (int)(30*s);
+        int ty = py + (int)(10*s);
+        UIText(id, tx, ty, (int)(16*s), RAYWHITE);
+        ty += (int)(30*s);
+        char map[512];
+        ElencoMapping(id, map, sizeof(map));
+        const int mfs = (int)(14*s);
+        const int maxW = sw - tx - (int)(30*s);
+        int from = 0;
+        while (map[from] != '\0' && ty < sh - (int)(90*s)) {
+            int len = 0, lastFit = 0;
+            while (map[from + len] != '\0' && len < 150) {
+                len++;
+                if (map[from + len] == ' ' || map[from + len] == '\0') {
+                    char probe[160];
+                    snprintf(probe, sizeof(probe), "%.*s", len, map + from);
+                    if (UIMeasureText(probe, mfs) > maxW) break;
+                    lastFit = len;
+                }
+            }
+            if (lastFit == 0) lastFit = (len > 0) ? len : 1;
+            char line[160];
+            snprintf(line, sizeof(line), "%.*s", lastFit, map + from);
+            UIText(line, tx, ty, mfs,
+                   strncmp(map + from, "SIN ASIGNAR", 11) == 0 ? ORANGE : LIME);
+            ty += (int)(22*s);
+            from += lastFit;
+            while (map[from] == ' ') from++;
+        }
+        UIDrawFooter("[IZQ/DER] cambiar   [V/ESC] Volver");
+        return;
+    }
     if (s_creditsOpen) {
         int sw = GetScreenWidth();
         int sh = GetScreenHeight();
@@ -639,6 +821,7 @@ void DrawExtrasState(void) {
     UIText("ESTADISTICAS - [S]", 100, (int)(270*s), (int)(22*s), GOLD);
     UIText("LIGA NOCTURNA - [L]", 100, (int)(300*s), (int)(22*s), GOLD);
     UIText("INGRESAR CODIGO - [G]", 100, (int)(330*s), (int)(22*s), GOLD);
+    UIText("ELENCO DE PERSONAJES - [V]", 100, (int)(360*s), (int)(22*s), GOLD);
     UIText("CREDITOS DE ASSETS - [C]", 100, (int)(390*s), (int)(22*s), LIGHTGRAY);
     if (s_codeOpen) {
         int sw = GetScreenWidth();
