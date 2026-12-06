@@ -113,23 +113,19 @@ static void LapUpdate(Car *car, float dt)
 {
     static const float kCp[3] = { 0.25f, 0.50f, 0.75f };
     s_lap.cur += dt;
-    if (!TrackIsModelTrack()) return;
-
-    float dist = 0.0f;
-    float u = TrackProgressAt(car->position.x, car->position.z, &dist);
-    if (dist > 30.0f) {
-        s_lap.prevValid = 0;
-        return;
-    }
     /* J4: sprint armado - la carrera termina en la meta, no al cruzar
        la linea de vuelta. Requiere los checkpoints previos a la meta. */
     const EventoDef *sev = EventosArmada();
     if (sev != NULL && !strcmp(sev->tipo, "sprint") && sev->meta > 0.0f
         && strcmp(sev->pista, TrackName(TrackCurrent())) == 0) {
+        float distS = 0.0f;
+        float u = TrackProgressAt(car->position.x, car->position.z, &distS);
+        if (distS > 30.0f) return;
         static const float kCpS[3] = { 0.25f, 0.50f, 0.75f };
         bool cpOk = true;
-        for (int k = 0; k < 3; k++)
-            if (kCpS[k] < sev->meta && !s_lap.cp[k]) cpOk = false;
+        if (TrackIsModelTrack())
+            for (int k = 0; k < 3; k++)
+                if (kCpS[k] < sev->meta && !s_lap.cp[k]) cpOk = false;
         if (u >= sev->meta && cpOk) {
             s_lap.last = s_lap.cur;
             s_lap.cur = 0.0f;
@@ -145,16 +141,14 @@ static void LapUpdate(Car *car, float dt)
             if (!s_introDone) s_introPending = true;
             return;
         }
-        if (u < sev->meta - 0.1f && s_lap.prevValid) {
-            float dS = fmodf(u - s_lap.prevU + 1.0f, 1.0f);
-            if (dS < 0.5f) {
-                for (int k = 0; k < 3; k++) {
-                    float relS = fmodf(kCpS[k] - s_lap.prevU + 1.0f, 1.0f);
-                    if (relS > 0.0f && relS <= dS && kCpS[k] < sev->meta)
-                        s_lap.cp[k] = 1;
-                }
-            }
-        }
+  }
+    if (!TrackIsModelTrack()) return;
+
+    float dist = 0.0f;
+    float u = TrackProgressAt(car->position.x, car->position.z, &dist);
+    if (dist > 30.0f) {
+        s_lap.prevValid = 0;
+        return;
     }
     if (s_lap.prevValid) {
         float d = fmodf(u - s_lap.prevU + 1.0f, 1.0f);
