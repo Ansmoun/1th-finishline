@@ -17,6 +17,9 @@ bool LoadPortraitVrm(const char *vrmName, RenderTexture *out);
 void PortraitsSetClip(const char *name);
 void PortraitsSetAnimated(bool animated);
 void PortraitsSetTalking(bool talking);
+/* #14: la UI marca el retrato que dibuja este frame; PortraitsUpdate solo
+   re-renderiza los marcados (el resto queda congelado en su textura). */
+void PortraitsMarkVisible(const char *vrmName);
 void PortraitsUpdate(float dt);
 void PortraitsUnloadAll(void);
 

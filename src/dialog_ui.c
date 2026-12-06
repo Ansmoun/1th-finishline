@@ -222,6 +222,7 @@ void DrawDialogState(void)
     const char *vrm = DialogPortraitVrm(&s_dlg, n->speaker);
     RenderTexture pr;
     bool havePortrait = (vrm != NULL) && LoadPortraitVrm(vrm, &pr);
+    if (havePortrait) PortraitsMarkVisible(vrm);
     int portraitSize = panelH - (int)(24*s);
     int portraitX = panelX + (int)(14*s);
     int portraitY = panelY + (int)(12*s);

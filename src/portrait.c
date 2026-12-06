@@ -22,6 +22,7 @@ typedef struct {
     ModelAnimation anim;
     bool animValid;
     float clock;
+    int lastFrame;
 } PortraitEntry;
 
 static PortraitEntry s_cache[PORTRAIT_CACHE_MAX];
@@ -37,6 +38,9 @@ static bool s_extraLoaded = false;
 static char s_extraName[32] = "";
 static bool s_animated = false;
 static bool s_talking = false;
+/* #14: gate de visibilidad — solo el retrato que la UI dibuja este frame
+   se re-renderiza (UpdateModelAnimation + BeginTextureMode son lo caro). */
+static float s_visibleT[PORTRAIT_CACHE_MAX] = { 0 };
 
 static bool PortraitLoadClip(const char *rel, const char *fallback, VrmClip *out,
                              bool *tried, bool *loaded)
@@ -53,6 +57,13 @@ static PortraitEntry *PortraitFind(const char *vrmName)
     for (int i = 0; i < s_count; i++)
         if (strcmp(s_cache[i].vrmName, vrmName) == 0) return &s_cache[i];
     return NULL;
+}
+
+void PortraitsMarkVisible(const char *vrmName)
+{
+    if (vrmName == NULL) return;
+    PortraitEntry *e = PortraitFind(vrmName);
+    if (e != NULL) s_visibleT[e - s_cache] = 0.25f;
 }
 
 static const char *PortraitPathOf(const char *vrmName, char *rel, size_t n)
@@ -105,6 +116,7 @@ static void PortraitTryAnimate(PortraitEntry *e)
     if (mapped <= 0) return;
     e->animValid = VrmPlayerBuildAnim(&e->player, &e->model, &e->anim);
     e->clock = 0.0f;
+    e->lastFrame = -1;
 }
 
 bool LoadPortraitVrm(const char *vrmName, RenderTexture *out)
@@ -187,10 +199,17 @@ void PortraitsUpdate(float dt)
     for (int i = 0; i < s_count; i++) {
         PortraitEntry *e = &s_cache[i];
         if (!e->valid || !e->modelValid) continue;
+        s_visibleT[i] -= dt;
+        if (s_visibleT[i] <= 0.0f) continue;
         PortraitTryAnimate(e);
         if (!e->animValid) continue;
         e->clock += dt * (float)e->player.clip.fps;
         if (e->clock >= (float)e->player.clip.frameCount) e->clock = 0.0f;
+        /* el frame entero de animacion es lo que cambia la pose: si no
+           cambio, no re-renderizamos la textura */
+        int frame = (int)e->clock;
+        if (frame == e->lastFrame) continue;
+        e->lastFrame = frame;
         UpdateModelAnimation(e->model, e->anim, e->clock);
         PortraitRender(e);
     }
