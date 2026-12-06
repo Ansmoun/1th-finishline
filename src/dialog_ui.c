@@ -20,6 +20,16 @@ static DialogState s_dlg;
 static bool s_loaded = false;
 static char s_sceneRel[160] = "";
 static GameState s_returnState = GAME_STATE_EXTRAS;
+/* P5: maquina de escribir — el texto se revela caracter a caracter mientras
+   el retrato "habla" (clip talking); el primer confirm lo completa. */
+static float s_reveal = 0.0f;
+static char s_revealNode[DIALOG_MAX_ID] = "";
+static bool s_talking = false;
+
+static float DialogRevealTarget(const DialogNode *n)
+{
+    return n ? (float)strlen(n->text) : 0.0f;
+}
 
 void DialogUiSetReturnState(GameState st)
 {
@@ -77,13 +87,31 @@ void UpdateDialogState(GameState *state, float dt)
     if (!s_loaded) {
         if (IsKeyPressed(KEY_ESCAPE) || IsMenuConfirmPressed())
             *state = s_returnState;
-        return;
-    }
-    if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
-        *state = s_returnState;
+        PortraitsSetTalking(false);
         return;
     }
     const DialogNode *n = DialogCurrent(&s_dlg);
+    /* nuevo nodo -> reiniciar revelado */
+    if (n != NULL && strcmp(s_revealNode, n->id) != 0) {
+        snprintf(s_revealNode, sizeof(s_revealNode), "%s", n->id);
+        s_reveal = 0.0f;
+    }
+    if (n != NULL) {
+        float target = DialogRevealTarget(n);
+        if (s_reveal < target) {
+            s_reveal += dt * 45.0f;
+            if (s_reveal > target) s_reveal = target;
+        }
+        s_talking = (s_reveal < target) && (n->speaker[0] != '\0');
+    } else {
+        s_talking = false;
+    }
+    PortraitsSetTalking(s_talking);
+    if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
+        *state = s_returnState;
+        PortraitsSetTalking(false);
+        return;
+    }
     if (IsMenuUpPressed()) DialogMoveSelection(&s_dlg, -1);
     if (IsMenuDownPressed()) DialogMoveSelection(&s_dlg, 1);
     if (IsKeyPressed(KEY_ONE) && n && n->optionCount > 0) {
@@ -100,10 +128,15 @@ void UpdateDialogState(GameState *state, float dt)
         }
     }
     if (IsMenuConfirmPressed()) {
-        DialogAdvance(&s_dlg);
-        if (s_dlg.finished) {
-            s_loaded = false;
-            *state = s_returnState;
+        if (n != NULL && s_reveal < DialogRevealTarget(n)) {
+            s_reveal = DialogRevealTarget(n);
+        } else {
+            DialogAdvance(&s_dlg);
+            if (s_dlg.finished) {
+                s_loaded = false;
+                PortraitsSetTalking(false);
+                *state = s_returnState;
+            }
         }
     }
 }
@@ -206,14 +239,23 @@ void DrawDialogState(void)
     UIText(speaker, textX, dy, (int)(18*s), GOLD);
     dy += (int)(30*s);
 
+    /* texto parcialmente revelado (maquina de escribir) */
+    char shown[DIALOG_MAX_TEXT];
+    float target = DialogRevealTarget(n);
+    int shownN = (int)s_reveal;
+    if (shownN > (int)target) shownN = (int)target;
+    if (shownN < 0) shownN = 0;
+    memcpy(shown, n->text, (size_t)shownN);
+    shown[shownN] = '\0';
+
     char lines[6][256];
-    int nl = WrapTextLines(n->text, (int)(16*s), textW, lines, 6);
+    int nl = WrapTextLines(shown, (int)(16*s), textW, lines, 6);
     for (int i = 0; i < nl; i++) {
         UIText(lines[i], textX, dy, (int)(16*s), RAYWHITE);
         dy += (int)(24*s);
     }
 
-    if (n->optionCount > 0) {
+    if (n->optionCount > 0 && s_reveal >= target) {
         dy += (int)(8*s);
         for (int i = 0; i < n->optionCount; i++) {
             if (!DialogFlagActive(&s_dlg, n->options[i].cond)) continue;
@@ -224,7 +266,7 @@ void DrawDialogState(void)
                    sel ? GOLD : LIGHTGRAY);
             dy += (int)(22*s);
         }
-    } else {
+    } else if (s_reveal >= target) {
         UIText("[ENTER] continuar", panelX + panelW - (int)(170*s),
                panelY + panelH - (int)(26*s), (int)(13*s), Fade(GRAY, 0.9f));
     }

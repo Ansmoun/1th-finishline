@@ -13,6 +13,7 @@
 
 bool LoadPortraitVrm(const char *vrmName, RenderTexture *out);
 void PortraitsSetAnimated(bool animated);
+void PortraitsSetTalking(bool talking);
 void PortraitsUpdate(float dt);
 void PortraitsUnloadAll(void);
 
