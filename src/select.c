@@ -25,31 +25,40 @@
 typedef struct {
     const char *name;
     const char *thumbRel;
+    const char *diff;
     const char *data[4];
 } TrackCard;
 
 static const TrackCard kCards[SELECT_TRACK_N] = {
-    { "ALPINA 1 (TORCS)", "assets/tracks/alpine-1_thumb.png",
+    { "ALPINA 1 (TORCS)", "assets/tracks/alpine-1_thumb.png", "Dificultad: MEDIA",
       { "Origen: pista alpine-1 de TORCS",
         "27 mallas fundidas  -  33.257 triangulos",
         "Vallas con colision: 8 mallas",
         "Montana  -  asfalto seco" } },
-    { "ALPINA 2 (TORCS)", "assets/tracks/alpine-2_thumb.png",
+    { "ALPINA 2 (TORCS)", "assets/tracks/alpine-2_thumb.png", "Dificultad: MEDIA-ALTA",
       { "Origen: pista alpine-2 de TORCS",
         "60 mallas fundidas  -  48.820 triangulos",
         "Vallas con colision: 11 mallas",
         "Montana  -  variante nevada" } },
-    { "MUNDO (PROTOTIPO)", "assets/tracks/mundo_thumb.png",
+    { "MUNDO (PROTOTIPO)", "assets/tracks/mundo_thumb.png", "Dificultad: FACIL",
       { "Origen: generado por codigo (src/world.c)",
         "Terreno 256x256 m  -  touge de ~400 m",
         "Muros por distancia lateral: 1.15 m",
         "Prototipo 1 tile  -  altura analitica" } },
-    { "JAPON (AKAGI)", "assets/mundo_japon/preview.png",
+    { "JAPON (AKAGI)", "assets/mundo_japon/preview.png", "Dificultad: DIFICIL",
       { "Origen: OSM + DEM Terrarium (src/japon.c)",
         "Trazada real de la Maebashi-Akagi: 15.0 km",
         "Subida 598 -> 1428 m  -  pendiente <= 12%",
         "Pueblo de Ogo  -  heightmap 1:1" } },
 };
+
+static Color DiffColor(const char *diff)
+{
+    if (strstr(diff, "FACIL")) return LIME;
+    if (strstr(diff, "MEDIA-ALTA")) return ORANGE;
+    if (strstr(diff, "DIFICIL")) return RED;
+    return GOLD;
+}
 
 static int s_scroll = 0;
 #define SELECT_VISIBLE 7
@@ -136,6 +145,22 @@ void DrawTrackSelectState(void)
             UIText(">>", listX - (int)(52*s) + (int)(sinf((float)GetTime()*6.0f)*3.0f*s),
                      y, (int)(22*s), GOLD);
         }
+        const Texture2D *mini = ThumbOf(i);
+        int miniW = (int)(64*s), miniH = (int)(40*s);
+        int miniX = listX + (int)(280*s), miniY = y - (int)(6*s);
+        if (mini) {
+            DrawTexturePro(*mini,
+                           (Rectangle){ 0, 0, (float)mini->width, (float)mini->height },
+                           (Rectangle){ (float)miniX, (float)miniY,
+                                        (float)miniW, (float)miniH },
+                           (Vector2){ 0, 0 }, 0.0f,
+                           sel ? WHITE : Fade(WHITE, 0.55f));
+        } else {
+            DrawRectangle(miniX, miniY, miniW, miniH, (Color){ 30, 30, 38, 255 });
+        }
+        DrawRectangleLinesEx((Rectangle){ (float)miniX, (float)miniY,
+                              (float)miniW, (float)miniH }, 1.0f,
+                             sel ? Fade(RAYWHITE, 0.6f) : Fade(GRAY, 0.4f));
         UIText(kCards[i].name, listX, y, (int)(22*s), sel ? RAYWHITE : LIGHTGRAY);
     }
     if (maxScroll > 0)
@@ -147,7 +172,7 @@ void DrawTrackSelectState(void)
     int panelX = sw - (int)(SELECT_THUMB_W*s) - (int)(60*s);
     int panelY = (int)(130*s);
     int panelW = (int)(SELECT_THUMB_W*s) + (int)(24*s);
-    int panelH = (int)(SELECT_THUMB_H*s) + (int)(150*s);
+    int panelH = (int)(SELECT_THUMB_H*s) + (int)(175*s);
     DrawRectangle(panelX - (int)(12*s), panelY - (int)(12*s), panelW, panelH, Fade(BLACK, 0.55f));
     DrawRectangleLinesEx((Rectangle){ (float)(panelX - (int)(12*s)), (float)(panelY - (int)(12*s)),
                                       (float)panelW, (float)panelH }, 1.5f, RED);
@@ -164,6 +189,8 @@ void DrawTrackSelectState(void)
     DrawRectangleLinesEx(dst, 1.0f, Fade(RAYWHITE, 0.4f));
 
     int dy = panelY + (int)(SELECT_THUMB_H*s) + (int)(22*s);
+    UIText(c->diff, panelX, dy, (int)(14*s), DiffColor(c->diff));
+    dy += (int)(25*s);
     for (int i = 0; i < 4; i++) {
         UIText(c->data[i], panelX, dy, (int)(14*s),
                  i == 0 ? SKYBLUE : (i == 2 ? ORANGE : LIGHTGRAY));
@@ -411,6 +438,73 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
 
         snprintf(line, sizeof(line), "Frenos: %s", PartsBrakeName(curSlot));
         UIText(line, px + (int)(14*s), dy, (int)(14*s), LIGHTGRAY);
+    }
+
+    /* U8: barras de stats comparativas entre todos los coches */
+    if (curSlot >= 0 && PartsBuildFor(curSlot) && !(slots[curSlot].vinyl.editMode)) {
+        float hpMax = 1.0f, massMin = 1e9f, massMax = 1.0f, gripMax = 1.0f;
+        for (int i = 0; i < MODEL_COUNT; i++) {
+            const CarBuild *bi = PartsBuildFor(i);
+            if (!bi) continue;
+            CarSpec si;
+            PartsCompose(&si, bi);
+            float hp = (float)PartsPowerHp(bi);
+            if (hp > hpMax) hpMax = hp;
+            if (si.mass < massMin) massMin = si.mass;
+            if (si.mass > massMax) massMax = si.mass;
+            if (si.tireD > gripMax) gripMax = si.tireD;
+        }
+        CarSpec me;
+        PartsCompose(&me, PartsBuildFor(curSlot));
+        float hpMe = (float)PartsPowerHp(PartsBuildFor(curSlot));
+        char line[96];
+
+        int bx = (int)(40*s), by = (int)(90*s);
+        int bw = (int)(270*s), bh = (int)(150*s);
+        DrawRectangle(bx, by, bw, bh, Fade(BLACK, 0.55f));
+        DrawRectangleLinesEx((Rectangle){ (float)bx, (float)by,
+                              (float)bw, (float)bh }, 1.5f, Fade(GOLD, 0.8f));
+        int dx = bx + (int)(12*s), dyy = by + (int)(10*s);
+        UIText("STATS (respecto a la flota)", dx, dyy, (int)(14*s), GOLD);
+        dyy += (int)(24*s);
+        const char *nombres[4] = { "Potencia", "Peso", "Agarre", "Kg/CV" };
+        float vals[4], frac[4];
+        bool lowerBetter[4] = { false, true, false, true };
+        vals[0] = hpMe;
+        frac[0] = hpMe / hpMax;
+        vals[1] = me.mass;
+        frac[1] = (me.mass - massMin) / (massMax - massMin + 1.0f);
+        vals[2] = me.tireD;
+        frac[2] = me.tireD / gripMax;
+        vals[3] = me.mass / hpMe;
+        float kgcvMin = massMax / hpMax, kgcvMax = massMin / 1.0f;
+        kgcvMax = 0.0f;
+        for (int i = 0; i < MODEL_COUNT; i++) {
+            const CarBuild *bi = PartsBuildFor(i);
+            if (!bi) continue;
+            CarSpec si;
+            PartsCompose(&si, bi);
+            float v = si.mass / (float)PartsPowerHp(bi);
+            if (v < kgcvMin) kgcvMin = v;
+            if (v > kgcvMax) kgcvMax = v;
+        }
+        frac[3] = (vals[3] - kgcvMin) / (kgcvMax - kgcvMin + 0.0001f);
+        for (int i = 0; i < 4; i++) {
+            UIText(nombres[i], dx, dyy, (int)(12*s), LIGHTGRAY);
+            int barX = dx + (int)(80*s), barW = bw - (int)(104*s);
+            DrawRectangle(barX, dyy + 2, barW, (int)(10*s), Fade(BLACK, 0.6f));
+            float f = frac[i];
+            if (f < 0.02f) f = 0.02f;
+            if (f > 1.0f) f = 1.0f;
+            Color bc = lowerBetter[i]
+                     ? ((f < 0.5f) ? LIME : (f < 0.8f ? GOLD : ORANGE))
+                     : ((f > 0.8f) ? LIME : (f > 0.5f ? GOLD : ORANGE));
+            DrawRectangle(barX, dyy + 2, (int)(barW * f), (int)(10*s), bc);
+            dyy += (int)(24*s);
+        }
+        snprintf(line, sizeof(line), "%.0f CV  -  %.0f kg  -  %.2f kg/CV",
+                 hpMe, me.mass, vals[3]);
+        UIText(line, dx, dyy, (int)(11*s), RAYWHITE);
     }
 
     UIText("IZQ/DER: cambiar coche   -   ENTER: correr   -   ESC: volver",
