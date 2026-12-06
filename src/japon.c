@@ -4151,7 +4151,14 @@ void JaponDraw(void)
                 }
                 if (s_extrasBuilt[slot]) {
                     if (s_ribbonC[slot].meshCount > 0) {
-                        s_ribbonC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
+                        /* M12: asfalto mojado con lluvia (mas oscuro y
+                         * azulado, se intensifica con el nivel) */
+                        Color wet = amb;
+                        float rl = s_rainLevel;
+                        wet.r = (unsigned char)(amb.r * (1.0f - 0.30f * rl));
+                        wet.g = (unsigned char)(amb.g * (1.0f - 0.28f * rl));
+                        wet.b = (unsigned char)(amb.b * (1.0f - 0.20f * rl));
+                        s_ribbonC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = wet;
                         DrawModel(s_ribbonC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
                     if (s_railsC[slot].meshCount > 0) {
