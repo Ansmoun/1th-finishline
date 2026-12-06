@@ -3,7 +3,7 @@
      - arriba-izquierda: dinero, etiqueta de pista
      - arriba-centro:    panel de vuelta (fusiona el antiguo DrawTrackStrip)
      - abajo-derecha:    velocimetro circular + marcha/RPM
-     - abajo-izquierda:  nitro
+     - abajo-izquierda:  nitro compacto junto al velocimetro
    El cheat-sheet de controles vive en la pantalla de PAUSA (menu.c). */
 #include "hud.h"
 #include "ui_core.h"
@@ -130,7 +130,7 @@ void DrawLapHud(const LapHudInfo *info)
 }
 
 /* Velocimetro circular dibujado por codigo (U3): dial con arco de progreso,
-   aguja, marcha y RPM integrados. Reemplaza el PNG de baja resolucion cuando
+   marcha y RPM integrados. Reemplaza el PNG de baja resolucion cuando
    el PNG no esta disponible; el PNG se mantiene como opcion de arte. */
 static void DrawSpeedoCode(const Car *car, int speedKmh, float cx, float cy,
                            float radius, float s)
@@ -160,10 +160,6 @@ static void DrawSpeedoCode(const Car *car, int speedKmh, float cx, float cy,
     float rpmRatio = car->spec.redline > 0.0f ? car->rpm / car->spec.redline : 0.0f;
     if (rpmRatio > 1.0f) rpmRatio = 1.0f;
     if (rpmRatio < 0.0f) rpmRatio = 0.0f;
-    float ang = (a0 + (a1 - a0) * frac) * DEG2RAD;
-    Vector2 tip = { cx + cosf(ang) * radius * 0.62f, cy + sinf(ang) * radius * 0.62f };
-    DrawLineEx((Vector2){ cx, cy }, tip, 4.0f * s, RED);
-    DrawCircleV((Vector2){ cx, cy }, 5.0f * s, ORANGE);
 
     char gearStr[2] = "N";
     if (car->t_vF < -0.1f) gearStr[0] = 'R';
@@ -186,7 +182,7 @@ static void DrawSpeedoCode(const Car *car, int speedKmh, float cx, float cy,
     UIText(kmh, (int)(cx - UIMeasureText(kmh, (int)(13 * s)) * 0.5f),
            (int)(cy + fsSpeed * 0.55f), (int)(13 * s), LIGHTGRAY);
 
-    /* mini barra de RPM bajo la aguja */
+    /* mini barra de RPM */
     float bw = radius * 1.1f, bh = 6.0f * s;
     float bx = cx - bw * 0.5f, by = cy + radius * 0.30f;
     DrawRectangle((int)bx, (int)by, (int)bw, (int)bh, (Color){ 40, 40, 48, 220 });
@@ -210,27 +206,35 @@ void DrawCarHUD(const Car *car)
     /* U3: velocimetro por codigo como UNICO (el PNG antiguo duplicaba la
        velocidad en un panel separado y era de baja resolucion). La variante
        PNG queda en assets/hud/ como arte alternativo, sin usarse. */
-    DrawSpeedoCode(car, speedKmh, gx + gs * 0.5f, gy + gs * 0.5f,
-                   gs * 0.5f - 4.0f * s, s);
+    float radius = gs * 0.5f - 4.0f * s;
+    float ccx = gx + gs * 0.5f, ccy = gy + gs * 0.5f;
+    DrawSpeedoCode(car, speedKmh, ccx, ccy, radius, s);
 
-    /* nitro abajo-izquierda */
-    int nx, ny;
-    UIAnchor(0.0f, 1.0f, 10, -34, &nx, &ny);
-    float nw = 340.0f * s, nh = 26.0f * s;
-    Rectangle nb = { (float)nx, (float)ny, nw, nh };
+    /* nitro compacto: barra vertical junto al velocimetro */
+    float nbw = 9.0f * s, nbh = radius * 1.1f;
+    float nbx = ccx - radius - 16.0f * s - nbw;
+    float nby = ccy - nbh * 0.5f;
+    Rectangle nb = { nbx, nby, nbw, nbh };
     DrawRectangleRec(nb, (Color){ 0, 0, 0, 190 });
-    DrawRectangleLinesEx(nb, 1.0f, RAYWHITE);
-    float frac = car->nitro / 100.0f;
-    if (frac < 0.0f) frac = 0.0f;
-    Color ncol = car->nitroActive ? SKYBLUE : (frac > 0.25f ? ORANGE : RED);
-    Rectangle fill = { nb.x + 3.0f * s, nb.y + 3.0f * s,
-                       (nb.width - 6.0f * s) * frac, nb.height - 6.0f * s };
-    if (fill.width < 0.0f) fill.width = 0.0f;
-    DrawRectangleRec(fill, ncol);
-    const char *nlabel = car->nitroActive ? "  [ACTIVO]"
-                       : (car->nitro <= 0.5f ? "  [VACIA]" : "");
-    UIText(TextFormat("NITRO %3.0f%%%s", car->nitro, nlabel),
-           nx + (int)(12 * s), ny + (int)(5 * s), (int)(16 * s), RAYWHITE);
+    DrawRectangleLinesEx(nb, 1.0f, car->nitroActive ? SKYBLUE : RAYWHITE);
+    float nfrac = car->nitro / 100.0f;
+    if (nfrac < 0.0f) nfrac = 0.0f;
+    if (nfrac > 1.0f) nfrac = 1.0f;
+    Color ncol = car->nitroActive ? SKYBLUE : (nfrac > 0.25f ? ORANGE : RED);
+    float nfh = (nb.height - 3.0f * s) * nfrac;
+    if (nfh < 0.0f) nfh = 0.0f;
+    Rectangle nfill = { nb.x + 1.5f * s, nb.y + nb.height - 1.5f * s - nfh,
+                        nb.width - 3.0f * s, nfh };
+    DrawRectangleRec(nfill, ncol);
+    int nfs = (int)(12 * s);
+    const char *nlab = "N";
+    UIText(nlab, (int)(nbx + nbw * 0.5f - UIMeasureText(nlab, nfs) * 0.5f),
+           (int)(nby - nfs - 3.0f * s), nfs,
+           car->nitroActive ? SKYBLUE : LIGHTGRAY);
+    const char *npct = TextFormat("%.0f%%", car->nitro);
+    UIText(npct, (int)(nbx + nbw * 0.5f - UIMeasureText(npct, nfs) * 0.5f),
+           (int)(nby + nbh + 3.0f * s), nfs,
+           car->nitro <= 0.5f ? RED : (car->nitroActive ? SKYBLUE : LIGHTGRAY));
 
     /* J5: puntos de drift ocultos -> puntuacion en pantalla. Mientras
        derrapa crece en vivo (Economy_DriftPending); al terminar la
