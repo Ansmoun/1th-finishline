@@ -2620,20 +2620,28 @@ static void FurnitureBuild(void)
     s_furnChunkStart = NULL;
     free(s_furnChunkItems);
     s_furnChunkItems = NULL;
-    if (!s_dataLoaded || s_routeN < 16) return;
-    int cap = 512;
+    int cap = 768;
     s_furn = (FurnDef *)malloc(sizeof(FurnDef) * (size_t)cap);
     if (!s_furn) return;
+    /* M10: mobiliario en AMBOS nucleos (pueblo del pie + pueblo OSM) */
+    const float twc[2][3] = { { JPN_TOWN_X, JPN_TOWN_Z, JPN_TOWN_R },
+                              { JPN_TOWN2_X, JPN_TOWN2_Z, JPN_TOWN2_R } };
+    s_signalN = 0;
+    for (int tn = 0; tn < 2; tn++) {
+    float tcx = twc[tn][0], tcz = twc[tn][1], tcr = twc[tn][2];
     float lastLamp = -1e9f;
     float lastShop = -1e9f;
     float lastExtra = -1e9f;
     float lastSig = -1e9f;
     int side = 0;
-    s_signalN = 0;
+    if (!s_dataLoaded || s_routeN < 16) return;
+    int cap = 512;
+    s_furn = (FurnDef *)malloc(sizeof(FurnDef) * (size_t)cap);
+    if (!s_furn) return;
     for (int i = 0; i < s_routeN && s_furnN < cap; i++) {
-        float ddx = s_routeP[i].x - JPN_TOWN_X;
-        float ddz = s_routeP[i].y - JPN_TOWN_Z;
-        if (ddx * ddx + ddz * ddz > JPN_TOWN_R * JPN_TOWN_R * 0.81f) continue;
+        float ddx = s_routeP[i].x - tcx;
+        float ddz = s_routeP[i].y - tcz;
+        if (ddx * ddx + ddz * ddz > tcr * tcr * 0.81f) continue;
         float ds = s_routeS[i] - lastLamp;
         if (ds >= 42.0f) {
             int a = i > 2 ? i - 2 : 0;
@@ -2675,9 +2683,9 @@ static void FurnitureBuild(void)
                     tz2 /= ln2;
                     float x2 = s_routeP[j].x - tz2 * side2 * lat2;
                     float z2 = s_routeP[j].y + tx2 * side2 * lat2;
-                    float dd2x = x2 - JPN_TOWN_X, dd2z = z2 - JPN_TOWN_Z;
+                    float dd2x = x2 - tcx, dd2z = z2 - tcz;
                     if (dd2x * dd2x + dd2z * dd2z <
-                        JPN_TOWN_R * JPN_TOWN_R * 0.81f) {
+                        tcr * tcr * 0.81f) {
                         unsigned int hk = (h >> 18) & 0xFF;
                         s_furn[s_furnN].x = x2;
                         s_furn[s_furnN].z = z2;
@@ -2705,9 +2713,9 @@ static void FurnitureBuild(void)
                 float lat3 = JPN_ROAD_HALF + 0.9f;
                 float x3 = s_routeP[i].x + tz3 * lat3;
                 float z3 = s_routeP[i].y - tx3 * lat3;
-                float dd3x = x3 - JPN_TOWN_X, dd3z = z3 - JPN_TOWN_Z;
+                float dd3x = x3 - tcx, dd3z = z3 - tcz;
                 if (dd3x * dd3x + dd3z * dd3z <
-                    JPN_TOWN_R * JPN_TOWN_R * 0.81f) {
+                    tcr * tcr * 0.81f) {
                     s_furn[s_furnN].x = x3;
                     s_furn[s_furnN].z = z3;
                     s_furn[s_furnN].y = JapHeightRaw(x3, z3);
@@ -2743,9 +2751,9 @@ static void FurnitureBuild(void)
                     float side2 = ((h >> 20) & 1) ? -1.0f : 1.0f;
                     float x = s_routeP[j].x - tz * side2 * lat;
                     float z = s_routeP[j].y + tx * side2 * lat;
-                    float ddx2 = x - JPN_TOWN_X, ddz2 = z - JPN_TOWN_Z;
+                    float ddx2 = x - tcx, ddz2 = z - tcz;
                     if (ddx2 * ddx2 + ddz2 * ddz2 <
-                        JPN_TOWN_R * JPN_TOWN_R * 0.81f) {
+                        tcr * tcr * 0.81f) {
                         s_furn[s_furnN].x = x;
                         s_furn[s_furnN].z = z;
                         s_furn[s_furnN].y = JapHeightRaw(x, z);
@@ -2757,6 +2765,7 @@ static void FurnitureBuild(void)
                 }
             }
         }
+    }
     }
     if (s_furnN == 0) {
         free(s_furn);
