@@ -10,13 +10,18 @@ Etiquetas: **[AUT]** una IA agética lo resuelve sola (compilar/probar en sandbo
 Estado del build al escribir esto: manejo revisado (4e80c16), spin de ruedas (405f5a3),
 cámara 4.1 (b4af1b9) — pendiente de TU prueba in-game.
 
+**ACTUALIZACIÓN 2026-12-05 (orden del admin):** se cancela TODO porteo de coches de otros
+juegos; los coches nuevos nacen en Wings 3D. La próxima sesión agéntica (7.5 h) está
+especificada en `ia-read/ORDEN-7.5H-UI-Y-MUNDO.md` (HUD, fraccionamiento del mapa,
+streaming, menús/GARAGE, personalización) — ese documento manda para los alcances que define.
+
 ---
 
 ## A. BUGS acumulados
 
 | # | Bug | Estado / diagnóstico | Etiqueta |
 |---|-----|----------------------|----------|
-| A1 | Coches VDrift nativos rotos (s2000, r32, e30m3, rx7fd): textura no se acopla (winding en `model_vd.c`) | El ae86 ya resolvió por la ruta GLB (`joe2glb`). Portear los 4: regen con vdconv+joe2glb. e30m3/rx7fd usan `wheel/5_spoke_m.joe` (descargar del SVN). Datos SVN en /tmp son efímeros: reprovisionar. | **[AUT]** (validación final tuya) |
+| A1 | Coches VDrift nativos rotos (s2000, r32, e30m3, rx7fd) | **CANCELADO por orden del admin (2026-12-05): no se portea nada.** El catálogo queda congelado; los coches serán reemplazados por modelos propios del admin (Wings 3D, B5). No invertir aquí. | CERRADA |
 | A2 | Intersecciones: barreras de 2 vías chocan y trancan el paso | FIX aplicado (6d10810, rejilla espacial). Falta REGENERAR assets del mundo y validar. | **[HÍBRIDA]** regen AUT, validar MANUAL |
 | A3 | Audio motor "sobresaturado/roto" (costuras de loop + pitch 3.2x) | FIX parcial aplicado (crossfade en `EngineWavLoad`). Falta re-evaluar in-game; si sigue, límite de pitch por marcha. | **[HÍBRIDA]** |
 | A4 | Guardarrail: textura se salía de la malla | FIX aplicado (v completo 0→1). Falta validar + evaluar wall.png nuevo. | **[HÍBRIDA]** |
@@ -46,11 +51,11 @@ cámara 4.1 (b4af1b9) — pendiente de TU prueba in-game.
 | C2 | Datos SVN de VDrift (/tmp) efímeros | Re-descargar de `svn.code.sf.net/p/vdrift/code/...` cuando A1 lo necesite. | **[AUT]** |
 | C3 | Tu conexión lenta (26-56 KiB/s): nada grande por git | Canal validado: Google Drive (subes tú) o releases de GitHub (bajo yo). Los binarios grandes → release con nota de tamaño. | nota operativa |
 
-## D. Orden sugerido (próximas sesiones)
+## D. Orden actualizado (tras orden del admin 2026-12-05)
 
-1. **[TU parte]** Probar build actual: manejo (A5), cámara, ruedas; decir QUÉ sensación falla.
-2. **[AUT]** A1: portear los 4 coches VDrift a GLB (cierra el capítulo "todos buggeados").
-3. **[AUT]** A7 (issue #8) + regen del mundo (A2) + luces emisivas (A6).
-4. **[AUT]** B1 demo alerón + B2 rines (desbloquea tu inversión de Wings con algo visible).
-5. **[HÍBRIDAS]** B4 texturas del mundo con capturas para veredicto; B3 atmósfera.
-6. **[TU parte]** Wings funcionando → primera pieza → pipeline B5.
+La próxima sesión agéntica ejecuta la orden `ia-read/ORDEN-7.5H-UI-Y-MUNDO.md`:
+
+1. **T1 HUD** (solapes demostrados en hud.c) → **T4 menús/GARAGE** → **T5 rines+economía** [IA-A].
+2. **T2 fraccionamiento del mapa + regen** (fixes 6d10810 aún sin regenerar) → **T3 streaming** [IA-B].
+3. Pausados hasta nueva orden: A7 (issue #8), A6 (luces emisivas), B1 demo alerón (absorbido por T4/T5), B4 texturas del mundo.
+4. **[TU parte]** probar build actual (manejo/cámara/ruedas), aprobar fraccionamiento del mapa cuando el agente lo proponga, y Wings 3D (C1) para arrancar B5.
