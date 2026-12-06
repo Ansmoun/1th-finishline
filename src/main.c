@@ -24,6 +24,7 @@
 #include "economy.h"
 #include "rival.h"
 #include "garage.h"
+#include "tutorial.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -280,6 +281,7 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
     car->position = TrackStartPos();
     car->yaw = TrackStartYaw();
     LapReset();
+    TutorialReset();
     ChaseCamSnap(cc, car);
 }
 
@@ -359,6 +361,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     }
     if (IsKeyPressed(KEY_R)) ResetRace(car, cc, *curSlot);
     LapUpdate(car, dt);
+    TutorialUpdate(car, dt);
     if (IsGameplayExitPressed()) *state = GAME_STATE_PAUSE;
 }
 
@@ -532,6 +535,7 @@ int main(void) {
             });
             DrawMoneyHud(SaveGetMoney());
             DrawMinimap(&car.position, car.yaw);
+            TutorialDraw();
             if (s_results.clock > 0.0f) {
                 s_results.clock -= dt;
                 DrawResultsHud(&s_results);
