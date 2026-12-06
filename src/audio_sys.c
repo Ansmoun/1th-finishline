@@ -53,6 +53,13 @@ static float s_uiAmp = 1.0f;  /* amplitud del one-shot (choque escala por fuerza
 /* A2: deteccion de cambio de marcha para el blip. */
 static int s_lastGear = 0;
 
+/* Duelo: motor del rival (tono por velocidad, volumen por distancia). */
+static Vector3 s_rivalPos = { 0.0f, 0.0f, 0.0f };
+static float   s_rivalSpeed = 0.0f;
+static bool    s_rivalNear = false;
+static float   s_rivalPhase = 0.0f;
+static float   s_rivalVol = 0.0f;
+
 /* A4: ambiente por region (grillos en el touge, viento en montana). */
 static AudioStream s_amb;
 static short *s_bufAmb = NULL;
@@ -113,6 +120,7 @@ static void FillEngine(float rpm, float vol)
 
 static void FillNoise(float skid, float rumble, float whoosh)
 {
+    float twopi = 6.2831853f;
     for (int i = 0; i < BUF_FRAMES; i++) {
         float n = ((float)rand() / (float)RAND_MAX) * 2.0f - 1.0f;
         s_lpSkid += 0.18f * (n - s_lpSkid);
@@ -120,6 +128,15 @@ static void FillNoise(float skid, float rumble, float whoosh)
         s_lpWhoosh += 0.75f * (n - s_lpWhoosh);
         float whooshBand = (n - s_lpWhoosh) * 0.5f;
         float s = s_lpSkid * 0.7f * skid + s_lpRumble * 1.4f * rumble + whooshBand * 0.5f * whoosh;
+        if (s_rivalVol > 0.003f) {
+            float f0 = (38.0f + 2.1f * s_rivalSpeed) / (float)SR;
+            s_rivalPhase += f0;
+            if (s_rivalPhase >= 1.0f) s_rivalPhase -= 1.0f;
+            float p = s_rivalPhase * twopi;
+            float rv = (0.55f * sinf(p) + 0.25f * sinf(2.0f * p + 0.7f)
+                     + 0.12f * n) * s_rivalVol;
+            s += rv;
+        }
         s = tanhf(s);
         s_bufNoise[i] = (short)(s * 32000.0f);
     }
@@ -359,6 +376,16 @@ void AudioSysUpdate(const Car *car, int curSlot, float dt)
         else if (car->ebrakeInput > 0.5f && speed > 3.0f) tSkid = 0.12f;
         if (car->offroad && speed > 4.0f) tRumble = Clamp01(speed / 35.0f) * 0.42f;
     }
+    {
+        float tRival = 0.0f;
+        if (car != NULL && s_rivalNear) {
+            float dx = s_rivalPos.x - car->position.x;
+            float dz = s_rivalPos.z - car->position.z;
+            float d = sqrtf(dx * dx + dz * dz);
+            tRival = 0.34f / (1.0f + d / 14.0f);
+        }
+        s_rivalVol += (tRival - s_rivalVol) * k;
+    }
     s_volEngine += (tEngine - s_volEngine) * k;
     s_volSkid += (tSkid - s_volSkid) * k;
     s_volRumble += (tRumble - s_volRumble) * k;
@@ -421,6 +448,14 @@ void AudioSysUi(int kind)
 }
 
 /* A2: golpe contra muro/obstaculo, fuerza 0..1 (escala volumen y agudeza). */
+/* Duelo: alimenta el motor del rival (posicion en mundo y velocidad m/s). */
+void AudioSysSetRival(const Vector3 *rivalPos, float speed, bool active)
+{
+    if (rivalPos != NULL) s_rivalPos = *rivalPos;
+    s_rivalSpeed = speed;
+    s_rivalNear = active;
+}
+
 void AudioSysCrash(float strength)
 {
     if (!s_ready) return;

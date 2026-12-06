@@ -363,6 +363,10 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
 
     CarUpdate(car, dt);
     RivalCarUpdate(&car->position, dt);
+    {
+        const RivalCarState *rcs = RivalCarGet();
+        AudioSysSetRival(&rcs->pos, rcs->speed, RivalCarActive());
+    }
     TrackSetListener(car->position);
 
     if (TrackIsJaponTrack()) {

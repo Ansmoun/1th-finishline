@@ -22,4 +22,7 @@ void AudioSysUi(int kind);   /* 1 navegar, 2 confirmar, 3 atras, 4 cobrar */
 /* A2: golpe contra muro/obstaculo, fuerza 0..1. */
 void AudioSysCrash(float strength);
 
+/* Duelo: motor del rival audible por distancia (posicion y velocidad). */
+void AudioSysSetRival(const Vector3 *rivalPos, float speed, bool active);
+
 #endif
