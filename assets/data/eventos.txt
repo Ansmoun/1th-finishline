@@ -38,7 +38,7 @@ desc = Duelo contra Kaito en la variante nevada: 240 s
 tipo = sprint
 pista = Japon (Akagi)
 desc = Sprint: media bajada del touge contra el reloj
-objetivo = 35.0
+objetivo = 38.0
 meta = 0.5
 recompensa = 400
 
@@ -46,6 +46,6 @@ recompensa = 400
 tipo = sprint
 pista = Alpina 1 (TORCS)
 desc = Sprint: mitad de la colina, sin errores
-objetivo = 120.0
+objetivo = 95.0
 meta = 0.5
 recompensa = 400
