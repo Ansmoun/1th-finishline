@@ -4,9 +4,14 @@ Formato: tipo de tarea + resumen. Ramas de trabajo IA: `vibe/alfa`.
 
 ## [0.5.0-alpha] — sesión de trabajo autónomo ALFA (día 3)
 
+### CRÍTICOS
+- H1: el parser de triggers de capítulos exigía 3 tokens y los triggers de 2 tokens (`vueltas N`, `dinero N`, `liga N`) parseaban con valor 0 → prólogo, cap2, cap3 y cap5 se AUTO-COMPLETABAN al arrancar; `ParseTrigger` soporta ambos formatos y `TriggerMet` rechaza valor 0. Test end-to-end `capitulos_test` (23 checks) valida la campaña completa prólogo→cap5.
+- J4: sprint en pistas no-modelo nunca se disparaba (bloque tras el retorno) y las vueltas del Mundo eran inalcanzables (duelo de Rin y trigger cap1); ver MODOS y CALIDAD.
+
 ### PERSONAJES
 - P4: PROPUESTA de elenco final (8 candidatos con roles y tabla de licencias en `docs/PROPUESTA-P4-ELESCO.md`) + hoja de contactos de los 21 VRMs (`docs/verificacion/retratos/contact_sheet.png`); diagnosticado bug de RLSW (pool de 128 texturas no reciclado al UnloadModel, solo headless).
-- P5: clips de pose por datos en diálogos: la escena admite `anim = <clip>` (`assets/animations/*.anim`, p.ej. `thinking` en cap5); talking prima mientras el texto se escribe; `dialog_check` valida que el clip exista.
+- P5: clips de pose por datos en diálogos: la escena admite `anim = <clip>` (`assets/animations/*.anim`, p.ej. `thinking` en cap5, cap2 y cap4); talking prima mientras el texto se escribe; `dialog_check` valida que el clip exista.
+- H6: ENTER en EXTRAS/HISTORIA repite la intro del último capítulo completado (recap), la del FINAL si la campaña acabó, o la intro general.
 
 - P6: retrato del rival en el panel de resultados (precarga en ResetRace para evitar tirones).
 
@@ -20,10 +25,12 @@ Formato: tipo de tarea + resumen. Ramas de trabajo IA: `vibe/alfa`.
 - J5: puntuacion de drift en vivo: el indicador DRIFT del HUD muestra los puntos pendientes creciendo y los retiene 1.5 s al cerrar la cadena.
 
 ### MODOS DE JUEGO
+- J1: modo CONTRARRELOJ en selección de pista (tecla T, persistente): corre sin rival por el récord; sin rival activo no hay veredicto de duelo ni victoria de liga (anti-farmeo); panel de resultados etiqueta CONTRARRELOJ.
+- H2: los eventos de ENTREGA exigen vuelta limpia (sin choques), no solo el tiempo.
 - J2: posicion del duelo (1o/2o) en el panel del rival y en el pago (Economy_OnLapComplete con puesto real).
 - J3: batalla estilo TXR - barras de SP duales en el HUD; el que va detras sangra; SP a 0 decide el veredicto (rendicion).
 - J4: sprint punto-a-punto como tipo de evento data-driven (`meta` en progreso 0..1, armado desde EXTRAS, termina en la meta con panel 'SPRINT COMPLETADO'); 2 eventos en datos.
-- J6 (v1): LIGA NOCTURNA en EXTRAS (L) - orden de rivales con pista, victorias del duelo real persistidas, bolsa de campeon (+$3000 una vez); modulo `src/liga.c` + `liga_test` (7 checks).
+- J6 (v1): LIGA NOCTURNA en EXTRAS (L) - orden de rivales con pista, récord de cada pista junto al rival, victorias del duelo real persistidas, bolsa de campeon (+$3000 una vez); modulo `src/liga.c` + `liga_test` (7 checks).
 - H1/J6: nuevo disparador de capitulo `liga <N>` en capitulos.c; cap5 FINAL se dispara al vencer 4 rivales de la liga (antes por vueltas).
 - CRITICO corregido: las vueltas en "Mundo (prototipo)" nunca se completaban (guard `TrackIsModelTrack()` excluye ese tipo); el duelo de Rin y el trigger del cap1 (record en Mundo) eran inalcanzables; ahora el Mundo usa `RaceProgressAny()`/`WorldProgressAt`; test permanente `worldprog_test` (monotonia y cierre de vuelta sobre la ruta).
 
@@ -42,6 +49,11 @@ Formato: tipo de tarea + resumen. Ramas de trabajo IA: `vibe/alfa`.
 - EXTRAS: navegador de eventos con lanzamiento directo y pantalla de ESTADISTICAS real (dinero, slot, campaña, eventos, liga, codigos, records por pista).
 - A1/A5: jingle de resultados (arpegio ascendente) al completar vuelta o sprint.
 - dialog_check: detecta ids de nodo duplicados y nodos sin texto.
+- UX INGRESAR CODIGO: BACKSPACE ya no cierra la pantalla (solo borra) y G es una letra del código (salida con ESC o G con buffer vacío).
+- Verificación EXTRAS/SELECCION: `tools/uisnap_extras` barre 9 pantallas x 4 resoluciones (36 capturas verificadas por píxeles, `docs/verificacion/EXTRAS-SNAPS.md`); `japon_test` registrado en build_harnesses (pasa, 0 fallos).
+- Q5: licencias de `assets/data` y `assets/dialogos` (trabajo propio, CC0).
+- Q4: maqueta de página web al día (SP duels, liga, sprint, contrarreloj, códigos, drift); README con teclas de selección de pista y EXTRAS.
+- ASan/UBSan del juego completo y harnesses de lógica: 0 errores.
 
 ## [0.4.0-alpha] — sesión de trabajo autónomo ALFA (día 2)
 

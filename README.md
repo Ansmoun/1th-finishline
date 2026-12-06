@@ -155,6 +155,22 @@ y enlaza contra `libraylib.a` (la compila si no existe).
 
 Todos los controles de conduccion son remapeables en OPCIONES.
 
+### Seleccion de pista
+
+| Tecla | Accion |
+|---|---|
+| T | Modo de carrera: DUELO (con rival) / CONTRARRELOJ (solo record) |
+
+### Extras (menu principal)
+
+| Tecla | Accion |
+|---|---|
+| E | Eventos sandbox (cronos, entregas, sprints) |
+| S | Estadisticas y records por pista |
+| L | Liga nocturna (4 rivales, bolsa de campeon) |
+| G | Ingresar codigo secreto |
+| C | Creditos de assets |
+
 ### Garaje (seleccion de coche)
 
 | Tecla | Accion |
