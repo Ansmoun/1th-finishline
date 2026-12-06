@@ -15,7 +15,10 @@ trigger = vueltas 1
 [cap1]
 titulo = Capitulo 1: el reto de Rin
 intro = assets/dialogos/cap1.txt
-trigger = record Mundo (prototipo) 75.0
+# 240 s: la ruta de Mundo mide 5204 m (WorldRoute) -> a ritmo arcade
+# (~22 m/s de media, como el record de Alpina 2 en cap4) una vuelta
+# real son ~160-240 s. El valor anterior (75 s) era inalcanzable.
+trigger = record Mundo (prototipo) 240.0
 
 [cap2]
 titulo = Capitulo 2: dinero para el motor
