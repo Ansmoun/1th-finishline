@@ -221,6 +221,16 @@ void DrawPauseState(void) {
         else
             UIText("CAMPANA COMPLETADA - la montana es tuya",
                    sw/2 - (int)(130 * ps), oy, (int)(13 * ps), LIME);
+        /* Pulido del bucle: el sprint armado tambien se recuerda en pausa */
+        const EventoDef *aev = EventosArmada();
+        if (aev != NULL && strcmp(aev->pista, TrackName(TrackCurrent())) == 0) {
+            int mn = (int)(aev->objetivo / 60.0f);
+            float sc = aev->objetivo - 60.0f * mn;
+            UIText(TextFormat("RETO ARMADO: %.32s - objetivo %d:%05.2f",
+                              aev->desc[0] ? aev->desc : aev->id, mn, sc),
+                   sw/2 - (int)(130 * ps), oy + (int)(20 * ps),
+                   (int)(13 * ps), GOLD);
+        }
     }
     /* cheat-sheet de controles (U2): fuera de carrera, vive en pausa */
     {
