@@ -211,3 +211,50 @@ void DrawCarHUD(const Car *car)
                dy + (int)(4 * s), (int)(12 * s), RAYWHITE);
     }
 }
+
+/* U7: panel de resultados tras cada vuelta (no bloqueante, ~5 s). */
+void DrawResultsHud(const ResultsInfo *info)
+{
+    if (info == NULL || info->clock <= 0.0f) return;
+    float s = UIHudS();
+    float fade = info->clock;
+    if (fade > 0.5f) fade = 0.5f;
+    unsigned char alpha = (unsigned char)(255.0f * (fade / 0.5f));
+
+    int w = (int)(300 * s), h = (int)(176 * s);
+    int x, y;
+    UIAnchor(1.0f, 0.0f, -14 - w, 96, &x, &y);
+    Rectangle p = { (float)x, (float)y, (float)w, (float)h };
+    DrawRectangleRec(p, (Color){ 8, 8, 12, (unsigned char)(190 * fade / 0.5f > 190 ? 190 : (int)(190 * fade / 0.5f)) });
+    DrawRectangleLinesEx(p, 1.5f, (Color){ 255, 200, 60, alpha });
+
+    char t[16];
+    FmtTime(t, sizeof(t), info->time);
+    int pad = (int)(14 * s);
+    int yy = y + (int)(10 * s);
+    UIText("VUELTA COMPLETADA", x + pad, yy, (int)(17 * s), GOLD);
+    yy += (int)(26 * s);
+    int fs = (int)(30 * s);
+    UIText(t, x + pad, yy, fs, RAYWHITE);
+    if (info->isRecord) {
+        const char *rec = "NUEVO RECORD";
+        int blink = (((int)(GetTime() * 4.0f)) % 2) == 0;
+        if (blink)
+            UIText(rec, x + w - pad - UIMeasureText(rec, (int)(16 * s)), yy + (int)(8 * s),
+                   (int)(16 * s), RED);
+    }
+    yy += (int)(40 * s);
+    FmtTime(t, sizeof(t), info->best);
+    UIText(TextFormat("MEJOR %s", t), x + pad, yy, (int)(14 * s), LIGHTGRAY);
+    yy += (int)(22 * s);
+
+    const EconomyPayout *pay = &info->pay;
+    UIText(TextFormat("BASE %d  POS %d (%d)", pay->base, pay->position,
+                      pay->positionPayout),
+           x + pad, yy, (int)(13 * s), LIGHTGRAY);
+    yy += (int)(18 * s);
+    UIText(TextFormat("LIMPIA %d  DERRAPE %d", pay->clean, pay->drift),
+           x + pad, yy, (int)(13 * s), LIGHTGRAY);
+    yy += (int)(20 * s);
+    UIText(TextFormat("+ $ %d", pay->total), x + pad, yy, (int)(20 * s), GOLD);
+}

@@ -39,11 +39,14 @@ static LapState s_lap;
 static const char *s_recordCar = "?";
 static bool s_introPending = false;
 static bool s_introDone = false;
+static ResultsInfo s_results;
+static bool s_wasRecord = false;
 
 static void LapReset(void)
 {
     TrackProgressReset();
     Economy_ResetLap();
+    s_results.clock = 0.0f;
     s_lap.cur = 0.0f;
     s_lap.last = 0.0f;
     s_lap.prevValid = 0;
@@ -74,11 +77,19 @@ static void LapUpdate(Car *car, float dt)
             if (u < s_lap.prevU) {
                 if (s_lap.cp[0] && s_lap.cp[1] && s_lap.cp[2]) {
                     s_lap.last = s_lap.cur;
-                    if (s_lap.best <= 0.0f || s_lap.last < s_lap.best)
+                    s_wasRecord = (s_lap.best <= 0.0f || s_lap.last < s_lap.best);
+                    if (s_wasRecord)
                         s_lap.best = s_lap.last;
                     s_lap.laps++;
                     SaveSetRecord(TrackName(TrackCurrent()), s_recordCar, s_lap.last);
                     Economy_OnLapComplete(s_lap.last, 1);
+                    Economy_LastPayout(&s_results.pay);
+                    s_results.time = s_lap.last;
+                    s_results.best = s_lap.best;
+                    s_results.isRecord = s_wasRecord;
+                    s_results.clean = Economy_LapBase() >= 0 && s_results.pay.clean > 0;
+                    s_results.driftPoints = Economy_DriftPending();
+                    s_results.clock = 5.0f;
                     if (!s_introDone) s_introPending = true;
                 }
                 s_lap.cur = 0.0f;
@@ -402,6 +413,10 @@ int main(void) {
                 .cp = { s_lap.cp[0] != 0, s_lap.cp[1] != 0, s_lap.cp[2] != 0 },
             });
             DrawMoneyHud(SaveGetMoney());
+            if (s_results.clock > 0.0f) {
+                s_results.clock -= dt;
+                DrawResultsHud(&s_results);
+            }
             if (showHud) DrawTelemetry(&car, curSlot, slots);
             if (state == GAME_STATE_PAUSE) {
                 DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, 0.65f));

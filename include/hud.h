@@ -2,6 +2,7 @@
 #define HUD_H
 
 #include "car.h"
+#include "economy.h"
 #include <stdbool.h>
 
 typedef struct {
@@ -12,9 +13,21 @@ typedef struct {
     bool  cp[3];
 } LapHudInfo;
 
+/* U7: datos del panel de resultados al completar una vuelta. */
+typedef struct {
+    float time;
+    float best;
+    bool  isRecord;
+    EconomyPayout pay;
+    bool  clean;
+    float driftPoints;
+    float clock;
+} ResultsInfo;
+
 void DrawCarHUD(const Car *car);
 void DrawTrackStrip(void);
 void DrawLapHud(const LapHudInfo *info);
 void DrawMoneyHud(int money);
+void DrawResultsHud(const ResultsInfo *info);
 
 #endif

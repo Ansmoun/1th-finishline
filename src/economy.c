@@ -7,6 +7,7 @@ static const float kDriftCreditsPerPoint = 2.0f;
 
 static float s_driftPoints;
 static bool  s_cleanLap;
+static EconomyPayout s_lastPayout;
 
 void Economy_Add(int amount)
 {
@@ -42,6 +43,12 @@ void Economy_ResetLap(void)
     s_cleanLap = true;
 }
 
+void Economy_LastPayout(EconomyPayout *out)
+{
+    if (out == 0) return;
+    *out = s_lastPayout;
+}
+
 void Economy_NoteWallHit(void)
 {
     s_cleanLap = false;
@@ -62,9 +69,18 @@ float Economy_DriftPending(void)
 void Economy_OnLapComplete(float lapTime, int position)
 {
     (void)lapTime;
-    int total = Economy_LapBase() + Economy_PayoutForPosition(position);
-    if (s_cleanLap) total += Economy_CleanBonus();
-    total += (int)(s_driftPoints * kDriftCreditsPerPoint);
+    if (position < 1) position = 1;
+    if (position > ECONOMY_POSITIONS) position = ECONOMY_POSITIONS;
+    int posPay = Economy_PayoutForPosition(position);
+    int clean = s_cleanLap ? Economy_CleanBonus() : 0;
+    int drift = (int)(s_driftPoints * kDriftCreditsPerPoint);
+    int total = Economy_LapBase() + posPay + clean + drift;
+    s_lastPayout.base = Economy_LapBase();
+    s_lastPayout.position = position;
+    s_lastPayout.positionPayout = posPay;
+    s_lastPayout.clean = clean;
+    s_lastPayout.drift = drift;
+    s_lastPayout.total = total;
     Economy_Add(total);
     Economy_ResetLap();
 }
