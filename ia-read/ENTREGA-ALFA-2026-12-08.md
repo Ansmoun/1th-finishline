@@ -96,6 +96,10 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
 16. **Fix devMode**: el minimapa de Japón se dibujaba DOS veces en carrera
     (DrawMinimap + bloque devMode); ahora solo fuera de carrera o con el
     panel de resultados abierto (src/main.c).
+17b. **FIX J4 (bug real)**: la meta del sprint en Japon salia de caminar la
+     carretera por respawn y se desviaba (quedaba en u=1.0, d>30 m — el punto
+     dorado del sprint mal colocado). Ahora sale de la centerline (u=0.499
+     para meta=0.5). Test `sprint_meta_test` (7 checks) en CI.
 17. **Hooks §6 de BRAVO auditados al 100%**: todos conectados o con
     decisión documentada (`JaponSprintProgress` queda como API de repuesto —
     el sprint armado usa fracción de ruta completa coherente entre meta y
