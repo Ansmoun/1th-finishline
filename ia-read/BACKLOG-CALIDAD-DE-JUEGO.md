@@ -42,7 +42,7 @@ nada de aqui toca invariantes §5 ni VRMs de main.
 
 | # | Problema | Plan | Estado |
 |---|----------|------|--------|
-| 12 | Piezas: no hay llantas para variar (rin/diseno) | el sistema de partes (parts.c) no tiene categoria de ruedas; aniadir slots de rin (2-3 estilos procedurales o del atlas oem_wheel) | PENDIENTE |
+| 12 | Piezas: no hay llantas para variar (rin/diseno) | el sistema de partes (parts.c) no tiene categoria de ruedas; aniadir slots de rin (2-3 estilos procedurales o del atlas oem_wheel) | HECHO (ALFA 2026-12-07, A4/A9): 3 rines procedurales (ModelRimMake, rim_test) montables en el taller con preview 3D giratorio y ciclo de vida verificado (uisnap_rimcycle 8/8); precio creciente; falta veredicto del admin sobre el aspecto |
 | 13 | Atmofsera: niebla + ambiente tarde/noche + menos distancia de dibujado | fog por distancia + tono ambiente + recorte LOD lejano en japon.c; bonus F1 | CERRADO (falta re-verificar en maquina del admin) — fog horneada + paleta 8 paradas horarias + recorte LOD nocturno (M6) + farolas/semaforos/ventanas (M10/M5). **RE-VERIFICACION ADMIN 2026-12-06: FALLIDA ("no hay niebla", mundo muerto) — ver #20/#22 en P4** |
 
 ## P4 — feedback del admin tras probar main fusionado (2026-12-06, tercera prueba)
