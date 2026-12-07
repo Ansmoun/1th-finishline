@@ -1830,6 +1830,13 @@ static void RainTick(float dt)
             s_rainLevel -= 0.04f * dt;
             if (s_rainLevel < s_rainAutoTarget) s_rainLevel = s_rainAutoTarget;
         }
+        /* la niebla va horneada en los chunks: invalidar al cambiar la franja
+         * de lluvia para que el patchwork de horneados no se vea */
+        static int lastRainBucket = -999;
+        int rainBucket = (int)(s_rainLevel * 4.0f);
+        if (lastRainBucket != -999 && rainBucket != lastRainBucket)
+            s_envVersion++;
+        lastRainBucket = rainBucket;
     }
     if (s_rainLevel <= 0.01f || !s_dataLoaded) return;
     if (!s_rainSeeded) {
@@ -2282,7 +2289,7 @@ void JaponSkyPalette(float hours, Color *sky, Color *ambient, float *night)
     static const unsigned char SKY_DAY[3] = { 135, 206, 235 };
     static const unsigned char SKY_GOLD[3] = { 252, 164, 84 };
     static const unsigned char SKY_DUSK[3] = { 86, 58, 92 };
-    static const unsigned char AMB_NIGHT[3] = { 88, 98, 146 };
+    static const unsigned char AMB_NIGHT[3] = { 70, 78, 118 };
     static const unsigned char AMB_DAWN[3] = { 214, 176, 152 };
     static const unsigned char AMB_DAY[3] = { 255, 255, 255 };
     static const unsigned char AMB_GOLD[3] = { 244, 198, 148 };
@@ -2343,10 +2350,13 @@ void JaponSetTimeOfDay(float hours)
     if (s_bldShaderLoaded && s_bldNightLoc >= 0) {
         float nf = 0.0f;
         JaponSkyPalette(s_timeOfDay, NULL, NULL, &nf);
-        BeginShaderMode(s_bldShader);
         SetShaderValue(s_bldShader, s_bldNightLoc, &nf, SHADER_UNIFORM_FLOAT);
-        EndShaderMode();
     }
+}
+
+void JaponAdvanceTime(float hoursDelta)
+{
+    JaponSetTimeOfDay(s_timeOfDay + hoursDelta);
 }
 
 Color JaponGetSkyColor(void)
@@ -2373,14 +2383,29 @@ static Color FogColor(float x, float z)
     float dx = x - s_listener.x;
     float dz = z - s_listener.z;
     float d = sqrtf(dx * dx + dz * dz);
-    float t = (d - 90.0f) / (s_fogDist - 90.0f);
+    float t = (d - 60.0f) / (s_fogDist - 60.0f);
+    /* niebla perceptible: densidad extra en montaña alta y lluvia; la altura
+     * es la del VERTICE (no del oyente) para que el horneado por franjas sea
+     * consistente mientras se conduce */
+    if (JapHeightRaw(x, z) > 650.0f) t *= 1.25f;
+    t *= 1.0f + 0.45f * s_rainLevel;
     if (t < 0.0f) t = 0.0f;
     if (t > 1.0f) t = 1.0f;
     Color sky = JaponGetSkyColor();
+    /* el fundido a cielo puro de noche es negro y no se lee como niebla:
+     * el objetivo es una BRUMA CLARA (la multiplica el tinte nocturno del
+     * material y queda como velo azul mas claro que el terreno apagado) */
+    Color bruma = { 196, 204, 224, 255 };
+    Color objetivo = {
+        (unsigned char)(sky.r * 0.15f + bruma.r * 0.85f),
+        (unsigned char)(sky.g * 0.15f + bruma.g * 0.85f),
+        (unsigned char)(sky.b * 0.15f + bruma.b * 0.85f),
+        255
+    };
     Color ground = { 255, 255, 255, 255 };
-    ground.r = (unsigned char)(ground.r + (sky.r - ground.r) * t);
-    ground.g = (unsigned char)(ground.g + (sky.g - ground.g) * t);
-    ground.b = (unsigned char)(ground.b + (sky.b - ground.b) * t);
+    ground.r = (unsigned char)(ground.r + (objetivo.r - ground.r) * t);
+    ground.g = (unsigned char)(ground.g + (objetivo.g - ground.g) * t);
+    ground.b = (unsigned char)(ground.b + (objetivo.b - ground.b) * t);
     return ground;
 }
 
@@ -2704,7 +2729,14 @@ static void LampGlowDraw(void)
         float dz = s_furn[i].z - s_listener.z;
         if (dx * dx + dz * dz > 300.0f * 300.0f) continue;
         DrawCube((Vector3) { s_furn[i].x, s_furn[i].y + 4.72f, s_furn[i].z },
-                 0.30f, 0.14f, 0.30f, (Color) { 255, 240, 190, 255 });
+                 0.52f, 0.22f, 0.52f, (Color) { 255, 240, 190, 255 });
+        /* charco de luz en el suelo: quad horizontal calido, la pieza que
+         * hace la farola PERCEPTIBLE de noche (budget: 1 quad por lampara
+         * en 300 m, sin shaders ni passes extra) */
+        Color pool = { 255, 208, 128,
+                       (unsigned char)(88.0f * nightF + 24.0f) };
+        DrawPlane((Vector3) { s_furn[i].x, s_furn[i].y + 0.10f, s_furn[i].z },
+                  (Vector2) { 15.0f, 15.0f }, pool);
     }
 }
 

@@ -7,6 +7,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static void Shot(const char *base, const char *suf, Camera3D cam, Vector3 lis)
 {
@@ -64,7 +65,8 @@ int main(int argc, char **argv)
         CloseWindow();
         return 1;
     }
-    JaponSetDrawDistance(1400.0f);
+    float dd = (argc > 6) ? (float)atof(argv[6]) : 1400.0f;
+    JaponSetDrawDistance(dd);
     JaponSetTimeOfDay(hours);
     if (rain >= 0.0f) JaponSetRain(rain);
     int n = JaponRouteCount();
@@ -76,8 +78,8 @@ int main(int argc, char **argv)
         CloseWindow();
         return 1;
     }
-    if (argc > 5) {
-        Vector3 p = JaponRespawnNearest((float)atof(argv[4]),
+    if (argc > 4 && strcmp(argv[4], "punto") == 0) {
+        Vector3 p = JaponRespawnNearest((float)atof(argv[5]),
                                         (float)atof(argv[5]), NULL);
         Vector3 q = JaponRespawnNearest(p.x + 16.0f, p.z + 16.0f, NULL);
         Camera3D c2 = { 0 };
@@ -85,7 +87,7 @@ int main(int argc, char **argv)
         c2.projection = CAMERA_PERSPECTIVE;
         c2.up = (Vector3) { 0, 1, 0 };
         CamAt(&c2, p, q);
-        Shot(base, "punto", c2, p);
+        Shot(base, (argc > 7) ? argv[7] : "punto", c2, p);
         JaponUnload();
         CloseWindow();
         printf("captura_japon OK\n");
@@ -96,6 +98,36 @@ int main(int argc, char **argv)
     cam.fovy = 62.0f;
     cam.projection = CAMERA_PERSPECTIVE;
     cam.up = (Vector3) { 0, 1, 0 };
+    /* modo farola: captura a pie de una farola real (QA charcos de luz) */
+    if (argc > 4 && strcmp(argv[4], "lampara") == 0) {
+        int li = -1;
+        for (int i = 0; i < JaponFurnitureCount(); i++) {
+            int k = 0;
+            JaponFurniturePos(i, &k);
+            if (k != 0) continue;
+            li = i;
+            break;
+        }
+        if (li < 0) {
+            printf("FAIL: sin farolas\n");
+            JaponUnload();
+            CloseWindow();
+            return 1;
+        }
+        int kd = 0;
+        Vector3 lp = JaponFurniturePos(li, &kd);
+        Vector3 q2 = JaponRespawnNearest(lp.x + 30.0f, lp.z + 30.0f, NULL);
+        Camera3D c3 = { 0 };
+        c3.fovy = 62.0f;
+        c3.projection = CAMERA_PERSPECTIVE;
+        c3.up = (Vector3) { 0, 1, 0 };
+        CamAt(&c3, lp, q2);
+        Shot(base, "lampara", c3, lp);
+        JaponUnload();
+        CloseWindow();
+        printf("captura_japon OK\n");
+        return 0;
+    }
     const float twc[2][2] = { { 4901.67f, 9626.65f }, { 479.09f, 20714.73f } };
     const char *suf[2] = { "town", "town2" };
     for (int t = 0; t < 2; t++) {

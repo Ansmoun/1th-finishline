@@ -39,6 +39,9 @@ void    JaponSetDrawDistance(float d);
  * juego). JaponGetSkyColor es para que main.c lo use en ClearBackground;
  * JaponSetTimeOfDay invalida chunks si cambia la franja de niebla */
 void    JaponSetTimeOfDay(float hours);
+/* avance del reloj del mundo (M5): llamar desde main.c cada frame con
+ * dt*escala (p. ej. dt/60 = 1 min de juego por s real); GANCHO ALFA */
+void    JaponAdvanceTime(float hoursDelta);
 float   JaponGetTimeOfDay(void);
 void    JaponSkyPalette(float hours, Color *sky, Color *ambient, float *night);
 Color   JaponGetSkyColor(void);

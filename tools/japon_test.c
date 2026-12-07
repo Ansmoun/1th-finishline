@@ -393,6 +393,23 @@ int main(void)
               "dia/noche/dorado/default-noche");
     }
 
+    {
+        /* M5/B1: avance del reloj del mundo (gancho para el ciclo en main.c)
+         * y envoltorio 24 h */
+        float h0 = JaponGetTimeOfDay();
+        JaponAdvanceTime(2.0f);
+        float h1 = JaponGetTimeOfDay();
+        JaponAdvanceTime(3.0f);
+        float h2 = JaponGetTimeOfDay();
+        float exp2 = h0 + 5.0f;
+        if (exp2 >= 24.0f) exp2 -= 24.0f;
+        JaponSetTimeOfDay(h0);
+        snprintf(buf, sizeof(buf), "%.2f -> %.2f -> %.2f", h0, h1, h2);
+        Check("avance del reloj (M5/B1)",
+              fabsf(h1 - (h0 + 2.0f)) < 0.001f && fabsf(h2 - exp2) < 0.001f,
+              buf);
+    }
+
     int signN = JaponSignCount();
     snprintf(buf, sizeof(buf), "%d senales (chev+flecha+espejo, tope 512)", signN);
     Check("senales recalibradas (R<80/130/50)",
