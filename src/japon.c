@@ -225,7 +225,7 @@ static Model s_decor[JPN_SLOT_N];
 /* B2/#21: arboles 3D low-poly (Quaternius CC0, assets/decor/nature) en el
  * campo cercano; el far sigue siendo billboard. Posicion DATA-DRIVEN:
  * altitud + pendiente + distancia a via + clusters de ruido (bosques). */
-#define JPN_TREE3D_MODELS 6
+#define JPN_TREE3D_MODELS 14
 #define JPN_TREE3D_PER_CHUNK 6
 typedef struct {
     float x, y, z;
@@ -242,7 +242,7 @@ static unsigned char s_tree3dN[JPN_SLOT_N];
 static int s_tree3dTotal = 0;
 /* M9: arbustos y rocas near-field (mismo pipeline que los arboles B2);
  * modelos con licencia ya en assets/decor/nature */
-#define JPN_BUSH3D_MODELS 5
+#define JPN_BUSH3D_MODELS 11
 #define JPN_BUSH3D_PER_CHUNK 10
 static Model s_bush3d[JPN_BUSH3D_MODELS];
 static Color s_bush3dBase[JPN_BUSH3D_MODELS];
@@ -4498,11 +4498,17 @@ static bool Tree3DCandidate(float x, float z, Tree3DInst *out)
     h ^= h >> 13; h *= 1274126177u; h ^= h >> 16;
     float r0 = (float)(h & 0xFF) / 255.0f;
     float r1 = (float)((h >> 8) & 0xFF) / 255.0f;
-    /* especie por altitud: sugi (pino) en alto, frondoso en el pie */
+    /* especie por altitud: sugi (pino) en alto, frondoso en el pie;
+     * M9: parches otonales con su propio campo de ruido (bosque mixto) */
+    float autumn = GNoise2(x * 0.0045f + 17.3f, z * 0.0045f + 62.9f);
     int mi;
-    if (y > 950.0f) mi = (int)(r0 * 3.0f) % 3;
-    else if (y > 700.0f) mi = 3 + (int)(r0 * 2.0f) % 2;
-    else mi = 3 + (int)(r0 * 3.0f) % 3;
+    if (autumn > 0.60f) {
+        mi = (y > 950.0f) ? 12 + (int)(r0 * 2.0f) % 2
+                          : 10 + (int)(r0 * 2.0f) % 2;
+    } else if (y > 950.0f) mi = (int)(r0 * 5.0f) % 5;
+    else if (y > 700.0f) mi = (r0 < 0.40f) ? (int)(r0 * 5.0f) % 5
+                                           : 5 + (int)(r0 * 3.0f) % 3;
+    else mi = 5 + (int)(r0 * 5.0f) % 5;
     if (mi >= JPN_TREE3D_MODELS) mi = JPN_TREE3D_MODELS - 1;
     out->x = x;
     out->y = y;
@@ -4586,9 +4592,14 @@ static bool Bush3DCandidate(float x, float z, Tree3DInst *out)
     bool verge = (rd >= 0.0f && rd < 20.0f && r2 < 0.30f);
     if (!edge && !rocky && !verge) return false;
     int mi;
-    if (rocky && r0 < 0.55f) mi = 3 + (int)(r1 * 2.0f) % 2;
+    if (rocky && r0 < 0.55f) {
+        static const unsigned char ROCKS[5] = { 3, 4, 8, 9, 10 };
+        mi = ROCKS[(int)(r1 * 5.0f) % 5];
+    } else if (verge && y < 620.0f && r0 < 0.40f) mi = 5;
+    else if (edge && r0 > 0.85f) mi = 6 + (int)(r0 * 2.0f) % 2;
     else if (y < 700.0f && r0 < 0.30f) mi = 2;
     else mi = (int)(r0 * 2.0f) % 2;
+    if (mi >= JPN_BUSH3D_MODELS) mi = JPN_BUSH3D_MODELS - 1;
     out->x = x;
     out->y = y;
     out->z = z;
@@ -5057,12 +5068,22 @@ bool JaponBuild(void)
             "assets/decor/nature/PineTree_1.glb",
             "assets/decor/nature/PineTree_2.glb",
             "assets/decor/nature/PineTree_3.glb",
+            "assets/decor/nature/PineTree_4.glb",
+            "assets/decor/nature/PineTree_5.glb",
             "assets/decor/nature/CommonTree_1.glb",
             "assets/decor/nature/CommonTree_2.glb",
-            "assets/decor/nature/CommonTree_3.glb"
+            "assets/decor/nature/CommonTree_3.glb",
+            "assets/decor/nature/CommonTree_4.glb",
+            "assets/decor/nature/CommonTree_5.glb",
+            "assets/decor/nature/CommonTree_Autumn_1.glb",
+            "assets/decor/nature/CommonTree_Autumn_2.glb",
+            "assets/decor/nature/PineTree_Autumn_1.glb",
+            "assets/decor/nature/PineTree_Autumn_2.glb"
         };
         static const float TREE_H[JPN_TREE3D_MODELS] = {
-            9.0f, 10.0f, 8.5f, 8.0f, 9.0f, 8.0f
+            9.0f, 10.0f, 8.5f, 10.5f, 9.0f,
+            8.0f, 9.0f, 8.0f, 8.5f, 9.0f,
+            8.5f, 9.0f, 9.0f, 10.0f
         };
         int okN = 0;
         for (int i = 0; i < JPN_TREE3D_MODELS; i++) {
@@ -5087,10 +5108,17 @@ bool JaponBuild(void)
             "assets/decor/nature/Bush_2.glb",
             "assets/decor/nature/BushBerries_1.glb",
             "assets/decor/nature/Rock_1.glb",
-            "assets/decor/nature/Rock_Moss_1.glb"
+            "assets/decor/nature/Rock_Moss_1.glb",
+            "assets/decor/nature/Grass.glb",
+            "assets/decor/nature/TreeStump.glb",
+            "assets/decor/nature/WoodLog.glb",
+            "assets/decor/nature/Rock_2.glb",
+            "assets/decor/nature/Rock_3.glb",
+            "assets/decor/nature/Rock_4.glb"
         };
         static const float BUSH_H[JPN_BUSH3D_MODELS] = {
-            1.30f, 1.10f, 1.20f, 1.00f, 1.20f
+            1.30f, 1.10f, 1.20f, 1.00f, 1.20f,
+            0.70f, 0.90f, 1.00f, 1.00f, 1.10f, 1.30f
         };
         int okB = 0;
         for (int i = 0; i < JPN_BUSH3D_MODELS; i++) {
