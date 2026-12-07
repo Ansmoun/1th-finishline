@@ -45,6 +45,16 @@ void SaveSetCarVinyl(const char *carId, const char *png, float x, float y,
 bool SaveGetCarVinyl(const char *carId, char *png, int pngMax, float *x, float *y,
                      float *scale, int *rotSteps, int *flipH);
 
+/* A5 (#25): pintura por region contra el contrato fijo con BRAVO.
+   region 0 = carroceria, 1 = interior; colorIdx 0 = original (sin
+   sobreescritura), >0 = indice en la paleta de la UI del garage. */
+void SaveSetCarPaint(const char *carId, int region, int colorIdx);
+int  SaveGetCarPaint(const char *carId, int region);
+
+/* A5 (#26): rin montado desde otro coche del catalogo (0 = propio). */
+void SaveSetCarWheelFrom(const char *carId, int srcCar);
+int  SaveGetCarWheelFrom(const char *carId);
+
 void SaveSetVerdict(const char *clave, int verdict, const char *note);
 int  SaveGetVerdict(const char *clave);
 const char *SaveGetVerdictNote(const char *clave);

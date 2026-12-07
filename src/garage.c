@@ -4,6 +4,7 @@
 #include "parts.h"
 #include "save.h"
 #include "vinyl.h"
+#include "alfa_stubs.h"
 #include "audio_sys.h"
 #include "raylib.h"
 #include "rlgl.h"
@@ -64,6 +65,7 @@ static bool s_msgBad = false;
    de la categoria, con preview en vivo sobre el coche). */
 static int s_vinCat = 0;
 static int s_vinSel = 0;
+
 
 static const char *CarIdOf(int carIndex)
 {
@@ -133,6 +135,47 @@ static void MsgBad(const char *fmt, ...)
     va_end(ap);
     s_msgClock = 3.0f;
     s_msgBad = true;
+}
+
+/* A5 (#25): paleta de pintura por region. Indice 0 = original. BRAVO
+   aplicara el color con mascaras (ModelSetPaintRegion); hasta integracion
+   el stub solo lo registra y la UI lo mantiene persistido. */
+typedef struct { const char *nombre; Color c; } PaintOpt;
+static const PaintOpt kPaints[] = {
+    { "original",           { 0, 0, 0, 0 } },
+    { "rojo carrera",       { 200, 30, 40, 255 } },
+    { "naranja atardecer",  { 235, 120, 30, 255 } },
+    { "amarillo taxi",      { 240, 200, 40, 255 } },
+    { "verde lima",         { 120, 200, 60, 255 } },
+    { "cian neon",          { 60, 200, 220, 255 } },
+    { "azul medianoche",    { 40, 70, 160, 255 } },
+    { "violeta",            { 130, 70, 190, 255 } },
+    { "rosa fucsia",        { 220, 70, 150, 255 } },
+    { "blanco perla",       { 235, 235, 235, 255 } },
+    { "gris nardo",         { 130, 135, 140, 255 } },
+    { "negro onix",         { 25, 25, 28, 255 } },
+};
+#define PAINT_N ((int)(sizeof(kPaints) / sizeof(kPaints[0])))
+
+static void CyclePaint(int carIdx, int region, int dir)
+{
+    const char *carId = CarIdOf(carIdx);
+    int cur = SaveGetCarPaint(carId, region);
+    int nxt = (cur + dir + PAINT_N) % PAINT_N;
+    SaveSetCarPaint(carId, region, nxt);
+    ModelSetPaintRegion(carIdx, region, kPaints[nxt].c);
+    Msg("Pintura %s: %s (placeholder hasta integracion)",
+        region == 0 ? "del cuerpo" : "del interior", kPaints[nxt].nombre);
+}
+
+static void CycleWheelFrom(int carIdx, int dir)
+{
+    int cur = SaveGetCarWheelFrom(CarIdOf(carIdx));
+    int nxt = (cur + dir + MODEL_COUNT) % MODEL_COUNT;
+    SaveSetCarWheelFrom(CarIdOf(carIdx), nxt);
+    ModelSetWheelFrom(carIdx, nxt, 0);
+    Msg("Rin desde: %s (placeholder hasta integracion)",
+        ModelDisplayName(nxt));
 }
 
 static void PersistVisual(int carIndex, const ModelSlot *sl)
@@ -282,7 +325,7 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
         break;
     }
     case GAR_TAB_CARROCERIA: {
-        if (s_item >= 3) s_item = 2;
+        if (s_item >= 5) s_item = 4;
         if (!vinylEdit && sl && sl->loaded) {
             if (s_item == 0 && (IsMenuLeftPressed() || IsMenuRightPressed()))
                 ModelCycleTint(slots, carIdx);
@@ -290,7 +333,13 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
                 TuningCycleSpoiler(sl);
             if (s_item == 2 && (IsMenuLeftPressed() || IsMenuRightPressed()))
                 TuningCycleSpoilerColor(sl);
-            if (IsMenuLeftPressed() || IsMenuRightPressed() || IsMenuConfirmPressed())
+            /* A5 (#25): pintura por region contra el contrato con BRAVO. */
+            if (s_item == 3 && (IsMenuLeftPressed() || IsMenuRightPressed()))
+                CyclePaint(carIdx, 0, IsMenuRightPressed() ? 1 : -1);
+            if (s_item == 4 && (IsMenuLeftPressed() || IsMenuRightPressed()))
+                CyclePaint(carIdx, 1, IsMenuRightPressed() ? 1 : -1);
+            if (s_item <= 2
+                && (IsMenuLeftPressed() || IsMenuRightPressed() || IsMenuConfirmPressed()))
                 PersistVisual(carIdx, sl);
         }
         break;
@@ -352,10 +401,14 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
         break;
     }
     case GAR_TAB_RINES: {
-        if (s_item >= TUNING_WHEELSET_COUNT) s_item = TUNING_WHEELSET_COUNT - 1;
-        s_wsetSel = s_item;
+        if (s_item > TUNING_WHEELSET_COUNT) s_item = TUNING_WHEELSET_COUNT;
+        s_wsetSel = (s_item < TUNING_WHEELSET_COUNT) ? s_item : 0;
         if (!vinylEdit && sl && sl->loaded) {
-            if (IsMenuConfirmPressed()) {
+            /* A5 (#26): rin montado desde otro coche del catalogo. */
+            if (s_item == TUNING_WHEELSET_COUNT
+                && (IsMenuLeftPressed() || IsMenuRightPressed()))
+                CycleWheelFrom(carIdx, IsMenuRightPressed() ? 1 : -1);
+            if (IsMenuConfirmPressed() && s_item < TUNING_WHEELSET_COUNT) {
                 int idx = s_item;
                 if (GarageWsetOwned(carIdx, idx)) {
                     sl->tuning.wheelSet = idx;
@@ -587,20 +640,27 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
                px + (int)(12 * s), py + ph - (int)(22 * s), (int)(11 * s),
                Fade(SKYBLUE, 0.9f));
     } else if (s_tab == GAR_TAB_CARROCERIA) {
-        const char *items[3] = { "Tinte", "Aleron", "Color del aleron" };
-        char vals[3][64];
+        const char *items[5] = { "Tinte", "Aleron", "Color del aleron",
+                                 "Pintura del cuerpo", "Color del interior" };
+        char vals[5][64];
         if (carIdx >= 0 && slots[carIdx].loaded) {
             const ModelSlot *sl = &slots[carIdx];
             snprintf(vals[0], sizeof(vals[0]), "%s", sl->tintName);
             snprintf(vals[1], sizeof(vals[1]), "%s", TuningSpoilerName(sl->tuning.spoiler));
             snprintf(vals[2], sizeof(vals[2]), "%s",
                      TuningSpoilerColorName(sl->tuning.colorIdx));
+            int pb = SaveGetCarPaint(CarIdOf(carIdx), 0);
+            int pi = SaveGetCarPaint(CarIdOf(carIdx), 1);
+            snprintf(vals[3], sizeof(vals[3]), "%s%s",
+                     kPaints[pb % PAINT_N].nombre,
+                     pb > 0 ? " (placeholder)" : "");
+            snprintf(vals[4], sizeof(vals[4]), "%s%s",
+                     kPaints[pi % PAINT_N].nombre,
+                     pi > 0 ? " (placeholder)" : "");
         } else {
-            snprintf(vals[0], sizeof(vals[0]), "-");
-            snprintf(vals[1], sizeof(vals[1]), "-");
-            snprintf(vals[2], sizeof(vals[2]), "-");
+            for (int i = 0; i < 5; i++) snprintf(vals[i], sizeof(vals[i]), "-");
         }
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 5; i++) {
             bool sel = (i == s_item);
             if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(4 * s),
                                    pw - (int)(12 * s), (int)(30 * s), Fade(RED, 0.25f));
@@ -720,7 +780,22 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
                    sel ? GOLD : (owned ? LIGHTGRAY : Fade(GRAY, 0.9f)));
             dy += (int)(26 * s);
         }
-        UIText("ENTER: comprar o montar",
+        /* A5 (#26): selector de rin desde otro coche del catalogo. */
+        {
+            bool sel = (s_item == TUNING_WHEELSET_COUNT);
+            int src = SaveGetCarWheelFrom(carIdx >= 0 ? CarIdOf(carIdx) : "?");
+            if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(3 * s),
+                                   pw - (int)(12 * s), (int)(26 * s), Fade(RED, 0.25f));
+            snprintf(line, sizeof(line), "%sRin desde: %s%s",
+                     sel ? "> " : "  ",
+                     (carIdx >= 0 && slots[carIdx].loaded)
+                         ? ModelDisplayName(src) : "-",
+                     src != 0 ? "  (placeholder)" : "  (propias)");
+            UIText(line, px + (int)(12 * s), dy, (int)(13 * s),
+                   sel ? GOLD : LIGHTGRAY);
+            dy += (int)(26 * s);
+        }
+        UIText("ENTER: comprar o montar   IZQ/DER: elegir",
                px + (int)(12 * s), py + ph - (int)(22 * s), (int)(11 * s),
                Fade(SKYBLUE, 0.9f));
     }
