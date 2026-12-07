@@ -53,6 +53,7 @@ build vinyl_test tools/vinyl_test.c
 build paint_test tools/paint_test.c
 build garage_test tools/garage_test.c
 build ui_test tools/ui_test.c
+build input_test tools/input_test.c
 build drift_test tools/drift_test.c
 
 # harnesses de render/verificacion
