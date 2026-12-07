@@ -6,6 +6,7 @@
 #include "raylib.h"
 #include "rlgl.h"
 #include "audio_sys.h"
+#include "sfx_game.h"
 
 typedef struct {
     int width;
@@ -29,6 +30,7 @@ typedef enum {
     OPT_VOL_MUSICA,
     OPT_VOL_MOTOR,
     OPT_VOL_SFX,
+    OPT_VOL_AMBIENTE,
     OPT_MUSICA_MENU,
     OPT_MUSICA_CARRERA,
     OPT_FOV,
@@ -68,6 +70,7 @@ static const char *kVolumeNames[] = { "0%", "25%", "50%", "75%", "100%" };
 static int selectedVolumeIdx = 4;
 static int selectedMotorIdx = 4;
 static int selectedSfxIdx = 4;
+static int selectedAmbIdx = 3;   /* A5: volumen ambiente 75% por defecto */
 static int selectedMusicaIdx = 4;
 
 /* A1(b): pieza musical de menu y de carrera (0 original, 1..3 Bach,
@@ -96,6 +99,8 @@ static void ApplyVolumes(void)
     AudioSysSetVolumes(kVolumeLevels[selectedVolumeIdx],
                        kVolumeLevels[selectedMotorIdx],
                        kVolumeLevels[selectedSfxIdx]);
+    /* A5: la capa ambiente propia tiene volumen separado */
+    SfxGameSetVolume(kVolumeLevels[selectedAmbIdx]);
 }
 
 static void ApplyVolume(void)
@@ -135,6 +140,8 @@ void OptionsApplyPersisted(void) {
     if (vm >= 0 && vm < VOLUME_N) selectedMotorIdx = vm;
     int vs = SaveGetOptionInt("vol_sfx", VOLUME_N - 1);
     if (vs >= 0 && vs < VOLUME_N) selectedSfxIdx = vs;
+    int va = SaveGetOptionInt("vol_ambiente", 3);
+    if (va >= 0 && va < VOLUME_N) selectedAmbIdx = va;
     int vmus = SaveGetOptionInt("vol_musica", 4);
     if (vmus >= 0 && vmus < VOLUME_N) selectedMusicaIdx = vmus;
     int mMenu = SaveGetOptionInt("mus_menu", 0);
@@ -256,6 +263,19 @@ void UpdateOptionsMenu(GameState *state) {
                 selectedSfxIdx = (selectedSfxIdx - 1 + VOLUME_N) % VOLUME_N;
                 ApplyVolume();
                 SaveSetOptionInt("vol_sfx", selectedSfxIdx);
+            }
+            break;
+
+        case OPT_VOL_AMBIENTE:
+            if (IsMenuRightPressed()) {
+                selectedAmbIdx = (selectedAmbIdx + 1) % VOLUME_N;
+                ApplyVolume();
+                SaveSetOptionInt("vol_ambiente", selectedAmbIdx);
+            }
+            if (IsMenuLeftPressed()) {
+                selectedAmbIdx = (selectedAmbIdx - 1 + VOLUME_N) % VOLUME_N;
+                ApplyVolume();
+                SaveSetOptionInt("vol_ambiente", selectedAmbIdx);
             }
             break;
 
@@ -381,6 +401,7 @@ void DrawOptionsMenu(void) {
         "Volumen musica:",
         "Volumen motor:",
         "Volumen efectos:",
+        "Volumen ambiente:",
         "Musica del menu:",
         "Musica de carrera:",
         "FOV de camara:",
@@ -405,7 +426,7 @@ void DrawOptionsMenu(void) {
     UIDrawPanel(panel);
 
     int startY = (int)(92 * s);
-    int spacing = (int)(18 * s);   /* 21 filas caben en el panel de 400 */
+    int spacing = (int)(17 * s);   /* 22 filas caben en el panel de 400 */
 
     for (int i = 0; i < OPT_TOTAL_COUNT; i++) {
         Color textColor = (i == currentLine) ? GOLD : LIGHTGRAY;
@@ -440,6 +461,10 @@ void DrawOptionsMenu(void) {
             case OPT_VOL_SFX:
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
                                             kVolumeNames[selectedSfxIdx]));
+                break;
+            case OPT_VOL_AMBIENTE:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kVolumeNames[selectedAmbIdx]));
                 break;
             case OPT_MUSICA_MENU:
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i],

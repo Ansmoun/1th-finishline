@@ -19,6 +19,7 @@
 #include "japon.h"
 #include "japon_debug.h"
 #include "audio_sys.h"
+#include "sfx_game.h"
 #include "decor.h"
 #include "save.h"
 #include <stdio.h>
@@ -625,7 +626,9 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
             if (imp > 2.0f) {
                 float s = imp / 18.0f;
                 if (s > 1.0f) s = 1.0f;
-                AudioSysCrash(s);
+                /* A5: choque por SFX propio (variantes WAV); el golpe suave
+                   de trafico sigue por el bus audio_sys. */
+                SfxGameCrash(s);
             }
             car->velocity.x -= 1.35f * vn * wallN.x;
             car->velocity.z -= 1.35f * vn * wallN.y;
@@ -691,6 +694,7 @@ int main(void) {
         if (savedKey > 0) SetActionKey((GameAction)a, savedKey);
     }
     AudioSysInit();
+    SfxGameInit();
     OptionsApplyPersisted();
     if (IsAudioDeviceReady()) {
         if (FileExists("assets/audio/menu_loop.wav"))
@@ -806,6 +810,8 @@ int main(void) {
         }
 
         AudioSysUpdate((state == GAME_STATE_GAMEPLAY) ? &car : NULL, curSlot, dt);
+        /* A5: capa ambiente propia (derrape/viento/lluvia), bus audio_sys intacto */
+        SfxGameUpdate((state == GAME_STATE_GAMEPLAY) ? &car : NULL, dt);
 
         if (restart) {
             ResetRace(&car, &cc, curSlot);
@@ -934,6 +940,7 @@ int main(void) {
     }
 
     MusicUnload();
+    SfxGameShutdown();
     RivalCarUnload();
     ModelUnloadAll(slots);
     TrackUnload();
