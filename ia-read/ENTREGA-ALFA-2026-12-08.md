@@ -131,6 +131,18 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
    `tools/duelo_test.c` (14 checks) en CI: sin rival, rival sin vueltas,
    empate, SP del rival roto perdona vuelta lenta, SP del jugador roto pierde
    siempre (y manda sobre el SP rival roto).
+21. **FIX REAL: UIAnchor con doble escala en el HUD** (J5/U2/U3/U7). Cuatro
+   llamadas de `src/hud.c` (:96 vueltas, :226 velocímetro, :286 drift,
+   :350 resultados) pasaban offsets PRE-escalados a `UIAnchor`, que ya
+   multiplica por `UIHudS()` (ui_core.c:69-70) → offset ∝ s². Invisible a
+   960×540 (s=1); a 640×360 el panel de drift quedaba CORTADO 46 px por el
+   borde derecho y el velocímetro 24 px; a 1280×720 el panel de drift
+   flotaba en el centro de la pantalla. Detectado por scan de píxeles de las
+   capturas RLSW (la visión no lo vio nunca). Fix: pasar unidades base
+   (convención de hud.c:48/516). Verificado post-fix en 4 resoluciones
+   (dx=0..-1 px, márgenes exactos): `docs/VERIFICACION-FIX-UIANCHOR-HUD.md`.
+   Capturas HUD regeneradas (16). Solape preexistente resultados↔drift
+   documentado en esa verificación (veredicto pendiente).
 
 ## 5. PROPUESTAS pendientes de veredicto del admin
 

@@ -93,7 +93,7 @@ void DrawLapHud(const LapHudInfo *info)
        superior. */
     int h = (int)(92 * s) + (secs > 0 ? (int)(18 * s) : 0);
     int x, y;
-    UIAnchor(0.5f, 0.0f, -w / 2.0f, 8, &x, &y);
+    UIAnchor(0.5f, 0.0f, -126.0f, 8, &x, &y);
     Panel((Rectangle){ (float)x, (float)y, (float)w, (float)h }, RAYWHITE);
 
     int pad = (int)(12 * s);
@@ -223,7 +223,7 @@ void DrawCarHUD(const Car *car)
     float gs = 150.0f * s;
     float gx, gy;
     int ix, iy;
-    UIAnchor(1.0f, 1.0f, -14 - (int)gs, -12 - (int)gs, &ix, &iy);
+    UIAnchor(1.0f, 1.0f, -164.0f, -162.0f, &ix, &iy);
     gx = (float)ix;
     gy = (float)iy;
 
@@ -283,7 +283,7 @@ void DrawCarHUD(const Car *car)
     if (car->drifting || s_driftHold > 0.0f) {
         int dx, dy;
         int pw = (int)(252 * s), ph = (int)(58 * s);
-        UIAnchor(1.0f, 1.0f, -14 - pw, -12 - (int)(gs + 34 * s), &dx, &dy);
+        UIAnchor(1.0f, 1.0f, -266.0f, -196.0f, &dx, &dy);
         Color bg = car->drifting
             ? ((((int)(GetTime() * 5.0f)) % 2) == 0 ? (Color){ 96, 18, 18, 215 }
                                                     : (Color){ 74, 14, 14, 215 })
@@ -347,7 +347,7 @@ void DrawResultsHud(const ResultsInfo *info)
           + (dueloPerdido ? (int)(24 * s) : 0)
           + (hasSect ? (int)(18 * s) : 0);
     int x, y;
-    UIAnchor(1.0f, 0.0f, -14 - w, 96, &x, &y);
+    UIAnchor(1.0f, 0.0f, -314.0f, 96, &x, &y);
     Rectangle p = { (float)x, (float)y, (float)w, (float)h };
     DrawRectangleRec(p, (Color){ 8, 8, 12, (unsigned char)(190 * fade / 0.5f > 190 ? 190 : (int)(190 * fade / 0.5f)) });
     DrawRectangleLinesEx(p, 1.5f, (Color){ 255, 200, 60, alpha });

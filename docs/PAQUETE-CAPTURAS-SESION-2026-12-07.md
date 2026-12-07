@@ -7,6 +7,12 @@ Objetivo: revision visual rapida de todo lo nuevo de la jornada.
 ## HUD en carrera (docs/verificacion/sesion_1207/)
 - `hud_*.png` — HUD base tras U2 (linea de pista dentro del panel de vuelta,
   J1 sectores en vivo bajo la vuelta).
+- NOTA 2026-12-07 tarde: todas las capturas HUD fueron regeneradas tras el
+  fix de UIAnchor con doble escala (`docs/VERIFICACION-FIX-UIANCHOR-HUD.md`):
+  a 640x360 el panel de drift y el velocimetro estaban cortados por el borde
+  derecho y a 1280x720 el panel de drift flotaba fuera de sitio. Añadidas
+  `hud_min_sprint_640x360` y `hud_drift_min_640x360` (drift/sprint en la
+  resolucion minima).
 - `hud_sprint_*.png` — con meta de sprint armada (J4) y panel de objetivo.
 - `hud_drift_*.png` — panel nuevo de drift (A7 #29): puntos, ANG + multiplicador
   xN.N escalado por color, CADENA (segmentos, segundos) y BANCO en creditos.
