@@ -40,6 +40,11 @@ Objetivo: revision visual rapida de todo lo nuevo de la jornada.
   mínima 0.667): footers verificados por píxeles, sin cortes. NOTA: el usage
   es `uisnap_extras <dir> <w> <h>` (dir primero); con los args en otro orden
   hace InitWindow(w,0) y segfaulta en RLSW (puro harness, no afecta al juego).
+- `options_min_640x360.png` — OPCIONES a 640×360 (nueva): bordes 0.1%, panel
+  completo con margen propio, footer íntegro. El harness `uisnap_options` ahora
+  acepta `<out> [W H]` (default 1180x560, sin cambios para usos existentes).
+- `select_fichas_min_640x360.png` / `select_coche_min_640x360.png` — selección
+  a 640×360 (nuevas): bordes 0.5% / 0.0%, sin cortes.
 - `docs/capturas/minimapa_akagi.png` — minimapa de Japon enriquecido (A9):
   ruta, POIs (taller dorado/reunion celeste/salida verde), tiendas (naranja),
   semaforos (violeta), leyenda y jugador.
