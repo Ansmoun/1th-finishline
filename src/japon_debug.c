@@ -1,9 +1,12 @@
 #define _POSIX_C_SOURCE 200809L
 #include "japon_debug.h"
 #include "japon.h"
+#include "pois.h"
+#include "track.h"
 #include "../assets/mundo_japon/japon_meta.h"
 
 #include <stdio.h>
+#include <string.h>
 #include <time.h>
 
 #define JPN_DEBUG_ASSET_DIR "assets/mundo_japon/"
@@ -35,19 +38,73 @@ static Vector2 WorldToMap(Vector3 p, float dst)
     return (Vector2) { dst * u, dst * v };
 }
 
+static void MinimapRouteDraw(float x, float y, float dst)
+{
+    int n = JaponRouteCount();
+    if (n < 2) return;
+    int step = n / 240 + 1;
+    Vector2 prev = { 0.0f, 0.0f };
+    bool havePrev = false;
+    for (int i = 0; i < n; i += step) {
+        Vector2 mp = WorldToMap(JaponRoutePoint(i), dst);
+        Vector2 sp = { x + mp.x, y + mp.y };
+        if (havePrev) DrawLineV(prev, sp, Fade(RAYWHITE, 0.35f));
+        prev = sp;
+        havePrev = true;
+    }
+}
+
+static void MinimapPoisDraw(float x, float y, float dst)
+{
+    const char *cur = TrackName(TrackCurrent());
+    if (!cur || cur[0] == '\0') return;
+    Vector3 st = TrackStartPos();
+    for (int i = 0; i < PoisCount(); i++) {
+        const PoiDef *p = PoisGet(i);
+        if (!p || strcmp(p->pista, cur) != 0) continue;
+        Vector3 w = { st.x + p->dx, st.y, st.z + p->dz };
+        Vector2 mp = WorldToMap(w, dst);
+        Vector2 sp = { x + mp.x, y + mp.y };
+        Color c = RAYWHITE;
+        bool square = false;
+        if (strcmp(p->tipo, "taller") == 0) {
+            c = GOLD;
+            square = true;
+        } else if (strcmp(p->tipo, "reunion") == 0) {
+            c = SKYBLUE;
+        } else if (strcmp(p->tipo, "salida") == 0) {
+            c = LIME;
+        }
+        if (square) {
+            DrawRectangleV((Vector2) { sp.x - 3.5f, sp.y - 3.5f },
+                           (Vector2) { 7.0f, 7.0f }, c);
+        } else {
+            DrawCircleV(sp, 3.5f, c);
+        }
+        DrawCircleLines((int)sp.x, (int)sp.y, 5, BLACK);
+    }
+}
+
 void JaponDebugMinimapDraw(Vector3 player)
 {
     if (!MapReady()) return;
     float x = (float)GetScreenWidth() - JPN_DEBUG_MAP_PX - 12.0f;
+    float legendY = 12.0f + JPN_DEBUG_MAP_PX + 4.0f;
     DrawRectangle((int)x - 2, 10, (int)JPN_DEBUG_MAP_PX + 4,
-                  (int)JPN_DEBUG_MAP_PX + 4, Fade(BLACK, 0.65f));
+                  (int)(legendY + 12.0f) - 10, Fade(BLACK, 0.65f));
     DrawTexturePro(s_map,
                    (Rectangle) { 0.0f, 0.0f, (float)s_map.width, (float)s_map.height },
                    (Rectangle) { x, 12.0f, JPN_DEBUG_MAP_PX, JPN_DEBUG_MAP_PX },
                    (Vector2) { 0.0f, 0.0f }, 0.0f, WHITE);
+    MinimapRouteDraw(x, 12.0f, JPN_DEBUG_MAP_PX);
+    MinimapPoisDraw(x, 12.0f, JPN_DEBUG_MAP_PX);
     Vector2 mp = WorldToMap(player, JPN_DEBUG_MAP_PX);
     DrawCircleV((Vector2) { x + mp.x, 12.0f + mp.y }, 4.0f, YELLOW);
     DrawCircleLines((int)(x + mp.x), (int)(12.0f + mp.y), 6.0f, BLACK);
+    DrawText("taller", (int)x + 6, (int)legendY, 10, GOLD);
+    DrawText("reunion", (int)x + 52, (int)legendY, 10, SKYBLUE);
+    DrawText("salida", (int)x + 104, (int)legendY, 10, LIME);
+    DrawText("ruta", (int)x + 148, (int)legendY, 10, Fade(RAYWHITE, 0.7f));
 }
 
 void JaponDebugBugMark(Vector3 player)
