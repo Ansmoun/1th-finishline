@@ -22,6 +22,13 @@ Objetivo: revision visual rapida de todo lo nuevo de la jornada.
 - `garage_pintura_*.png` — pestana PINTURA (A5 #25): paleta por region
   carroceria/interior, persistente por coche.
 - `garage_rines_*.png` — pestana RINES (A5 #26): rin montado desde otro coche.
+- `garage_tab{1,2,3}_min_640x360.png` — pestañas carrocería/vinilos/rines a
+  640×360 (escala mínima), nuevas en esta sesión. Verificación por scan de
+  píxeles: contenido en banda de bordes ≤1.6% (vs 44% del HUD, cuyos paneles
+  se anclan a bordes legítimamente); márgenes proporcionales a la escala
+  (derecha ~19 px ≈ 27·0.667, izquierda ~10 px); panel derecho completo con
+  ~20 px de margen; footer íntegro. SIN CORTES (mismo método que destapó el
+  bug de UIAnchor en hud.c:96/226/286/350).
 
 ## Otros
 - `hud_japon_*.png` — HUD en pista Akagi con el minimapa enriquecido en
@@ -36,6 +43,12 @@ Objetivo: revision visual rapida de todo lo nuevo de la jornada.
 - `docs/capturas/minimapa_akagi.png` — minimapa de Japon enriquecido (A9):
   ruta, POIs (taller dorado/reunion celeste/salida verde), tiendas (naranja),
   semaforos (violeta), leyenda y jugador.
+
+## Verificación de bordes de garaje a escala mínima (2026-12-07)
+- Escáner reutilizable: lum 40..230 en banda exterior w/60; mapa ASCII 64×36
+  de contenido. `garage_min_640x360` 1.7%, `garage_tab1` 1.6%, `garage_tab2`
+  1.1%, `garage_tab3` 0.9% — todo contenido identificado es título/pestañas/
+  panel/footer con margen propio. Nada tocando el borde.
 
 ## Verificacion automatica relacionada
 - `build/minimap_align` (en CI): acople minimapa<->mundo 95/95 (100%).
