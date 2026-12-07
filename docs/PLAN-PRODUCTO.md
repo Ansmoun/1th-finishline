@@ -1,9 +1,16 @@
 # PLAN-PRODUCTO — Todo lo que falta para el juego acabado (v2, 2026-12-05)
 
 Sustituye (y elimina) a la antigua `ia-read/ORDEN-7.5H-UI-Y-MUNDO.md`. Sin presupuestos de tiempo: la unidad es la
-tarea, cada una etiquetada y asignada. Reglas inmutables de `PRIMORDIAL.md`/`DIRECCION.md`
-siguen vigentes; en particular: **porteo de coches PROHIBIDO** (los coches nuevos nacen en
-Wings 3D por el admin), VRM de main intocables como archivos, veredicto visual final = admin.
+tarea, cada una etiquetada y asignada. Reglas de `PRIMORDIAL.md`/`DIRECCION.md`
+siguen vigentes; VRM de main intocables como archivos, veredicto visual final = admin.
+**ACTUALIZACIÓN 2026-12-07 (orden del admin):** se levanta la prohibición de porteo de
+coches del 2026-12-05 y el plan Wings 3D queda EN PAUSA indefinida (sin tiempo; resultado
+sería mediocre hasta agarrar el hilo). Camino de coches aprobado: **portear de fuentes
+libres coherentes con la temática street/stunt rally** (Stunt Rally CC0/CC-BY/CC-BY-SA,
+VDrift GPL) con licencia verificada por asset (patrón `assets/decor/LICENSES.md`).
+Música: melodías de **Bach = dominio público** (m. 1750); arreglos propios eurobeat/
+j-rave sobre piezas de Bach son libres — prohibido usar grabaciones/arreglos de terceros
+(esos SÍ tienen derechos).
 
 ---
 

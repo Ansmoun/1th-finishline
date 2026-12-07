@@ -52,6 +52,14 @@ Condición ÚNICA de parada: 7 h 30 min efectivos. El admin duerme: no esperes f
    + candidato documentado, NO asumas que el sandbox las reproduce.
 3. **#18 recomponer la pieza musical** con `tools/gen_music.py` (armonía,
    timbrica, tempo); el MOTOR de música está APROBADO, no tocar audio_sys.
+   Fuente de melodías aprobada por el admin: **Bach (dominio público, m. 1750)**
+   con arreglo eurobeat/j-rave propio; NUNCA samplear grabaciones o arreglos ajenos.
+4. **A1 porteo de coches street/stunt rally**: la prohibición de porteo quedó
+   LEVANTADA (orden admin 2026-12-07; plan Wings en pausa indefinida). Portear
+   de fuentes libres con licencia verificada por asset (patrón
+   `assets/decor/LICENSES.md`); el loader nativo `.joe` ya existe (model_vd.c).
+5. Si queda tiempo: conectar ganchos huérfanos de BRAVO (ENTREGA-BRAVO §6):
+   `ChaseCamKick`, `TrackSetGhostCar`, sectores J1 en HUD, `JaponSetRainAuto`.
 4. Si queda tiempo: conectar ganchos huérfanos de BRAVO (ENTREGA-BRAVO §6):
    `ChaseCamKick`, `TrackSetGhostCar`, sectores J1 en HUD, `JaponSetRainAuto`.
 
