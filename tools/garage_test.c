@@ -53,7 +53,7 @@ int main(void)
 
     Check("wset 0 (original) es gratis", GarageWsetPrecio(0) == 0);
     bool monoW = true;
-    for (int i = 1; i < TUNING_WHEELSET_COUNT; i++)
+    for (int i = 1; i <= TUNING_WHEELSET_COUNT; i++)
         if (GarageWsetPrecio(i) <= GarageWsetPrecio(i - 1)) monoW = false;
     Check("precios de llantas crecen con el indice", monoW);
     /* A4: rines procedurales (TUNING_WHEELSET_COUNT+1..): precio > 0 y
@@ -65,10 +65,12 @@ int main(void)
         if (GarageWsetPrecio(i) <= GarageWsetPrecio(i - 1)) monoR = false;
     Check("precios de rines crecen con el indice", monoR);
     Check("rin procedural 1 cuesta mas que el juego 8",
-          GarageWsetPrecio(TUNING_WHEELSET_COUNT + 1) > GarageWsetPrecio(TUNING_WHEELSET_COUNT - 1));
+          GarageWsetPrecio(TUNING_WHEELSET_COUNT + 1) > GarageWsetPrecio(TUNING_WHEELSET_COUNT));
+    Check("rin procedural 3 tiene precio (1900)",
+          GarageWsetPrecio(TUNING_WHEELSET_COUNT + rimN) > 0);
     Check("llantas fuera de rango devuelve -1",
           GarageWsetPrecio(-1) == -1
-          && GarageWsetPrecio(TUNING_WHEELSET_COUNT + rimN) == -1);
+          && GarageWsetPrecio(TUNING_WHEELSET_COUNT + 1 + rimN) == -1);
 
     printf("garage_test: %d fallos\n", g_fails);
     return g_fails == 0 ? 0 : 1;

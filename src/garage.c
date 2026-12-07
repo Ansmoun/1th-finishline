@@ -47,9 +47,10 @@ static const float kTireGrip[4]    = { 1.00f, 1.06f, 1.12f, 1.18f };
 static const float kBrakeForce[4]  = { 1.00f, 1.15f, 1.30f, 1.50f };
 static const float kBrakeHand[4]   = { 1.00f, 1.10f, 1.20f, 1.35f };
 
-/* Rines: 8 juegos (0 = originales, gratis) + rines procedurales (A4). */
-static const int kWsetPrecio[TUNING_WHEELSET_COUNT] = {
-    0, 350, 420, 500, 560, 640, 720, 800
+/* Llantas: 8 juegos GLB (1..8) + originales (0, gratis) + rines
+   procedurales (A4, 9..11). */
+static const int kWsetPrecio[TUNING_WHEELSET_COUNT + 1] = {
+    0, 350, 420, 500, 560, 640, 720, 800, 900
 };
 static const int kRimPrecio[3] = { 950, 1400, 1900 };
 
@@ -118,9 +119,9 @@ float GaragePerfMult(int cat, int etapa)
 int GarageWsetPrecio(int idx)
 {
     if (idx < 0) return -1;
-    if (idx < TUNING_WHEELSET_COUNT) return kWsetPrecio[idx];
+    if (idx <= TUNING_WHEELSET_COUNT) return kWsetPrecio[idx];
     int rimN = ModelRimStyleCount();
-    if (idx < TUNING_WHEELSET_COUNT + rimN && rimN <= 3)
+    if (idx <= TUNING_WHEELSET_COUNT + rimN && rimN <= 3)
         return kRimPrecio[idx - TUNING_WHEELSET_COUNT - 1];
     return -1;
 }
@@ -301,8 +302,25 @@ static void TryInstallPerf(int carIndex, int cat)
     SaveSetOptionInt(PerfKey(carIndex, cat), cand);
 }
 
+/* Gancho de verificacion headless (uisnap_garage): pestana/item iniciales
+   via 1TH_GARAGE_TAB (0..3) y 1TH_GARAGE_ITEM. */
+void GarageApplyDebugEnv(void)
+{
+    static bool s_envHook = false;
+    if (s_envHook) return;
+    s_envHook = true;
+    const char *tabEnv = getenv("1TH_GARAGE_TAB");
+    if (tabEnv && tabEnv[0] >= '0' && tabEnv[0] < '0' + GAR_TAB_COUNT) {
+        s_tab = (GarageTab)(tabEnv[0] - '0');
+        const char *itemEnv = getenv("1TH_GARAGE_ITEM");
+        if (itemEnv && itemEnv[0]) s_item = atoi(itemEnv);
+    }
+}
+
 void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float dt)
 {
+    GarageApplyDebugEnv();
+
     ModelSlot *sl = (*curSlot >= 0) ? &slots[*curSlot] : NULL;
     VinylState *v = (sl && sl->loaded) ? &sl->vinyl : NULL;
     bool vinylEdit = (v && v->editMode);
@@ -431,9 +449,9 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
     }
     case GAR_TAB_RINES: {
         int rimN = ModelRimStyleCount();
-        int lastItem = TUNING_WHEELSET_COUNT + rimN;   /* "rin desde otro coche" */
+        int lastItem = TUNING_WHEELSET_COUNT + 1 + rimN;   /* "rin desde otro coche" */
         if (s_item > lastItem) s_item = lastItem;
-        s_wsetSel = (s_item < TUNING_WHEELSET_COUNT) ? s_item : 0;
+        s_wsetSel = (s_item <= TUNING_WHEELSET_COUNT) ? s_item : 0;
         if (!vinylEdit && sl && sl->loaded) {
             /* A5 (#26): rin montado desde otro coche del catalogo. */
             if (s_item == lastItem
@@ -478,7 +496,7 @@ static void DrawRimPreview(const ModelSlot *slots, int curSlot)
 {
     int rimN = ModelRimStyleCount();
     if (s_tab != GAR_TAB_RINES || rimN <= 0) return;
-    int first = TUNING_WHEELSET_COUNT;
+    int first = TUNING_WHEELSET_COUNT + 1;
     if (s_item < first || s_item >= first + rimN) return;
     int style = s_item - first;
     Color tint = (curSlot >= 0 && slots[curSlot].loaded) ? slots[curSlot].tint
@@ -621,15 +639,9 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
     float s = UIGetScale();
     int sw = GetScreenWidth(), sh = GetScreenHeight();
 
-    /* Soporte de verificacion (como 1TH_AUTOPLAY en main.c): fuerza la
-       pestaña activa para herramientas uisnap headless. */
-    {
-        const char *gt = getenv("1TH_GARAGE_TAB");
-        if (gt && gt[0]) {
-            int ti = atoi(gt);
-            if (ti >= 0 && ti < GAR_TAB_COUNT) s_tab = (GarageTab)ti;
-        }
-    }
+    /* Soporte de verificacion (como 1TH_AUTOPLAY en main.c): pestana/item
+       para herramientas uisnap headless. */
+    GarageApplyDebugEnv();
 
     DrawRectangle(0, 0, sw, (int)(44 * s), Fade(BLACK, 0.65f));
     UIText("TALLER", (int)(16 * s), (int)(10 * s), (int)(24 * s), RED);
@@ -829,7 +841,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
         int inst = (carIdx >= 0 && slots[carIdx].loaded)
                  ? slots[carIdx].tuning.wheelSet : 0;
         int rimN = ModelRimStyleCount();
-        for (int i = 0; i < TUNING_WHEELSET_COUNT; i++) {
+        for (int i = 0; i <= TUNING_WHEELSET_COUNT; i++) {
             bool sel = (i == s_item);
             if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(3 * s),
                                    pw - (int)(12 * s), (int)(26 * s), Fade(RED, 0.25f));
@@ -862,7 +874,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
         }
         /* A5 (#26): selector de rin desde otro coche del catalogo. */
         {
-            bool sel = (s_item == TUNING_WHEELSET_COUNT + rimN);
+            bool sel = (s_item == TUNING_WHEELSET_COUNT + 1 + rimN);
             int src = SaveGetCarWheelFrom(carIdx >= 0 ? CarIdOf(carIdx) : "?");
             if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(3 * s),
                                    pw - (int)(12 * s), (int)(26 * s), Fade(RED, 0.25f));

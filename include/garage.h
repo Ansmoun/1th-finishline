@@ -15,6 +15,8 @@
 void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float dt);
 void DrawGarageScene(const ModelSlot *slots, int curSlot);
 void DrawGarageOverlay(int curSlot, const ModelSlot *slots);
+/* Verificacion headless: pestana/item iniciales desde el entorno. */
+void GarageApplyDebugEnv(void);
 
 /* Aplica al spec las etapas de rendimiento compradas para ese coche. */
 void GarageApplyPerf(int carIndex, CarSpec *sp);

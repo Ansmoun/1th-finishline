@@ -34,6 +34,7 @@ int main(int argc, char **argv)
     }
     SaveInit();
     AudioSysInit();
+    GarageApplyDebugEnv();
 
     ModelSlot slots[MODEL_COUNT] = { 0 };
     ModelInitSlots(slots);
