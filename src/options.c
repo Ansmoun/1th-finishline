@@ -80,10 +80,12 @@ static int selectedSfxIdx = 4;
 static int selectedAmbIdx = 3;   /* A5: volumen ambiente 75% por defecto */
 static int selectedMusicaIdx = 4;
 
-/* A1(b): pieza musical de menu y de carrera (0 original, 1..3 Bach,
-   4 rotacion por carrera). Piezas distintas posibles para menu/carrera. */
+/* A1(b)/A2: pieza musical de menu y de carrera. 0 original, 1..3 Bach,
+   4..9 generos del catalogo A2, 10 rotacion por carrera. Piezas distintas
+   posibles para menu/carrera. */
 static const char *kMusicPieceNames[] = {
-    "ORIGINAL", "MINUET", "TOCATA", "BADINERIE", "ROTACION"
+    "ORIGINAL", "MINUET", "TOCATA", "BADINERIE",
+    "EUROBEAT", "J-RAVE", "PHONK", "FUNK", "HOUSE", "RALLY-HOUSE", "ROTACION"
 };
 #define MUSIC_PIECE_N ((int)(sizeof(kMusicPieceNames) / sizeof(kMusicPieceNames[0])))
 static int selectedMusicMenuIdx = 0;
@@ -151,10 +153,17 @@ void OptionsApplyPersisted(void) {
     if (va >= 0 && va < VOLUME_N) selectedAmbIdx = va;
     int vmus = SaveGetOptionInt("vol_musica", 4);
     if (vmus >= 0 && vmus < VOLUME_N) selectedMusicaIdx = vmus;
+    /* A2: migracion de saves previos al catalogo ampliado - el valor 4
+       significaba ROTACION, ahora es EUROBEAT (solo si el save es viejo). */
     int mMenu = SaveGetOptionInt("mus_menu", 0);
     if (mMenu >= 0 && mMenu < MUSIC_PIECE_N) selectedMusicMenuIdx = mMenu;
     int mRace = SaveGetOptionInt("mus_race", 0);
     if (mRace >= 0 && mRace < MUSIC_PIECE_N) selectedMusicRaceIdx = mRace;
+    if (SaveGetOptionInt("mus_v2", 0) == 0) {
+        if (selectedMusicMenuIdx == 4) selectedMusicMenuIdx = MUSIC_PIECE_N - 1;
+        if (selectedMusicRaceIdx == 4) selectedMusicRaceIdx = MUSIC_PIECE_N - 1;
+        SaveSetOptionInt("mus_v2", 1);
+    }
     int fov = SaveGetOptionInt("fov", 1);
     if (fov >= 0 && fov < FOV_N) selectedFovIdx = fov;
     int dq = SaveGetOptionInt("decorq", 2);
@@ -294,11 +303,13 @@ void UpdateOptionsMenu(GameState *state) {
             if (IsMenuRightPressed()) {
                 selectedMusicMenuIdx = (selectedMusicMenuIdx + 1) % MUSIC_PIECE_N;
                 SaveSetOptionInt("mus_menu", selectedMusicMenuIdx);
+                SaveSetOptionInt("mus_v2", 1);
                 AudioSysUiNavigate();
             }
             if (IsMenuLeftPressed()) {
                 selectedMusicMenuIdx = (selectedMusicMenuIdx - 1 + MUSIC_PIECE_N) % MUSIC_PIECE_N;
                 SaveSetOptionInt("mus_menu", selectedMusicMenuIdx);
+                SaveSetOptionInt("mus_v2", 1);
                 AudioSysUiNavigate();
             }
             break;
@@ -307,11 +318,13 @@ void UpdateOptionsMenu(GameState *state) {
             if (IsMenuRightPressed()) {
                 selectedMusicRaceIdx = (selectedMusicRaceIdx + 1) % MUSIC_PIECE_N;
                 SaveSetOptionInt("mus_race", selectedMusicRaceIdx);
+                SaveSetOptionInt("mus_v2", 1);
                 AudioSysUiNavigate();
             }
             if (IsMenuLeftPressed()) {
                 selectedMusicRaceIdx = (selectedMusicRaceIdx - 1 + MUSIC_PIECE_N) % MUSIC_PIECE_N;
                 SaveSetOptionInt("mus_race", selectedMusicRaceIdx);
+                SaveSetOptionInt("mus_v2", 1);
                 AudioSysUiNavigate();
             }
             break;

@@ -83,12 +83,24 @@ int main(void) {
     Check("mus_race 2 -> TOCATA", OptionsGetMusicRace() == 2);
     Check("menu y carrera admiten piezas distintas",
           OptionsGetMusicMenu() != OptionsGetMusicRace());
+    /* A2: save viejo (sin mus_v2) con valor 4 = ROTACION se migra a 10 */
+    SaveSetOptionInt("mus_v2", 0);
     AplicaMusica(3, 4);
     Check("mus_menu 3 -> BADINERIE", OptionsGetMusicMenu() == 3);
-    Check("mus_race 4 -> ROTACION", OptionsGetMusicRace() == 4);
+    Check("mus_race 4 de save viejo se migra a ROTACION",
+          OptionsGetMusicRace() == 10);
+    Check("migracion marca mus_v2", SaveGetOptionInt("mus_v2", -1) == 1);
+    /* A2: con mus_v2 marcado, 4 = EUROBEAT y 10 = ROTACION literales */
+    SaveSetOptionInt("mus_v2", 1);
+    AplicaMusica(4, 10);
+    Check("mus_menu 4 -> EUROBEAT (catalogo A2)", OptionsGetMusicMenu() == 4);
+    Check("mus_race 10 -> ROTACION (catalogo A2)", OptionsGetMusicRace() == 10);
+    AplicaMusica(9, 7);
+    Check("mus_menu 9 -> RALLY-HOUSE", OptionsGetMusicMenu() == 9);
+    Check("mus_race 7 -> FUNK", OptionsGetMusicRace() == 7);
     AplicaMusica(-5, 7);
-    Check("mus_menu fuera de rango no corrompe", OptionsGetMusicMenu() == 3);
-    Check("mus_race fuera de rango no corrompe", OptionsGetMusicRace() == 4);
+    Check("mus_menu fuera de rango no corrompe", OptionsGetMusicMenu() == 9);
+    Check("mus_race fuera de rango no corrompe", OptionsGetMusicRace() == 7);
     AplicaMusica(0, 0);
     Check("vuelta a ORIGINAL persiste", OptionsGetMusicMenu() == 0
           && OptionsGetMusicRace() == 0);

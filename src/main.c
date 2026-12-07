@@ -61,16 +61,23 @@ static void SpFlashMsg(bool won)
     s_spMsgT = 3.5f;
     s_spMsgWon = won;
 }
-/* A1: musica procedural (propuesta pendiente de aprobacion). */
 /* A1(b): catalogo cargado: pieza 0 = original (menu/carrera), 1..3 = Bach
-   (Minuet/Tocata/Badinerie). Menu y carrera pueden llevar piezas distintas
-   (OptionsGetMusicMenu/OptionsGetMusicRace); ROTACION (4) avanza una pieza
-   por contexto: al entrar al menu y por cada carrera nueva. */
-#define MUSIC_PIECES 4
+   (Minuet/Tocata/Badinerie), 4..9 = generos del catalogo A2 (eurobeat/j-rave/
+   phonk/funk/house/rally-house sobre melodias de dominio publico). Menu y
+   carrera pueden llevar piezas distintas (OptionsGetMusicMenu/
+   OptionsGetMusicRace); ROTACION (MUSIC_PIECES) avanza una pieza por
+   contexto: al entrar al menu y por cada carrera nueva. */
+#define MUSIC_PIECES 10
 static const char *kMusicPieceFiles[MUSIC_PIECES - 1] = {
     "assets/audio/race_minuet.wav",
     "assets/audio/race_toccata.wav",
     "assets/audio/race_badinerie.wav",
+    "assets/audio/race_eurobeat_grieg.wav",
+    "assets/audio/race_jrave_vivaldi.wav",
+    "assets/audio/race_phonk_mozart.wav",
+    "assets/audio/race_funk_joplin.wav",
+    "assets/audio/race_house_satie.wav",
+    "assets/audio/race_rallyhouse_beethoven.wav",
 };
 static Music s_musicOrigMenu = { 0 };
 static Music s_musicOrigRace = { 0 };
@@ -93,7 +100,7 @@ static Music *MusicActive(void)
 static void MusicPickPiece(int which)
 {
     int sel = (which == 1) ? OptionsGetMusicMenu() : OptionsGetMusicRace();
-    if (sel == 4) {
+    if (sel == MUSIC_PIECES) {
         if (which == 1) { s_musicPiece = s_musicRotMenu; s_musicRotMenu = (s_musicRotMenu + 1) % MUSIC_PIECES; }
         else            { s_musicPiece = s_musicRotRace; s_musicRotRace = (s_musicRotRace + 1) % MUSIC_PIECES; }
     } else {
@@ -130,7 +137,9 @@ static void MusicUpdate(GameState state, float dt)
 static void MusicUnload(void)
 {
     Music *all[] = { &s_musicOrigMenu, &s_musicOrigRace,
-                     &s_musicBach[0], &s_musicBach[1], &s_musicBach[2] };
+                     &s_musicBach[0], &s_musicBach[1], &s_musicBach[2],
+                     &s_musicBach[3], &s_musicBach[4], &s_musicBach[5],
+                     &s_musicBach[6], &s_musicBach[7], &s_musicBach[8] };
     for (int i = 0; i < (int)(sizeof(all) / sizeof(all[0])); i++) {
         if (IsMusicStreamPlaying(*all[i])) StopMusicStream(*all[i]);
         if (all[i]->frameCount > 0) UnloadMusicStream(*all[i]);
