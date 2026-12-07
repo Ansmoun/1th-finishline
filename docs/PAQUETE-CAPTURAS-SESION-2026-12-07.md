@@ -11,8 +11,8 @@ Objetivo: revision visual rapida de todo lo nuevo de la jornada.
   fix de UIAnchor con doble escala (`docs/VERIFICACION-FIX-UIANCHOR-HUD.md`):
   a 640x360 el panel de drift y el velocimetro estaban cortados por el borde
   derecho y a 1280x720 el panel de drift flotaba fuera de sitio. Añadidas
-  `hud_min_sprint_640x360` y `hud_drift_min_640x360` (drift/sprint en la
-  resolucion minima).
+  `hud_min_sprint_640x360`, `hud_drift_640x360` (drift en la resolucion
+  minima) y `hud_min_640x360` regenerada.
 - `hud_sprint_*.png` — con meta de sprint armada (J4) y panel de objetivo.
 - `hud_drift_*.png` — panel nuevo de drift (A7 #29): puntos, ANG + multiplicador
   xN.N escalado por color, CADENA (segmentos, segundos) y BANCO en creditos.
