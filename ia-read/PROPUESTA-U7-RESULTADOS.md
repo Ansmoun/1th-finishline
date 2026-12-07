@@ -61,3 +61,14 @@ En drift: score bancado + mayor cadena. En sprint: tiempo sobre progreso 1.0.
 1. ¿El cobro va por `Economy_PayoutForPosition` (ya existe) o por tiempo?
 2. ¿Resultados como GAME_STATE nuevo o overlay del estado actual?
 3. ¿Los sectores se muestran en vivo (HUD) o solo al final? (J1 expone ambos)
+
+## RESPUESTA DE ALFA (2026-12-07, implementado en esta rama)
+
+1. **Por posición** (`Economy_PayoutForPosition`). Con rivales de ruta el
+   puesto real lo da `JaponRaceRank(x, z)` (J2, conectado en main.c); en duelo
+   1v1 la posición sale del veredicto SP.
+2. **Overlay** del estado actual (`s_results.clock` + `DrawResultsHud`,
+   src/hud.c): no bloquea, se auto-cierra en ~5 s y no rompe el bucle.
+3. **Ambos**: en vivo en el panel de vuelta (fila de sectores con delta
+   last-best verde/rojo, src/hud.c DrawLapHud) y al final en el panel de
+   resultados (DrawResultsHud).

@@ -40,6 +40,11 @@ typedef struct {
     float vx, vy, vsc;
     int vrot;
     int vflip;
+    /* A5 (#25/#26): pintura por region (indice en la paleta de ALFA,
+       0 = original) y rin montado desde otro coche del catalogo. */
+    int paintBody;
+    int paintInterior;
+    int wheelSrc;
 } SaveCar;
 
 typedef struct {
@@ -285,6 +290,36 @@ bool SaveGetCarVinyl(const char *carId, char *png, int pngMax, float *x, float *
     return true;
 }
 
+/* A5 (#25/#26): pintura por region y rin desde otro coche. Persistencia
+   en la seccion [car:...] del save; 0 = original/propio. */
+void SaveSetCarPaint(const char *carId, int region, int colorIdx) {
+    if (!carId || !carId[0] || region < 0 || region > 1) return;
+    SaveCar *c = CarFindOrCreate(carId);
+    int *campo = (region == 0) ? &c->paintBody : &c->paintInterior;
+    if (*campo == colorIdx) return;
+    *campo = colorIdx;
+    s_dirty = true;
+}
+
+int SaveGetCarPaint(const char *carId, int region) {
+    SaveCar *c = carId ? FindCar(carId) : NULL;
+    if (!c) return 0;
+    return (region == 0) ? c->paintBody : c->paintInterior;
+}
+
+void SaveSetCarWheelFrom(const char *carId, int srcCar) {
+    if (!carId || !carId[0]) return;
+    SaveCar *c = CarFindOrCreate(carId);
+    if (c->wheelSrc == srcCar) return;
+    c->wheelSrc = srcCar;
+    s_dirty = true;
+}
+
+int SaveGetCarWheelFrom(const char *carId) {
+    SaveCar *c = carId ? FindCar(carId) : NULL;
+    return c ? c->wheelSrc : 0;
+}
+
 static SaveVerdict *FindVerdict(const char *clave) {
     for (int i = 0; i < s_verdictCount; i++) {
         if (strcmp(s_verdicts[i].clave, clave) == 0) return &s_verdicts[i];
@@ -366,6 +401,9 @@ static void SetLineValue(char *section, char *key, char *value) {
         else if (strcmp(key, "spoiler") == 0)   c->spoiler = atoi(value);
         else if (strcmp(key, "tuncolor") == 0)  c->spoilerCol = atoi(value);
         else if (strcmp(key, "wheels") == 0)    c->wheels = atoi(value);
+        else if (strcmp(key, "paintbody") == 0)     c->paintBody = atoi(value);
+        else if (strcmp(key, "paintinterior") == 0) c->paintInterior = atoi(value);
+        else if (strcmp(key, "wheelsrc") == 0)      c->wheelSrc = atoi(value);
         else if (strcmp(key, "vinyl") == 0)     snprintf(c->vinyl, sizeof(c->vinyl), "%.*s", (int)sizeof(c->vinyl) - 1, value);
         else if (strcmp(key, "vx") == 0)        c->vx = (float)atof(value);
         else if (strcmp(key, "vy") == 0)        c->vy = (float)atof(value);
@@ -586,9 +624,11 @@ static void WriteIni(const char *path) {
     }
 
     for (int i = 0; i < s_carCount; i++) {
-        fprintf(f, "\n[car:%s]\ncolor=%d\nspoiler=%d\ntuncolor=%d\nwheels=%d\n",
+        fprintf(f, "\n[car:%s]\ncolor=%d\nspoiler=%d\ntuncolor=%d\nwheels=%d\n"
+                   "paintbody=%d\npaintinterior=%d\nwheelsrc=%d\n",
                 s_cars[i].carId, s_cars[i].colorIdx, s_cars[i].spoiler,
-                s_cars[i].spoilerCol, s_cars[i].wheels);
+                s_cars[i].spoilerCol, s_cars[i].wheels,
+                s_cars[i].paintBody, s_cars[i].paintInterior, s_cars[i].wheelSrc);
         if (s_cars[i].vinyl[0])
             fprintf(f, "vinyl=%s\nvx=%.4f\nvy=%.4f\nvsc=%.4f\nvrot=%d\nvflip=%d\n",
                     s_cars[i].vinyl, s_cars[i].vx, s_cars[i].vy, s_cars[i].vsc,

@@ -41,6 +41,28 @@ int main(void) {
         LigaNotifyWin(LigaGet(i)->pista, true);
     Check("liga completa", LigaDoneCount() == n);
 
+    /* Persistencia: el estado de liga vive en el save; tras el flush a
+       disco (SavePersist, como al cerrar el juego) y recargar la sesion
+       (LigaResetForTest + SaveResetForTest + SaveInit + acceso) sigue
+       completa. */
+    SavePersist();
+    SaveResetForTest();
+    LigaResetForTest();
+    SaveInit();
+    (void)LigaCount();
+    Check("liga completa persiste entre sesiones", LigaDoneCount() == n);
+
+    /* Save recien creado (sin claves liga:*): ninguno vencido. Hay que
+       resetear TAMBIEN el estado en memoria: SaveInit no recarga si ya
+       esta cargado (s_loaded). */
+    remove("build/save.ini");
+    remove("build/save.ini.tmp");
+    SaveResetForTest();
+    LigaResetForTest();
+    SaveInit();
+    (void)LigaCount();
+    Check("liga sin vencer en save nuevo", LigaDoneCount() == 0);
+
     remove("build/save.ini");
     printf(g_fails == 0 ? "\nTODO OK\n" : "\n%d FALLOS\n", g_fails);
     return g_fails == 0 ? 0 : 1;

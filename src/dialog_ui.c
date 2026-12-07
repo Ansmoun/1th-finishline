@@ -69,6 +69,13 @@ void DialogUiLoad(const char *sceneRel)
             DialogJump(&s_dlg, s_dlg.scene.nodes[0].id);
         s_loaded = !s_dlg.finished;
         PortraitsSetClip(s_dlg.scene.anim);
+        /* A6 (#14): precarga de todos los retratos de la escena fuera del
+           primer frame de dialogo (la carga sincrona de un VRM traba). */
+        for (int i = 0; i < s_dlg.scene.portraitCount; i++) {
+            if (s_dlg.scene.portraits[i].vrm[0] == '\0') continue;
+            RenderTexture ptDummy;
+            LoadPortraitVrm(s_dlg.scene.portraits[i].vrm, &ptDummy);
+        }
     }
 }
 

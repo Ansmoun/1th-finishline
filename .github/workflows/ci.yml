@@ -34,7 +34,7 @@ jobs:
       - name: Tests (save, economia, mundo, tuning)
         run: |
           SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
-          for t in save_test economy_test world_test; do
+          for t in save_test economy_test world_test tutorial_test modos_test vinyl_test paint_test garage_test ui_test input_test drift_test minimap_align sectors_test sprint_meta_test eventos_test duelo_test dialog_test options_test liga_test codigos_test capitulos_test data_check save_q2_test; do
             gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude -Itools/chars \
               tools/$t.c $SRCS /tmp/raylib/src/libraylib.a \
               -o build/$t -lGL -lm -lpthread -ldl -lrt -lX11

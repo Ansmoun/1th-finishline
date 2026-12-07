@@ -14,6 +14,7 @@
 #include "select.h"
 #include "ui_core.h"
 #include "save.h"
+#include "economy.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -39,7 +40,10 @@ int main(int argc, char **argv)
     if (uiS < 0.55f) uiS = 0.55f;
     UI_SetScale(uiS);
 
-    TrackBuild();
+    /* modo japon: pista Akagi con el minimapa enriquecido (A9) */
+    const bool japonMode = (argc > 4 && !strcmp(argv[4], "japon"));
+    if (japonMode) TrackSelect(3);
+    else TrackBuild();
     Car car;
     CarInit(&car);
     car.position = TrackStartPos();
@@ -91,6 +95,15 @@ int main(int argc, char **argv)
         EventosLoad();
         EventosArm("sprint_alpina1_mitad");
     }
+    /* A7: modo drift - coche derrapando para capturar el panel J5 */
+    const bool driftMode = (argc > 4 && !strcmp(argv[4], "drift"));
+    if (driftMode) {
+        car.drifting = true;
+        car.driftAmount = 0.85f;
+        car.t_slipDeg = 27.0f;
+        for (int i = 0; i < 30; i++)
+            Economy_DriftTick(true, 0.1f, 220.0f);
+    }
 
     BeginDrawing();
     ClearBackground((Color){ 12, 12, 18, 255 });
@@ -98,7 +111,6 @@ int main(int argc, char **argv)
     TrackDraw();
     RivalCarDraw();
     EndMode3D();
-    DrawTrackStrip();
     DrawCarHUD(&car);
     DrawLapHud(&(LapHudInfo){
         .cur = 41.2f, .last = 83.45f, .best = 79.90f, .laps = 2,
@@ -113,6 +125,12 @@ int main(int argc, char **argv)
         res.evWon = true;
         res.evReward = 400;
         DrawResultsHud(&res);
+    } else if (japonMode) {
+        /* sin panel de resultados: interesa ver el minimapa de Japon
+           (ruta + POIs + mobiliario) en el contexto de carrera */
+        DrawMinimap(&car.position, car.yaw);
+        DrawRivalHud(&car.position);
+        DrawDuelSpHud();
     } else {
         DrawMinimap(&car.position, car.yaw);
         DrawRivalHud(&car.position);

@@ -29,6 +29,7 @@
 #include "tutorial.h"
 #include "capitulos.h"
 #include "eventos.h"
+#include "duelo.h"
 #include "liga.h"
 #include "pois.h"
 #include <math.h>
@@ -197,16 +198,14 @@ static void LapUpdate(Car *car, float dt)
                     EventosNotifyLap(TrackName(TrackCurrent()), s_lap.last,
                                      Economy_LapBase() >= 0);
                     /* J2: en duelo el puesto sale del veredicto real */
-                    int pos = 1;
-                    {
-                        const RivalCarState *rcs0 = RivalCarGet();
-                        if (RivalCarActive() && rcs0->laps > 0
-                            && s_lap.last > rcs0->lastLap
-                            && !(s_spRival <= 0.01f && s_spPlayer > 0.01f))
-                            pos = 2;
-                        if (RivalCarActive() && s_spPlayer <= 0.01f)
-                            pos = 2;
-                    }
+                    const RivalCarState *rcs0 = RivalCarGet();
+                    int pos = DuelRank(RivalCarActive(), rcs0->laps,
+                                       rcs0->lastLap, s_lap.last,
+                                       s_spRival, s_spPlayer);
+                    /* J2 (gancho de BRAVO, japon.h): con rivales de ruta el
+                       puesto real lo da el progreso sobre la ruta. */
+                    if (!RivalCarActive() && JaponRaceTotal() > 1)
+                        pos = JaponRaceRank(car->position.x, car->position.z);
                     Economy_OnLapComplete(s_lap.last, pos);
                     Economy_LastPayout(&s_results.pay);
                     s_results.time = s_lap.last;
@@ -229,15 +228,9 @@ static void LapUpdate(Car *car, float dt)
                                        : NULL;
                     if (rv != NULL) {
                         const RivalCarState *rcs = RivalCarGet();
-                        bool beatRival = !RivalCarActive()
-                                     || rcs->laps == 0
-                                     || s_lap.last <= rcs->lastLap;
-                        if (RivalCarActive() && rcs->laps > 0) {
-                            if (s_spRival <= 0.01f && s_spPlayer > 0.01f)
-                                beatRival = true;
-                            else if (s_spPlayer <= 0.01f)
-                                beatRival = false;
-                        }
+                        bool beatRival = DuelBeatRival(rcs->laps, rcs->lastLap,
+                                                       s_lap.last, s_spRival,
+                                                       s_spPlayer);
                         snprintf(s_results.rivalName, sizeof(s_results.rivalName),
                                  "%s", rv->nombre);
                         snprintf(s_results.rivalFrase, sizeof(s_results.rivalFrase),
@@ -464,9 +457,17 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
     /* J1: modo contrarreloj (opcion "modo" = 1, toggle en seleccion de
        pista) corre sin rival: solo el cronometro y el record. */
     bool crono = SaveGetOptionInt("modo", 0) == 1;
-    RivalCarStart(crono ? NULL : RivalForTrack(TrackName(TrackCurrent())));
+    /* A2 (#16): un solo modo por carrera. El sprint armado en esta pista
+       es el modo y excluye el duelo SP (sin evento armado = carrera libre:
+       duelo o contrarreloj segun el modo guardado). */
+    /* A8: ganchos de BRAVO conectados. Ghost por coche elegido (id>0 =
+       record separado por coche, ver track.h) y ciclo de clima automatico. */
+    TrackSetGhostCar(curSlot + 1);
+    JaponSetRainAuto(true);
+    bool sprint = EventosSprintActivo(TrackName(TrackCurrent()));
+    RivalCarStart((crono || sprint) ? NULL : RivalForTrack(TrackName(TrackCurrent())));
     RivalCarReset();
-    if (!crono) {
+    if (!crono && !sprint) {
         /* P6: precargar el retrato del rival fuera de la carrera */
         const RivalDef *rvP = RivalForTrack(TrackName(TrackCurrent()));
         if (rvP != NULL && rvP->retrato[0] != '\0') {
@@ -580,6 +581,10 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         float vn = car->velocity.x * wallN.x + car->velocity.z * wallN.y;
         if (vn < 0.0f) {
             float imp = -vn;
+            /* A8: gancho de BRAVO (camera.h): sacudida de impacto al chocar. */
+            float kick = 0.05f + 0.30f * (imp / 18.0f);
+            if (kick > 0.35f) kick = 0.35f;
+            ChaseCamKick(cc, kick);
             if (imp > 2.0f) {
                 float s = imp / 18.0f;
                 if (s > 1.0f) s = 1.0f;
@@ -591,7 +596,8 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         }
     }
 
-    if (car->drifting) Economy_AddDrift(car->driftAmount * fabsf(car->t_vF) * dt);
+    /* A7 (#29): el tick de cadena alimente el pending con multiplicador. */
+    Economy_DriftTick(car->drifting, dt, car->driftAmount * fabsf(car->t_vF) * dt);
 
     float gndY = TrackHeightAt(car->position.x, car->position.z);
     if (gndY > -999.0f) car->position.y = gndY + 0.5f;
@@ -826,7 +832,6 @@ int main(void) {
                                   (Color){ 0, 0, 0,
                                            (unsigned char)(-br * 18) });
             }
-            DrawTrackStrip();
             DrawCarHUD(&car);
             DrawLapHud(&(LapHudInfo){
                 .cur = s_lap.cur, .last = s_lap.last, .best = s_lap.best,
@@ -868,7 +873,11 @@ int main(void) {
             if (TrackIsJaponTrack()) {
                 DrawText(JaponPerfLine(), 10, 30, 16, LIME);
                 DrawText("F9 marca bug (bug_report.txt) | F10 vuelca lista", 10, 50, 14, LIME);
-                JaponDebugMinimapDraw(car.position);
+                /* en carrera el minimapa ya lo dibuja DrawMinimap (hud.c):
+                   no lo dupliquemos; fuera de carrera y con el panel de
+                   resultados abierto lo pintamos aqui */
+                if (state != GAME_STATE_GAMEPLAY || s_results.clock > 0.0f)
+                    JaponDebugMinimapDraw(car.position);
             }
         }
 

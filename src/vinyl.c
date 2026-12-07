@@ -17,9 +17,6 @@ static char s_files[VINYL_MAX_FILES][VINYL_MAX_NAME];
 static char s_paths[VINYL_MAX_FILES][VINYL_MAX_PATH];
 static Image s_imgs[VINYL_MAX_FILES];
 static bool s_loaded[VINYL_MAX_FILES];
-static int s_count = 0;
-static char s_dir[PATH_MAX] = "";
-
 static bool HasImgExt(const char *name)
 {
     const char *exts[] = { ".png", ".jpg", ".jpeg", ".bmp", ".qoi" };
@@ -28,6 +25,48 @@ static bool HasImgExt(const char *name)
         if (dot && strcmp(dot, exts[i]) == 0) return true;
     }
     return false;
+}
+
+static bool s_shop[VINYL_MAX_FILES];   /* del catalogo integrado (tienda) */
+static int s_count = 0;
+static char s_dir[PATH_MAX] = "";
+
+/* A4 (#31): precio por categoria del catalogo integrado. */
+static int ShopPrecio(const char *name)
+{
+    static const struct { const char *cat; int precio; } kTabla[] = {
+        { "llama", 700 }, { "kamon", 600 }, { "tribal", 500 },
+        { "sol", 450 }, { "racing", 400 }, { "franjas", 350 },
+        { "rayo", 300 },
+    };
+    for (int i = 0; i < (int)(sizeof(kTabla) / sizeof(kTabla[0])); i++) {
+        size_t n = strlen(kTabla[i].cat);
+        if (strncmp(name, kTabla[i].cat, n) == 0 && name[n] == '_')
+            return kTabla[i].precio;
+    }
+    return 400;
+}
+
+static void ShopScanDir(const char *dir, bool shop)
+{
+    DIR *d = opendir(dir);
+    if (d == NULL) return;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL && s_count < VINYL_MAX_FILES) {
+        if (e->d_name[0] == '.' || !HasImgExt(e->d_name)) continue;
+        bool dup = false;
+        for (int i = 0; i < s_count; i++)
+            if (strcmp(s_files[i], e->d_name) == 0) { dup = true; break; }
+        if (dup) continue;
+        snprintf(s_files[s_count], VINYL_MAX_NAME, "%.*s",
+                 VINYL_MAX_NAME - 1, e->d_name);
+        snprintf(s_paths[s_count], VINYL_MAX_PATH, "%.*s/%.*s",
+                 VINYL_MAX_PATH - VINYL_MAX_NAME - 1, dir,
+                 VINYL_MAX_NAME - 1, e->d_name);
+        s_shop[s_count] = shop;
+        s_count++;
+    }
+    closedir(d);
 }
 
 bool VinylScan(void)
@@ -53,24 +92,71 @@ bool VinylScan(void)
         snprintf(cand[ncand++], PATH_MAX,
                  "%s/.local/share/1th-finishline/vinilos", home);
 
+    /* PNGs propios del jugador primero (gratis, como siempre). */
     for (int c = 0; c < ncand && s_count == 0; c++) {
-        DIR *d = opendir(cand[c]);
-        if (d == NULL) continue;
-        struct dirent *e;
-        while ((e = readdir(d)) != NULL && s_count < VINYL_MAX_FILES) {
-            if (e->d_name[0] == '.' || !HasImgExt(e->d_name)) continue;
-            snprintf(s_files[s_count], VINYL_MAX_NAME, "%.*s",
-                     VINYL_MAX_NAME - 1, e->d_name);
-            snprintf(s_paths[s_count], VINYL_MAX_PATH, "%.*s/%.*s",
-                     VINYL_MAX_PATH - VINYL_MAX_NAME - 1, cand[c],
-                     VINYL_MAX_NAME - 1, e->d_name);
-            s_count++;
-        }
-        closedir(d);
-        if (s_count > 0)
+        int before = s_count;
+        ShopScanDir(cand[c], false);
+        if (s_count > before)
             snprintf(s_dir, sizeof(s_dir), "%.*s", (int)sizeof(s_dir) - 1, cand[c]);
     }
+
+    /* A4 (#31): catalogo integrado de la tienda (assets/vinilos), despues
+       de los del jugador; se marca por archivo para la compra en garage. */
+    char catalogo[2][PATH_MAX];
+    int ncat = 0;
+    snprintf(catalogo[ncat++], PATH_MAX, "assets/vinilos");
+    if (n > 0)
+        snprintf(catalogo[ncat++], PATH_MAX, "%.*s/../assets/vinilos",
+                 (int)sizeof(catalogo[0]) - 24, exeDir);
+    for (int c = 0; c < ncat; c++)
+        ShopScanDir(catalogo[c], true);
+
     return s_count > 0;
+}
+
+/* A4 (#31): API de tienda para la galeria del garage. */
+bool VinylEsTienda(int i)
+{
+    return i >= 0 && i < s_count && s_shop[i];
+}
+
+int VinylPrecio(int i)
+{
+    if (!VinylEsTienda(i)) return 0;
+    return ShopPrecio(s_files[i]);
+}
+
+const char *VinylCatOf(int i)
+{
+    if (i < 0 || i >= s_count) return "-";
+    static char cat[VINYL_MAX_NAME];
+    snprintf(cat, sizeof(cat), "%s", s_files[i]);
+    char *guion = strchr(cat, '_');
+    if (guion) *guion = '\0';
+    return cat;
+}
+
+static const char *OwnKey(int i)
+{
+    static char k[VINYL_MAX_NAME + 16];
+    snprintf(k, sizeof(k), "vinylown:%.47s", s_files[i]);
+    return k;
+}
+
+bool VinylComprado(int i)
+{
+    if (!VinylEsTienda(i)) return true;
+    return SaveGetOptionInt(OwnKey(i), 0) != 0;
+}
+
+bool VinylComprar(int i)
+{
+    if (!VinylEsTienda(i) || VinylComprado(i)) return true;
+    int precio = ShopPrecio(s_files[i]);
+    if (SaveGetMoney() < precio) return false;
+    SaveAddMoney(-precio);
+    SaveSetOptionInt(OwnKey(i), 1);
+    return true;
 }
 
 int VinylCount(void) { return s_count; }
@@ -278,8 +364,14 @@ void VinylBake(VinylState *v, Model *m)
 void VinylCycle(VinylState *v, Model *m)
 {
     if (s_count <= 0 && !VinylScan()) return;
-    v->decal++;
-    if (v->decal >= s_count) v->decal = -1;
+    /* El ciclo rapido (V / garage) solo recorre lo que se puede poner:
+       los propios del jugador, el catalogo YA COMPRADO y el vacio. */
+    for (int k = 0; k <= s_count; k++) {
+        v->decal++;
+        if (v->decal >= s_count) v->decal = -1;
+        if (v->decal < 0 || VinylComprado(v->decal)) break;
+    }
+    if (v->decal >= 0 && !VinylComprado(v->decal)) v->decal = -1;
     VinylBake(v, m);
 }
 

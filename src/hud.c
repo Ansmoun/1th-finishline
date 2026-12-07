@@ -76,16 +76,6 @@ void DrawMoneyHud(int money)
     }
 }
 
-void DrawTrackStrip(void)
-{
-    float s = UIHudS();
-    int x, y;
-    UIAnchor(0.0f, 0.0f, 12, 46, &x, &y);
-    UIText(TextFormat("PISTA %d/%d: %s", TrackCurrent() + 1, TrackCount(),
-                      TrackName(TrackCurrent())),
-           x, y, (int)(16 * s), GREEN);
-}
-
 void DrawLapHud(const LapHudInfo *info)
 {
     if (info == NULL) return;
@@ -96,10 +86,14 @@ void DrawLapHud(const LapHudInfo *info)
     FmtTime(last, sizeof(last), info->last);
     FmtTime(best, sizeof(best), info->best);
 
+    int secs = TrackSectorCount();
     int w = (int)(252 * s);
-    int h = (int)(78 * s);
+    /* U2: el panel de vuelta absorbe la linea de pista (antiguo
+       DrawTrackStrip) para que el HUD de carrera tenga una sola zona
+       superior. */
+    int h = (int)(92 * s) + (secs > 0 ? (int)(18 * s) : 0);
     int x, y;
-    UIAnchor(0.5f, 0.0f, -w / 2.0f, 8, &x, &y);
+    UIAnchor(0.5f, 0.0f, -126.0f, 8, &x, &y);
     Panel((Rectangle){ (float)x, (float)y, (float)w, (float)h }, RAYWHITE);
 
     int pad = (int)(12 * s);
@@ -110,14 +104,17 @@ void DrawLapHud(const LapHudInfo *info)
     UIText(cur, x + w - pad - UIMeasureText(cur, fsCur), y0 - (int)(2 * s),
            fsCur, RAYWHITE);
 
-    UIText(TextFormat("ULTIMA %s", last), x + pad, y0 + (int)(24 * s),
+    UIText(TextFormat("PISTA %d/%d: %s", TrackCurrent() + 1, TrackCount(),
+                      TrackName(TrackCurrent())),
+           x + pad, y0 + (int)(21 * s), (int)(11 * s), GRAY);
+    UIText(TextFormat("ULTIMA %s", last), x + pad, y0 + (int)(38 * s),
            (int)(15 * s), LIGHTGRAY);
-    UIText(TextFormat("MEJOR  %s", best), x + pad, y0 + (int)(42 * s),
+    UIText(TextFormat("MEJOR  %s", best), x + pad, y0 + (int)(56 * s),
            (int)(15 * s), GOLD);
 
     int cbSize = (int)(20 * s);
     int cbX = x + w - pad - 3 * (cbSize + (int)(6 * s)) + (int)(6 * s);
-    int cbY = y0 + (int)(24 * s);
+    int cbY = y0 + (int)(38 * s);
     for (int k = 0; k < 3; k++) {
         Rectangle c = { (float)(cbX + k * (cbSize + (int)(6 * s))),
                         (float)cbY, (float)cbSize, (float)cbSize };
@@ -126,6 +123,33 @@ void DrawLapHud(const LapHudInfo *info)
         UIText(TextFormat("%d", k + 1), (int)c.x + cbSize / 2 - 3,
                (int)c.y + (int)(3 * s), (int)(13 * s),
                info->cp[k] ? BLACK : GRAY);
+    }
+
+    /* J1: sectores de contrarreloj de BRAVO (delta last-best por sector;
+       + = mas lento que el mejor). Solo si la pista define sectores. */
+    if (secs > 0) {
+        int fsS = (int)(12 * s);
+        int sy = cbY + cbSize + (int)(5 * s);
+        int cellW = (w - 2 * pad) / (secs > 3 ? secs : 3);
+        for (int k = 0; k < secs && k < 3; k++) {
+            float lastS = TrackSectorLast(k);
+            float bestS = TrackSectorBest(k);
+            float d = TrackSectorDelta(k);
+            const char *txt;
+            Color col = GRAY;
+            if (lastS <= 0.0f)
+                txt = TextFormat("S%d --", k + 1);
+            else if (bestS <= 0.0f) {
+                char sb[16];
+                FmtTime(sb, sizeof(sb), lastS);
+                txt = TextFormat("S%d %s", k + 1, sb);
+                col = LIGHTGRAY;
+            } else {
+                txt = TextFormat("S%d %+.2f", k + 1, d);
+                col = d <= -0.005f ? LIME : (d >= 0.005f ? ORANGE : RAYWHITE);
+            }
+            UIText(txt, x + pad + k * cellW, sy, fsS, col);
+        }
     }
 }
 
@@ -199,7 +223,7 @@ void DrawCarHUD(const Car *car)
     float gs = 150.0f * s;
     float gx, gy;
     int ix, iy;
-    UIAnchor(1.0f, 1.0f, -14 - (int)gs, -12 - (int)gs, &ix, &iy);
+    UIAnchor(1.0f, 1.0f, -164.0f, -162.0f, &ix, &iy);
     gx = (float)ix;
     gy = (float)iy;
 
@@ -236,33 +260,68 @@ void DrawCarHUD(const Car *car)
            (int)(nby + nbh + 3.0f * s), nfs,
            car->nitro <= 0.5f ? RED : (car->nitroActive ? SKYBLUE : LIGHTGRAY));
 
-    /* J5: puntos de drift ocultos -> puntuacion en pantalla. Mientras
-       derrapa crece en vivo (Economy_DriftPending); al terminar la
-       cadena se retiene ~1.5 s para leer la marca. */
+    /* J5 (#29): HUD de derrape visible: angulo, cadena, banco y
+       multiplicador. Los puntos crecen en vivo (Economy_DriftPending) con
+       el multiplicador de cadena; al terminar se retiene ~1.5 s para leer
+       la marca. */
     static float s_driftHold = 0.0f;
     static int s_driftShown = 0;
+    static float s_driftAngShown = 0.0f;
+    static float s_driftMultShown = 1.0f;
+    static int s_driftChainShown = 0;
+    static float s_driftChainTShown = 0.0f;
     if (car->drifting) {
         s_driftShown = (int)Economy_DriftPending();
+        s_driftAngShown = fabsf(car->t_slipDeg);
+        s_driftMultShown = Economy_DriftMult();
+        s_driftChainShown = Economy_DriftChainSegs();
+        s_driftChainTShown = Economy_DriftChainTime();
         s_driftHold = 1.5f;
     } else if (s_driftHold > 0.0f) {
         s_driftHold -= GetFrameTime();
     }
     if (car->drifting || s_driftHold > 0.0f) {
         int dx, dy;
-        UIAnchor(1.0f, 1.0f, -14 - (int)(240 * s), -12 - (int)(gs + 34 * s),
-                 &dx, &dy);
-        Color flash = car->drifting
-            ? ((((int)(GetTime() * 5.0f)) % 2) == 0 ? RED : (Color){ 120, 20, 20, 255 })
-            : (Color){ 60, 20, 20, 255 };
-        DrawRectangle(dx, dy, (int)(240 * s), (int)(22 * s), flash);
-        UIText("DRIFT", dx + (int)(8 * s), dy + (int)(4 * s), (int)(12 * s),
-               RAYWHITE);
+        int pw = (int)(252 * s), ph = (int)(58 * s);
+        UIAnchor(1.0f, 1.0f, -266.0f, -196.0f, &dx, &dy);
+        Color bg = car->drifting
+            ? ((((int)(GetTime() * 5.0f)) % 2) == 0 ? (Color){ 96, 18, 18, 215 }
+                                                    : (Color){ 74, 14, 14, 215 })
+            : (Color){ 46, 22, 22, 200 };
+        DrawRectangle(dx, dy, pw, ph, bg);
+        DrawRectangleLinesEx((Rectangle){ (float)dx, (float)dy, (float)pw,
+                                          (float)ph },
+                             1.5f, RED);
+        int fs = (int)(12 * s);
+        int rowH = (int)(15 * s);
+        /* fila 1: DRIFT + puntos en vivo */
+        UIText("DRIFT", dx + (int)(8 * s), dy + (int)(4 * s), fs, RAYWHITE);
         char pts[24];
         snprintf(pts, sizeof(pts), "%d pts", s_driftShown);
         Color valCol = s_driftShown >= 1000 ? GOLD : RAYWHITE;
-        UIText(pts, dx + (int)(240 * s) - (int)(8 * s)
-                     - UIMeasureText(pts, (int)(12 * s)),
-               dy + (int)(4 * s), (int)(12 * s), valCol);
+        UIText(pts, dx + pw - (int)(8 * s) - UIMeasureText(pts, fs),
+               dy + (int)(4 * s), fs, valCol);
+        /* fila 2: angulo + multiplicador de cadena (color segun nivel) */
+        int y2 = dy + (int)(4 * s) + rowH;
+        char ang[24];
+        snprintf(ang, sizeof(ang), "ANG %.0fdeg", s_driftAngShown);
+        UIText(ang, dx + (int)(8 * s), y2, fs, LIGHTGRAY);
+        Color multCol = s_driftMultShown >= 2.5f ? ORANGE
+                        : (s_driftMultShown >= 1.6f ? GOLD : RAYWHITE);
+        char mult[24];
+        snprintf(mult, sizeof(mult), "x%.1f", s_driftMultShown);
+        UIText(mult, dx + pw - (int)(8 * s) - UIMeasureText(mult, fs), y2, fs,
+               multCol);
+        /* fila 3: cadena (tramos + segundos) + banco de creditos */
+        int y3 = y2 + rowH;
+        char cadena[40];
+        snprintf(cadena, sizeof(cadena), "CADENA %d (%.1fs)", s_driftChainShown,
+                 s_driftChainTShown);
+        UIText(cadena, dx + (int)(8 * s), y3, fs, LIGHTGRAY);
+        char banco[24];
+        snprintf(banco, sizeof(banco), "BANCO %d cr", Economy_DriftBanked());
+        UIText(banco, dx + pw - (int)(8 * s) - UIMeasureText(banco, fs), y3, fs,
+               GOLD);
     }
 }
 
@@ -281,10 +340,14 @@ void DrawResultsHud(const ResultsInfo *info)
        anade una linea */
     bool dueloPerdido = info->rivalName[0] != '\0' && !info->beatRival
                         && !info->sprint;
+    /* J1: sectores en resultados (hook de track.h), solo carreras con sectores */
+    bool hasSect = !info->sprint && TrackSectorCount() > 0
+                   && TrackSectorLast(0) > 0.0f;
     int h = (int)((info->rivalName[0] != '\0' ? 266.0f : 196.0f) * s)
-          + (dueloPerdido ? (int)(24 * s) : 0);
+          + (dueloPerdido ? (int)(24 * s) : 0)
+          + (hasSect ? (int)(18 * s) : 0);
     int x, y;
-    UIAnchor(1.0f, 0.0f, -14 - w, 96, &x, &y);
+    UIAnchor(1.0f, 0.0f, -314.0f, 96, &x, &y);
     Rectangle p = { (float)x, (float)y, (float)w, (float)h };
     DrawRectangleRec(p, (Color){ 8, 8, 12, (unsigned char)(190 * fade / 0.5f > 190 ? 190 : (int)(190 * fade / 0.5f)) });
     DrawRectangleLinesEx(p, 1.5f, (Color){ 255, 200, 60, alpha });
@@ -341,6 +404,29 @@ void DrawResultsHud(const ResultsInfo *info)
         UIText(TextFormat("LIMPIA %d  DERRAPE %d", pay->clean, pay->drift),
                x + pad, yy, (int)(13 * s), LIGHTGRAY);
         yy += (int)(20 * s);
+        if (hasSect) {
+            int fsS = (int)(12 * s);
+            int cellW = (w - 2 * pad) / 3;
+            for (int k = 0; k < 3; k++) {
+                float d = TrackSectorDelta(k);
+                float bestS = TrackSectorBest(k);
+                const char *txt;
+                Color col = GRAY;
+                if (TrackSectorLast(k) <= 0.0f)
+                    txt = TextFormat("S%d --", k + 1);
+                else if (bestS <= 0.0f) {
+                    char sb[16];
+                    FmtTime(sb, sizeof(sb), TrackSectorLast(k));
+                    txt = TextFormat("S%d %s", k + 1, sb);
+                    col = LIGHTGRAY;
+                } else {
+                    txt = TextFormat("S%d %+.2f", k + 1, d);
+                    col = d <= -0.005f ? LIME : (d >= 0.005f ? ORANGE : RAYWHITE);
+                }
+                UIText(txt, x + pad + k * cellW, yy, fsS, col);
+            }
+            yy += (int)(18 * s);
+        }
         UIText(TextFormat("+ $ %d", pay->total), x + pad, yy, (int)(20 * s), GOLD);
     }
 

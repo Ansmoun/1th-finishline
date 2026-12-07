@@ -66,6 +66,9 @@ static void TutorialFinish(void)
 {
     s_done = true;
     SaveSetOptionInt("tutorial_done", 1);
+    /* #32: el flag no debe depender del autosave de 10 s: si el jugador
+       cierra el juego justo tras completar el tutorial, queda guardado. */
+    SavePersist();
     AudioSysUiCash();
 }
 

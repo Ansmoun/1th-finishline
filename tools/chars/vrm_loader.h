@@ -383,7 +383,8 @@ static Model VrmLoadModel(const char *path)
         return m;
     }
     char tmpl[1024];
-    snprintf(tmpl, sizeof(tmpl), "/tmp/1th_vrm_%s.glb", GetFileName(path));
+    snprintf(tmpl, sizeof(tmpl), "/tmp/1th_vrm_%d_%s.glb", (int)getpid(),
+             GetFileName(path));
     FILE *f = fopen(tmpl, "wb");
     if (f == 0) {
         TraceLog(LOG_ERROR, "VRM: no se pudo crear temporal: %s", tmpl);

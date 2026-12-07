@@ -186,12 +186,20 @@ void DrawTrackSelectState(void)
              (int)(28*s), (int)(40*s), RED);
     UIText("Carrera rapida", sw/2 - UIMeasureText("Carrera rapida", (int)(15*s))/2,
              (int)(78*s), (int)(15*s), LIGHTGRAY);
-    /* J1: modo de carrera */
+    /* J1: modo de carrera. A2 (#16): si el evento armado es un sprint de
+       la pista elegida, el modo es SPRINT y excluye duelo SP/crono. */
     bool crono = SaveGetOptionInt("modo", 0) == 1;
-    UIText(TextFormat("MODO: %s  [T] cambiar", crono ? "CONTRARRELOJ" : "DUELO"),
-           sw/2 - UIMeasureText(TextFormat("MODO: %s  [T] cambiar",
-                                 crono ? "CONTRARRELOJ" : "DUELO"), (int)(16*s))/2,
-           (int)(100*s), (int)(16*s), crono ? SKYBLUE : GOLD);
+    bool sprintSel = EventosSprintActivo(TrackName(s_sel));
+    if (sprintSel) {
+        const char *mSprint = "MODO: SPRINT (evento armado, sin duelo SP)";
+        UIText(mSprint, sw/2 - UIMeasureText(mSprint, (int)(16*s))/2,
+               (int)(100*s), (int)(16*s), GOLD);
+    } else {
+        UIText(TextFormat("MODO: %s  [T] cambiar", crono ? "CONTRARRELOJ" : "DUELO"),
+               sw/2 - UIMeasureText(TextFormat("MODO: %s  [T] cambiar",
+                                     crono ? "CONTRARRELOJ" : "DUELO"), (int)(16*s))/2,
+               (int)(100*s), (int)(16*s), crono ? SKYBLUE : GOLD);
+    }
 
     float pulse = UIGetPulse();
     int listX = (int)(60*s), listY = (int)(130*s);

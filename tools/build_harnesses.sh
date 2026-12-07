@@ -47,6 +47,14 @@ build() {
 build save_test tools/save_test.c
 build economy_test tools/economy_test.c
 build world_test tools/world_test.c
+build tutorial_test tools/tutorial_test.c
+build modos_test tools/modos_test.c
+build vinyl_test tools/vinyl_test.c
+build paint_test tools/paint_test.c
+build garage_test tools/garage_test.c
+build ui_test tools/ui_test.c
+build input_test tools/input_test.c
+build drift_test tools/drift_test.c
 
 # harnesses de render/verificacion
 build wheeltest tools/cars/wheeltest.c
@@ -55,6 +63,7 @@ build tuning_restore_test tools/cars/tuning_restore_test.c
 build car_audit tools/cars/car_audit.c
 build carsnap3 tools/cars/carsnap3.c
 build anim_debug tools/chars/anim_debug.c
+build vrm_metrics tools/chars/vrm_metrics.c
 build uisnap_road tools/uisnap_road.c
 build fontsnap tools/fontsnap.c
 build rival_snap tools/rival_snap.c
@@ -63,10 +72,14 @@ build portraits_sheet tools/portraits_sheet.c
 
 echo "Harnesses en build/"
 build uisnap_options tools/uisnap_options.c
+build uisnap_menu tools/uisnap_menu.c
 build uisnap_multires tools/uisnap_multires.c
 build uisnap_hud tools/uisnap_hud.c
 build uisnap_dialogo tools/uisnap_dialogo.c
 build uisnap_extras tools/uisnap_extras.c
+build uisnap_garage tools/uisnap_garage.c
+build uisnap_select tools/uisnap_select.c
+build branding_snap tools/branding_snap.c
 build portrait_debug tools/portrait_debug.c
 build codigos_test tools/codigos_test.c
 build liga_test tools/liga_test.c
@@ -75,3 +88,12 @@ build japon_test tools/japon_test.c
 build capitulos_test tools/capitulos_test.c
 build data_check tools/data_check.c
 build track_len_probe tools/track_len_probe.c
+build minimap_snap tools/minimap_snap.c
+build minimap_align tools/minimap_align.c
+build sectors_test tools/sectors_test.c
+build sprint_meta_test tools/sprint_meta_test.c
+build eventos_test tools/eventos_test.c
+build duelo_test tools/duelo_test.c
+build dialog_test tools/dialog_test.c
+build options_test tools/options_test.c
+build save_q2_test tools/save_q2_test.c
