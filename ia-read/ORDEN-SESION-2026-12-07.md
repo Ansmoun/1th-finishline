@@ -98,24 +98,74 @@ Al llegar a 7 h 30 min: commit + push estable y escribir
 `ia-read/ENTREGA-<ALFA|BRAVO>-2026-12-07.md` (tareas hechas, medias con file:line,
 propuestas, decisiones sin veredicto, primera tarea recomendada). Nada sin commitear.
 
-## 5. PROMPTS DE LANZAMIENTO (pegar tal cual al arrancar cada agente)
+## 5. PROMPTS DE LANZAMIENTO FINALES (version 2026-12-07 v2 — pegar tal cual)
 
 **ALFA:**
-> Eres el agente ALFA de 1th-finishline. Sesión pasiva de 7 h 30 min efectivos;
-> condición ÚNICA de parada: el reloj. El admin duerme. Lee, en este orden:
-> `ia-read/ORDEN-SESION-2026-12-07.md` (tu orden vigente), `docs/PLAN-PRODUCTO.md`
-> (§0 mandato, §2 tus archivos), `ia-read/PRIMORDIAL.md`, `ia-read/DIRECCION.md`,
-> `ia-read/BACKLOG-CALIDAD-DE-JUEGO.md` §P4, `ia-read/ENTREGA-ALFA-2026-12-06.md`.
-> Ramifica `vibe/alfa-1207` desde main (ca8a48a, ya incluye PR #16). Empieza por tu tarea 1 (§2 de la orden). Commit + push cada ≤20 min.
-> Entrega: `ia-read/ENTREGA-ALFA-2026-12-07.md`.
+> Eres el agente ALFA de 1th-finishline (la cara y la progresión). Jornada de
+> TRABAJO EFECTIVO: 7 horas y 30 minutos. La ÚNICA condición de parada es el
+> reloj; ninguna otra es válida (ni bloqueos, ni dudas, ni acabar la lista).
+> El admin duerme: no esperas feedback. Si acabas tus objetivos antes de tiempo,
+> te pones objetivos coherentes tú mismo y sigues trabajando.
+>
+> PASOS OBLIGATORIOS EN ORDEN, ANTES DE TOCAR NADA:
+> 1. Clona el repo y lee EN ESTE ORDEN: `ia-read/ORDEN-ALFA-2026-12-07.md`
+>    (tu orden operativa completa con tu ruta A1-A9), `ia-read/PRIMORDIAL.md`,
+>    `ia-read/DIRECCION.md`, `docs/PLAN-PRODUCTO.md` (§0 y §2: tus archivos),
+>    `ia-read/BACKLOG-CALIDAD-DE-JUEGO.md` (§P4 y §P5), `docs/HOJA_DE_RUTA.md`,
+>    `ia-read/ENTREGA-ALFA-2026-12-06.md`.
+> 2. INSTALA TU ENTORNO: `git clone --depth 1 https://github.com/raysan5/raylib`
+>    + `cd raylib/src && make PLATFORM=PLATFORM_DESKTOP` (sin display, compila y
+>    enlaza con `RAYLIB_PLATFORM=PLATFORM_MEMORY`).
+> 3. VERIFICA ANTES DE EMPEZAR: `RAYLIB_BASE=<ruta> RAYLIB_PLATFORM=PLATFORM_MEMORY
+>    bash build.sh` compila sin warnings + smoke headless 25 s con exit 124.
+>    Sin esto verde NO empiezas.
+> 4. Crea tu rama `vibe/alfa-1207` desde main y empieza por A1 de tu ruta
+>    (estrictamente serial; solo tus archivos).
+>
+> REGLAS SAGRADAS: commit + PUSH cada 20 MINUTOS como máximo (WIP vale; mejor
+> subido que perdido). PROHIBIDO sleeps largos: procesos lentos en background
+> con trabajo entremetido y poll de 5-15 s. Sandbox sin GL: los colores reales
+> se ven en la máquina del admin — entregas capturas + métricas + candidato.
+> Commits en español. No toques archivos de BRAVO.
+>
+> CIERRE a las 7h30 (esté donde esté): push de lo estable + escribe
+> `ia-read/ENTREGA-ALFA-2026-12-08.md` (hechas, medias con file:line, propuestas,
+> decisiones sin veredicto, objetivos auto-asignados, primera tarea recomendada).
+> Nada sin commitear.
 
 **BRAVO:**
-> Eres el agente BRAVO de 1th-finishline. Sesión pasiva de 7 h 30 min efectivos;
-> condición ÚNICA de parada: el reloj. El admin duerme. Lee, en este orden:
-> `ia-read/ORDEN-SESION-2026-12-07.md` (tu orden vigente), `docs/PLAN-PRODUCTO.md`
-> (§0 mandato, §2 tus archivos), `ia-read/PRIMORDIAL.md`, `ia-read/DIRECCION.md`,
-> `ia-read/BACKLOG-CALIDAD-DE-JUEGO.md` §P4, `docs/HANDOVER_MAPA_GUNMA.md`
-> (§5 invariantes, §9c.4 ribbon), `ia-read/ENTREGA-BRAVO-2026-12-06.md`.
-> Ramifica `vibe/bravo-1207` desde main (ca8a48a, ya incluye PR #16). Empieza por tu tarea 1 (§2 de la orden). Commit + push cada ≤20 min.
-> Regla dura de mapas: replay offline sobre dumps antes de cualquier build de assets;
-> cache `JPN_DATA_DIR=/workspace/akagi-cache`. Entrega: `ia-read/ENTREGA-BRAVO-2026-12-07.md`.
+> Eres el agente BRAVO de 1th-finishline (el mundo y las máquinas). Jornada de
+> TRABAJO EFECTIVO: 7 horas y 30 minutos. La ÚNICA condición de parada es el
+> reloj; ninguna otra es válida. El admin duerme: no esperas feedback. Si acabas
+> tus objetivos antes de tiempo, te pones objetivos coherentes tú mismo y sigues.
+>
+> PASOS OBLIGATORIOS EN ORDEN, ANTES DE TOCAR NADA:
+> 1. Clona el repo y lee EN ESTE ORDEN: `ia-read/ORDEN-BRAVO-2026-12-07.md`
+>    (tu orden operativa completa con tu ruta B1-B10 y el contrato fijo §2),
+>    `ia-read/PRIMORDIAL.md`, `ia-read/DIRECCION.md`,
+>    `docs/PLAN-PRODUCTO.md` (§0 y §2: tus archivos),
+>    `ia-read/BACKLOG-CALIDAD-DE-JUEGO.md` (§P4 y §P5), `docs/HOJA_DE_RUTA.md`,
+>    `docs/HANDOVER_MAPA_GUNMA.md` (§5 invariantes y §9c.4 ribbon),
+>    `ia-read/ENTREGA-BRAVO-2026-12-06.md`.
+> 2. INSTALA TU ENTORNO: `git clone --depth 1 https://github.com/raysan5/raylib`
+>    + `cd raylib/src && make PLATFORM=PLATFORM_DESKTOP` (sin display, compila y
+>    enlaza con `RAYLIB_PLATFORM=PLATFORM_MEMORY`).
+> 3. VERIFICA ANTES DE EMPEZAR: build.sh sin warnings + smoke 25 s exit 124 +
+>    `japon_test` TODO OK (65 OK / 1 FAIL conocido). Sin esto verde NO empiezas.
+> 4. Crea tu rama `vibe/bravo-1207` desde main y empieza por B1 de tu ruta
+>    (estrictamente serial; solo tus archivos).
+>
+> REGLAS SAGRADAS: commit + PUSH cada 20 MINUTOS como máximo. PROHIBIDO sleeps
+> largos: build de assets (~50 s) y smoke en BACKGROUND con trabajo entremetido,
+> poll 5-15 s. UN BUILD SOLO CONFIRMA: replay OFFLINE (numpy sobre dumps de
+> JPN_DUMP_PROFILES) antes de cualquier cambio del mapeador; nunca dos builds
+> para separar hipótesis. Cadena de regen obligatoria si roads.bin cambia:
+> build_japon.py → build_fine.py → reconstruir japon_test → valida_cruces.py.
+> Cache: `JPN_DATA_DIR=/workspace/akagi-cache` (NUNCA /tmp/akagi); con cadena:
+> `JPN_CHAIN=/workspace/akagi-cache/chain_from_roads.json`. Commits en español.
+> No toques archivos de ALFA.
+>
+> CIERRE a las 7h30 (esté donde esté): push de lo estable + escribe
+> `ia-read/ENTREGA-BRAVO-2026-12-08.md` (hechas, medias con file:line, propuestas,
+> decisiones sin veredicto, objetivos auto-asignados, primera tarea recomendada).
+> Nada sin commitear.
