@@ -165,6 +165,12 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
    píxeles, sin cortes. Nota operativa: el segfault inicial fue error de
    invocación del HARNESS (`uisnap_extras <dir> <w> <h>`, dir primero; con
    otro orden hace InitWindow(w,0)); el juego no está afectado.
+24. **options_test (U10/U11/A1, 13 checks)**: OptionsApplyPersisted — defaults
+   (FOV 60, brillo 0, música 1.0), valores fuera de rango IGNORADOS sin
+   corromper índices (options.c:101-140), valores válidos aplicados y
+   expuestos por los getters puros, vsync forzado a 0 en software
+   (options.c:113-118), AudioSysSetVolumes tolera audio no iniciado. Con
+   InitWindow por SetWindowSize/rlGetVersion; en CI.
 
 ## 5. PROPUESTAS pendientes de veredicto del admin
 
