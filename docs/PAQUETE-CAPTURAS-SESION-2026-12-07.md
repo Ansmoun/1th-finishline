@@ -29,6 +29,10 @@ Objetivo: revision visual rapida de todo lo nuevo de la jornada.
 - `dialogo_1280x720.png` — dialogo con retrato VRM optimizado (A6: carga
   lo16000/lo6000 por defecto, precarga en DialogUiLoad).
 - `uisnap_extras` — EXTRAS/OPCIONES (eventos, vinilos, rebinding, volumenes).
+- `extras_min/` — las 9 subpantallas de EXTRAS/selección a 640x360 (escala
+  mínima 0.667): footers verificados por píxeles, sin cortes. NOTA: el usage
+  es `uisnap_extras <dir> <w> <h>` (dir primero); con los args en otro orden
+  hace InitWindow(w,0) y segfaulta en RLSW (puro harness, no afecta al juego).
 - `docs/capturas/minimapa_akagi.png` — minimapa de Japon enriquecido (A9):
   ruta, POIs (taller dorado/reunion celeste/salida verde), tiendas (naranja),
   semaforos (violeta), leyenda y jugador.

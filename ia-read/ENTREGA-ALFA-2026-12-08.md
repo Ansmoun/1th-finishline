@@ -160,6 +160,11 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
   test de integridad). Propuesta: en DialogAdvance, si la opción seleccionada
   no está visible, saltar a la primera visible. Requiere veredicto porque
   cambia semántica del motor.
+23. **Capturas EXTRAS a 640x360** (escala mínima 0.667): las 9 subpantallas
+   (`docs/verificacion/sesion_1207/extras_min/`), footers verificados por
+   píxeles, sin cortes. Nota operativa: el segfault inicial fue error de
+   invocación del HARNESS (`uisnap_extras <dir> <w> <h>`, dir primero; con
+   otro orden hace InitWindow(w,0)); el juego no está afectado.
 
 ## 5. PROPUESTAS pendientes de veredicto del admin
 
