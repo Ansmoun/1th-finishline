@@ -47,10 +47,11 @@ static const float kTireGrip[4]    = { 1.00f, 1.06f, 1.12f, 1.18f };
 static const float kBrakeForce[4]  = { 1.00f, 1.15f, 1.30f, 1.50f };
 static const float kBrakeHand[4]   = { 1.00f, 1.10f, 1.20f, 1.35f };
 
-/* Rines: 8 juegos (0 = originales, gratis). */
+/* Rines: 8 juegos (0 = originales, gratis) + rines procedurales (A4). */
 static const int kWsetPrecio[TUNING_WHEELSET_COUNT] = {
     0, 350, 420, 500, 560, 640, 720, 800
 };
+static const int kRimPrecio[3] = { 950, 1400, 1900 };
 
 static GarageTab s_tab = GAR_TAB_RENDIMIENTO;
 static int s_item = 0;
@@ -116,8 +117,12 @@ float GaragePerfMult(int cat, int etapa)
 
 int GarageWsetPrecio(int idx)
 {
-    if (idx < 0 || idx >= TUNING_WHEELSET_COUNT) return -1;
-    return kWsetPrecio[idx];
+    if (idx < 0) return -1;
+    if (idx < TUNING_WHEELSET_COUNT) return kWsetPrecio[idx];
+    int rimN = ModelRimStyleCount();
+    if (idx < TUNING_WHEELSET_COUNT + rimN && rimN <= 3)
+        return kRimPrecio[idx - TUNING_WHEELSET_COUNT - 1];
+    return -1;
 }
 
 bool GarageWsetOwned(int carIndex, int idx)
@@ -425,22 +430,24 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
         break;
     }
     case GAR_TAB_RINES: {
-        if (s_item > TUNING_WHEELSET_COUNT) s_item = TUNING_WHEELSET_COUNT;
+        int rimN = ModelRimStyleCount();
+        int lastItem = TUNING_WHEELSET_COUNT + rimN;   /* "rin desde otro coche" */
+        if (s_item > lastItem) s_item = lastItem;
         s_wsetSel = (s_item < TUNING_WHEELSET_COUNT) ? s_item : 0;
         if (!vinylEdit && sl && sl->loaded) {
             /* A5 (#26): rin montado desde otro coche del catalogo. */
-            if (s_item == TUNING_WHEELSET_COUNT
+            if (s_item == lastItem
                 && (IsMenuLeftPressed() || IsMenuRightPressed()))
                 CycleWheelFrom(carIdx, IsMenuRightPressed() ? 1 : -1);
-            if (IsMenuConfirmPressed() && s_item < TUNING_WHEELSET_COUNT) {
+            if (IsMenuConfirmPressed() && s_item < lastItem) {
                 int idx = s_item;
                 if (GarageWsetOwned(carIdx, idx)) {
                     sl->tuning.wheelSet = idx;
                     TuningRebakeWheels(sl);
                     PersistVisual(carIdx, sl);
-                    Msg("Montadas las llantas %d", idx);
+                    Msg("Montadas las llantas %s", TuningWheelName(idx));
                 } else {
-                    int precio = kWsetPrecio[idx];
+                    int precio = GarageWsetPrecio(idx);
                     if (SaveGetMoney() < precio) {
                         MsgBad("Dinero insuficiente: faltan %d",
                                precio - SaveGetMoney());
@@ -451,7 +458,8 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
                         sl->tuning.wheelSet = idx;
                         TuningRebakeWheels(sl);
                         PersistVisual(carIdx, sl);
-                        Msg("Compradas las llantas %d (-%d)", idx, precio);
+                        Msg("Compradas las llantas %s (-%d)",
+                            TuningWheelName(idx), precio);
                     }
                 }
             }
@@ -789,6 +797,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
     } else {
         int inst = (carIdx >= 0 && slots[carIdx].loaded)
                  ? slots[carIdx].tuning.wheelSet : 0;
+        int rimN = ModelRimStyleCount();
         for (int i = 0; i < TUNING_WHEELSET_COUNT; i++) {
             bool sel = (i == s_item);
             if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(3 * s),
@@ -804,9 +813,25 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
                    sel ? GOLD : (owned ? LIGHTGRAY : Fade(GRAY, 0.9f)));
             dy += (int)(26 * s);
         }
+        /* A4: rines procedurales generados por codigo (sin GLB). */
+        for (int r = 0; r < rimN; r++) {
+            int idx = TUNING_WHEELSET_COUNT + 1 + r;
+            bool sel = (idx == s_item);
+            if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(3 * s),
+                                   pw - (int)(12 * s), (int)(26 * s), Fade(RED, 0.25f));
+            bool owned = GarageWsetOwned(carIdx, idx);
+            snprintf(line, sizeof(line), "%sRin procedural: %s%s%s",
+                     sel ? "> " : "  ",
+                     TuningWheelName(idx),
+                     owned ? " (tuyos)" : TextFormat("  $ %d", kRimPrecio[r]),
+                     inst == idx ? "  [montados]" : "");
+            UIText(line, px + (int)(12 * s), dy, (int)(13 * s),
+                   sel ? GOLD : (owned ? LIGHTGRAY : Fade(GRAY, 0.9f)));
+            dy += (int)(26 * s);
+        }
         /* A5 (#26): selector de rin desde otro coche del catalogo. */
         {
-            bool sel = (s_item == TUNING_WHEELSET_COUNT);
+            bool sel = (s_item == TUNING_WHEELSET_COUNT + rimN);
             int src = SaveGetCarWheelFrom(carIdx >= 0 ? CarIdOf(carIdx) : "?");
             if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(3 * s),
                                    pw - (int)(12 * s), (int)(26 * s), Fade(RED, 0.25f));

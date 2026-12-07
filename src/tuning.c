@@ -256,11 +256,22 @@ static const char *kWheelNames[TUNING_WHEELSET_COUNT] = {
 static Model g_wheelCache[TUNING_WHEELSET_COUNT];
 static bool  g_wheelTried[TUNING_WHEELSET_COUNT];
 
+/* A4: rines procedurales (ModelRimMake, 3 estilos sin GLB) montables como
+   sets wheelSet = TUNING_WHEELSET_COUNT+1..: cada rueda queda compuesta por
+   el neumatico original horneado + la malla del rin construida a su medida
+   (dia/wid medidos de la rueda, tinte del coche). */
+int TuningWheelSetCount(void)
+{
+    return TUNING_WHEELSET_COUNT + ModelRimStyleCount();
+}
+
 const char *TuningWheelName(int v)
 {
     if (v <= 0) return "originales";
-    if (v > TUNING_WHEELSET_COUNT) return "?";
-    return kWheelNames[v - 1];
+    if (v <= TUNING_WHEELSET_COUNT) return kWheelNames[v - 1];
+    if (v <= TuningWheelSetCount())
+        return ModelRimName(v - TUNING_WHEELSET_COUNT - 1);
+    return "?";
 }
 
 static Model *WheelSetBase(int idx)
@@ -353,7 +364,8 @@ static void FreeBakedWheels(ModelSlot *slot)
     for (int k = 0; k < slot->wheelCount; k++) {
         Model *w = &slot->wheelM[k];
         if (w->meshes != NULL) {
-            UnloadMesh(w->meshes[0]);
+            for (int mi = 0; mi < w->meshCount; mi++)
+                UnloadMesh(w->meshes[mi]);
             MemFree(w->meshes);
             w->meshes = NULL;
         }
@@ -383,8 +395,73 @@ void TuningResetWheels(ModelSlot *slot)
     slot->tuning.wheelDiaValid = false;
 }
 
+static void FreeBakedModel(Model *w);
+
+/* A4: rin procedural por rueda: neumatico original horneado (escala 1: la
+   rueda del coche ya esta a su medida) + malla del rin a su dia/wid. */
+static bool ApplyRimSet(ModelSlot *slot, int style)
+{
+    if (style < 0 || style >= ModelRimStyleCount()) return false;
+    if (!slot->wheelOrigSaved || slot->wheelCount <= 0) return false;
+    TuningState *t = &slot->tuning;
+    for (int k = 0; k < slot->wheelCount; k++) {
+        Model baked = { 0 };
+        if (!BakeWheel(&slot->wheelOrig[k], 1.0f, 1.0f, slot->tint, &baked))
+            return false;
+        Mesh rim = { 0 };
+        float dia = t->wheelDiaValid ? t->wheelDia[k] : 0.0f;
+        float wid = t->wheelDiaValid ? t->wheelWid[k] : 0.0f;
+        if (dia <= 0.05f || wid <= 0.02f) {
+            BoundingBox wb = GetMeshBoundingBox(baked.meshes[0]);
+            dia = fmaxf(wb.max.y - wb.min.y, wb.max.z - wb.min.z);
+            wid = wb.max.x - wb.min.x;
+        }
+        if (!ModelRimBuildMesh(style, dia, wid, slot->tint, &rim)) {
+            FreeBakedModel(&baked);
+            return false;
+        }
+        UploadMesh(&rim, false);
+        Mesh *ms = (Mesh *)MemAlloc(2 * sizeof(Mesh));
+        ms[0] = baked.meshes[0];
+        ms[1] = rim;
+        MemFree(baked.meshes);
+        baked.meshes = ms;
+        baked.meshCount = 2;
+        int *mm = (int *)MemAlloc(2 * sizeof(int));
+        mm[0] = baked.meshMaterial[0];
+        mm[1] = baked.meshMaterial[0];
+        MemFree(baked.meshMaterial);
+        baked.meshMaterial = mm;
+        slot->wheelM[k] = baked;
+    }
+    return true;
+}
+
+static void FreeBakedModel(Model *w)
+{
+    if (w->meshes != NULL) {
+        for (int mi = 0; mi < w->meshCount; mi++)
+            UnloadMesh(w->meshes[mi]);
+        MemFree(w->meshes);
+        w->meshes = NULL;
+    }
+    if (w->materials != NULL) {
+        for (int mi = 0; mi < w->materialCount; mi++)
+            MemFree(w->materials[mi].maps);
+        MemFree(w->materials);
+        w->materials = NULL;
+    }
+    if (w->meshMaterial != NULL) {
+        MemFree(w->meshMaterial);
+        w->meshMaterial = NULL;
+    }
+    memset(w, 0, sizeof(Model));
+}
+
 static bool ApplyWheelSet(ModelSlot *slot, int set)
 {
+    if (set > TUNING_WHEELSET_COUNT)
+        return ApplyRimSet(slot, set - TUNING_WHEELSET_COUNT - 1);
     Model *base = WheelSetBase(set - 1);
     if (base == NULL) return false;
     TuningState *t = &slot->tuning;
@@ -427,7 +504,7 @@ void TuningRestore(ModelSlot *slot, const char *carId)
     SaveGetCarTuning(carId, &sp, &sc, &ws);
     if (sp < 0 || sp > TUNING_SPOILER_COUNT) sp = 0;
     if (sc < 0 || sc >= SPOILER_COL_COUNT) sc = 0;
-    if (ws < 0 || ws > TUNING_WHEELSET_COUNT) ws = 0;
+    if (ws < 0 || ws > TuningWheelSetCount()) ws = 0;
     t->spoiler = sp;
     t->colorIdx = sc;
     t->wheelSet = 0;
@@ -446,7 +523,7 @@ void TuningCycleWheels(ModelSlot *slot)
     MeasureWheels(slot);
 
     if (t->wheelSet != 0) FreeBakedWheels(slot);
-    t->wheelSet = (t->wheelSet + 1) % (TUNING_WHEELSET_COUNT + 1);
+    t->wheelSet = (t->wheelSet + 1) % (TuningWheelSetCount() + 1);
 
     if (t->wheelSet == 0) {
         memcpy(slot->wheelM, slot->wheelOrig, sizeof(Model) * slot->wheelCount);
