@@ -38,29 +38,35 @@ Condición ÚNICA de parada: 7 h 30 min efectivos. El admin duerme: no esperes f
 5. Verificación por commit: `build.sh` (PLATFORM_MEMORY) + smoke 25 s exit 124 +
    `japon_test` / harnesses TODO OK + barridos uisnap si tocaste UI.
 
-## 2. Primera tarea de cada agente (en orden, antes de volver al plan §3)
+## 2. Primera tarea de cada agente (orden del veredicto P4 del admin,
+#14-#23 en ia-read/BACKLOG-CALIDAD-DE-JUEGO.md — ANTES de volver al plan §3)
 
-### BRAVO — el defecto del ribbon del heightmap (HANDOVER §9c.4)
-El fix apex de PERFIL ya está y se queda (k1 21.2%→13.7%), pero el ribbon del
-HEIGHTMAP empeoró (peor 1.403→3.674 m, bins 58/106). Hipótesis a discriminar
-OFFLINE (replay sobre dumps del build 44, `/tmp/profilesK.json*` si vive, si no
-regenerar dumps con un build único de confirmación al final):
-- (a) el escalón de la rampa clamp (13.7%) cae DENTRO del quad ±5 m del test
-  (mezcla right@i con left@(i+1));
-- (b) radio del stamp IDW (rad_px 1.5 celdas = 12 m) insuficiente cuando los dos
-  carriles de un ápice estampan las mismas celdas.
-Solo cuando el replay muestre el defecto reproducido y el fix simulado por debajo
-de guarda, UN build de confirmación + cadena completa de la regla 3.
-Después: conectar lo que falte de M (tráfico/peatones ya existen; pulido Q1 con
-`tools/bench.c`).
+### ALFA (`vibe/alfa-1207`)
+1. **#16 exclusión mutua de eventos** (rompe el bucle de juego): un solo modo
+   activo por carrera (SP duel/sprint/drift/liga/contrarreloj), dictado por el
+   evento armado en EXTRAS; sin evento = carrera libre sin modos. Con test.
+2. **#14 VRM (P0, parte AUT)**: coste de integración medible en sandbox — carga
+   perezosa, presupuesto de draw calls/texturas por VRM, número simultáneo,
+   métricas con el visor existente. OJO: las trabas reales solo se ven con GL
+   de escritorio en la máquina del admin (C4 de la hoja de ruta): deja métricas
+   + candidato documentado, NO asumas que el sandbox las reproduce.
+3. **#18 recomponer la pieza musical** con `tools/gen_music.py` (armonía,
+   timbrica, tempo); el MOTOR de música está APROBADO, no tocar audio_sys.
+4. Si queda tiempo: conectar ganchos huérfanos de BRAVO (ENTREGA-BRAVO §6):
+   `ChaseCamKick`, `TrackSetGhostCar`, sectores J1 en HUD, `JaponSetRainAuto`.
 
-### ALFA — conectar los ganchos huérfanos de BRAVO (ENTREGA-BRAVO §6)
-Ya tienen datos listos y nadie los enchufó: `ChaseCamKick`, `TrackSetGhostCar`,
-sectores J1 (`TrackSectorLast/Best/Delta`) en HUD de contrarreloj,
-`JaponSetRainAuto(true)` al empezar partida, y el paquete SP/sprint/drift/rank
-(`JaponSpActive/SpResult/...`) en HUD + resultados (ver `ia-read/PROPUESTA-U7-RESULTADOS.md`).
-Todo en archivos de ALFA (main.c, hud.c, select.c, garage.c). Después: U2/U12/U13
-del plan si queda tiempo.
+### BRAVO (`vibe/bravo-1207`)
+1. **#20 iluminación nocturna no percibida** (re-verificación fallida): reproducir
+   con `tools/captura_japon.c`; sospechas: estado día por defecto en el juego real
+   o shader uNight con GL de escritorio. Entregar capturas comparativas + fix.
+2. **#19 carretera en curvas** ("solo gira un png"): UV/vertex en radios pequeños;
+   CONNECTAR con el defecto ribbon del heightmap (HANDOVER §9c.4, hipótesis (a)
+   escalón de rampa dentro del quad del test, (b) radio del stamp IDW): replay
+   OFFLINE sobre dumps (JPN_DUMP_PROFILES) ANTES de cualquier build (regla 2).
+3. **#17 minimapa desacoplado**: unificar transform con TrackProgressAt/
+   WorldProgressAt y verificar por captura con el coche en hitos conocidos.
+4. **#15 rivales legibles**: trazada clara, frenada anticipada PERCIBIDA;
+   capturas de una carrera completa para el veredicto del admin.
 
 ## 3. Estado de la lista §3 (deltas de la sesión 1 — no repetir lo hecho)
 

@@ -1,70 +1,101 @@
-# HOJA DE RUTA — 2026-12-05 (post manejo/ae86)
+# HOJA DE RUTA — 2026-12-07 (consolidada, sustituye a la del 05/12)
 
-Fuente de verdad consolidada: `ia-read/DIRECCION.md` (pilares), `ia-read/BACKLOG-CALIDAD-DE-JUEGO.md`
-(triage del mundo), `docs/DECISIONES.md` (veredictos), feedback de conversación 2026-12-05.
+Fuente de verdad: `ia-read/DIRECCION.md` (pilares), `ia-read/BACKLOG-CALIDAD-DE-JUEGO.md`
+(triage completo, incluido §P4 #14-#23), `docs/DECISIONES.md` (veredictos),
+`docs/HANDOVER_MAPA_GUNMA.md` (contrato del mapa), `docs/PLAN-PRODUCTO.md` (mandato
+de sesión agéntica) e `ia-read/ORDEN-SESION-2026-12-07.md` (orden vigente de la
+sesión pasiva 2). Esta hoja consolida el estado REAL tras: sesión nocturna
+ALFA+BRAVO (2026-12-06), veredicto del admin sobre el main fusionado, sesión de
+mapas Gunma (builds 42-44) y veredicto visual de VRM ronda 3.
 
-**ACTUALIZACIÓN 2026-12-06:** el admin probó el main fusionado (7241222, sesiones
-nocturnas ALFA+BRAVO) y dejó veredicto nuevo en `docs/DECISIONES.md` ("prueba del
-main fusionado") con triage §P4 en el backlog (#14-#23). Orden vigente: registro
-documental, NO tocar código para esos items hasta nueva orden. Prioridad P0: VRM
-traba el juego (#14).
+## 0. Estado del repositorio (2026-12-07, 01:00 UTC)
 
-Etiquetas: **[AUT]** una IA agética lo resuelve sola (compilar/probar en sandbox + capturas);
-**[MANUAL]** requiere tu atención constante (veredicto visual, diseño, o trabajo en tu máquina);
-**[HÍBRIDA]** la parte mecánica es autónoma y el veredicto final es tuyo.
+- **main `3c389cb`**: incluye sesiones nocturnas fusionadas (7241222: mundo
+  M1-M12, IA rivales C2, ghost C3, colisión C4, modos J1-J6, Q1, release v0.5.0;
+  trabajo UI de ALFA: U7/U8/U12/U13, A5), veredicto del admin (1985ab6),
+  candidatos VRM ronda 3 (a261055, dc60d5e) y HUD nuevo sin aguja + nitro compacto.
+- **PR #16 ABIERTO y MERGEABLE** (`vibe/mapa-build-optim-fbeb43`): build de Japón
+  optimizado (600 s → ~50 s), ciudades por partes con acceso por secciones en el
+  selector, assets del build 44 (roads.bin v2, 52.7 km, ápices de horquilla
+  fundidos, pendiente física k1 21.2%→13.7%), handover del mapa §9c.1-9c.4 y la
+  orden de la sesión pasiva 2. **Pendiente de merge del admin.**
+- **Estado de tests**: `japon_test` 65 OK / 1 FAIL (ribbon del heightmap en
+  ápices, preexistente; delta completo en HANDOVER §9c.4), `valida_cruces` OK,
+  smoke headless exit 124.
+- **Veredicto admin (1985ab6)**: APROBADOS manejo (A5 cerrado), HUD, menús,
+  motor de música. RECHAZADOS→rework: rivales (#15), eventos superpuestos (#16),
+  minimapa (#17), iluminación (#20), mundo visual (#21/#22), VRM (#14, P0),
+  carretera en curvas (#19), pieza musical (#18). El detalle vive en el backlog §P4.
 
-Estado del build al escribir esto: manejo revisado (4e80c16), spin de ruedas (405f5a3),
-cámara 4.1 (b4af1b9) — pendiente de TU prueba in-game.
+Etiquetas: **[AUT]** una IA agéntica lo resuelve sola; **[MANUAL]** requiere al admin
+(veredicto visual, diseño o su máquina); **[HÍBRIDA]** mecánica AUT + veredicto MANUAL.
 
-**ACTUALIZACIÓN 2026-12-05 (orden del admin):** se cancela TODO porteo de coches de otros
-juegos; los coches nuevos nacen en Wings 3D. La próxima sesión agéntica (7.5 h) está
-especificada en `docs/PLAN-PRODUCTO.md` (§0 mandato de sesión, §2 reparto ALFA/BRAVO,
-§3 lista maestra, §4 hitos) — ese documento manda. `ia-read/ORDEN-7.5H-UI-Y-MUNDO.md`
-quedó SUPERSEDIDO y ELIMINADO.
+## A. BUGS
 
----
+| # | Bug | Estado | Etiqueta |
+|---|-----|--------|----------|
+| A1 | Coches VDrift nativos rotos | CERRADA por orden 2026-12-05: no se portea nada; catálogo congelado hasta modelos propios (Wings 3D) | CERRADA |
+| A2 | Intersecciones trancadas | FIX + regen hechos (sesión 1, M1/M2); `valida_cruces` OK en build 44. Re-verificar in-game el admin | [HÍBRIDA] falta veredicto |
+| A3 | Audio motor sobresaturado | FIX parcial (crossfade); RE-EVALUAR in-game; si sigue, pitch por marcha | [HÍBRIDA] |
+| A4 | Guardarrail con textura rota | FIX aplicado; valida en sandbox. Falta veredicto del admin | [HÍBRIDA] |
+| A5 | Manejo traicionero | **APROBADO por el admin** (1985ab6). Línea de física cerrada hasta nueva queja | CERRADA |
+| A6 | Luces freno/reversa sin brillo | Falta pase emisivo + contorno. Abrir DESPUÉS de #14 VRM (mismo frente de render) | [AUT] |
+| A7 | Catálogo desordenado (issue #8) | Cambio mecánico en sitio, pendiente | [AUT] |
+| A8 | Brecha VDrift vs evo9 | No convertible; mitigación = geometría nueva (B5/B6 del admin) | pausada |
 
-## A. BUGS acumulados
-
-| # | Bug | Estado / diagnóstico | Etiqueta |
-|---|-----|----------------------|----------|
-| A1 | Coches VDrift nativos rotos (s2000, r32, e30m3, rx7fd) | **CANCELADO por orden del admin (2026-12-05): no se portea nada.** El catálogo queda congelado; los coches serán reemplazados por modelos propios del admin (Wings 3D, B5). No invertir aquí. | CERRADA |
-| A2 | Intersecciones: barreras de 2 vías chocan y trancan el paso | FIX aplicado (6d10810, rejilla espacial). Falta REGENERAR assets del mundo y validar. | **[HÍBRIDA]** regen AUT, validar MANUAL |
-| A3 | Audio motor "sobresaturado/roto" (costuras de loop + pitch 3.2x) | FIX parcial aplicado (crossfade en `EngineWavLoad`). Falta re-evaluar in-game; si sigue, límite de pitch por marcha. | **[HÍBRIDA]** |
-| A4 | Guardarrail: textura se salía de la malla | FIX aplicado (v completo 0→1). Falta validar + evaluar wall.png nuevo. | **[HÍBRIDA]** |
-| A5 | Manejo traicionero / drift inútil / "tras chocar gira mejor" | REWORK APLICADO (4e80c16): banda de asistente escalada con v², alineación 0.8, techo trasero 0.40, floor 0.06. Falta tu prueba; iterar = ajustar 1 de 4 parámetros según tu queja concreta. | **[MANUAL]** (tu ciclo de prueba manda) |
-| A6 | Luces de freno/marcha atrás sin contorno ni brillo | VDrift dibuja body.joe 3 veces (base + brake.png + reverse.png como capas emisivas). Falta pase emisivo en el shader del coche + geometría de contorno (alojos extruidos). | **[AUT]** (aprobación visual HÍBRIDA) |
-| A7 | Catálogo desordenado (issue #8): índices de `model.c` y vinilos al cambiar ALFA→BRAVO (idx 8 → sr_mo, idx 10 → sr_hr) | Cambio mecánico en sitio; verificar vinilos/asociaciones. | **[AUT]** |
-| A8 | Brecha de calidad VDrift vs evo9 (interior plano, sin contorno) | No es convertible: el detalle no existe en los .joe. Mitigación = geometría nueva (B6) + piezas del admin (B1/B5). | **[HÍBRIDA]** |
-
-## B. FEATURES sin desarrollar
+## B. FEATURES
 
 | # | Feature | Estado | Etiqueta |
 |---|---------|--------|----------|
-| B1 | **Tuning visual: coche padre + anclas + piezas** (el pilar 1) | Arquitectura a medio camino (tuning.c ya monta GLBs de ruedas). Falta: registro de anclas por coche, spec de pieza (GLB o procedural), demo = alerón teñible anclado al ae86. | **[AUT]** hasta demo; aceptación MANUAL |
-| B2 | Rines como categoría de piezas (backlog #12) | parts.c no tiene slots de rin; 2-3 estilos procedurales. | **[AUT]** |
-| B3 | Atmósfera: niebla + ambiente tarde/noche + recorte LOD (backlog #13) | fog por distancia + tono + distancia de dibujado en japon.c. Barato y de alto impacto (presupuesto Celeron OK). | **[AUT]** |
-| B4 | Tanda de texturas del mundo: carretera tileable (#5), tree.png (#8), ground.png (#9), roca en montañas (#10) | Generación en Python/PIL + capturas para tu aprobación antes de subir. | **[HÍBRIDA]** generar AUT, veredicto MANUAL |
-| B5 | Coches nuevos modelados por ti (referencia: evo9, blueprints) | Bloqueado por Wings (C1). Pipeline receptor listo (Wings→obj→GLB+anclas). Primera presa recomendada: boxy 80s (AE86/KE70/R30). | **[MANUAL]** puro |
-| B6 | Texturizado estilizado del ae86: contorno por geometría (alojos, rejilla, líneas de panel) + flat fills + vinilos generados | Hoja de ruta de estilo acordada (geometría+color plano, sin dibujo). Ejecutable sobre `tools/cars/wings/ae86/body.obj`. | **[AUT]** (aprobación HÍBRIDA) |
-| B7 | Modo historia (pilar 2): capítulos episódicos + eventos sandbox | economy.c/save.c/dialog/portrait existen como base. Narrativa y guion = tuyo; sistemas (misiones, triggers, progresión) = míos. | **[HÍBRIDA]** |
-| B8 | Validación toon-shading propio para VRM + retarget Mixamo (DECISIONES: pendiente de validar) | RLSW del sandbox no hace shaders: validación visual real solo en tu máquina con capturas. | **[HÍBRIDA]** |
+| B1 | Tuning visual: anclas + piezas + demo alerón | Arquitectura a medio camino (tuning.c monta GLBs); falta registro de anclas + demo | [AUT]→[HÍBRIDA] |
+| B2 | Rines como piezas (backlog #12) | parts.c sin slots de rin; 2-3 estilos procedurales | [AUT] |
+| B3 | Atmósfera niebla/noche | Implementada (M5/M6) pero **RECHAZADA por el admin (#20)**: no se percibe; rework en P4 | REABIERTA |
+| B4 | Texturas del mundo | Carretera: tintes por región (M3, propuesta pendiente). El defecto percibido es #19 (UV en curvas). Árboles → #21 | en P4 |
+| B5 | Coches nuevos del admin (Wings 3D) | Bloqueado por Wings (C1); pipeline receptor listo (C7). Primera presa: boxy 80s | [MANUAL] |
+| B6 | Texturizado estilizado ae86 | Ejecutable sobre `tools/cars/wings/ae86/body.obj` cuando el admin dé verda | [AUT]→[HÍBRIDA] |
+| B7 | Modo historia (sistemas) | H1-H6 del plan; motor de diálogos ocioso con 1 escena; guion = admin (H3) | [HÍBRIDA] |
+| B8 | Toon-shading VRM + retarget | Validación solo posible en máquina del admin (RLSW sin shaders); propuesta P2 esperando veredicto | [HÍBRIDA] |
 
 ## C. BLOQUEOS de herramientas
 
 | # | Bloqueo | Estado | Etiqueta |
 |---|---------|--------|----------|
-| C1 | Wings 3D en Void: build oficial es para Ubuntu 24.04 (wx ≠ Void) | Compilación desde fuente EN PAUSA (reanudable): OTP 27 + wx + GTK extraídos en sandbox, NIFs de C compilados, faltan módulos Erlang + empaquetado + subir a release. Plan B: Flatpak (trae su propio wx). | **[AUT]** al reanudar |
-| C2 | Datos SVN de VDrift (/tmp) efímeros | Re-descargar de `svn.code.sf.net/p/vdrift/code/...` cuando A1 lo necesite. | **[AUT]** |
-| C3 | Tu conexión lenta (26-56 KiB/s): nada grande por git | Canal validado: Google Drive (subes tú) o releases de GitHub (bajo yo). Los binarios grandes → release con nota de tamaño. | nota operativa |
+| C1 | Wings 3D en Void | Build desde fuente EN PAUSA (reanudable); plan B Flatpak | [AUT] al reanudar |
+| C2 | SVN VDrift efímero | Re-descargar si A1 reviviera (hoy: no) | nota |
+| C3 | Conexión lenta del admin | Releases de GitHub para binarios grandes | nota operativa |
+| C4 | Sandbox sin GL de escritorio | Los defectos visuales con GL real (#14 trabas, #20 iluminación) NO son reproducibles headless: producir capturas + métricas + candidato, veredicto en máquina del admin (`tools/captura_japon.c` ya existe) | nota crítica |
 
-## D. Orden actualizado (tras orden del admin 2026-12-05)
+## D. Orden de ataque vigente (P4 + sesión pasiva 2)
 
-La próxima sesión agéntica (ALFA y BRAVO) ejecuta `docs/PLAN-PRODUCTO.md` (§0 mandato,
-§3 lista maestra). Las referencias T1-T5 de la lista antigua quedan sustituidas por las
-tareas U/M/H de PLAN-PRODUCTO:
+Mandato de la sesión de esta noche: `ia-read/ORDEN-SESION-2026-12-07.md` (reglas
+duras: nada de sleeps largos, un build confirma con replay offline, cadena de
+regeneración del mapa, commit cada ≤20 min). Prioridad derivada del veredicto P4:
 
-1. **T1 HUD** (solapes demostrados en hud.c) → **T4 menús/GARAGE** → **T5 rines+economía** [IA-A].
-2. **T2 fraccionamiento del mapa + regen** (fixes 6d10810 aún sin regenerar) → **T3 streaming** [IA-B].
-3. Pausados hasta nueva orden: A7 (issue #8), A6 (luces emisivas), B1 demo alerón (absorbido por T4/T5), B4 texturas del mundo.
-4. **[TU parte]** probar build actual (manejo/cámara/ruedas), aprobar fraccionamiento del mapa cuando el agente lo proponga, y Wings 3D (C1) para arrancar B5.
+**ALFA** (`vibe/alfa-1207`, archivos del plan §2):
+1. **#16 exclusión mutua de eventos** — un solo modo activo por carrera (rompe el bucle).
+2. **#14 VRM (P0, parte AUT)** — coste de integración medible en sandbox: carga
+   perezosa, presupuesto de draw calls/texturas por VRM, número simultáneo; el
+   triage de trabas reales es [MANUAL] en máquina del admin.
+3. **#18 recomponer la pieza musical** con `tools/gen_music.py` (el motor se queda).
+4. Conectar ganchos huérfanos de BRAVO (ENTREGA-BRAVO §6) si queda tiempo.
+
+**BRAVO** (`vibe/bravo-1207`, archivos del plan §2):
+1. **#20 iluminación nocturna no percibida** — reproducir con `tools/captura_japon.c`,
+   sospecha: estado día por defecto en el juego real o shader uNight con GL desktop.
+2. **#19 carretera en curvas** — UV/vertex en radios pequeños (rotación visible del
+   tile); conectar con el trabajo del heightmap (ribbon §9c.4: escalón de rampa
+   dentro del quad / radio del stamp IDW — replay offline ANTES de build).
+3. **#17 minimapa desacoplado** — unificar transform con `TrackProgressAt`.
+4. **#15 rivales legibles** — trazada clara y frenada percibida; capturas de carrera completa.
+
+**Cola P4** (siguientes tandas): #21 árboles 3D low-poly → #22 paquete de
+ambientación (con capturas comparativas para veredicto) → #23 tráfico → #23b
+horquillas anchas con líneas de emergencia (HANDOVER §9c.4, primer paso hecho con
+el fix apex del perfil).
+
+**[Parte del admin]** (en cualquier momento):
+1. **Merge de PR #16** antes de lanzar los agentes (main tiene assets/pipeline viejos).
+2. Triage #14 VRM en su máquina con GL real (única forma de ver las trabas).
+3. Veredictos pendientes: P2 toon, U1 fuente, M3 tintes, M4 regiones, U7 resultados,
+   futuro del pueblo OSM town2 (ENTREGA-BRAVO §5.1).
+4. Wings 3D (C1) para desbloquear B5.
