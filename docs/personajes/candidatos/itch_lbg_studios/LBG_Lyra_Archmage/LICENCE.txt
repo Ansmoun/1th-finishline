@@ -1,9 +1,0 @@
-LBG Studios — Avatar Pack : LBG_Lyra_Archmage
-Base : Base_Victoria_CC0.vrm
-Licence : CC0 1.0 Public Domain (100% usage commercial, revente, jeux, streaming & VTubing autorisés)
-
-Contenu du pack :
-- LBG_Lyra_Archmage.vrm : Avatar prêt pour VTubing (VSeeFace, Warudo, VRChat/UniVRM, Three-VRM).
-- LBG_Lyra_Archmage_godot.glb : Export glTF 2.0 binaire prêt pour Godot 4.x / Unity / Blender.
-- thumbnail.png : Aperçu studio haute définition.
-- FICHE_BOUTIQUE.md : Description FR/EN prête pour BOOTH, Gumroad et itch.io.

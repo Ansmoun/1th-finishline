@@ -6,7 +6,7 @@ anim = thinking
 vrm = 1017081504982463872
 
 [retrato megumi]
-vrm = 1620000625477528222
+vrm = 2892192094985798905
 
 [retrato ren]
 vrm = 1671762933147905481
