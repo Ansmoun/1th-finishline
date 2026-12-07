@@ -7,12 +7,12 @@ Condición ÚNICA de parada: 7 h 30 min efectivos. El admin duerme: no esperes f
 
 ## 0. Base de trabajo
 
-- **Partir del estado de PR #16** (`vibe/mapa-build-optim-fbeb43`): build de Japón
+- **Partir de main `ca8a48a`** (ya incluye PR #16): build de Japón
   optimizado (~50 s), ciudades por partes con acceso por secciones en el selector
   (`select.c`), assets del build 44 (roads.bin v2, 52.7 km, perfil apex fusionado).
   Si al arrancar PR #16 sigue abierto, ramificad desde esa rama, NO desde main
   (main tiene assets y pipeline viejos).
-- Ramas de esta noche: `vibe/alfa-1207` y `vibe/bravo-1207`, desde la base indicada.
+- Ramas de esta noche: `vibe/alfa-1207` y `vibe/bravo-1207`, desde main `ca8a48a`.
 - Commit + push cada ≤ 20 min (regla del plan, sin excepciones).
 - Leer además: `docs/HANDOVER_MAPA_GUNMA.md` (contrato del mapa, §9c.1–9c.4) y
   las dos entregas de la sesión 1 en `ia-read/`.
@@ -92,8 +92,7 @@ propuestas, decisiones sin veredicto, primera tarea recomendada). Nada sin commi
 > `ia-read/ORDEN-SESION-2026-12-07.md` (tu orden vigente), `docs/PLAN-PRODUCTO.md`
 > (§0 mandato, §2 tus archivos), `ia-read/PRIMORDIAL.md`, `ia-read/DIRECCION.md`,
 > `ia-read/BACKLOG-CALIDAD-DE-JUEGO.md` §P4, `ia-read/ENTREGA-ALFA-2026-12-06.md`.
-> Ramifica `vibe/alfa-1207` desde la rama de PR #16 (`vibe/mapa-build-optim-fbeb43`),
-> NO desde main. Empieza por tu tarea 1 (§2 de la orden). Commit + push cada ≤20 min.
+> Ramifica `vibe/alfa-1207` desde main (ca8a48a, ya incluye PR #16). Empieza por tu tarea 1 (§2 de la orden). Commit + push cada ≤20 min.
 > Entrega: `ia-read/ENTREGA-ALFA-2026-12-07.md`.
 
 **BRAVO:**
@@ -103,7 +102,6 @@ propuestas, decisiones sin veredicto, primera tarea recomendada). Nada sin commi
 > (§0 mandato, §2 tus archivos), `ia-read/PRIMORDIAL.md`, `ia-read/DIRECCION.md`,
 > `ia-read/BACKLOG-CALIDAD-DE-JUEGO.md` §P4, `docs/HANDOVER_MAPA_GUNMA.md`
 > (§5 invariantes, §9c.4 ribbon), `ia-read/ENTREGA-BRAVO-2026-12-06.md`.
-> Ramifica `vibe/bravo-1207` desde la rama de PR #16 (`vibe/mapa-build-optim-fbeb43`),
-> NO desde main. Empieza por tu tarea 1 (§2 de la orden). Commit + push cada ≤20 min.
+> Ramifica `vibe/bravo-1207` desde main (ca8a48a, ya incluye PR #16). Empieza por tu tarea 1 (§2 de la orden). Commit + push cada ≤20 min.
 > Regla dura de mapas: replay offline sobre dumps antes de cualquier build de assets;
 > cache `JPN_DATA_DIR=/workspace/akagi-cache`. Entrega: `ia-read/ENTREGA-BRAVO-2026-12-07.md`.
