@@ -839,7 +839,6 @@ int main(void) {
                                   (Color){ 0, 0, 0,
                                            (unsigned char)(-br * 18) });
             }
-            DrawTrackStrip();
             DrawCarHUD(&car);
             DrawLapHud(&(LapHudInfo){
                 .cur = s_lap.cur, .last = s_lap.last, .best = s_lap.best,

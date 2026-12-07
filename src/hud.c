@@ -76,16 +76,6 @@ void DrawMoneyHud(int money)
     }
 }
 
-void DrawTrackStrip(void)
-{
-    float s = UIHudS();
-    int x, y;
-    UIAnchor(0.0f, 0.0f, 12, 46, &x, &y);
-    UIText(TextFormat("PISTA %d/%d: %s", TrackCurrent() + 1, TrackCount(),
-                      TrackName(TrackCurrent())),
-           x, y, (int)(16 * s), GREEN);
-}
-
 void DrawLapHud(const LapHudInfo *info)
 {
     if (info == NULL) return;
@@ -98,7 +88,10 @@ void DrawLapHud(const LapHudInfo *info)
 
     int secs = TrackSectorCount();
     int w = (int)(252 * s);
-    int h = (int)(78 * s) + (secs > 0 ? (int)(18 * s) : 0);
+    /* U2: el panel de vuelta absorbe la linea de pista (antiguo
+       DrawTrackStrip) para que el HUD de carrera tenga una sola zona
+       superior. */
+    int h = (int)(92 * s) + (secs > 0 ? (int)(18 * s) : 0);
     int x, y;
     UIAnchor(0.5f, 0.0f, -w / 2.0f, 8, &x, &y);
     Panel((Rectangle){ (float)x, (float)y, (float)w, (float)h }, RAYWHITE);
@@ -111,14 +104,17 @@ void DrawLapHud(const LapHudInfo *info)
     UIText(cur, x + w - pad - UIMeasureText(cur, fsCur), y0 - (int)(2 * s),
            fsCur, RAYWHITE);
 
-    UIText(TextFormat("ULTIMA %s", last), x + pad, y0 + (int)(24 * s),
+    UIText(TextFormat("PISTA %d/%d: %s", TrackCurrent() + 1, TrackCount(),
+                      TrackName(TrackCurrent())),
+           x + pad, y0 + (int)(21 * s), (int)(11 * s), GRAY);
+    UIText(TextFormat("ULTIMA %s", last), x + pad, y0 + (int)(38 * s),
            (int)(15 * s), LIGHTGRAY);
-    UIText(TextFormat("MEJOR  %s", best), x + pad, y0 + (int)(42 * s),
+    UIText(TextFormat("MEJOR  %s", best), x + pad, y0 + (int)(56 * s),
            (int)(15 * s), GOLD);
 
     int cbSize = (int)(20 * s);
     int cbX = x + w - pad - 3 * (cbSize + (int)(6 * s)) + (int)(6 * s);
-    int cbY = y0 + (int)(24 * s);
+    int cbY = y0 + (int)(38 * s);
     for (int k = 0; k < 3; k++) {
         Rectangle c = { (float)(cbX + k * (cbSize + (int)(6 * s))),
                         (float)cbY, (float)cbSize, (float)cbSize };

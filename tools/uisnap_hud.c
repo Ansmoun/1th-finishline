@@ -98,7 +98,6 @@ int main(int argc, char **argv)
     TrackDraw();
     RivalCarDraw();
     EndMode3D();
-    DrawTrackStrip();
     DrawCarHUD(&car);
     DrawLapHud(&(LapHudInfo){
         .cur = 41.2f, .last = 83.45f, .best = 79.90f, .laps = 2,
