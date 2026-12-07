@@ -1155,6 +1155,39 @@ int main(void)
         JaponTrafficSetGhost(false);
     }
 
+    /* ---- M7xM12: la lluvia modera la marcha del trafico ---- */
+    {
+        int nR = JaponTrafficCount();
+        Vector3 a0[16], a1[16];
+        float disp[16];
+        float med[2] = { 0.0f, 0.0f };
+        if (nR > 16) nR = 16;
+        for (int pass = 0; pass < 2 && nR > 0; pass++) {
+            JaponSetRain(pass == 0 ? 0.0f : 1.0f);
+            for (int i = 0; i < nR; i++) a0[i] = JaponTrafficPos(i);
+            for (int k = 0; k < 300; k++) JaponTrafficTick(0.016f);
+            for (int i = 0; i < nR; i++) {
+                a1[i] = JaponTrafficPos(i);
+                disp[i] = sqrtf((a1[i].x - a0[i].x) * (a1[i].x - a0[i].x) +
+                                (a1[i].z - a0[i].z) * (a1[i].z - a0[i].z));
+            }
+            /* mediana: robusta a los 1-2 reciclados esperables en 4.8 s */
+            for (int i = 1; i < nR; i++) {
+                float v = disp[i];
+                int j = i - 1;
+                while (j >= 0 && disp[j] > v) { disp[j + 1] = disp[j]; j--; }
+                disp[j + 1] = v;
+            }
+            med[pass] = disp[nR / 2];
+        }
+        JaponSetRain(0.0f);
+        snprintf(buf, sizeof(buf),
+                 "mediana 4.8 s: seco %.1f m vs lluvia %.1f m (%d coches)",
+                 med[0], med[1], nR);
+        Check("trafico: la lluvia modera la marcha (M7xM12)",
+              nR > 0 && med[0] > 20.0f && med[1] < med[0], buf);
+    }
+
     /* ---- M8: peatones NPC ---- */
     {
         int nP = JaponPedCount();

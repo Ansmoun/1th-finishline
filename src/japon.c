@@ -1333,6 +1333,8 @@ void JaponTrafficTick(float dt)
             float ang = acosf(dot);
             target = tc->base * (1.0f - 0.6f * (ang / 0.55f < 1.0f ? ang / 0.55f : 1.0f));
         }
+        /* M7xM12: con lluvia el trafico modera la marcha (prudencia NPC) */
+        target *= 1.0f - 0.22f * JaponRainLevel();
         /* mantener hueco con el coche de delante en el mismo sentido */
         for (int k = 0; k < JPN_TRAFFIC_N; k++) {
             if (k == i || s_traffic[k].rev != tc->rev) continue;
