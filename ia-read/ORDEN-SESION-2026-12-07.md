@@ -1,5 +1,11 @@
 # ORDEN SESIÓN PASIVA 2 — noche 2026-12-07 (7 h 30 min)
 
+> SUPERSEDIDO 2026-12-07: las órdenes operativas de esta noche son ahora
+> `ia-read/ORDEN-ALFA-2026-12-07.md` y `ia-read/ORDEN-BRAVO-2026-12-07.md`
+> (una por agente, autocontenidas). Este archivo queda como referencia de
+> las reglas duras y del contexto de base.
+
+
 Complementa y RESPETA `docs/PLAN-PRODUCTO.md` (§0 mandato, §2 reparto, §3 tareas)
 y `ia-read/PRIMORDIAL.md` + `ia-read/DIRECCION.md`. Esta orden añade lo que cambió
 desde la sesión 1 (ENTREGA-ALFA/BRAVO-2026-12-06) y las reglas duras nuevas.

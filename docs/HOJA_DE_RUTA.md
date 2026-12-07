@@ -67,9 +67,9 @@ Etiquetas: **[AUT]** una IA agéntica lo resuelve sola; **[MANUAL]** requiere al
 
 ## D. Orden de ataque vigente (P4 + sesión pasiva 2)
 
-Mandato de la sesión de esta noche: `ia-read/ORDEN-SESION-2026-12-07.md` (reglas
-duras: nada de sleeps largos, un build confirma con replay offline, cadena de
-regeneración del mapa, commit cada ≤20 min). Prioridad derivada del veredicto P4:
+Mandato de la sesión de esta noche: `ia-read/ORDEN-ALFA-2026-12-07.md` y `ia-read/ORDEN-BRAVO-2026-12-07.md`
+(autocontenidas, reglas duras dentro). Prioridad: P4 + P5 (features del género
+#24-#33). Resumen:
 
 **ALFA** (`vibe/alfa-1207`, archivos del plan §2):
 1. **#16 exclusión mutua de eventos** — un solo modo activo por carrera (rompe el bucle).

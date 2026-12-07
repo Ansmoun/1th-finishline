@@ -91,3 +91,24 @@ para estos items hasta nueva orden. Los veredictos de direccion viven en
 4. #17 minimapa + #15 rivales (legibilidad del duelo)
 5. #21 arboles + #22 ambientacion + #23 trafico
 6. #18 recomponer la pieza musical (motor se queda)
+
+## P5 — features del género (orden del admin 2026-12-07, referencias: NFS/U2-Carbon, Wangan Midnight, Initial D)
+
+| # | Feature | Plan | Asignado | Estado |
+|---|---------|------|----------|--------|
+| 24 | Vinilos solo en la carrocería: detectar la región de la textura del cuerpo y pintar SOLO ahí, ignorando vidrios e interior | máscaras por material/UV en model.c (`ModelVinylRegion`); sin tintado barato de todo el modelo | BRAVO motor + ALFA menú | PENDIENTE |
+| 25 | Pintura de carrocería por máscara (color del cuerpo real, no tinte global) + color de INTERIORES cambiante | mismo mecanismo de máscaras del #24; selector en garage | BRAVO motor + ALFA UI | PENDIENTE |
+| 26 | Ruedas intercambiables (slots de rin; por ahora reutilizando las ruedas de otros modelos del catálogo) | parts.c slot de rueda + montaje de geometría de rueda de otro coche vía model.c; 2-3 sets | ALFA datos/UI + BRAVO montaje | PENDIENTE |
+| 27 | Carretera con canteo/peralte transversal VARIABLE según la realidad (más alta de un lado) + imperfecciones y protuberancias dinámicas | mapeador (build_japon.py): cross-slope del DEM por muestra + ruido en la capa fina; validar gates offline antes de build | BRAVO | PENDIENTE |
+| 28 | Infraestructura vial real: muros anti-deslizamiento en cortes (contención de tierra), cunetas/drenaje, señales de tránsito (curvas, chevrones en horquillas) | colocación data-driven (pendiente de corte, radio de curva), assets decor ya con licencia | BRAVO | PENDIENTE |
+| 29 | Drift como mecánica usable (hoy solo pierde tracción = desventaja) | física: sustentación controlada, contra-volante asistido, recuperación, recompensa por ángulo/velocidad; puntuación J5 visible; harness C9 como red de seguridad | BRAVO física + ALFA HUD | PENDIENTE |
+| 30 | Faros delanteros REALES (cono de luz de noche) + luces emisivas freno/reversa | pase emisivo + proyección barata (light cone en el suelo, presupuesto Celeron) | BRAVO | PENDIENTE |
+| 31 | Menú de vinilos pulido (motor + UI) | galería con preview del vinilo sobre el coche, categorías, compra | ALFA | PENDIENTE |
+| 32 | Tutorial NO debe reaparecer en cada selección de pista | flag persistente en save (mostrar una vez); revisar disparo en select.c | ALFA | PENDIENTE |
+| 33 | Edificios creíbles (#22) + árboles 3D con posición con sentido (#21) + niebla y luz nocturna perceptibles (#20) | paquete de ambientación integral con capturas comparativas antes de invertir | BRAVO | PENDIENTE |
+
+### Ideas del género listas para después de P5 (no implementar aún)
+- **TXR**: rivales deambulando en el mundo abierto que se pueden retar en cualquier momento (liga viva) — J6 es el gancho.
+- **Initial D**: duelo de descenso con catch-up por distancia y "sucursal" de rivales por montaña — refinamiento del SP duel (J3).
+- **Wangan**: tramos de alta velocidad con tráfico denso nocturno como obstáculo real — refinamiento de M7.
+- **NFS Carbon**: duelos de cañón (canyon) en 2 mangas — variante de evento J2 con la ruta de montaña existente.
