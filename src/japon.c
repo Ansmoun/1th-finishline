@@ -4082,6 +4082,7 @@ static bool Tree3DCandidate(float x, float z, Tree3DInst *out)
     float sB = JapHeightRaw(x, z + 4.0f) - JapHeightRaw(x, z - 4.0f);
     float slope = sqrtf(sA * sA + sB * sB) / 8.0f;
     if (slope > 0.50f) return false;
+
     unsigned int h = (unsigned int)(x * 73.0f) * 374761393u ^
                      (unsigned int)(z * 73.0f) * 668265263u;
     h ^= h >> 13; h *= 1274126177u; h ^= h >> 16;

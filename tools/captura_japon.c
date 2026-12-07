@@ -13,7 +13,12 @@ static void Shot(const char *base, const char *suf, Camera3D cam, Vector3 lis)
 {
     JaponSetListener(lis);
     /* el horneado de chunks es progresivo: calentar antes de capturar */
-    for (int w = 0; w < 90; w++) {
+    int warm = 90;
+    {
+        const char *we = getenv("JPN_WARM");
+        if (we) warm = atoi(we);
+    }
+    for (int w = 0; w < warm; w++) {
         BeginDrawing();
         ClearBackground(JaponGetSkyColor());
         BeginMode3D(cam);
@@ -159,9 +164,9 @@ int main(int argc, char **argv)
     printf("touge: %.1f %.1f alt %.1f m\n", p.x, p.z, p.y);
     Shot(base, "touge", cam, p);
 
+    printf("arboles3d=%d\n", JaponTree3DCount());
     JaponUnload();
     CloseWindow();
-    printf("arboles3d=%d\n", JaponTree3DCount());
     printf("captura_japon OK\n");
     return 0;
 }
