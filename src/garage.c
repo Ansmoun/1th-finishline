@@ -470,6 +470,36 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
     }
 }
 
+/* A9: preview 3D del rin procedural bajo el cursor (pestana RINES). */
+static Model s_rimPrev = { 0 };
+static int s_rimPrevStyle = -1;
+
+static void DrawRimPreview(const ModelSlot *slots, int curSlot)
+{
+    int rimN = ModelRimStyleCount();
+    if (s_tab != GAR_TAB_RINES || rimN <= 0) return;
+    int first = TUNING_WHEELSET_COUNT;
+    if (s_item < first || s_item >= first + rimN) return;
+    int style = s_item - first;
+    Color tint = (curSlot >= 0 && slots[curSlot].loaded) ? slots[curSlot].tint
+                                                         : WHITE;
+    if (style != s_rimPrevStyle) {
+        Model m;
+        if (ModelRimMake(style, 0.66f, 0.30f, tint, &m)) {
+            if (s_rimPrevStyle >= 0) UnloadModel(s_rimPrev);
+            s_rimPrev = m;
+            s_rimPrevStyle = style;
+        }
+    }
+    if (s_rimPrevStyle < 0) return;
+    rlPushMatrix();
+    rlTranslatef(2.35f, 0.9f, 0.0f);
+    rlRotatef(30.0f, 0.0f, 1.0f, 0.0f);
+    rlRotatef((float)(GetTime() * 70.0), 1.0f, 0.0f, 0.0f);
+    DrawModel(s_rimPrev, (Vector3){ 0, 0, 0 }, 1.0f, WHITE);
+    rlPopMatrix();
+}
+
 void DrawGarageScene(const ModelSlot *slots, int curSlot)
 {
     Camera3D cam = { { 4.6f, 2.1f, 4.6f }, { 0.0f, 0.55f, 0.0f }, { 0, 1, 0 }, 45.0f, 0 };
@@ -489,6 +519,7 @@ void DrawGarageScene(const ModelSlot *slots, int curSlot)
     } else {
         DrawCube((Vector3){ 0, 0.55f, 0 }, 1.8f, 0.7f, 4.0f, GRAY);
     }
+    DrawRimPreview(slots, curSlot);
     EndMode3D();
 }
 
