@@ -9,6 +9,12 @@ static float s_driftPoints;
 static bool  s_cleanLap;
 static EconomyPayout s_lastPayout;
 
+/* A7 (#29): cadena de derrape. Tramos separados <=1 s encadenan y el
+   multiplicador crece con el tiempo total de la cadena (x1 a x3 en 6 s). */
+static float s_driftChainTime;
+static float s_driftGap = 1e9f;
+static int   s_driftChainSegs;
+
 void Economy_Add(int amount)
 {
     if (amount <= 0) return;
@@ -41,6 +47,47 @@ void Economy_ResetLap(void)
 {
     s_driftPoints = 0.0f;
     s_cleanLap = true;
+    s_driftChainTime = 0.0f;
+    s_driftGap = 1e9f;
+    s_driftChainSegs = 0;
+}
+
+void Economy_DriftTick(bool drifting, float dt, float basePoints)
+{
+    if (drifting) {
+        if (s_driftGap > 1.0f) {
+            s_driftChainSegs++;
+            s_driftChainTime = 0.0f;
+        }
+        s_driftGap = 0.0f;
+        s_driftChainTime += dt;
+        if (basePoints > 0.0f) Economy_AddDrift(basePoints * Economy_DriftMult());
+    } else {
+        s_driftGap += dt;
+    }
+}
+
+float Economy_DriftMult(void)
+{
+    if (s_driftGap > 1.0f) return 1.0f;
+    float t = s_driftChainTime;
+    if (t > 6.0f) t = 6.0f;
+    return 1.0f + t * (2.0f / 6.0f);
+}
+
+int Economy_DriftChainSegs(void)
+{
+    return s_driftGap > 1.0f ? 0 : s_driftChainSegs;
+}
+
+float Economy_DriftChainTime(void)
+{
+    return s_driftGap > 1.0f ? 0.0f : s_driftChainTime;
+}
+
+int Economy_DriftBanked(void)
+{
+    return (int)(s_driftPoints * kDriftCreditsPerPoint);
 }
 
 void Economy_LastPayout(EconomyPayout *out)

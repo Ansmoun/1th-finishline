@@ -595,7 +595,8 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         }
     }
 
-    if (car->drifting) Economy_AddDrift(car->driftAmount * fabsf(car->t_vF) * dt);
+    /* A7 (#29): el tick de cadena alimente el pending con multiplicador. */
+    Economy_DriftTick(car->drifting, dt, car->driftAmount * fabsf(car->t_vF) * dt);
 
     float gndY = TrackHeightAt(car->position.x, car->position.z);
     if (gndY > -999.0f) car->position.y = gndY + 0.5f;

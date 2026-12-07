@@ -236,33 +236,68 @@ void DrawCarHUD(const Car *car)
            (int)(nby + nbh + 3.0f * s), nfs,
            car->nitro <= 0.5f ? RED : (car->nitroActive ? SKYBLUE : LIGHTGRAY));
 
-    /* J5: puntos de drift ocultos -> puntuacion en pantalla. Mientras
-       derrapa crece en vivo (Economy_DriftPending); al terminar la
-       cadena se retiene ~1.5 s para leer la marca. */
+    /* J5 (#29): HUD de derrape visible: angulo, cadena, banco y
+       multiplicador. Los puntos crecen en vivo (Economy_DriftPending) con
+       el multiplicador de cadena; al terminar se retiene ~1.5 s para leer
+       la marca. */
     static float s_driftHold = 0.0f;
     static int s_driftShown = 0;
+    static float s_driftAngShown = 0.0f;
+    static float s_driftMultShown = 1.0f;
+    static int s_driftChainShown = 0;
+    static float s_driftChainTShown = 0.0f;
     if (car->drifting) {
         s_driftShown = (int)Economy_DriftPending();
+        s_driftAngShown = fabsf(car->t_slipDeg);
+        s_driftMultShown = Economy_DriftMult();
+        s_driftChainShown = Economy_DriftChainSegs();
+        s_driftChainTShown = Economy_DriftChainTime();
         s_driftHold = 1.5f;
     } else if (s_driftHold > 0.0f) {
         s_driftHold -= GetFrameTime();
     }
     if (car->drifting || s_driftHold > 0.0f) {
         int dx, dy;
-        UIAnchor(1.0f, 1.0f, -14 - (int)(240 * s), -12 - (int)(gs + 34 * s),
-                 &dx, &dy);
-        Color flash = car->drifting
-            ? ((((int)(GetTime() * 5.0f)) % 2) == 0 ? RED : (Color){ 120, 20, 20, 255 })
-            : (Color){ 60, 20, 20, 255 };
-        DrawRectangle(dx, dy, (int)(240 * s), (int)(22 * s), flash);
-        UIText("DRIFT", dx + (int)(8 * s), dy + (int)(4 * s), (int)(12 * s),
-               RAYWHITE);
+        int pw = (int)(252 * s), ph = (int)(58 * s);
+        UIAnchor(1.0f, 1.0f, -14 - pw, -12 - (int)(gs + 34 * s), &dx, &dy);
+        Color bg = car->drifting
+            ? ((((int)(GetTime() * 5.0f)) % 2) == 0 ? (Color){ 96, 18, 18, 215 }
+                                                    : (Color){ 74, 14, 14, 215 })
+            : (Color){ 46, 22, 22, 200 };
+        DrawRectangle(dx, dy, pw, ph, bg);
+        DrawRectangleLinesEx((Rectangle){ (float)dx, (float)dy, (float)pw,
+                                          (float)ph },
+                             1.5f, RED);
+        int fs = (int)(12 * s);
+        int rowH = (int)(15 * s);
+        /* fila 1: DRIFT + puntos en vivo */
+        UIText("DRIFT", dx + (int)(8 * s), dy + (int)(4 * s), fs, RAYWHITE);
         char pts[24];
         snprintf(pts, sizeof(pts), "%d pts", s_driftShown);
         Color valCol = s_driftShown >= 1000 ? GOLD : RAYWHITE;
-        UIText(pts, dx + (int)(240 * s) - (int)(8 * s)
-                     - UIMeasureText(pts, (int)(12 * s)),
-               dy + (int)(4 * s), (int)(12 * s), valCol);
+        UIText(pts, dx + pw - (int)(8 * s) - UIMeasureText(pts, fs),
+               dy + (int)(4 * s), fs, valCol);
+        /* fila 2: angulo + multiplicador de cadena (color segun nivel) */
+        int y2 = dy + (int)(4 * s) + rowH;
+        char ang[24];
+        snprintf(ang, sizeof(ang), "ANG %.0fdeg", s_driftAngShown);
+        UIText(ang, dx + (int)(8 * s), y2, fs, LIGHTGRAY);
+        Color multCol = s_driftMultShown >= 2.5f ? ORANGE
+                        : (s_driftMultShown >= 1.6f ? GOLD : RAYWHITE);
+        char mult[24];
+        snprintf(mult, sizeof(mult), "x%.1f", s_driftMultShown);
+        UIText(mult, dx + pw - (int)(8 * s) - UIMeasureText(mult, fs), y2, fs,
+               multCol);
+        /* fila 3: cadena (tramos + segundos) + banco de creditos */
+        int y3 = y2 + rowH;
+        char cadena[40];
+        snprintf(cadena, sizeof(cadena), "CADENA %d (%.1fs)", s_driftChainShown,
+                 s_driftChainTShown);
+        UIText(cadena, dx + (int)(8 * s), y3, fs, LIGHTGRAY);
+        char banco[24];
+        snprintf(banco, sizeof(banco), "BANCO %d cr", Economy_DriftBanked());
+        UIText(banco, dx + pw - (int)(8 * s) - UIMeasureText(banco, fs), y3, fs,
+               GOLD);
     }
 }
 
