@@ -8,7 +8,8 @@ assets/*.zip
 assets/oldZ.glb
 __pycache__/
 
-docs/verificacion/
+docs/verificacion/*
+!docs/verificacion/alfa1207b
 /vinilos/
 /v[0-9]*_*.png
 /t[0-9]*_*.png
