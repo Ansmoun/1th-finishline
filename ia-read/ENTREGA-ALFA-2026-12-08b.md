@@ -159,3 +159,10 @@ resultados↔drift), A8 (tutoriales como escenas de diálogo) — ver commits
 - #12 (llantas/rines) → HECHO con referencia a A4/A9 y `uisnap_rimcycle`.
 - #18 → actualizado: A1 + A3 + A2 integrados; veredicto del admin pendiente
   solo para defaults.
+
+### CI
+
+- Run 47887941219/47888373537 FALLARON por el guard `gen_creditos sin diff`:
+  los 6 wavs nuevos no estaban declarados en `assets/data/creditos.txt`.
+  Fix c5e85f8 (regenerado). Run final 47889380457 = **SUCCESS** con todo lo
+  anterior incluido (tests logicos + music_audit + auditorias + smoke).
