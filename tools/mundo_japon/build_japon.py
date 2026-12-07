@@ -336,8 +336,8 @@ def freeze_residual_clusters(px, py, zs, match_r=10.0, s_gap=300.0,
     for i0 in range(0, n, 256):
         i1 = min(n, i0 + 256)
         D = np.sqrt(((P[i0:i1, None, :] - P[None, :, :]) ** 2).sum(-1))
-        ds = S[i0:i1, None] - S[None, :]
-        far = (ds > s_gap) | ((ds > 30.0) & (D < 16.0))
+        dsm = S[i0:i1, None] - S[None, :]
+        far = (dsm > s_gap) | ((dsm > 30.0) & (D < 16.0))
         D = np.where(far, D, 1e18)
         part = np.argpartition(D, 6, axis=1)[:, :6]
         dvals = np.take_along_axis(D, part, 1)
