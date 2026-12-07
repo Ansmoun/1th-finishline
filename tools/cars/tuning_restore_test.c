@@ -22,8 +22,8 @@ int main(void)
     mkdir("build", 0755);
     remove("build/save.ini");
     SaveInit();
-    SaveSetCarTuning("assets/cars/ae86.glb", 2, 3, 6);
-    SaveSetCarColor("assets/cars/ae86.glb", 4);
+    SaveSetCarTuning("assets/cars/evo9.glb", 2, 3, 6);
+    SaveSetCarColor("assets/cars/evo9.glb", 4);
     SavePersist();
     SaveResetForTest();
     SaveInit();
@@ -46,7 +46,7 @@ int main(void)
     ModelUnloadAll(slots);
     remove("build/save.ini");
     SaveInit();
-    SaveSetCarTuning("assets/cars/ae86.glb", -3, -7, -2);
+    SaveSetCarTuning("assets/cars/evo9.glb", -3, -7, -2);
     SavePersist();
     SaveResetForTest();
     SaveInit();
