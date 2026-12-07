@@ -68,17 +68,27 @@ def car_credits():
     if m_vd:
         for r in md_rows(m_vd.group(1)):
             lines.append('Coche %s (%s) \u00a9 %s \u2014 VDrift (GPL v3)' % (r[0], r[2], r[3]))
-    m_au = re.search(r"### Audio\n\n(.*?)(\n\n|$)", text, re.S)
+    m_au = re.search(r"### Audio\n\n(.*?)\n\n", text, re.S)
     if m_au:
         for r in md_rows(m_au.group(1)):
             lic = r[2] if len(r) > 2 else "-"
-            lines.append("Motor %s (%s)" % (r[0], lic))
+            lines.append("Motor assets/cars/%s \u00a9 %s \u2014 VDrift" % (r[0], lic))
+    return lines
+
+
+def audio_credits():
+    text = read("assets/audio/LICENSES.md")
+    lines = []
+    for r in md_rows(text):
+        lic = r[2] if len(r) > 2 else "-"
+        lines.append("Audio assets/audio/%s \u2014 %s (%s)" % (r[0], r[1], lic))
     return lines
 
 
 def main():
     vrm = vrm_credits()
     cars = car_credits()
+    audio = audio_credits()
     if not vrm:
         print("ERROR: no se extrajeron creditos VRM", file=sys.stderr)
         return 1
@@ -95,19 +105,21 @@ def main():
     out.append("== COCHES")
     out.extend(cars)
     out.append("")
+    out.append("== MUSICA Y SFX")
+    out.extend(audio)
+    out.append("")
     out.append("== LLANTAS DE TUNING")
     out.append("Llantas wheel-1..8 de Kenney Car Kit v3.1 \u00a9 Kenney \u2014 CC0 1.0")
     out.append("(kenney.nl / opengameart.org/content/car-kit; atribucion no exigida)")
     out.append("")
-    out.append("== MUSICA Y BRANDING (obra propia del proyecto)")
-    out.append("Musica menu_loop.wav y race_loop.wav \u2014 generada por tools/gen_music.py (CC0 1.0)")
+    out.append("== BRANDING (obra propia del proyecto)")
     out.append("Icono y banner de branding \u2014 generados por tools/branding_snap.c (CC0 1.0)")
     out.append("")
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("\n".join(out) + "\n")
     n_obl = sum(1 for l in vrm if "sin credito" not in l)
-    print("creditos.txt: %d VRM (%d obligatorio), %d filas de coches/audio"
+    print("creditos.txt: %d VRM (%d obligatorio), %d filas de coches/audio/musica"
           % (len(vrm), n_obl, len(cars)))
     return 0
 

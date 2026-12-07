@@ -2,7 +2,7 @@
    Genera un PNG de prueba con alpha, lo hornea sobre el albedo del body del
    ae86 y captura 4 estados: base, decal centrado, decal transformado, y
    restauracion (decal = ninguno). Uso:
-     ./vinyl_snap assets/cars/ae86.glb /tmp/vinyls /tmp/vinylsnap
+     ./vinyl_snap assets/cars/evo9.glb /tmp/vinyls /tmp/vinylsnap
 */
 #define _GNU_SOURCE
 #include "raylib.h"
@@ -40,7 +40,7 @@ static void Frame(const char *snapName)
 
 int main(int argc, char **argv)
 {
-    const char *modelPath = (argc > 1) ? argv[1] : "assets/cars/ae86.glb";
+    const char *modelPath = (argc > 1) ? argv[1] : "assets/cars/evo9.glb";
     const char *decalDir  = (argc > 2) ? argv[2] : "/tmp/vinyls";
 
     SetConfigFlags(FLAG_WINDOW_HIDDEN);

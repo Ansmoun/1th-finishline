@@ -40,8 +40,13 @@ mantienen coches de Stunt Rally.
 
 ### Audio
 
-Los wavs de motor son placeholders procedurales generados por
-tools/gen_engine_wav.py (CC0, sin material de terceros).
+| Archivo                     | Origen                  | Licencia |
+|-----------------------------|-------------------------|----------|
+| audio/*_engine.wav (10)     | SVN de vdrift-data      | GPL v3   |
+
+Los wavs de motor provienen del SVN de vdrift-data (GPL); la antigua
+version procedural de tools/gen_engine_wav.py quedo como utilidad
+historica (CC0, sin material de terceros).
 
 Loop PCM 16-bit estéreo 44100 Hz reproducido con pitch por RPM en
 src/audio_sys.c. Los 14 samples provienen del SVN de vdrift-data (GPL).
