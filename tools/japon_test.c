@@ -1055,6 +1055,25 @@ int main(void)
               ok2 && runEnds > 100 && phantoms == 0, buf);
     }
 
+    /* M11: region para el ambiente sonoro (gancho ALFA). La salida cae
+     * dentro del radio de Ogo = ciudad; el punto de montana (y=1438) =
+     * touge; la terna de JaponAmbienceQuery debe ser coherente */
+    {
+        bool ok3 = JaponLoadData();
+        int rStart = ok3 ? JaponRegionAt(JPN_START_X, JPN_START_Z) : -1;
+        int rMonte = ok3 ? JaponRegionAt(9594.0f, 4497.0f) : -1;
+        int rq = -1;
+        float hora = -1.0f, ll = -1.0f;
+        if (ok3) JaponAmbienceQuery(9594.0f, 4497.0f, &rq, &hora, &ll);
+        if (ok3) JaponDataUnload();
+        snprintf(buf, sizeof(buf),
+                 "salida=%s monte=%s query(region=%d hora=%.2f lluvia=%.2f)",
+                 JaponRegionName(rStart), JaponRegionName(rMonte), rq, hora, ll);
+        Check("region para ambiente sonoro (M11)",
+              ok3 && rStart == 0 && rMonte == 1 && rq == 1 &&
+              hora >= 14.9f && hora <= 15.1f && ll == 0.0f, buf);
+    }
+
     {
         FILE *gt = fopen("assets/mundo_japon/ground_town.png", "rb");
         unsigned char hdr[8] = { 0 };

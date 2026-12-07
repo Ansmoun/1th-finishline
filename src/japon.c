@@ -4616,6 +4616,37 @@ static void BuildBushes3D(int slot, float ox, float oz)
 
 int JaponTree3DCount(void) { return s_tree3dTotal; }
 
+/* M11: region para el ambiente sonoro (criterios de la propuesta M4 en su
+ * forma C, sin leer el JSON de build: ciudad por radio de pueblo, touge por
+ * cota >= base+55 m con base = percentil 12 de la ruta = 505 m) */
+int JaponRegionAt(float x, float z)
+{
+    if (!s_dataLoaded) return 2;
+    float dxT = x - JPN_TOWN_X, dzT = z - JPN_TOWN_Z;
+    if (dxT * dxT + dzT * dzT < JPN_TOWN_R * JPN_TOWN_R) return 0;
+    float dx2 = x - JPN_TOWN2_X, dz2 = z - JPN_TOWN2_Z;
+    if (dx2 * dx2 + dz2 * dz2 < JPN_TOWN2_R * JPN_TOWN2_R) return 0;
+    if (JapHeightRaw(x, z) >= 560.0f) return 1;
+    return 2;
+}
+
+const char *JaponRegionName(int region)
+{
+    switch (region) {
+    case 0: return "ciudad";
+    case 1: return "touge";
+    default: return "rural";
+    }
+}
+
+void JaponAmbienceQuery(float x, float z, int *region, float *hora,
+                        float *lluvia)
+{
+    if (region) *region = JaponRegionAt(x, z);
+    if (hora) *hora = s_timeOfDay;
+    if (lluvia) *lluvia = s_rainLevel;
+}
+
 static int ExtrasModelCount(const Model *m)
 {
     int n = 0;

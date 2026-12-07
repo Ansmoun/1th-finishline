@@ -76,6 +76,15 @@ int     JaponBush3DCount(void);
 /* B5/#28: obra de tierra y chevrones horneados en chunks residentes (QA) */
 int     JaponEarthworksCount(void);
 int     JaponChevronCount(void);
+/* M11: ambiente por region (gancho ALFA: seleccion del loop de audio
+ * ambiental). Region: 0 = ciudad, 1 = touge, 2 = rural (criterios de la
+ * propuesta M4: ciudad por radio de pueblo, touge por cota >= base+55 m).
+ * JaponAmbienceQuery da la terna completa (region, hora 0-24, lluvia 0-1)
+ * en una llamada por frame para mezclar el loop. */
+int     JaponRegionAt(float x, float z);
+const char *JaponRegionName(int region);
+void    JaponAmbienceQuery(float x, float z, int *region, float *hora,
+                           float *lluvia);
 /* B5/#28: profundidad de corte del terreno junto a la via en el punto i
  * (max de ambos lados, m; 0 = terreno a ras) — QA de muros/cunetas */
 float   JaponCutDepth(int i);
