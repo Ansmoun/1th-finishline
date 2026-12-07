@@ -140,4 +140,26 @@ bool ModelRimBuildMesh(int style, float dia, float wid, Color tint, Mesh *out);
 bool ModelRimMake(int style, float dia, float wid, Color tint, Model *out);
 const char *ModelStatus(void);
 
+/* C7 (infra): anclas por coche para el pipeline Wings->juego (piezas del
+ * admin). Puntos derivados del bbox del GLB en espacio LOCAL del coche
+ * (morro = -Z, cola = +Z, igual que ModelSplitWheels/TuningDraw); la
+ * transformacion mundial la aplica el draw del coche en main.c, igual que
+ * ModelDrawCarLights. El receptor de piezas usa ModelAnchorGet para colocar
+ * cada pieza en su punto sin tocar geometria del coche. */
+enum {
+    CAR_ANCHOR_FRONT = 0,   /* parachoques delantero, normal -Z */
+    CAR_ANCHOR_REAR,        /* parachoques trasero, normal +Z */
+    CAR_ANCHOR_LEFT,        /* aleta izquierda, normal -X */
+    CAR_ANCHOR_RIGHT,       /* aleta derecha, normal +X */
+    CAR_ANCHOR_ROOF,        /* techo, normal +Y */
+    CAR_ANCHOR_HOOD,        /* capo, normal +Y */
+    CAR_ANCHOR_COUNT
+};
+typedef struct {
+    Vector3 pos;      /* en espacio local del GLB */
+    Vector3 normal;   /* outward de la pieza */
+} ModelAnchor;
+bool ModelAnchorGet(const ModelSlot *slot, int anchor, ModelAnchor *out);
+const char *ModelAnchorName(int anchor);
+
 #endif

@@ -1146,3 +1146,67 @@ int ModelSetWheelFrom(int carId, int srcCarId, int wheelSet)
              ModelDisplayName(srcCarId), n);
     return 0;
 }
+
+/* ---- C7 (infra): anclas por coche para el pipeline Wings->juego --------
+ * Puntos derivados del bbox del GLB (deterministas por coche): morro -Z,
+ * cola +Z (ModelSplitWheels clasifica wheelFront con cz<0), ancho X, alto Y.
+ * No tocan geometria; el receptor de piezas del admin coloca cada modelo
+ * en pos con su normal outward y la transformacion mundial la pone el
+ * draw del coche (main.c), igual que ModelDrawCarLights. */
+const char *ModelAnchorName(int anchor)
+{
+    switch (anchor) {
+    case CAR_ANCHOR_FRONT: return "parachoques-delantero";
+    case CAR_ANCHOR_REAR: return "parachoques-trasero";
+    case CAR_ANCHOR_LEFT: return "aleta-izquierda";
+    case CAR_ANCHOR_RIGHT: return "aleta-derecha";
+    case CAR_ANCHOR_ROOF: return "techo";
+    case CAR_ANCHOR_HOOD: return "capo";
+    default: return "?";
+    }
+}
+
+bool ModelAnchorGet(const ModelSlot *slot, int anchor, ModelAnchor *out)
+{
+    if (slot == 0 || !slot->loaded || out == 0 ||
+        anchor < 0 || anchor >= CAR_ANCHOR_COUNT) return false;
+    BoundingBox bb = GetModelBoundingBox(slot->model);
+    float len = bb.max.z - bb.min.z;
+    float wid = bb.max.x - bb.min.x;
+    float hgt = bb.max.y - bb.min.y;
+    if (len < 1e-4f || wid < 1e-4f || hgt < 1e-4f) return false;
+    float cx = 0.5f * (bb.min.x + bb.max.x);
+    float cz = 0.5f * (bb.min.z + bb.max.z);
+    float bumperY = bb.min.y + 0.30f * hgt;
+    float fenderY = bb.min.y + 0.48f * hgt;
+    float fenderZ = bb.min.z + 0.32f * len;
+    switch (anchor) {
+    case CAR_ANCHOR_FRONT:
+        out->pos = (Vector3) { cx, bumperY, bb.min.z + 0.02f * len };
+        out->normal = (Vector3) { 0.0f, 0.0f, -1.0f };
+        break;
+    case CAR_ANCHOR_REAR:
+        out->pos = (Vector3) { cx, bumperY, bb.max.z - 0.02f * len };
+        out->normal = (Vector3) { 0.0f, 0.0f, 1.0f };
+        break;
+    case CAR_ANCHOR_LEFT:
+        out->pos = (Vector3) { bb.min.x + 0.06f * wid, fenderY, fenderZ };
+        out->normal = (Vector3) { -1.0f, 0.0f, 0.0f };
+        break;
+    case CAR_ANCHOR_RIGHT:
+        out->pos = (Vector3) { bb.max.x - 0.06f * wid, fenderY, fenderZ };
+        out->normal = (Vector3) { 1.0f, 0.0f, 0.0f };
+        break;
+    case CAR_ANCHOR_ROOF:
+        out->pos = (Vector3) { cx, bb.max.y, cz - 0.05f * len };
+        out->normal = (Vector3) { 0.0f, 1.0f, 0.0f };
+        break;
+    case CAR_ANCHOR_HOOD:
+        out->pos = (Vector3) { cx, bb.max.y - 0.10f * hgt, bb.min.z + 0.24f * len };
+        out->normal = (Vector3) { 0.0f, 1.0f, 0.0f };
+        break;
+    default:
+        return false;
+    }
+    return true;
+}
