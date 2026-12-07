@@ -823,6 +823,12 @@ int main(void) {
 
         PortraitsSetAnimated(state == GAME_STATE_DIALOG);
         if (state == GAME_STATE_DIALOG) PortraitsUpdate(dt);
+        if (state != prevState && state != GAME_STATE_QUIT) {
+            /* A6: el presupuesto de personajes 3D solo limita en carrera;
+               menus y dialogos van sin limite (las escenas los necesitan) */
+            PortraitsSetBudget(state == GAME_STATE_GAMEPLAY ? OptionsGetVrmSim()
+                                                            : -1);
+        }
         if (state != prevState && state != GAME_STATE_QUIT) UITransitionReset();
         MusicUpdate(state, dt);
         if (s_introPending && state == GAME_STATE_GAMEPLAY) {

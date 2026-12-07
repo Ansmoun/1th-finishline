@@ -161,7 +161,8 @@ void OptionsApplyPersisted(void) {
     if (dq >= 0 && dq < DECORQ_N) selectedDecorQIdx = dq;
     int vsim = SaveGetOptionInt("vrm_sim", 2);
     if (vsim >= 0 && vsim < VRM_SIM_N) selectedVrmSimIdx = vsim;
-    PortraitsSetBudget(selectedVrmSimIdx);
+    /* el presupuesto lo aplica main al entrar en carrera: en menus y
+       dialogos los retratos van sin limite (las escenas los necesitan) */
     int br = SaveGetOptionInt("brillo", 2);
     if (br >= 0 && br < BRILLO_N) selectedBrilloIdx = br;
     ApplyVolume();
@@ -351,13 +352,11 @@ void UpdateOptionsMenu(GameState *state) {
         case OPT_VRM_SIM:
             if (IsMenuRightPressed()) {
                 selectedVrmSimIdx = (selectedVrmSimIdx + 1) % VRM_SIM_N;
-                PortraitsSetBudget(selectedVrmSimIdx);
                 SaveSetOptionInt("vrm_sim", selectedVrmSimIdx);
                 AudioSysUiNavigate();
             }
             if (IsMenuLeftPressed()) {
                 selectedVrmSimIdx = (selectedVrmSimIdx - 1 + VRM_SIM_N) % VRM_SIM_N;
-                PortraitsSetBudget(selectedVrmSimIdx);
                 SaveSetOptionInt("vrm_sim", selectedVrmSimIdx);
                 AudioSysUiNavigate();
             }
