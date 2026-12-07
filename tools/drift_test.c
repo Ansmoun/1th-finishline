@@ -66,6 +66,27 @@ int main(void) {
     Check("banco coherente con pending",
           Economy_DriftBanked() == (int)(Economy_DriftPending() * 2.0f));
 
+    /* Borde: pausa de EXACTAMENTE 1.0 s no corta (el corte es gap > 1.0). */
+    segs = Economy_DriftChainSegs();
+    Economy_DriftTick(false, 1.0f, 0.0f);
+    Economy_DriftTick(true, 0.1f, 10.0f);
+    Check("pausa exactamente 1.0 s encadena", Economy_DriftChainSegs() == segs);
+
+    /* Borde: basePoints <= 0 no gana puntos, pero si alarga la cadena. */
+    float pend0 = Economy_DriftPending();
+    float mult0 = Economy_DriftMult();
+    Economy_DriftTick(true, 0.5f, 0.0f);
+    Check("basePoints 0: pending sin cambio",
+          EqF(Economy_DriftPending(), pend0, 0.001f));
+    Check("basePoints 0: la cadena si crece", Economy_DriftMult() > mult0);
+
+    /* Borde: el techo de pending (5000 pts = $10,000) no se salta. */
+    Economy_DriftTick(true, 0.1f, 1.0e6f);
+    Check("cap de pending: 5000 pts", EqF(Economy_DriftPending(), 5000.0f, 0.001f));
+    Check("cap de banco: $10,000", Economy_DriftBanked() == 10000);
+    Economy_DriftTick(true, 0.1f, 1.0e6f);
+    Check("cap se mantiene", EqF(Economy_DriftPending(), 5000.0f, 0.001f));
+
     /* La vuelta liquida y resetea la cadena. */
     Economy_ResetLap();
     Check("reset de vuelta: pending 0", (int)Economy_DriftPending() == 0);
