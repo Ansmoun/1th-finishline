@@ -287,7 +287,12 @@ static int s_bldNightLoc = -1;
  * horneada en vertex color con el cielo del momento, asi que un cambio de
  * hora bumpa s_envVersion y los chunks se rebakean con el presupuesto de 2
  * por frame (mismo camino que el rebake por movimiento del listener). */
-static float s_timeOfDay = 20.5f;
+/* 20.5h = anochecer casi cerrado (nightF ~0.9): con la hora fija el juego
+ * entero leia como noche perpetua con LOD nocturno — veredicto del admin
+ * "mundo muerto / no hay niebla / la iluminacion no se percibe" (#20).
+ * Por defecto tarde clara (15h): paleta dia, fogDist completo y la
+ * transicion a tarde/noche queda como progresion, no como base. */
+static float s_timeOfDay = 15.0f;
 static unsigned int s_envVersion = 1u;
 static unsigned int s_chunkEnvVer[JPN_SLOT_N];
 
@@ -1994,7 +1999,7 @@ static int RivalCollide(float x, float z, float radius, Vector2 *normal,
 
 
 /* ---- M12: lluvia ligera (particulas alrededor del oyente) ---- */
-#define JPN_RAIN_N 260
+#define JPN_RAIN_N 380
 typedef struct {
     float x, y, z, spd;
 } RainDrop;
@@ -2017,6 +2022,16 @@ void JaponSetRain(float level)
 {
     if (level < 0.0f) level = 0.0f;
     if (level > 1.0f) level = 1.0f;
+    /* la niebla va horneada: un cambio de cubo de lluvia DEBE invalidar los
+     * chunks. Antes solo el ciclo auto invalidaba: con lluvia fija (capturas,
+     * JaponSetRain del juego) el horneado quedaba seco para siempre. */
+    static int lastRainBucket = -1;
+    int bucket = (int)(level * 4.0f);
+    if (lastRainBucket < 0) lastRainBucket = (int)(s_rainLevel * 4.0f);
+    if (bucket != lastRainBucket) {
+        s_envVersion++;
+        lastRainBucket = bucket;
+    }
     s_rainLevel = level;
 }
 
@@ -2039,25 +2054,16 @@ static void RainTick(float dt)
             s_rainAutoTarget = (pick == 0) ? 0.0f : (pick == 1) ? 0.35f : 0.7f;
         }
         if (s_rainLevel < s_rainAutoTarget) {
-            s_rainLevel += 0.04f * dt;
-            if (s_rainLevel > s_rainAutoTarget) s_rainLevel = s_rainAutoTarget;
+            JaponSetRain(s_rainLevel + 0.04f * dt);
         } else if (s_rainLevel > s_rainAutoTarget) {
-            s_rainLevel -= 0.04f * dt;
-            if (s_rainLevel < s_rainAutoTarget) s_rainLevel = s_rainAutoTarget;
+            JaponSetRain(s_rainLevel - 0.04f * dt);
         }
-        /* la niebla va horneada en los chunks: invalidar al cambiar la franja
-         * de lluvia para que el patchwork de horneados no se vea */
-        static int lastRainBucket = -999;
-        int rainBucket = (int)(s_rainLevel * 4.0f);
-        if (lastRainBucket != -999 && rainBucket != lastRainBucket)
-            s_envVersion++;
-        lastRainBucket = rainBucket;
     }
     if (s_rainLevel <= 0.01f || !s_dataLoaded) return;
     if (!s_rainSeeded) {
         for (int i = 0; i < JPN_RAIN_N; i++) {
             float a = (float)(i * 47) * 0.61f;
-            float r = 6.0f + (float)(i % 36);
+            float r = 5.0f + (float)(i % 26);
             s_rain[i].x = s_listener.x + cosf(a) * r;
             s_rain[i].z = s_listener.z + sinf(a) * r;
             s_rain[i].y = JapHeightRaw(s_rain[i].x, s_rain[i].z) + 3.0f +
@@ -2074,7 +2080,7 @@ static void RainTick(float dt)
         if (d->y < g) {
             float a = (float)((i * 131 + (int)(d->x)) & 0x7F) / 127.0f *
                       2.0f * PI;
-            float r = 6.0f + (float)((i * 29 + (int)(d->z)) & 0x3F);
+            float r = 5.0f + (float)((i * 29 + (int)(d->z)) & 0x17);
             d->x = s_listener.x + cosf(a) * r;
             d->z = s_listener.z + sinf(a) * r;
             d->y = g + 16.0f + 8.0f * (float)((i * 17) & 0xF) / 15.0f;
@@ -2085,14 +2091,17 @@ static void RainTick(float dt)
 static void RainDraw(void)
 {
     if (s_rainLevel <= 0.01f || !s_dataLoaded || !s_rainSeeded) return;
-    unsigned char al = (unsigned char)(s_rainLevel * 84.0f);
-    Color rain = { 178, 198, 226, al };
+    unsigned char al = (unsigned char)(s_rainLevel * 110.0f);
+    Color rain = { 188, 205, 230, al };
     for (int i = 0; i < JPN_RAIN_N; i++) {
         RainDrop *d = &s_rain[i];
         float dx = d->x - s_listener.x;
         float dz = d->z - s_listener.z;
-        if (dx * dx + dz * dz > 48.0f * 48.0f) continue;
-        DrawCube((Vector3) { d->x, d->y, d->z }, 0.025f, 0.85f, 0.025f, rain);
+        if (dx * dx + dz * dz > 34.0f * 34.0f) continue;
+        /* M12 pulido: cubos de 2.5 cm a 48 m eran subpixel (A/B de capturas:
+         * 0.08% de pixeles a lluvia 0.9); mas gruesos, mas largos, mas cerca
+         * y mas opacos para que la lluvia se lea a velocidad */
+        DrawCube((Vector3) { d->x, d->y, d->z }, 0.045f, 1.3f, 0.045f, rain);
     }
 }
 
@@ -2548,9 +2557,13 @@ void JaponSkyPalette(float hours, Color *sky, Color *ambient, float *night)
         sky->a = 255;
     }
     if (ambient) {
-        ambient->r = am[0];
-        ambient->g = am[1];
-        ambient->b = am[2];
+        /* M12 pulido: con lluvia el ambiente se apaga y enfria un poco
+         * (el sol no atraviesa el frente); sin esto el mundo sigue leyendo
+         * "dia soleado" con lluvia a 0.7 y la transicion no se percibe */
+        float wet = 1.0f - 0.25f * s_rainLevel;
+        ambient->r = (unsigned char)(am[0] * wet);
+        ambient->g = (unsigned char)(am[1] * (wet * 0.99f + 0.01f));
+        ambient->b = (unsigned char)(am[2] * (wet * 0.96f + 0.04f));
         ambient->a = 255;
     }
     if (night) *night = nf;
@@ -2563,14 +2576,19 @@ float JaponGetTimeOfDay(void)
 
 void JaponSetTimeOfDay(float hours)
 {
+    /* la niebla esta horneada: cambiar de franja (cuanto de 15 min) invalida.
+     * El guard anterior (-999) trataba la PRIMERA llamada como sin cambio y
+     * el primer horneado quedaba pegado a la hora del default aunque se
+     * pidiera otra: comparar contra el cubo del valor previo (el default en
+     * la primera llamada, que es lo que hornea JaponBuild). */
+    static int lastBucket = -2000000000;
+    if (lastBucket == -2000000000) lastBucket = (int)(s_timeOfDay * 4.0f);
     while (hours < 0.0f) hours += 24.0f;
     while (hours >= 24.0f) hours -= 24.0f;
-    s_timeOfDay = hours;
-    /* la niebla esta horneada: cambiar de franja (cuanto de 15 min) invalida */
-    static int lastBucket = -999;
     int bucket = (int)(hours * 4.0f);
-    if (lastBucket != -999 && bucket != lastBucket) s_envVersion++;
+    if (bucket != lastBucket) s_envVersion++;
     lastBucket = bucket;
+    s_timeOfDay = hours;
     if (s_bldShaderLoaded && s_bldNightLoc >= 0) {
         float nf = 0.0f;
         JaponSkyPalette(s_timeOfDay, NULL, NULL, &nf);
@@ -2612,7 +2630,10 @@ static Color FogColor(float x, float z)
      * es la del VERTICE (no del oyente) para que el horneado por franjas sea
      * consistente mientras se conduce */
     if (JapHeightRaw(x, z) > 650.0f) t *= 1.25f;
-    t *= 1.0f + 0.45f * s_rainLevel;
+    /* M12 pulido: 0.45 no se percibia dentro de la distancia de dibujado
+     * (A/B de capturas: 0.08% de pixeles con lluvia 0.9); con 0.95 la
+     * distancia se cierra de forma visible al llover */
+    t *= 1.0f + 0.95f * s_rainLevel;
     if (t < 0.0f) t = 0.0f;
     if (t > 1.0f) t = 1.0f;
     Color sky = JaponGetSkyColor();

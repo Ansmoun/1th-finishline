@@ -399,12 +399,14 @@ int main(void)
         bool nightOk = skyN.r < 40 && nf > 0.9f && amb.r < 150 && amb.r < ambD.r;
         JaponSkyPalette(18.0f, &skyD, &amb, &nf);
         bool duskOk = skyD.r > 200 && skyD.b < 140 && nf > 0.1f && nf < 0.6f;
-        bool defNight = JaponIsNight() && JaponGetTimeOfDay() >= 20.4f &&
-                        JaponGetTimeOfDay() <= 20.6f;
+        /* M12/#20: default de hora 15.0 (tarde clara) sustituye al 20.5
+         * nocturno fijo; ver ENTREGA-BRAVO: decision reversible en 1 linea */
+        bool defAft = !JaponIsNight() && JaponGetTimeOfDay() >= 14.9f &&
+                      JaponGetTimeOfDay() <= 15.1f;
         snprintf(buf, sizeof(buf), "dia nf=%.2f noche nf=%.2f dorado nf=%.2f default=%d",
-                 0.0f, 0.0f, 0.0f, (int)defNight);
-        Check("paleta dia/noche (M5)", dayOk && nightOk && duskOk && defNight,
-              "dia/noche/dorado/default-noche");
+                 0.0f, 0.0f, 0.0f, (int)defAft);
+        Check("paleta dia/noche (M5)", dayOk && nightOk && duskOk && defAft,
+              "dia/noche/dorado/default-tarde");
     }
 
     {
