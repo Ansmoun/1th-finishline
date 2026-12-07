@@ -45,6 +45,8 @@ Objetivo: revision visual rapida de todo lo nuevo de la jornada.
   acepta `<out> [W H]` (default 1180x560, sin cambios para usos existentes).
 - `select_fichas_min_640x360.png` / `select_coche_min_640x360.png` — selección
   a 640×360 (nuevas): bordes 0.5% / 0.0%, sin cortes.
+- `dialogo_min_640x360.png` — diálogo a 640×360 (nueva): bordes 0.0%, caja
+  completa con ~10-20 px de margen, retrato y nombre de hablante íntegros.
 - `docs/capturas/minimapa_akagi.png` — minimapa de Japon enriquecido (A9):
   ruta, POIs (taller dorado/reunion celeste/salida verde), tiendas (naranja),
   semaforos (violeta), leyenda y jugador.
