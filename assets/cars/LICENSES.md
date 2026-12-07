@@ -18,6 +18,13 @@ El proyecto acepta GPL v3 precisamente para poder usarlos.
 | sr_lk4.glb     | LK4       | clarabox         | CC0           | blendswap.com/blends/view/18708               |
 | sr_hi.glb      | HI        | ANDREO12         | CC-BY 4.0     | sketchfab: hyundai-i20                        |
 | sr_y7.glb      | Y7        | hasapeta         | CC-BY         | blendswap.com/blends/view/74455               |
+| sr_360.glb     | 360       | Tyler Fric       | GPL v3 (VDrift) | import VDrift via Stunt Rally 2.1           |
+| sr_3S.glb      | 3S        | Kevin Miller / Dick Maurer | GPL v3 (VDrift) | import VDrift via Stunt Rally 2.1   |
+| sr_CT.glb      | CT        | vis-art.de / Dick Maurer   | GPL v3 (VDrift) | import VDrift via Stunt Rally 2.1   |
+| sr_FM.glb      | FM        | scrawl           | CC-BY-SA      | blendswap.com/blends/view/13845               |
+| sr_N1.glb      | N1        | Super Racing (UPG13000), import CryHam | GPL v3 | Stunt Rally 2.1                  |
+| sr_S1.glb      | S1        | Super Racing (UPG15000), import CryHam | GPL v3 | Stunt Rally 2.1                  |
+| sr_TC6.glb     | TC6       | Ny               | GPL v3 (VDrift) | import VDrift via Stunt Rally 2.1           |
 
 Import, ajustes de físicas y ruedas prestadas entre coches (ES/V1/V3 y SZ
 front/rear) por CryHam dentro del propio Stunt Rally. Conversión OGRE .mesh ->

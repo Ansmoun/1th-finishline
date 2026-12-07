@@ -42,6 +42,13 @@ Coche sr_fn.glb © Neubi (CC-BY-SA) — Stunt Rally
 Coche sr_lk4.glb © clarabox (CC0) — Stunt Rally
 Coche sr_hi.glb (Hyundai i20) © ANDREO12 (CC-BY 4.0) — Stunt Rally
 Coche sr_y7.glb © hasapeta (CC-BY) — Stunt Rally
+Coche sr_360.glb (Ferrari 360 Modena) © Tyler Fric (GPL v3, VDrift) — Stunt Rally 2.1
+Coche sr_3S.glb (Mazda 3) © Kevin Miller, Dick Maurer (GPL v3, VDrift) — Stunt Rally 2.1
+Coche sr_CT.glb (Porsche 911 Turbo 993) © vis-art.de, Dick Maurer (GPL v3, VDrift) — Stunt Rally 2.1
+Coche sr_FM.glb (Ford Focus) © scrawl (CC-BY-SA) — Stunt Rally 2.1
+Coche sr_N1.glb (Skyline GT-R R34) © Super Racing UPG13000, import CryHam (GPL v3) — Stunt Rally 2.1
+Coche sr_S1.glb (Impreza WRX STi) © Super Racing UPG15000, import CryHam (GPL v3) — Stunt Rally 2.1
+Coche sr_TC6.glb (Celica GT-Four) © Ny (GPL v3, VDrift) — Stunt Rally 2.1
 Motor audio/brz_engine.wav (GPL v3)
 Motor audio/evo9_engine.wav (GPL v3)
 Motor audio/sr_fn_engine.wav (GPL v3)
@@ -53,6 +60,13 @@ Motor audio/sr_sz_engine.wav (GPL v3)
 Motor audio/sr_xz_engine.wav (GPL v3)
 Motor audio/sr_hi_engine.wav (GPL v3)
 Motor audio/sr_y7_engine.wav (GPL v3)
+Motor audio/sr_360_engine.wav (procedural CC0)
+Motor audio/sr_3S_engine.wav (procedural CC0)
+Motor audio/sr_CT_engine.wav (procedural CC0)
+Motor audio/sr_FM_engine.wav (procedural CC0)
+Motor audio/sr_N1_engine.wav (procedural CC0)
+Motor audio/sr_S1_engine.wav (procedural CC0)
+Motor audio/sr_TC6_engine.wav (procedural CC0)
 
 == LLANTAS DE TUNING
 Llantas wheel-1..8 de Kenney Car Kit v3.1 © Kenney — CC0 1.0

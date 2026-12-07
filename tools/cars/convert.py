@@ -456,6 +456,153 @@ def parse_ogre_full(path):
                     'idxcount': s['idxcount']})
     return out
 
+def _ogre_geometry(data, g, glen=None):
+    """Parsea un chunk M_GEOMETRY (formato 2.1): vc + decl 0x5100 + binding
+    0x5200 {bind u16, vsize u16, 0x5210 datos}. Los lens declarados del
+    exporter 2.1 mienten (+6): se navega validando cabeceras, sin stride.
+    Retorna (vc, offs, vsize, vdata, end) con end tras los datos."""
+    n = len(data)
+    g0 = g + 6
+    vc = struct.unpack_from('<I', data, g0)[0]
+    if not 0 < vc < 300000:
+        raise ValueError('vc invalido')
+    r = g0 + 4
+    if struct.unpack_from('<H', data, r)[0] != 0x5100:
+        raise ValueError('decl no encontrada')
+    er = r + 6
+    offs = {}
+    while er + 6 <= n and struct.unpack_from('<H', data, er)[0] == 0x5110:
+        src, etype, sem, off, eidx = struct.unpack_from('<HHHHH', data, er + 6)
+        offs[sem] = off
+        er += 16
+    b = er
+    while b < er + 32 and b + 6 <= n and struct.unpack_from('<H', data, b)[0] != 0x5200:
+        b += 1
+    if b + 8 > n or struct.unpack_from('<H', data, b)[0] != 0x5200:
+        raise ValueError('binding no encontrado')
+    vsize = struct.unpack_from('<H', data, b + 8)[0]
+    if not 0 < vsize < 512:
+        raise ValueError('vsize invalido')
+    c = b + 6
+    while c < b + 24 and struct.unpack_from('<H', data, c)[0] != 0x5210:
+        c += 2
+    if c >= b + 24 or struct.unpack_from('<H', data, c)[0] != 0x5210:
+        raise ValueError('buffer no encontrado')
+    need = vc * vsize
+    vdata = data[c + 6: c + 6 + need]
+    if len(vdata) < need:
+        raise ValueError('buffer corto')
+    return vc, offs, vsize, vdata, c + 6 + need
+
+
+def parse_ogre_v141(path):
+    """OGRE .mesh v1.41 de SR 2.0/2.1 (heredados de VDrift), variante con
+    submallas primero y geometria embebida por submesh (useShared=0) o
+    compartida (0x5000 hermano). El exporter 2.1 escribe lens de chunk
+    infladas (+6) y un byte extra tras indexCount, asi que el scan es byte
+    a byte con validacion estricta de cada estructura. El material suele
+    venir como '_missing_material_': el rol real lo da el nombre del
+    fichero (role_of_file)."""
+    data = open(path, 'rb').read()
+    n = len(data)
+    nl = data.index(b'\n', 2)
+    p = nl + 1
+    cid, ln = struct.unpack_from('<HI', data, p)
+    assert cid == 0x3000
+    mesh_end = p + 6 + ln
+    shared = None
+    subs = []
+
+    def try_submesh(q):
+        b = q + 6
+        e = data.find(b'\n', b, b + 64)
+        if e < 0:
+            return None
+        mat = data[b:e].decode('latin1', 'replace')
+        if not mat or any(c < 32 or c > 126 for c in mat.encode('latin1', 'replace')):
+            return None
+        r = e + 1
+        if r + 6 > n:
+            return None
+        use_shared = data[r]
+        ic = struct.unpack_from('<I', data, r + 1)[0]
+        if ic <= 0 or ic > 400000:
+            return None
+        idx_start = r + 6
+        if idx_start + ic * 2 > n:
+            return None
+        idx = list(struct.unpack_from(f'<{ic}H', data, idx_start))
+        if idx and max(idx) >= 300000:
+            return None
+        gpos = idx_start + ic * 2
+        gend = gpos
+        geom = None
+        for cand in range(gpos - 4, min(gpos + 9, n - 10)):
+            if struct.unpack_from('<H', data, cand)[0] == 0x5000:
+                try:
+                    geom = _ogre_geometry(data, cand)
+                    gend = geom[4]
+                except (ValueError, struct.error):
+                    geom = None
+                if geom:
+                    break
+        return {'mat': mat, 'use_shared': use_shared, 'idx': idx,
+                'geom': geom, 'end': gend}
+
+    q = p + 7
+    while q < mesh_end - 6:
+        cid = struct.unpack_from('<H', data, q)[0]
+        if cid == 0x5000 and shared is None:
+            try:
+                shared = _ogre_geometry(data, q)
+                q = shared[4]
+                continue
+            except (ValueError, struct.error):
+                pass
+        elif cid == 0x4000:
+            s = try_submesh(q)
+            if s:
+                subs.append(s)
+                q = s['end']
+                continue
+        q += 1
+    out = []
+    for s in subs:
+        geom = s['geom'] if s['geom'] else shared
+        if not geom:
+            continue
+        vc, offs, vsize, vdata = geom[0], geom[1], geom[2], geom[3]
+        if not vsize or not vdata or not s['idx']:
+            continue
+        if max(s['idx']) >= vc:
+            continue
+        pos = []
+        uvs = []
+        for i in range(vc):
+            b = i * vsize
+            pos.append(struct.unpack_from('<3f', vdata, b + offs[1]))
+            if 7 in offs:
+                u, v = struct.unpack_from('<2f', vdata, b + offs[7])
+                uvs.append((u, v))
+            else:
+                uvs.append((0.0, 0.0))
+        out.append({'name': s['mat'], 'pos': pos, 'uv': uvs,
+                    'idx': s['idx'], 'idxcount': len(s['idx'])})
+    return out
+
+
+def parse_ogre_any(path):
+    """Dispatch: primero el layout de SR 2.7/3.x (geometria por submalla);
+    si no aplica, el v1.41 compartido de SR 2.0/2.1."""
+    try:
+        out = parse_ogre_full(path)
+        if out:
+            return out
+    except (AssertionError, struct.error, IndexError, ValueError):
+        pass
+    return parse_ogre_v141(path)
+
+
 def parse_car_positions(path, sect_re):
     """Parse [section] position = x,y,z entries. sect_re: function(section_name)->key or None."""
     out = {}
@@ -477,15 +624,27 @@ def parse_car_positions(path, sect_re):
 def conv_sr_cardir(cardir, code, name):
     texdir = os.path.join(cardir, 'textures')
     def tex_for(role, matname):
+        # SR 2.1 (UPG/VDrift): el material es 'UPG13000_window' etc. y la
+        # textura real es '{code}_window.png', '{code}_Details.png'...
+        suf = matname.rsplit('_', 1)[-1] if matname else ''
+        sufs = []
+        for s in (suf, suf.rstrip('A')):
+            if s and s.lower() not in [x.lower() for x in sufs]:
+                sufs.append(s)
+        extra = []
+        for s in sufs:
+            for v in (s, s.capitalize(), s.upper()):
+                for ext in ('.png', '.jpg'):
+                    extra.append(f'{code}_{v}{ext}')
         cands = {
             'body': [f'{code}_body00_red.png', f'{code}_body00.png', 'body00_add.png', 'body00.png'],
             'glass': [f'{code}_glass.png', 'glass.png'],
             'interior': [f'{code}_interior.png', 'interior.png'],
             'wheel': [f'{code}_wheel.png', 'wheel.png', f'{code}_Tire.png', 'Tire.png'],
-            'brake': [f'{code}_wheel.png', 'wheel.png', f'{code}_Tire.png', 'Tire.png', f'{code}_brake.jpg'],
+            'brake': [f'{code}_Brake.png', f'{code}_brake.png', f'{code}_brake.jpg', f'{code}_wheel.png', 'wheel.png', f'{code}_Tire.png', 'Tire.png'],
             'driver': [f'{code}_driver.png', 'driver.png'],
         }
-        for c in cands.get(role, []) + [f'{matname}.png', f'{matname}.jpg']:
+        for c in extra + cands.get(role, []) + [f'{matname}.png', f'{matname}.jpg']:
             p = os.path.join(texdir, c)
             if os.path.exists(p):
                 return p
@@ -560,8 +719,13 @@ def conv_sr_cardir(cardir, code, name):
     #   (CarModel_Create:510, CarModel_Update:358) => game = (-x, y, -z) para
     #   ambas familias (eje de rueda x -> X lateral, verificado en los 9 GLB;
     #   posiciones de nodo = posiciones carsim al centimetro).
+    # 3S exporta la malla girada 180 en yaw respecto a los demas no-rot_fix
+    # (verificado contra el preview oficial: morro opuesto al resto)
+    BODY_YAW180 = {'3S'}
     def body_map(v):
         x, y, z = v
+        if code in BODY_YAW180:
+            return (-z, -y, -x)
         return (-x, y, -z) if rot_fix else (z, -y, x)
     def wheel_map(v):
         x, y, z = v
@@ -579,7 +743,16 @@ def conv_sr_cardir(cardir, code, name):
                  'SZ': (0.439, 0.565, 0.627),
                  'LK4': (0.188, 0.188, 0.188),
                  'HI': (0.050, 0.450, 0.780),
-                 'Y7': (0.960, 0.720, 0.060)}
+                 'Y7': (0.960, 0.720, 0.060),
+                 '360': (0.800, 0.500, 0.100),
+                 '3S': (0.300, 0.540, 0.720),
+                 'CT': (0.420, 0.100, 0.120),
+                 'FM': (0.360, 0.540, 0.780),
+                 'N1': (0.180, 0.240, 0.420),
+                 'S1': (0.060, 0.120, 0.360),
+                 'TC6': (0.060, 0.060, 0.070)}
+
+    _brighten_cache = {}
 
     def brighten_texbuf(path, gain):
         import numpy as np
@@ -598,6 +771,7 @@ def conv_sr_cardir(cardir, code, name):
             im = im.resize((int(w * s), int(h * s)), Image.LANCZOS)
         buf = io.BytesIO()
         im.save(buf, 'PNG', optimize=True)
+        _brighten_cache[path] = buf
         return buf
 
     # UV fuera de [0,1]: FN guarda el cuerpo con UV en [-1,1] y la mascara
@@ -607,7 +781,11 @@ def conv_sr_cardir(cardir, code, name):
     # oficial de SR (_previews/FN.jpg, carroceria verde claro completa).
     UV_SHIFT = {'FN': (0.5, 0.5)}
 
+    _albedo_cache = {}
+
     def body_albedo_texbuf(red_path):
+        if red_path in _albedo_cache:
+            return _albedo_cache[red_path]
         # Compone el albedo del cuerpo igual que el shader de SR
         # (materials/main.shader:396-398):
         #   albedo = lerp(diffuseMap.rgb, carPaintMap.r * carColour, 1 - diffuseMap.a)
@@ -640,6 +818,7 @@ def conv_sr_cardir(cardir, code, name):
             im = im.resize((int(w * s), int(h * s)), Image.LANCZOS)
         buf = io.BytesIO()
         im.save(buf, 'PNG', optimize=True)
+        _albedo_cache[red_path] = buf
         return buf
     tire_r = 0.31
     if carfile:
@@ -660,7 +839,7 @@ def conv_sr_cardir(cardir, code, name):
             continue
         path = os.path.join(cardir, fn)
         frole = role_of_file(fn)
-        for s in parse_ogre_full(path):
+        for s in parse_ogre_any(path):
             role = frole if frole else role_of(s['name'])
             if role == 'driver':
                 tex = None
@@ -756,12 +935,18 @@ def conv_sr_cardir(cardir, code, name):
                 print(f'  body mal etiquetado en {code}: promovido {tris_of(parts[big])} tris')
 
     nrem = dedup_coplanar(parts)
+    keep = [i for i, p in enumerate(parts) if p['idx']]
+    if len(keep) != len(parts):
+        remap = {old: new for new, old in enumerate(keep)}
+        parts = [parts[i] for i in keep]
+        wheel_parts = [(remap[pi], ax, sd) for pi, ax, sd in wheel_parts if pi in remap]
+        brake_parts = [remap[pi] for pi in brake_parts if pi in remap]
     if nrem:
         print(f'  zfight: {nrem} tris coplanares eliminados entre piezas')
 
     # no wheel mesh in this car? borrow ES's
     if not wheel_parts:
-        s = parse_ogre_full(os.path.join(SR_DATA_REF, 'cars/ES/ES_wheel.mesh'))[0]
+        s = parse_ogre_any(os.path.join(SR_DATA_REF, 'cars/ES/ES_wheel.mesh'))[0]
         tex = tex_for('wheel', 'wheel') or os.path.join(SR_DATA_REF, 'cars/ES/textures/ES_wheel.png')
         verts = [(wheel_map(p), uv) for p, uv in zip(s['pos'], s['uv'])]
         pi = len(parts)
