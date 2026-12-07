@@ -61,6 +61,23 @@ static const char *PortraitPathOf(const char *vrmName, char *rel, size_t n)
         snprintf(rel, n, "assets/characters/%s", vrmName);
     else
         snprintf(rel, n, "assets/characters/%s.vrm", vrmName);
+    /* A6 (#14): preferir la variante optimizada de characters_opt (mismos
+       huesos y texturas recocidas, menos triangulos) para acortar la carga
+       sincrona que traba el juego; fallback al original si no hay variante. */
+    const char *slash = strrchr(rel, '/');
+    if (slash != NULL) {
+        char baseNoExt[96];
+        snprintf(baseNoExt, sizeof(baseNoExt), "%s", slash + 1);
+        char *dot = strrchr(baseNoExt, '.');
+        if (dot != NULL) *dot = '\0';
+        char cand[160];
+        snprintf(cand, sizeof(cand), "assets/characters_opt/%s__lo16000.vrm",
+                 baseNoExt);
+        if (!FileExists(cand))
+            snprintf(cand, sizeof(cand), "assets/characters_opt/%s__lo6000.vrm",
+                     baseNoExt);
+        if (FileExists(cand)) snprintf(rel, n, "%s", cand);
+    }
     return rel;
 }
 
@@ -129,7 +146,13 @@ bool LoadPortraitVrm(const char *vrmName, RenderTexture *out)
 
     char rel[160];
     PortraitPathOf(vrmName, rel, sizeof(rel));
-    if (!ModelTryLoadRel(rel, &e->model) || e->model.meshCount == 0) {
+    double t0 = GetTime();
+    bool ok = ModelTryLoadRel(rel, &e->model) && e->model.meshCount > 0;
+    /* A6 (#14): coste real de cada carga sincrona (visible en el log del
+       admin con GL; en sandbox mide gzip+parse+subida de texturas CPU). */
+    TraceLog(LOG_INFO, "Portrait: %s (%s) cargado en %.1f ms", vrmName, rel,
+             (GetTime() - t0) * 1000.0);
+    if (!ok) {
         memset(&e->model, 0, sizeof(e->model));
         *out = e->tex;
         return false;
