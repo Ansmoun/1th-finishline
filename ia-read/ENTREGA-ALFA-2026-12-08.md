@@ -124,6 +124,13 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
    re-arma (eventos.c:166-170), armado de id desconocido desarma. Sin GL ni
    persistencia en disco; último del loop de CI para no alterar el save que
    esperan los tests previos.
+20. **J2: veredicto del duelo testeable**: la decision de puesto y victoria
+   estaba embebida en LapUpdate (main.c). Extraida a `src/duelo.c`
+   (`DuelRank`/`DuelBeatRival`, main.c:201-206 y main.c:225-230 la consumen);
+   comportamiento identico (main.c sin warnings, binario OK). Test
+   `tools/duelo_test.c` (14 checks) en CI: sin rival, rival sin vueltas,
+   empate, SP del rival roto perdona vuelta lenta, SP del jugador roto pierde
+   siempre (y manda sobre el SP rival roto).
 
 ## 5. PROPUESTAS pendientes de veredicto del admin
 

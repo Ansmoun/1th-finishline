@@ -29,6 +29,7 @@
 #include "tutorial.h"
 #include "capitulos.h"
 #include "eventos.h"
+#include "duelo.h"
 #include "liga.h"
 #include "pois.h"
 #include <math.h>
@@ -197,16 +198,10 @@ static void LapUpdate(Car *car, float dt)
                     EventosNotifyLap(TrackName(TrackCurrent()), s_lap.last,
                                      Economy_LapBase() >= 0);
                     /* J2: en duelo el puesto sale del veredicto real */
-                    int pos = 1;
-                    {
-                        const RivalCarState *rcs0 = RivalCarGet();
-                        if (RivalCarActive() && rcs0->laps > 0
-                            && s_lap.last > rcs0->lastLap
-                            && !(s_spRival <= 0.01f && s_spPlayer > 0.01f))
-                            pos = 2;
-                        if (RivalCarActive() && s_spPlayer <= 0.01f)
-                            pos = 2;
-                    }
+                    const RivalCarState *rcs0 = RivalCarGet();
+                    int pos = DuelRank(RivalCarActive(), rcs0->laps,
+                                       rcs0->lastLap, s_lap.last,
+                                       s_spRival, s_spPlayer);
                     /* J2 (gancho de BRAVO, japon.h): con rivales de ruta el
                        puesto real lo da el progreso sobre la ruta. */
                     if (!RivalCarActive() && JaponRaceTotal() > 1)
@@ -233,15 +228,9 @@ static void LapUpdate(Car *car, float dt)
                                        : NULL;
                     if (rv != NULL) {
                         const RivalCarState *rcs = RivalCarGet();
-                        bool beatRival = !RivalCarActive()
-                                     || rcs->laps == 0
-                                     || s_lap.last <= rcs->lastLap;
-                        if (RivalCarActive() && rcs->laps > 0) {
-                            if (s_spRival <= 0.01f && s_spPlayer > 0.01f)
-                                beatRival = true;
-                            else if (s_spPlayer <= 0.01f)
-                                beatRival = false;
-                        }
+                        bool beatRival = DuelBeatRival(rcs->laps, rcs->lastLap,
+                                                       s_lap.last, s_spRival,
+                                                       s_spPlayer);
                         snprintf(s_results.rivalName, sizeof(s_results.rivalName),
                                  "%s", rv->nombre);
                         snprintf(s_results.rivalFrase, sizeof(s_results.rivalFrase),
