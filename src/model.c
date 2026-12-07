@@ -336,13 +336,8 @@ static void ApplyUvFlipForSlot(const ModelSlot *slot)
 }
 
 static const char *g_modelPaths[MODEL_COUNT] = {
-    "assets/cars/ae86.glb",
     "assets/cars/evo9.glb",
     "assets/cars/brz.glb",
-    "assets/cars/s2000.glb",
-    "assets/cars/e30m3.glb",
-    "assets/cars/r32.glb",
-    "assets/cars/rx7fd.glb",
     "assets/cars/sr_xz.glb",
     "assets/cars/sr_mo.glb",
     "assets/cars/sr_sz.glb",
@@ -350,16 +345,13 @@ static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/cars/sr_s8.glb",
     "assets/cars/sr_fn.glb",
     "assets/cars/sr_lk4.glb",
+    "assets/cars/sr_hi.glb",
+    "assets/cars/sr_y7.glb",
 };
 
 static const char *g_modelNames[MODEL_COUNT] = {
-    "Toyota Levin AE86",
     "Mitsubishi Lancer Evo 9",
     "Subaru BRZ Varis",
-    "Honda S2000",
-    "BMW E30 M3",
-    "Nissan Skyline R32",
-    "Mazda RX-7 FD",
     "SR XZ",
     "SR MO",
     "SR SZ",
@@ -367,6 +359,8 @@ static const char *g_modelNames[MODEL_COUNT] = {
     "SR S8",
     "SR FN",
     "SR LK4",
+    "Hyundai i20 Rally",
+    "SR Y7",
 };
 
 #define PREF_COUNT 2

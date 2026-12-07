@@ -44,6 +44,102 @@ def mirror_part(part):
     mp['name'] = part['name'] + '_mir'
     return mp
 
+
+def dedup_coplanar(parts):
+    """Quita triangulos coplanares-solapados entre piezas distintas (fuente de
+    Z-fighting en el render). Solo piezas fijas al chasis (body/glass/interior);
+    las ruedas comparten geometria entre nodos y se excluyen. Prioridad de
+    conservacion: body > glass > interior: el triangulo de la pieza de menor
+    prioridad se elimina (queda tapado por la otra o duplica su plano)."""
+    prio = {'body': 0, 'glass': 1, 'interior': 2}
+    CELL = 0.06
+    buckets = {}
+    for pi, p in enumerate(parts):
+        pr = prio.get(p.get('role'))
+        if pr is None:
+            continue
+        verts = p['verts']
+        idx = p['idx']
+        for t in range(0, len(idx) - 2, 3):
+            a = verts[idx[t]][0]
+            b = verts[idx[t + 1]][0]
+            c = verts[idx[t + 2]][0]
+            ux, uy, uz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+            vx, vy, vz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
+            nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+            ln = (nx * nx + ny * ny + nz * nz) ** 0.5
+            if ln < 1e-9:
+                continue
+            nrm = (nx / ln, ny / ln, nz / ln)
+            ctr = ((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3,
+                   (a[2] + b[2] + c[2]) / 3)
+            k = (round(ctr[0] / CELL), round(ctr[1] / CELL), round(ctr[2] / CELL),
+                 round(nrm[0] / 0.5), round(nrm[1] / 0.5), round(nrm[2] / 0.5))
+            buckets.setdefault(k, []).append((pr, pi, t, nrm, a, b, c))
+
+    drop = set()
+    for lst in buckets.values():
+        L = len(lst)
+        for x in range(L):
+            pr1, p1, t1, n1, a1, b1, c1 = lst[x]
+            for y in range(x + 1, L):
+                pr2, p2, t2, n2, a2, b2, c2 = lst[y]
+                if p1 == p2 or pr1 == pr2:
+                    continue
+                dot = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2]
+                if abs(dot) < 0.995:
+                    continue
+                if dot < 0.0:
+                    n2 = (-n2[0], -n2[1], -n2[2])
+                d1 = n1[0] * a1[0] + n1[1] * a1[1] + n1[2] * a1[2]
+                d2 = n2[0] * a2[0] + n2[1] * a2[1] + n2[2] * a2[2]
+                if abs(d1 - d2) > 0.004:
+                    continue
+                # victima = pieza de MAYOR numero de prioridad (interior gana el
+                # premio a ser borrada); sus verts deben quedar a <4 mm del
+                # plano de la conservada
+                if pr1 >= pr2:
+                    vic = (p1, t1, n2, (a1, b1, c1), d2)
+                else:
+                    vic = (p2, t2, n1, (a2, b2, c2), d1)
+                p_v, t_v, n_o, vs, d_o = vic
+                dmax = 0.0
+                for v in vs:
+                    dv = abs(n_o[0] * v[0] + n_o[1] * v[1] + n_o[2] * v[2] - d_o)
+                    if dv > dmax:
+                        dmax = dv
+                if dmax > 0.004:
+                    continue
+                an = (abs(n_o[0]), abs(n_o[1]), abs(n_o[2]))
+                dr = max(range(3), key=lambda q: an[q])
+                kp = [q for q in range(3) if q != dr]
+                b1x = (min(a1[kp[0]], b1[kp[0]], c1[kp[0]]),
+                       max(a1[kp[0]], b1[kp[0]], c1[kp[0]]))
+                b1y = (min(a1[kp[1]], b1[kp[1]], c1[kp[1]]),
+                       max(a1[kp[1]], b1[kp[1]], c1[kp[1]]))
+                b2x = (min(a2[kp[0]], b2[kp[0]], c2[kp[0]]),
+                       max(a2[kp[0]], b2[kp[0]], c2[kp[0]]))
+                b2y = (min(a2[kp[1]], b2[kp[1]], c2[kp[1]]),
+                       max(a2[kp[1]], b2[kp[1]], c2[kp[1]]))
+                if (min(b1x[1], b2x[1]) - max(b1x[0], b2x[0]) > 0.002
+                        and min(b1y[1], b2y[1]) - max(b1y[0], b2y[0]) > 0.002):
+                    drop.add((p_v, t_v))
+
+    bypart = {}
+    for p_v, t_v in drop:
+        bypart.setdefault(p_v, set()).add(t_v)
+    nrem = 0
+    for p_v, ts in bypart.items():
+        p = parts[p_v]
+        ni = []
+        for t in range(0, len(p['idx']) - 2, 3):
+            if t in ts:
+                nrem += 1
+                continue
+            ni.extend(p['idx'][t:t + 3])
+        p['idx'] = ni
+    return nrem
+
 # ---------------- OGRE .mesh parser ----------------
 def parse_ogre(path):
     data = open(path, 'rb').read()
@@ -481,7 +577,9 @@ def conv_sr_cardir(cardir, code, name):
                  'FN': (0.250, 0.600, 0.200),
                  'XZ': (0.627, 0.627, 0.627),
                  'SZ': (0.439, 0.565, 0.627),
-                 'LK4': (0.188, 0.188, 0.188)}
+                 'LK4': (0.188, 0.188, 0.188),
+                 'HI': (0.050, 0.450, 0.780),
+                 'Y7': (0.960, 0.720, 0.060)}
 
     def brighten_texbuf(path, gain):
         import numpy as np
@@ -601,11 +699,12 @@ def conv_sr_cardir(cardir, code, name):
             nm = (fn + ' ' + s['name']).lower()
             if 'wheel' in nm:
                 ax = 'front' if 'front' in nm else ('rear' if 'rear' in nm else None)
-                wheel_parts.append((pi, ax))
+                sd = 'left' if 'left' in nm else ('right' if 'right' in nm else None)
+                wheel_parts.append((pi, ax, sd))
             elif 'brake' in nm and frole == 'brake':
                 brake_parts.append(pi)
             part = {'name': s['name'], 'verts': verts, 'idx': s['idx'],
-                    'texpath': tex, 'alpha': alpha}
+                    'texpath': tex, 'alpha': alpha, 'role': role}
             if glass:
                 part['ds'] = True
                 part['texbuf'] = smoked_texbuf()
@@ -619,15 +718,56 @@ def conv_sr_cardir(cardir, code, name):
                 part['texbuf'] = brighten_texbuf(tex, None)
             parts.append(part)
 
+    # Carroceria mal etiquetada en el fuente de SR (caso HR): HR_body.mesh
+    # es un resto de 112 tris con material 'HR_interior' y la carroceria real
+    # (14579 tris) vive en HR_interior.mesh. Si el total body es minimo y hay
+    # una pieza de interior grande, intercambiar roles y texturas.
+    def tris_of(p):
+        return len(p['idx']) // 3
+    body_tris = sum(tris_of(p) for p in parts if p.get('role') == 'body')
+    if 0 < body_tris < 500:
+        cands = [i for i, p in enumerate(parts)
+                 if p.get('role') == 'interior' and tris_of(p) > 5000]
+        if cands:
+            big = max(cands, key=lambda i: tris_of(parts[i]))
+            redp = tex_for('body', parts[big]['name'])
+            bb = body_albedo_texbuf(redp) if redp else None
+            if bb is not None:
+                import numpy as _np
+                _arr = _np.asarray(Image.open(bb).convert('RGB'))
+                _cols, _counts = _np.unique(_arr.reshape(-1, 3), axis=0,
+                                            return_counts=True)
+                _target = tuple(int(c) for c in _cols[_counts.argmax()])
+                p = parts[big]
+                p['role'] = 'body'
+                p['ds'] = False
+                p['name'] = code + '_carpaint'
+                p['texpath'] = redp
+                p['texbuf'] = bb
+                p['verts'] = remap_collapsed_uv(p['verts'], bb, _target)
+                for p in parts:
+                    if p.get('role') == 'body' and p is not parts[big]:
+                        p['role'] = 'interior'
+                        p['ds'] = True
+                        it = tex_for('interior', p['name'])
+                        if it:
+                            p['texpath'] = it
+                            p['texbuf'] = brighten_texbuf(it, None)
+                print(f'  body mal etiquetado en {code}: promovido {tris_of(parts[big])} tris')
+
+    nrem = dedup_coplanar(parts)
+    if nrem:
+        print(f'  zfight: {nrem} tris coplanares eliminados entre piezas')
+
     # no wheel mesh in this car? borrow ES's
     if not wheel_parts:
         s = parse_ogre_full(os.path.join(SR_DATA_REF, 'cars/ES/ES_wheel.mesh'))[0]
         tex = tex_for('wheel', 'wheel') or os.path.join(SR_DATA_REF, 'cars/ES/textures/ES_wheel.png')
         verts = [(wheel_map(p), uv) for p, uv in zip(s['pos'], s['uv'])]
         pi = len(parts)
-        wheel_parts.append((pi, None))
+        wheel_parts.append((pi, None, None))
         parts.append({'name': 'ES_wheel', 'verts': verts, 'idx': s['idx'],
-                      'texpath': tex, 'alpha': False})
+                      'texpath': tex, 'alpha': False, 'role': 'wheel'})
         print(f'  borrowed ES wheel for {code}')
 
     wr = tire_r
@@ -636,34 +776,46 @@ def conv_sr_cardir(cardir, code, name):
     node_defs = []
     added = set()
     for pi, p in enumerate(parts):
-        if any(pi == wpi for wpi, _ in wheel_parts) or pi in brake_parts:
+        if any(pi == wpi for wpi, _, _ in wheel_parts) or pi in brake_parts:
             continue
         node_defs.append({'mesh': pi, 'name': p['name']})
     mir_cache = {}
-    def mir_of(pi, key):
-        if key not in ('FL', 'RL'):
+    def mir_of(pi, key, force):
+        if not force:
             return pi
         if pi not in mir_cache:
             parts.append(mirror_part(parts[pi]))
             mir_cache[pi] = len(parts) - 1
         return mir_cache[pi]
+    side_of = {pi: sd for pi, ax, sd in wheel_parts}
+    has_sided = any(sd for sd in side_of.values())
     for key in ['FR', 'FL', 'RR', 'RL']:
         if key not in wp:
             continue
         sx, sy, sz = wp[key]
         gx, wy, gz = sx, sz, -sy
         axle = 'front' if key in ('FR', 'FL') else 'rear'
-        srcs = [pi for pi, ax in wheel_parts if ax == axle] or [pi for pi, _ in wheel_parts]
+        left = key in ('FL', 'RL')
+        if has_sided:
+            want = 'left' if left else 'right'
+            srcs = ([pi for pi, ax, sd in wheel_parts if ax == axle and sd == want]
+                    or [pi for pi, ax, sd in wheel_parts if sd == want]
+                    or [pi for pi, ax, sd in wheel_parts if ax == axle and sd is None]
+                    or [pi for pi, ax, sd in wheel_parts])
+        else:
+            srcs = ([pi for pi, ax, sd in wheel_parts if ax == axle]
+                    or [pi for pi, ax, sd in wheel_parts])
         for pi in srcs:
             nk = (pi, 'wheel_' + key)
             if nk not in added:
                 added.add(nk)
-                node_defs.append({'mesh': mir_of(pi, key), 'name': f'wheel_{key}', 't': (gx, wy, gz)})
+                force = left and side_of.get(pi) != 'left'
+                node_defs.append({'mesh': mir_of(pi, key, force), 'name': f'wheel_{key}', 't': (gx, wy, gz)})
         for pi in brake_parts:
             nk = (pi, 'brake_' + key)
             if nk not in added:
                 added.add(nk)
-                node_defs.append({'mesh': mir_of(pi, key), 'name': f'brake_{key}', 't': (gx, wy, gz)})
+                node_defs.append({'mesh': mir_of(pi, key, left), 'name': f'brake_{key}', 't': (gx, wy, gz)})
     print(f'  rot_fix={rot_fix} wheels: {[n["name"] for n in node_defs if n["name"].startswith("wheel_")]} wr={wr} wy={wy if "wy" in dir() else "?"}')
     return build_glb(parts, node_defs, name)
 

@@ -16,55 +16,25 @@ El proyecto acepta GPL v3 precisamente para poder usarlos.
 | sr_s8.glb      | S8        | lubomircenovsky  | CC-BY-SA 3.0  | blendswap.com/blends/view/47523               |
 | sr_fn.glb      | FN        | Neubi            | CC-BY-SA      | blendswap.com/blends/view/15406               |
 | sr_lk4.glb     | LK4       | clarabox         | CC0           | blendswap.com/blends/view/18708               |
+| sr_hi.glb      | HI        | ANDREO12         | CC-BY 4.0     | sketchfab: hyundai-i20                        |
+| sr_y7.glb      | Y7        | hasapeta         | CC-BY         | blendswap.com/blends/view/74455               |
 
 Import, ajustes de físicas y ruedas prestadas entre coches (ES/V1/V3 y SZ
 front/rear) por CryHam dentro del propio Stunt Rally. Conversión OGRE .mesh ->
-GLB hecha con un conversor propio de este proyecto. La textura difusa del
-body es la variante body00_red de cada coche (la variante body00_add es una
-máscara aditiva negra que no sirve de albedo).
+GLB hecha con un conversor propio de este proyecto. El albedo del body se
+compone como el shader de SR (materials/main.shader): body00_add.rgb*alpha +
+body00_red.r*carColour*(1-alpha), con carColour por coche.
 
-## VDrift (data de https://svn.code.sf.net/p/vdrift/code/vdrift-data/cars/)
+## Retirados
 
-El proyecto VDrift es GPL v3; sus coches y texturas se distribuyen bajo la
-misma licencia del proyecto salvo indicación del autor en cada directorio.
-
-| Archivo    | Código VD | Coche real             | Autor               |
-|------------|-----------|------------------------|---------------------|
-| ae86.glb   | TL2       | Toyota Levin AE86      | Dick Maurer         |
-| s2000.glb  | XS        | Honda S2000            | Chris Guirl         |
-| e30m3.glb  | M3        | BMW E30 M3             | FlashG              |
-| r32.glb    | NS        | Nissan Skyline R32     | Zachary             |
-| rx7fd.glb  | M7        | Mazda RX-7 FD          | Cougar / Dick Maurer|
-
-Formato JOE v3 parseado con el spec público (docs/JOE_format.md del propio
-VDrift) y convertido a GLB con el conversor propio. Ruedas escaladas por el
-tamaño de neumático de cada .car; e30m3 y rx7fd usan la rueda de TL2 (no
-incluyen malla propia).
-
-En VDrift la textura difusa del body (body00.png) lleva el color de pintura
-en el canal alfa como máscara: el albedo real se hornean como
-paint*(1-a) + rgb*a con el color de pintura por coche muestreado de su
-thumb.png original (TL2 rojo, XS/M7 azul, NS plata, etc.). misc1 es la capa
-de especular de VDrift y no se usa como albedo.
+Los 5 coches de VDrift (ae86/TL2, s2000/XS, e30m3/M3, r32/NS, rx7fd/M7, GPL v3)
+fueron retirados del catálogo por decisión del admin (2026-12-08): solo se
+mantienen coches de Stunt Rally.
 
 ### Audio
 
-| Archivo                        | Origen                    | Licencia |
-|--------------------------------|---------------------------|----------|
-| audio/ae86_engine.wav          | VDrift TL2/engine.wav     | GPL v3   |
-| audio/s2000_engine.wav         | VDrift XS/engine.wav      | GPL v3   |
-| audio/e30m3_engine.wav         | VDrift M3/engine.wav      | GPL v3   |
-| audio/r32_engine.wav           | VDrift NS/engine.wav      | GPL v3   |
-| audio/rx7fd_engine.wav         | VDrift 360/engine.wav (grupo 360/3S/F40) | GPL v3   |
-| audio/brz_engine.wav           | VDrift DSN/engine.wav     | GPL v3   |
-| audio/evo9_engine.wav          | VDrift ATT/engine.wav (grupo ATT/TC6) | GPL v3   |
-| audio/sr_fn_engine.wav         | VDrift 350Z/engine.wav    | GPL v3   |
-| audio/sr_hr_engine.wav         | VDrift DSN/engine.wav     | GPL v3   |
-| audio/sr_lk4_engine.wav        | VDrift TC6/engine.wav     | GPL v3   |
-| audio/sr_mo_engine.wav         | VDrift 3S/engine.wav      | GPL v3   |
-| audio/sr_s8_engine.wav         | VDrift CS/engine.wav      | GPL v3   |
-| audio/sr_sz_engine.wav         | VDrift 350Z/engine.wav    | GPL v3   |
-| audio/sr_xz_engine.wav         | VDrift CS/engine.wav      | GPL v3   |
+Los wavs de motor son placeholders procedurales generados por
+tools/gen_engine_wav.py (CC0, sin material de terceros).
 
 Loop PCM 16-bit estéreo 44100 Hz reproducido con pitch por RPM en
 src/audio_sys.c. Los 14 samples provienen del SVN de vdrift-data (GPL).

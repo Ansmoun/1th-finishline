@@ -47,6 +47,10 @@ CARS = {
               "SR: V6 suave"),
     "sr_xz": (4, [1.00, 0.56, 0.36, 0.24, 0.13, 0.07], 0.16, 0.0,    0.0,   0.06,
               "SR: I4 rally con raspado medio"),
+    "sr_hi": (4, [1.00, 0.60, 0.42, 0.26, 0.14, 0.08], 0.12, 2714.0, 0.018, 0.06,
+              "i20 rally: I4 turbo con whine (harm. 31 de f0)"),
+    "sr_y7": (6, [1.00, 0.52, 0.34, 0.22, 0.12, 0.06], 0.18, 0.0,    0.0,   0.06,
+              "SR Y7: V6 callejero con growl medio"),
 }
 
 def synth(name):
@@ -110,8 +114,7 @@ def synth(name):
           % (name, f0e, loop_n, loop_n / SR, np.max(np.abs(st)), out))
 
 if __name__ == "__main__":
-    names = sys.argv[1:] or ["brz", "evo9", "sr_fn", "sr_hr", "sr_lk4",
-                             "sr_mo", "sr_s8", "sr_sz", "sr_xz"]
+    names = sys.argv[1:] or sorted(CARS)
     for n in names:
         if n not in CARS:
             print("desconocido: %s" % n)

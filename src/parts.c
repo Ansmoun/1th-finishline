@@ -28,6 +28,8 @@ static const EnginePart kEngines[] = {
     { "V8 Diesel 4.2",          "Prototipo SR S8",             608.0f, 391, 6500.0f, 800.0f },
     { "V6 3.5 Turbo",           "Prototipo SR FN",             578.0f, 380, 6700.0f, 850.0f },
     { "V8 6.2",                 "Prototipo SR LK4",            644.0f, 376, 6300.0f, 750.0f },
+    { "1.6L T-GDI Turbo",       "Hyundai i20 Rally",           260.0f, 201, 7000.0f, 900.0f },
+    { "V6 3.0 Turbo",           "Prototipo SR Y7",             480.0f, 340, 7200.0f, 880.0f },
 };
 
 static const GearboxPart kGearboxes[] = {
@@ -59,6 +61,10 @@ static const GearboxPart kGearboxes[] = {
       { 2.909f, 1.944f, 1.434f, 1.100f, 0.868f, 0.690f }, 4.94f, 0.35f, 0.84f, 7000.0f },
     { "Secuencial 6",         "SR LK4",            "AWD", 6,
       { 3.384f, 1.913f, 1.350f, 1.050f, 0.780f, 0.590f }, 8.40f, 0.35f, 0.84f, 7000.0f },
+    { "Secuencial 6",         "Hyundai i20 Rally", "AWD", 6,
+      { 3.170f, 2.050f, 1.480f, 1.150f, 0.940f, 0.780f }, 4.30f, 0.35f, 0.84f, 7500.0f },
+    { "Manual 6",             "SR Y7",             "RWD", 6,
+      { 3.500f, 2.190f, 1.540f, 1.210f, 1.000f, 0.800f }, 3.90f, 0.00f, 0.86f, 7000.0f },
 };
 
 static const ChassisPart kChassis[] = {
@@ -76,6 +82,8 @@ static const ChassisPart kChassis[] = {
     { "Chasis S8",          "Prototipo SR",          1336.0f,  2700.0f, 2.70f, 0.52f, 0.46f, 0.62f, 1.2f, 0.012f, 280.0f, 0.50f },
     { "Chasis FN",          "Prototipo SR",          1338.0f,  2650.0f, 2.60f, 0.53f, 0.45f, 0.62f, 1.3f, 0.012f, 275.0f, 0.50f },
     { "Chasis LK4",         "Prototipo SR",          1770.0f,  3600.0f, 2.90f, 0.55f, 0.55f, 0.70f, 1.2f, 0.012f, 330.0f, 0.50f },
+    { "Chasis i20",         "Hyundai i20 Rally",     1190.0f,  2350.0f, 2.57f, 0.53f, 0.45f, 0.58f, 1.5f, 0.012f, 260.0f, 0.50f },
+    { "Chasis Y7",          "Prototipo SR",          1310.0f,  2500.0f, 2.55f, 0.52f, 0.45f, 0.57f, 1.1f, 0.012f, 270.0f, 0.50f },
 };
 
 static const TirePart kTires[] = {
@@ -93,6 +101,8 @@ static const TirePart kTires[] = {
     { "Mixto 245/45 R18",      "SR S8",       12.0f, 1.25f, 1.65f, -0.33f, -0.06f, 0.340f },
     { "Sport 245/40 R18",      "SR FN",       12.0f, 1.25f, 1.70f, -0.33f, -0.06f, 0.330f },
     { "Muscle 275/40 R19",     "SR LK4",      12.0f, 1.25f, 1.65f, -0.33f, -0.06f, 0.400f },
+    { "Rally 205/65 R15",      "i20 Rally",   12.0f, 1.25f, 1.62f, -0.33f, -0.06f, 0.330f },
+    { "Sport 235/40 R18",      "SR Y7",       12.0f, 1.25f, 1.74f, -0.33f, -0.06f, 0.325f },
 };
 
 static const BrakePart kBrakes[] = {
@@ -132,24 +142,21 @@ static const SteeringPart kSteering[] = {
 /*
  * Cada coche = una pieza de cada categoria. El indice debe coincidir
  * con g_modelPaths de model.c:
- *  0 ae86 | 1 evo9 | 2 brz | 3 s2000 | 4 e30m3 | 5 r32 | 6 rx7fd
- *  7 sr_xz | 8 sr_v3 | 9 sr_sz | 10 sr_v1 | 11 sr_s8 | 12 sr_fn | 13 sr_lk4
+ *  0 evo9 | 1 brz | 2 sr_xz | 3 sr_mo | 4 sr_sz | 5 sr_hr | 6 sr_s8
+ *  7 sr_fn | 8 sr_lk4 | 9 sr_hi | 10 sr_y7
  */
 static const CarBuild kBuilds[MODEL_COUNT] = {
-    { 0,  0,  0,  0,  0,  0  },
-    { 5,  5,  5,  5,  5,  5  },
-    { 6,  6,  6,  6,  6,  6  },
-    { 1,  1,  1,  1,  1,  1  },
-    { 2,  2,  2,  2,  2,  2  },
-    { 3,  3,  3,  3,  3,  3  },
-    { 4,  4,  4,  4,  4,  4  },
-    { 7,  7,  7,  7,  7,  7  },
-    { 8,  8,  8,  8,  8,  8  },
-    { 9,  9,  9,  9,  9,  9  },
-    { 10, 10, 10, 10, 10, 10 },
-    { 11, 11, 11, 11, 11, 11 },
-    { 12, 12, 12, 12, 12, 12 },
-    { 13, 13, 13, 13, 13, 13 },
+    { 5,  5,  5,  5,  5,  1  },
+    { 6,  6,  6,  6,  6,  3  },
+    { 7,  7,  7,  7,  7,  4  },
+    { 8,  8,  8,  8,  8,  9  },
+    { 9,  9,  9,  9,  9,  3  },
+    { 10, 10, 10, 10, 10, 4  },
+    { 11, 11, 11, 11, 11, 8  },
+    { 12, 12, 12, 12, 12, 4  },
+    { 13, 13, 13, 13, 13, 8  },
+    { 14, 14, 14, 14, 8,  3  },
+    { 15, 15, 15, 15, 11, 1  },
 };
 
 #define NELEMS(a) ((int)(sizeof(a) / sizeof((a)[0])))

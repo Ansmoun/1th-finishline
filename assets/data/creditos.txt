@@ -40,16 +40,8 @@ Coche sr_hr.glb © thiagohenrinrique (CC-BY) — Stunt Rally
 Coche sr_s8.glb © lubomircenovsky (CC-BY-SA 3.0) — Stunt Rally
 Coche sr_fn.glb © Neubi (CC-BY-SA) — Stunt Rally
 Coche sr_lk4.glb © clarabox (CC0) — Stunt Rally
-Coche ae86.glb (Toyota Levin AE86) © Dick Maurer — VDrift (GPL v3)
-Coche s2000.glb (Honda S2000) © Chris Guirl — VDrift (GPL v3)
-Coche e30m3.glb (BMW E30 M3) © FlashG — VDrift (GPL v3)
-Coche r32.glb (Nissan Skyline R32) © Zachary — VDrift (GPL v3)
-Coche rx7fd.glb (Mazda RX-7 FD) © Cougar / Dick Maurer — VDrift (GPL v3)
-Motor audio/ae86_engine.wav (GPL v3)
-Motor audio/s2000_engine.wav (GPL v3)
-Motor audio/e30m3_engine.wav (GPL v3)
-Motor audio/r32_engine.wav (GPL v3)
-Motor audio/rx7fd_engine.wav (GPL v3)
+Coche sr_hi.glb (Hyundai i20) © ANDREO12 (CC-BY 4.0) — Stunt Rally
+Coche sr_y7.glb © hasapeta (CC-BY) — Stunt Rally
 Motor audio/brz_engine.wav (GPL v3)
 Motor audio/evo9_engine.wav (GPL v3)
 Motor audio/sr_fn_engine.wav (GPL v3)
@@ -59,6 +51,8 @@ Motor audio/sr_mo_engine.wav (GPL v3)
 Motor audio/sr_s8_engine.wav (GPL v3)
 Motor audio/sr_sz_engine.wav (GPL v3)
 Motor audio/sr_xz_engine.wav (GPL v3)
+Motor audio/sr_hi_engine.wav (GPL v3)
+Motor audio/sr_y7_engine.wav (GPL v3)
 
 == LLANTAS DE TUNING
 Llantas wheel-1..8 de Kenney Car Kit v3.1 © Kenney — CC0 1.0
