@@ -47,6 +47,24 @@ CARS = {
               "SR: V6 suave"),
     "sr_xz": (4, [1.00, 0.56, 0.36, 0.24, 0.13, 0.07], 0.16, 0.0,    0.0,   0.06,
               "SR: I4 rally con raspado medio"),
+    "sr_hi": (4, [1.00, 0.60, 0.42, 0.26, 0.14, 0.08], 0.12, 2714.0, 0.018, 0.06,
+              "i20 rally: I4 turbo con whine (harm. 31 de f0)"),
+    "sr_y7": (6, [1.00, 0.52, 0.34, 0.22, 0.12, 0.06], 0.18, 0.0,    0.0,   0.06,
+              "SR Y7: V6 callejero con growl medio"),
+    "sr_360": (8, [1.00, 0.62, 0.44, 0.30, 0.18, 0.10, 0.06], 0.12, 0.0, 0.0, 0.05,
+               "Ferrari 360: V8 agudo a 8500 rpm"),
+    "sr_3S":  (4, [1.00, 0.55, 0.36, 0.22, 0.12],       0.18, 0.0,    0.0,   0.05,
+               "Mazda 3: I4 atmosferico suave"),
+    "sr_CT":  (6, [1.00, 0.58, 0.40, 0.26, 0.14, 0.08], 0.10, 1420.0, 0.016, 0.06,
+               "911 Turbo 993: flat-6 biturbo con whine"),
+    "sr_FM":  (4, [1.00, 0.52, 0.34, 0.20, 0.10],       0.16, 0.0,    0.0,   0.05,
+               "Focus Mk1: I4 2.0 Zetec"),
+    "sr_N1":  (6, [1.00, 0.60, 0.42, 0.28, 0.16, 0.09], 0.12, 2560.0, 0.018, 0.07,
+               "RB26DETT R34: I6 biturbo con whine (harm. 33 de f0)"),
+    "sr_S1":  (4, [1.00, 0.58, 0.40, 0.24, 0.13, 0.07], 0.14, 2600.0, 0.018, 0.06,
+               "EJ207 WRX STi: boxer turbo con boxer thrum"),
+    "sr_TC6": (4, [1.00, 0.56, 0.38, 0.22, 0.12],       0.14, 2480.0, 0.016, 0.06,
+               "3S-GTE Celica GT-Four: I4 turbo"),
 }
 
 def synth(name):
@@ -110,8 +128,7 @@ def synth(name):
           % (name, f0e, loop_n, loop_n / SR, np.max(np.abs(st)), out))
 
 if __name__ == "__main__":
-    names = sys.argv[1:] or ["brz", "evo9", "sr_fn", "sr_hr", "sr_lk4",
-                             "sr_mo", "sr_s8", "sr_sz", "sr_xz"]
+    names = sys.argv[1:] or sorted(CARS)
     for n in names:
         if n not in CARS:
             print("desconocido: %s" % n)

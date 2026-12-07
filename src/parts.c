@@ -28,6 +28,15 @@ static const EnginePart kEngines[] = {
     { "V8 Diesel 4.2",          "Prototipo SR S8",             608.0f, 391, 6500.0f, 800.0f },
     { "V6 3.5 Turbo",           "Prototipo SR FN",             578.0f, 380, 6700.0f, 850.0f },
     { "V8 6.2",                 "Prototipo SR LK4",            644.0f, 376, 6300.0f, 750.0f },
+    { "1.6L T-GDI Turbo",       "Hyundai i20 Rally",           260.0f, 201, 7000.0f, 900.0f },
+    { "V6 3.0 Turbo",           "Prototipo SR Y7",             480.0f, 340, 7200.0f, 880.0f },
+    { "F131 V8 3.6",            "Ferrari 360 Modena",          373.0f, 400, 8500.0f, 900.0f },
+    { "MZR 2.0L I4",            "Mazda 3",                     167.0f, 150, 6500.0f, 800.0f },
+    { "Flat-6 3.6 Biturbo",     "Porsche 911 Turbo (993)",     540.0f, 408, 6000.0f, 800.0f },
+    { "Zetec 2.0L I4",          "Ford Focus (2000)",           183.0f, 130, 6000.0f, 800.0f },
+    { "RB26DETT 2.6L TT",       "Nissan Skyline R34 GT-R",     392.0f, 276, 8000.0f, 900.0f },
+    { "EJ207 2.0L Turbo",       "Subaru Impreza WRX STi",      392.0f, 280, 6700.0f, 900.0f },
+    { "3S-GTE 2.0L Turbo",      "Toyota Celica GT-Four",       324.0f, 245, 7200.0f, 850.0f },
 };
 
 static const GearboxPart kGearboxes[] = {
@@ -59,6 +68,24 @@ static const GearboxPart kGearboxes[] = {
       { 2.909f, 1.944f, 1.434f, 1.100f, 0.868f, 0.690f }, 4.94f, 0.35f, 0.84f, 7000.0f },
     { "Secuencial 6",         "SR LK4",            "AWD", 6,
       { 3.384f, 1.913f, 1.350f, 1.050f, 0.780f, 0.590f }, 8.40f, 0.35f, 0.84f, 7000.0f },
+    { "Secuencial 6",         "Hyundai i20 Rally", "AWD", 6,
+      { 3.170f, 2.050f, 1.480f, 1.150f, 0.940f, 0.780f }, 4.30f, 0.35f, 0.84f, 7500.0f },
+    { "Manual 6",             "SR Y7",             "RWD", 6,
+      { 3.500f, 2.190f, 1.540f, 1.210f, 1.000f, 0.800f }, 3.90f, 0.00f, 0.86f, 7000.0f },
+    { "Manual 6",             "Ferrari 360",       "RWD", 6,
+      { 3.586f, 2.200f, 1.550f, 1.180f, 0.970f, 0.810f }, 3.44f, 0.00f, 0.86f, 8500.0f },
+    { "Manual 5",             "Mazda 3",           "FWD", 5,
+      { 3.420f, 2.000f, 1.360f, 1.030f, 0.840f }, 4.06f, 0.00f, 0.86f, 6500.0f },
+    { "Manual 6",             "911 Turbo 993",     "AWD", 6,
+      { 3.500f, 2.060f, 1.400f, 1.000f, 0.810f, 0.640f }, 3.44f, 0.35f, 0.84f, 6800.0f },
+    { "Manual 5",             "Ford Focus",        "FWD", 5,
+      { 3.420f, 2.000f, 1.360f, 1.030f, 0.840f }, 4.06f, 0.00f, 0.86f, 6200.0f },
+    { "Getrag V160 6MT AWD",  "Skyline R34 GT-R",  "AWD", 6,
+      { 3.827f, 2.360f, 1.685f, 1.240f, 1.000f, 0.811f }, 3.545f, 0.35f, 0.84f, 8000.0f },
+    { "6MT AWD",              "WRX STi GDB",       "AWD", 6,
+      { 3.166f, 2.105f, 1.536f, 1.155f, 0.900f, 0.739f }, 4.444f, 0.35f, 0.84f, 6700.0f },
+    { "Manual 5 AWD",         "Celica GT-Four",    "AWD", 5,
+      { 3.583f, 2.060f, 1.404f, 1.000f, 0.798f }, 4.285f, 0.35f, 0.84f, 7200.0f },
 };
 
 static const ChassisPart kChassis[] = {
@@ -76,6 +103,15 @@ static const ChassisPart kChassis[] = {
     { "Chasis S8",          "Prototipo SR",          1336.0f,  2700.0f, 2.70f, 0.52f, 0.46f, 0.62f, 1.2f, 0.012f, 280.0f, 0.50f },
     { "Chasis FN",          "Prototipo SR",          1338.0f,  2650.0f, 2.60f, 0.53f, 0.45f, 0.62f, 1.3f, 0.012f, 275.0f, 0.50f },
     { "Chasis LK4",         "Prototipo SR",          1770.0f,  3600.0f, 2.90f, 0.55f, 0.55f, 0.70f, 1.2f, 0.012f, 330.0f, 0.50f },
+    { "Chasis i20",         "Hyundai i20 Rally",     1190.0f,  2350.0f, 2.57f, 0.53f, 0.45f, 0.58f, 1.5f, 0.012f, 260.0f, 0.50f },
+    { "Chasis Y7",          "Prototipo SR",          1310.0f,  2500.0f, 2.55f, 0.52f, 0.45f, 0.57f, 1.1f, 0.012f, 270.0f, 0.50f },
+    { "Chasis F360",        "Ferrari 360 Modena",    1450.0f,  2700.0f, 2.60f, 0.52f, 0.44f, 0.60f, 1.3f, 0.012f, 300.0f, 0.50f },
+    { "Chasis BK",          "Mazda 3",               1240.0f,  2450.0f, 2.64f, 0.53f, 0.47f, 0.56f, 0.9f, 0.012f, 250.0f, 0.50f },
+    { "Chasis 993",         "Porsche 911 Turbo",     1460.0f,  2750.0f, 2.72f, 0.54f, 0.46f, 0.60f, 1.3f, 0.012f, 285.0f, 0.50f },
+    { "Chasis Focus",       "Ford Focus Mk1",        1180.0f,  2350.0f, 2.62f, 0.53f, 0.46f, 0.55f, 0.9f, 0.012f, 250.0f, 0.50f },
+    { "Chasis BNR34",       "Skyline GT-R R34",      1560.0f,  2900.0f, 2.66f, 0.55f, 0.47f, 0.62f, 1.5f, 0.012f, 290.0f, 0.50f },
+    { "Chasis GDB",         "Impreza WRX STi",       1440.0f,  2750.0f, 2.53f, 0.54f, 0.46f, 0.60f, 1.5f, 0.012f, 280.0f, 0.50f },
+    { "Chasis ST185",       "Celica GT-Four",        1380.0f,  2650.0f, 2.54f, 0.53f, 0.46f, 0.59f, 1.3f, 0.012f, 270.0f, 0.50f },
 };
 
 static const TirePart kTires[] = {
@@ -93,6 +129,15 @@ static const TirePart kTires[] = {
     { "Mixto 245/45 R18",      "SR S8",       12.0f, 1.25f, 1.65f, -0.33f, -0.06f, 0.340f },
     { "Sport 245/40 R18",      "SR FN",       12.0f, 1.25f, 1.70f, -0.33f, -0.06f, 0.330f },
     { "Muscle 275/40 R19",     "SR LK4",      12.0f, 1.25f, 1.65f, -0.33f, -0.06f, 0.400f },
+    { "Rally 205/65 R15",      "i20 Rally",   12.0f, 1.25f, 1.62f, -0.33f, -0.06f, 0.330f },
+    { "Sport 235/40 R18",      "SR Y7",       12.0f, 1.25f, 1.74f, -0.33f, -0.06f, 0.325f },
+    { "Sport 235/40 R18",      "360 Modena",  12.0f, 1.25f, 1.76f, -0.33f, -0.06f, 0.330f },
+    { "Eco 205/55 R16",        "Mazda 3",     12.0f, 1.25f, 1.62f, -0.33f, -0.06f, 0.316f },
+    { "Sport 265/40 R18",      "911 Turbo",   12.0f, 1.25f, 1.78f, -0.33f, -0.06f, 0.335f },
+    { "Touring 195/60 R15",    "Focus Mk1",   12.0f, 1.25f, 1.58f, -0.33f, -0.06f, 0.313f },
+    { "Sport 245/40 R18",      "R34 GT-R",    12.0f, 1.25f, 1.72f, -0.33f, -0.06f, 0.330f },
+    { "Rally 225/45 R17",      "WRX STi",     12.0f, 1.25f, 1.66f, -0.33f, -0.06f, 0.320f },
+    { "Rally 215/45 R16",      "Celica GF",   12.0f, 1.25f, 1.64f, -0.33f, -0.06f, 0.310f },
 };
 
 static const BrakePart kBrakes[] = {
@@ -132,24 +177,27 @@ static const SteeringPart kSteering[] = {
 /*
  * Cada coche = una pieza de cada categoria. El indice debe coincidir
  * con g_modelPaths de model.c:
- *  0 ae86 | 1 evo9 | 2 brz | 3 s2000 | 4 e30m3 | 5 r32 | 6 rx7fd
- *  7 sr_xz | 8 sr_v3 | 9 sr_sz | 10 sr_v1 | 11 sr_s8 | 12 sr_fn | 13 sr_lk4
+ *  0 evo9 | 1 brz | 2 sr_xz | 3 sr_sz | 4 sr_s8 | 5 sr_fn | 6 sr_lk4
+ *  7 sr_hi | 8 sr_y7 | 9 sr_360 | 10 sr_3S | 11 sr_CT | 12 sr_FM
+ *  13 sr_N1 | 14 sr_S1 | 15 sr_TC6
  */
 static const CarBuild kBuilds[MODEL_COUNT] = {
-    { 0,  0,  0,  0,  0,  0  },
-    { 5,  5,  5,  5,  5,  5  },
-    { 6,  6,  6,  6,  6,  6  },
-    { 1,  1,  1,  1,  1,  1  },
-    { 2,  2,  2,  2,  2,  2  },
-    { 3,  3,  3,  3,  3,  3  },
-    { 4,  4,  4,  4,  4,  4  },
-    { 7,  7,  7,  7,  7,  7  },
-    { 8,  8,  8,  8,  8,  8  },
-    { 9,  9,  9,  9,  9,  9  },
-    { 10, 10, 10, 10, 10, 10 },
-    { 11, 11, 11, 11, 11, 11 },
-    { 12, 12, 12, 12, 12, 12 },
-    { 13, 13, 13, 13, 13, 13 },
+    { 5,  5,  5,  5,  5,  1  },
+    { 6,  6,  6,  6,  6,  3  },
+    { 7,  7,  7,  7,  7,  4  },
+    { 9,  9,  9,  9,  9,  3  },
+    { 11, 11, 11, 11, 11, 8  },
+    { 12, 12, 12, 12, 12, 4  },
+    { 13, 13, 13, 13, 13, 8  },
+    { 14, 14, 14, 14, 8,  3  },
+    { 15, 15, 15, 15, 11, 1  },
+    { 16, 16, 16, 16, 1,  5  },
+    { 17, 17, 17, 17, 2,  0  },
+    { 18, 18, 18, 18, 3,  3  },
+    { 19, 19, 19, 19, 4,  2  },
+    { 20, 20, 20, 20, 4,  5  },
+    { 21, 21, 21, 21, 4,  5  },
+    { 22, 22, 22, 22, 4,  3  },
 };
 
 #define NELEMS(a) ((int)(sizeof(a) / sizeof((a)[0])))

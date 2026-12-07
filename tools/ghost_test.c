@@ -65,6 +65,45 @@ typedef struct {
     float x, z, y, s;
 } RoutePt;
 
+/* sonda del delta de ghost (coord #18): estadisticas observadas dentro de
+ * la vuelta que esta corriendo RunLap */
+static int   g_dValidFrames = 0;
+static int   g_dFrames = 0;
+static float g_dMax = -1e9f;
+static float g_dAbsMax = 0.0f;
+static int   g_dbgCount = 0;
+static float g_dVals[40000];
+static int   g_dN = 0;
+
+static void DeltaProbeReset(void)
+{
+    g_dValidFrames = 0;
+    g_dFrames = 0;
+    g_dMax = -1e9f;
+    g_dAbsMax = 0.0f;
+    g_dN = 0;
+    g_dbgCount = 0;
+}
+
+static int CmpF(const void *a, const void *b)
+{
+    float x = *(const float *)a, y = *(const float *)b;
+    return x < y ? -1 : (x > y ? 1 : 0);
+}
+
+static void DeltaProbe(float u)
+{
+    (void)u;
+    g_dFrames++;
+    if (!TrackGhostDeltaValid()) return;
+    float d = TrackGhostDelta();
+    if (d > g_dMax) g_dMax = d;
+    if (fabsf(d) > g_dAbsMax) g_dAbsMax = fabsf(d);
+    if (g_dN < (int)(sizeof(g_dVals) / sizeof(g_dVals[0])))
+        g_dVals[g_dN++] = fabsf(d);
+    g_dValidFrames++;
+}
+
 static RoutePt *LoadRoute(int *nOut)
 {
     FILE *f = fopen("assets/mundo_japon/roads.bin", "rb");
@@ -142,6 +181,7 @@ static float RunLap(const RoutePt *pts, int n, float stepMeters, int maxSteps)
 
         float d = 0.0f;
         float u = TrackProgressAt(pos.x, pos.z, &d);
+        DeltaProbe(u);
         if (d < 25.0f) {
             if (prevU >= 0.0f && i > 100 &&
                 ((prevU > 0.85f && u < 0.15f) ||
@@ -208,6 +248,7 @@ int main(void)
 
     /* segunda vuelta mas lenta (pasos de 2 m = el doble de frames): la
      * traza no debe sobreescribirse (el fichero conserva la vuelta 1) */
+    DeltaProbeReset();
     float lap2 = RunLap(pts, n, 2.0f, 90000);
     float best2 = GhostFileBest();
     long sz2 = GhostFileSize();
@@ -215,6 +256,16 @@ int main(void)
              lap2, best2, sz2);
     Check("vuelta lenta no sobreescribe (C3)",
           lap2 > lap1 && fabsf(best2 - best) < 0.5f && sz2 == sz, buf);
+
+    snprintf(buf, sizeof(buf),
+             "delta en %d/%d frames validos, max %+.1f s",
+             g_dValidFrames, g_dFrames, g_dMax);
+    Check("delta de ghost disponible con vuelta y traza (#18)",
+          g_dValidFrames > 100, buf);
+    snprintf(buf, sizeof(buf), "delta max de la vuelta lenta %+.1f s",
+             g_dMax);
+    Check("delta positivo al ir mas lento que el record (#18)",
+          g_dMax > 30.0f, buf);
 
     /* J1: sectores. Tras la vuelta 1, el reloj de sectores debe tener los
      * 3 cortes coherentes: last ~ best en la primera vuelta, suma de los
@@ -261,6 +312,22 @@ int main(void)
     snprintf(buf, sizeof(buf), "TrackGhostBestTime %.1f s", TrackGhostBestTime());
     Check("vuelta al ghost legado (C3b)",
           TrackGhostActive() && fabsf(TrackGhostBestTime() - best) < 0.5f, buf);
+
+    /* coord #18: al ritmo del record el delta debe mantenerse cerca de 0.
+     * Metrica robusta (mediana y p95): en los cruces de la ruta el progreso
+     * u se engancha a la rama equivocada unos frames y el match por u da
+     * lecturas desviadas en ESA zona (limitacion conocida del enfoque, ver
+     * GhostDeltaUpdate); fuera de los cruces el delta es sub-segundo. */
+    DeltaProbeReset();
+    RunLap(pts, n, 4.0f, 40000);
+    qsort(g_dVals, (size_t)g_dN, sizeof(float), CmpF);
+    float med = g_dN > 0 ? g_dVals[g_dN / 2] : 1e9f;
+    float p95 = g_dN > 0 ? g_dVals[(g_dN * 95) / 100] : 1e9f;
+    snprintf(buf, sizeof(buf),
+             "delta mediana %.3f s, p95 %.2f s, |max| %.2f s (%d muestras)",
+             med, p95, g_dAbsMax, g_dN);
+    Check("delta ~0 al ritmo del record (#18)",
+          g_dN > 100 && med < 1.0f && p95 < 5.0f && g_dAbsMax < 30.0f, buf);
 
     free(pts);
     printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS",
