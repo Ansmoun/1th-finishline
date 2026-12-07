@@ -133,6 +133,100 @@ int main(int argc, char **argv)
     Check("frenado total acaba en marcha atras o parado",
           c.velocity.z >= -0.5f, buf);
 
+    /* B7/#29: horquilla cerrada - la linea de lado (ebrake + contra-volante
+     * + potencia) no debe ser mas lenta que la de agarrado (frenar y girar) */
+    {
+        float tGrip = -1.0f, tDrift = -1.0f, vGrip = 0.0f, vDrift = 0.0f;
+        {
+            Car g;
+            SetupCar(&g, carIdx);
+            g.velocity = (Vector3) { 0.0f, 0.0f, -22.0f };
+            float yaw0 = g.yaw;
+            for (float t = 0.0f; t < 8.0f; t += 0.01f) {
+                float br = (t < 0.9f) ? 0.85f : 0.0f;
+                CarTestSetInputs(&g, 1.0f, (t < 0.9f) ? 0.0f : 1.0f, br, 0.0f);
+                CarTestStep(&g, 0.01f);
+                CarSetTerrain(&g, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
+                if (fabsf(g.yaw - yaw0) > 1.5707963f) {
+                    tGrip = t;
+                    vGrip = g.absVel;
+                    break;
+                }
+            }
+        }
+        {
+            Car d;
+            SetupCar(&d, carIdx);
+            d.velocity = (Vector3) { 0.0f, 0.0f, -22.0f };
+            float yaw0 = d.yaw;
+            for (float t = 0.0f; t < 8.0f; t += 0.01f) {
+                float hb = (t < 0.55f) ? 1.0f : 0.0f;
+                float st = (t < 0.55f) ? 1.0f : 0.45f;
+                CarTestSetInputs(&d, st, 1.0f, 0.0f, hb);
+                CarTestStep(&d, 0.01f);
+                CarSetTerrain(&d, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
+                if (fabsf(d.yaw - yaw0) > 1.5707963f) {
+                    tDrift = t;
+                    vDrift = d.absVel;
+                    break;
+                }
+            }
+        }
+        snprintf(buf, sizeof(buf),
+                 "agarrado t=%.2f s v=%.1f | de lado t=%.2f s v=%.1f",
+                 tGrip, vGrip, tDrift, vDrift);
+        Check("horquilla: de lado >= de rapido que agarrado (B7/#29)",
+              tGrip > 0.0f && tDrift > 0.0f && tDrift <= tGrip * 1.05f + 0.15f,
+              buf);
+    }
+
+    /* B7/#29: trompo recuperable sin input perfecto (soltar y esperar) */
+    {
+        SetupCar(&c, carIdx);
+        c.velocity = (Vector3) { 0.0f, 0.0f, -18.0f };
+        float betaPeak = 0.0f;
+        for (float t = 0.0f; t < 1.0f; t += 0.01f) {
+            CarTestSetInputs(&c, 1.0f, 1.0f, 0.0f, 1.0f);
+            CarTestStep(&c, 0.01f);
+            CarSetTerrain(&c, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
+            Vector3 fwd = CarForward(&c), rgt = CarRight(&c);
+            float lvx = c.velocity.x * fwd.x + c.velocity.z * fwd.z;
+            float lvy = c.velocity.x * rgt.x + c.velocity.z * rgt.z;
+            float beta = atan2f(lvy, fmaxf(fabsf(lvx), 0.01f));
+            if (fabsf(beta) > betaPeak) betaPeak = fabsf(beta);
+        }
+        /* soltar: sin volante y sin acelerar fuerte el trompo se alinea */
+        bool recovered = false;
+        for (float t = 0.0f; t < 3.0f; t += 0.01f) {
+            CarTestSetInputs(&c, 0.0f, 0.4f, 0.0f, 0.0f);
+            CarTestStep(&c, 0.01f);
+            CarSetTerrain(&c, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
+            Vector3 fwd = CarForward(&c), rgt = CarRight(&c);
+            float lvx = c.velocity.x * fwd.x + c.velocity.z * fwd.z;
+            float lvy = c.velocity.x * rgt.x + c.velocity.z * rgt.z;
+            float beta = atan2f(lvy, fmaxf(fabsf(lvx), 0.01f));
+            if (fabsf(beta) < 0.35f) {
+                recovered = true;
+                break;
+            }
+        }
+        /* y el coche SIGUE: a fondo recupera velocidad de crucero */
+        bool sigue = false;
+        for (float t = 0.0f; t < 3.0f; t += 0.01f) {
+            CarTestSetInputs(&c, 0.0f, 1.0f, 0.0f, 0.0f);
+            CarTestStep(&c, 0.01f);
+            CarSetTerrain(&c, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
+            if (c.absVel > 8.0f) {
+                sigue = true;
+                break;
+            }
+        }
+        snprintf(buf, sizeof(buf), "beta pico=%.0f deg, alineado=%d, sigue=%d",
+                 betaPeak * 57.2957795f, (int)recovered, (int)sigue);
+        Check("trompo recuperable soltando inputs (B7/#29)",
+              betaPeak > 1.0f && recovered && sigue, buf);
+    }
+
     /* determinismo: dos runs con misma semilla -> misma trayectoria */
     Car a, b;
     SetupCar(&a, carIdx);

@@ -2282,11 +2282,15 @@ static float s_driftCur = 0.0f;
 static float s_driftTotal = 0.0f;
 static float s_driftChainT = 0.0f;
 
-void JaponDriftSample(float driftAmount, float dt)
+/* B7/#29: recompensa angulo x velocidad. vN normaliza la velocidad a 30
+ * m/s; sin velocidad (llamada vieja) la tasa cae a la mitad, nunca a 0. */
+void JaponDriftSampleEx(float driftAmount, float speed, float dt)
 {
     if (dt <= 0.0f) return;
     if (driftAmount > 0.25f) {
-        s_driftCur += driftAmount * 12.0f * dt;
+        float vN = (speed <= 0.0f) ? 0.0f
+                 : (speed > 30.0f ? 1.0f : speed / 30.0f);
+        s_driftCur += driftAmount * (6.0f + 18.0f * vN) * dt;
         s_driftChainT += dt;
     } else if (s_driftCur > 0.0f) {
         float combo = 1.0f + 0.15f * (s_driftChainT > 10.0f ? 10.0f
@@ -2295,6 +2299,11 @@ void JaponDriftSample(float driftAmount, float dt)
         s_driftCur = 0.0f;
         s_driftChainT = 0.0f;
     }
+}
+
+void JaponDriftSample(float driftAmount, float dt)
+{
+    JaponDriftSampleEx(driftAmount, 0.0f, dt);
 }
 
 float JaponDriftScore(void)

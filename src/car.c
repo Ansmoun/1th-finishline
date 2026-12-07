@@ -39,6 +39,15 @@
 #define CAR_DRIFT_GAIN     2.5f
 #define CAR_DRIFT_THRESH   0.15f
 #define CAR_DRIFT_MIN_VX   4.0f
+/* B7/#29: drift como mecanica */
+#define CAR_DRIFT_HOLD_GRIP 0.45f  /* soltura del eje trasero con potencia */
+#define CAR_DRIFT_SLIP_CAP  0.55f  /* techo de slip trasero bajo potencia */
+#define CAR_DRIFT_CS_EXT    0.55f  /* banda extra de contra-volante en drift */
+#define CAR_DRIFT_ASSIST_W  0.9f   /* escala simetrica de banda en drift */
+#define CAR_DRIFT_TH_MIN    0.5f   /* acelerador minimo para sostener drift */
+#define CAR_SPIN_BETA       1.05f  /* ~60 deg: umbral de trompo */
+#define CAR_SPIN_GAIN       1.1f   /* par de alineacion del salvavidas */
+#define CAR_SPIN_YAW_MAX    3.2f   /* techo de yawRate en trompo */
 #define CAR_NITRO_MIN_THR  0.1f
 #define CAR_NITRO_MIN_VX   1.0f
 #define CAR_NITRO_RESERVE  1.0f
@@ -245,6 +254,20 @@ static void CarPhysicsStep(Car *c, float dt) {
 
     float absVx = fmaxf(fabsf(vx), CAR_MIN_VX);
     float dir = signf(vx) != 0.0f ? signf(vx) : 1.0f;
+    /* B7/#29: slip trasero se calcula antes del clamp de direccion: no
+     * depende de steerEff y alimenta el drift-hold y el salvavidas. */
+    float slipRear = atan2f(vy - b * c->yawRate, absVx);
+    float betaDrift = atan2f(vy, absVx);
+    /* B7/#29: drift sostenible con potencia. Con acelerador y angulo de
+     * deriva asentado, el eje trasero suelta parte del agarre: el
+     * acelerador SOSTIENE el angulo (power-over) en vez de matar el
+     * drift; al levantar el pie vuelve el agarre completo y el coche
+     * recupera por si solo. */
+    float driftHold = 0.0f;
+    if (hb <= 0.0f && th > CAR_DRIFT_TH_MIN && fabsf(vx) > CAR_DRIFT_MIN_VX
+        && fabsf(slipRear) < CAR_SPIN_BETA)
+        driftHold = clampf((fabsf(slipRear) - CAR_DRIFT_LO_SLIP) * CAR_DRIFT_GAIN,
+                           0.0f, 1.0f);
     if (vx > CAR_STEER_ASSIST_V) {
         float velAligned = atan2f(vy + a * c->yawRate, absVx);
         /* Banda escalada con v: el slip que exige el agarre maximo cae con
@@ -255,12 +278,21 @@ static void CarPhysicsStep(Car *c, float dt) {
         float assistR = fmaxf(CAR_STEER_ASSIST_R,
                               atanf(sp->wheelBase * CAR_GRAVITY * sp->tireD
                                     / (vx * vx)));
-        steerEff = clampf(steerEff, velAligned - assistR,
-                          velAligned + assistR);
+        /* B7/#29: en drift el conductor necesita CONTRA-VOLANTE (girar
+         * hacia fuera de la deriva) para modular el angulo: la banda se
+         * extiende en esa direccion en vez de escalar simetricamente */
+        float band = assistR * (1.0f + CAR_DRIFT_ASSIST_W * driftHold);
+        float csLo = velAligned - band;
+        float csHi = velAligned + band;
+        if (driftHold > 0.0f) {
+            float ext = CAR_DRIFT_CS_EXT * driftHold;
+            if (betaDrift > 0.0f) csLo -= ext;
+            else csHi += ext;
+        }
+        steerEff = clampf(steerEff, csLo, csHi);
         c->steerAngle = steerEff;
     }
     float slipFront = atan2f(vy + a * c->yawRate, absVx) - dir * steerEff;
-    float slipRear  = atan2f(vy - b * c->yawRate, absVx);
     c->slipRear = slipRear;
 
     float surface = c->offroad ? CAR_OFFROAD_GRIP : 1.0f;
@@ -274,10 +306,14 @@ static void CarPhysicsStep(Car *c, float dt) {
      * progresivo. Antes 0.15 lo impedia y el drift solo vivia con freno
      * de mano. */
     float slipRearRaw = slipRear;
-    if (hb <= 0.0f && fabsf(slipRear) > CAR_REAR_SLIP_MAX && fabsf(vx) > CAR_STEER_ASSIST_V)
-        slipRear = copysignf(CAR_REAR_SLIP_MAX, slipRear);
+    /* B7/#29: bajo potencia el techo de slip trasero se relaja: el angulo
+     * puede pasar el pico del neumatico y asentarse (drift progresivo). */
+    float rearSlipCap = (driftHold > 0.4f) ? CAR_DRIFT_SLIP_CAP : CAR_REAR_SLIP_MAX;
+    if (hb <= 0.0f && fabsf(slipRear) > rearSlipCap && fabsf(vx) > CAR_STEER_ASSIST_V)
+        slipRear = copysignf(rearSlipCap, slipRear);
     float FyF = PacejkaLateral(slipFront, Df * loadFront, sp->tireB, sp->tireC, sp->tireE);
     float FyR = PacejkaLateral(slipRear,  Dr * loadRear,  sp->tireB, sp->tireC, sp->tireE);
+    if (driftHold > 0.0f) FyR *= 1.0f - CAR_DRIFT_HOLD_GRIP * driftHold;
     if (fabsf(vx) > CAR_STEER_ASSIST_V) {
         float fyfCap = maxFR * (b / a);
         FyF = clampf(FyF, -fyfCap, fyfCap);
@@ -334,8 +370,19 @@ static void CarPhysicsStep(Car *c, float dt) {
     float yawTorque = a * FyF - b * FyR;
     yawTorque -= sp->yawDamping * (1.0f + 2.4f * br) * c->yawRate;
     float beta = atan2f(vy, absVx);
+    /* B7/#29: el torque de alineacion se desvanece con driftHold: con
+     * potencia el conductor SOSTIENE el angulo de deriva; al levantar el
+     * pie el torque completo vuelve y el coche se alinea solo. */
     if (hb <= 0.0f && fabsf(beta) > CAR_ALIGN_BETA_MIN && fabsf(vx) > CAR_ALIGN_VX_MIN)
-        yawTorque += CAR_ALIGN_GAIN * beta * sp->inertia;
+        yawTorque += CAR_ALIGN_GAIN * beta * sp->inertia
+                     * (1.0f - 0.7f * driftHold);
+    /* B7/#29: salvavidas de trompo. Pasado ~60 deg de deriva con velocidad,
+     * par de alineacion fuerte + techo de yawRate: el trompo SIEMPRE vuelve
+     * controlable sin input perfecto (soltar volante y esperar recupera). */
+    if (hb <= 0.0f && fabsf(beta) > CAR_SPIN_BETA && fabsf(vx) > 4.0f) {
+        yawTorque += CAR_SPIN_GAIN * beta * sp->inertia;
+        c->yawRate = clampf(c->yawRate, -CAR_SPIN_YAW_MAX, CAR_SPIN_YAW_MAX);
+    }
 
     c->accelLocal.x = forceX / sp->mass;
     c->accelLocal.y = forceY / sp->mass;

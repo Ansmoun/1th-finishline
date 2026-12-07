@@ -120,6 +120,10 @@ float   JaponSprintProgress(float x, float z);
 /* J5: puntuacion de drift. Gancho ALFA: cada frame en main.c llamar
  * JaponDriftSample(car->driftAmount, dt) y pintar JaponDriftScore() */
 void    JaponDriftSample(float driftAmount, float dt);
+/* B7/#29: variante con recompensa angulo x velocidad (recomendada:
+ * JaponDriftSampleEx(car->driftAmount, car->absVel, dt)); la vieja
+ * sigue valida (tasa base sin velocidad). Gancho ALFA (HUD drift J5). */
+void    JaponDriftSampleEx(float driftAmount, float speed, float dt);
 float   JaponDriftScore(void);
 float   JaponDriftCurrent(void);
 void    JaponDriftReset(void);
