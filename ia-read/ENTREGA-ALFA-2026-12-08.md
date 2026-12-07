@@ -79,7 +79,30 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
 9. **Verificado ya-implementado (adicional)**: la robustez de save ante
    corrupción ya existe (checksum FNV + cuarentena `.corrupt` en
    `LoadIni`, src/save.c:556-570); no requiere trabajo.
-10. **Verificado ya-implementado** (no requieren trabajo): A2 SFX completos
+11. **Test de sectores J1** (`tools/sectors_test.c`, en CI): 13 checks con
+    dos vueltas simuladas por `TrackSetListener` — partición de sectores,
+    suma = vuelta, best/delta. Cierre del hook J1 con red de seguridad.
+12. **drift_test ampliado a 20 checks**: gap exacto de 1.0 s (encadena),
+    basePoints <= 0, techo de pending/banco (5000 pts = $10,000).
+13. **Auditoría de balance del drift** (`docs/ECONOMIA-BALANCE-A7.md`):
+    el multiplicador hace que una vuelta de drift moderada pague ~4.7x una
+    de duelo limpia; 4 opciones de ajuste de una constante para el
+    veredicto del admin (pendiente #4).
+14. **Checklist del admin** (`docs/CHECKLIST-ADMIN-1207.md`): veredictos
+    pendientes ordenados por valor con paquetes listos (10-15 min, GL real).
+15. **Suelo de escala 640x360 verificado**: HUD OK; garaje verificado por
+    geometría (panel 90..420·s cabe en 360 px) y recortes — capturas en
+    `docs/verificacion/sesion_1207/`.
+16. **Fix devMode**: el minimapa de Japón se dibujaba DOS veces en carrera
+    (DrawMinimap + bloque devMode); ahora solo fuera de carrera o con el
+    panel de resultados abierto (src/main.c).
+17. **Hooks §6 de BRAVO auditados al 100%**: todos conectados o con
+    decisión documentada (`JaponSprintProgress` queda como API de repuesto —
+    el sprint armado usa fracción de ruta completa coherente entre meta y
+    jugador, verificado en eventos.c:216-285; `JaponDriftSample` sin
+    conectar a propósito). Petición no bloqueante de `TrackGhostDelta` en
+    el issue coord #18.
+18. **Verificado ya-implementado** (no requieren trabajo): A2 SFX completos
    (skid/wind/rumble/crash/shift/nitro en audio_sys.c:376-414), H1/H6 capítulos
    (capitulos.c wired en main.c:196,639 y menu.c), H2 plantillas de eventos
    (duelo/tiempo/entrega/sprint en eventos.c + assets/data/eventos.txt), U6
