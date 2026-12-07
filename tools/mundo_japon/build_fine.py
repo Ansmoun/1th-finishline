@@ -45,11 +45,13 @@ DELTA_CLIP = 10.0
 
 def read_roads(path):
     with open(path, "rb") as f:
-        n, = struct.unpack("<I", f.read(4))
+        n, version = struct.unpack("<II", f.read(8))
+        assert version == 2002, "roads.bin v2 esperado (rec 26 bytes, s en metros)"
         recs = []
         for _ in range(n):
             x, z, y, s = struct.unpack("<4f", f.read(16))
-            wall, = struct.unpack("<B", f.read(1))
+            wall, flags = struct.unpack("<2B", f.read(2))
+            f.read(8)
             recs.append((x, z, y, s, wall))
     return recs
 

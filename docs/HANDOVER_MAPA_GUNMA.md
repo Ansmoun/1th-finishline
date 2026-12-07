@@ -418,6 +418,94 @@ hasta ahora; esta seccion es el contrato para no perderlo.
   recompilados con el fix de peatones.
 - **Preview**: revisar visualmente `preview.png` (checkerboard del cruce).
 
+### 9c.3 Contrato 2026-12-06 (sesion 3): pipeline de fusion 2-pasadas + verificacion offline SIN builds
+
+**Metodologia de verificacion (obligatoria, leida del build 37-41):**
+
+El pipeline es determinista: `perfil -> fusion -> estampado -> cuantizacion ->
+roads.bin`. Verificar cada hipotesis con un build completo (~2 min) es el error
+que costo 6 builds. Regla: **nunca dos builds para separar hipotesis; un
+build solo confirma, no explora.**
+
+- *Perfil (offline, segundos)*: `JPN_DUMP_PROFILES` escribe `<path>.pre.json`
+  (perfil PRE-fusion). Repetir fuse+ma+clamp en un replay numpy hasta
+  converger; medir ahi (maxgrade por distancia EN PLANTA, no por arco s).
+- *Estampado (offline)*: `JPN_DUMP_PROFILES` tambien escribe
+  `<path>.hmap_pre.f32` (heightmap PRE-estampado, 2752^2 f32 = 30 MB, en metros) y
+  `<path>.main.json` (route3 post-resample). Con eso se simula
+  estampado IDW + bilineal + medicion k1/k5 identica a la de roads.bin,
+  sin tocar el build.
+- *Build (uno solo)*: solo cuando el replay offline pasa y antes de
+  commitear, como smoke test de que el artefacto real coincide.
+- Cuidado con el orden de floats de roads.bin: cabecera 8 bytes (cnt,ver
+  2002), luego rec[4f]=x,z_norte,y_elev,s; el s esta en METROS.
+
+**Logrado (verificado en build 40, assets medicion directa):**
+- **Pendiente fisica 43.8% -> 31.5% con UN solo punto malo** (k=1: 31.5% en
+  s=19326; k=5: 15.9%, bajo el gate 22%). Desvio lecho 0.00 m.
+- Cadena de causas (todas reales, verificadas con dumps):
+  1. `fuse_shared_corridor` tenia bug de broadcasting (`S[:i1]` en vez de
+     `S` completo) — el detect se rompia con n>256.
+  2. El `moving_avg` POST-fusion REABRE los pares fusionados (media de
+     ventana asimetrica en la curva del cruce; ma9 reabre dz hasta 4 m,
+     ma5 hasta 1.6 m). Pipeline nuevo: fuse -> ma9 -> clamp -> fuse ->
+     ma5 -> clamp -> fuse -> clamp (la 3a pasada recaptura lo reabierto
+     sin media posterior; el clamp final fija la pendiente).
+  3. Estampado del lecho: Voronoi duro + blur sigma0.5 mezclaban las
+     piernas cuando el hueco es 8-16 m. Ahora IDW (p=1) de las 2 muestras
+     mas cercanas SOLO en celdas ambiguas (`d2 < 2*d1 + 0.75 px`); vecino
+     duro en el resto para no contaminar pases apilados paralelos (dz
+     16-20 m a 12-15 m no se tocan). Una muestra sobre su pierna conserva
+     SU cota.
+  4. clamp_grade despues de `resample3`: el remate de segmento en un
+     vertice acumula dz de dos tramos en un paso corto (hasta 33%).
+- El residual dz~2.5 m de la fusion (clusters ciclicos de 3+ piernas) no
+  se elimina por promediado por pares (se sabotean entre si); lo mata la
+  2a/3a pasada tras suavizado. La medio-fenomenologia: pases a 3-9 m con
+  dz >= 1.6 m no son representables sin escalon; el objetivo es dz<=1.6
+  en todos los pares <10 m.
+
+**Cierre sesion 3 (build 42, verificado):**
+
+- Build 42 (506 s): fusiones 40/12 (3.69), 40/8 (2.16), 40/8 (1.91),
+  remate frozen: 21 clusters / 58 puntos, dz residual 0.00. Medido en
+  roads.bin: desvio lecho 0.00 m, **k1=21.2% (0 tramos >22%), k5=13.1%**
+  — el build coincide EXACTAMENTE con el sim offline (metodologia
+  validada). El objetivo de sesion (pendiente <=22%) esta LOGRADO: el
+  baseline commiteado medía 31.1% y FALLABA el gate.
+- `valida_cruces.py` OK (0 muros <13 m de otra via); preview.png sin
+  checkerboard ni escalones en cruces.
+- **Clasificacion de los 7 fallos de japon_test (ninguna regresion de la
+  fusion):**
+  1. `cota salida`, `OnRoad(start)`, `anillo final`: artefactos del
+     BINARIO VIEJO — build/japon_test estaba compilado (Dec 6 20:57)
+     con un japon_meta.h antiguo (START_Y=580); los assets nuevos
+     cambian START/PLAZA. Reconstruir el test SIEMPRE tras un build:
+     gcc tools/japon_test.c src/japon.c src/japon_debug.c src/car.c
+     src/parts.c src/input.c + libraylib.a (PLATFORM_MEMORY, sin -lGL).
+     Los 3 pasan reconstruido.
+  2. `strip capa fina 3.281 m en s=26312`: fine.bin estaba VIEJO
+     (11556 filas x 4 m = 46.2 km = ruta ANTERIOR; la ruta nueva 52.7 km
+     nunca regenero la capa fina). Regenerado con
+     `JPN_PROFILES=/tmp/profilesJ.json python3 tools/mundo_japon/build_fine.py`
+     (13174 filas; requiere re-descargar DEM z15 a /workspace/akagi-cache,
+     compilar base_dump contra el meta nuevo, y scipy). Pasa: 0.245 m.
+     NOTA: build_fine.py parseaba roads.bin v1 (17 B/rec); parcheado a v2
+     (cabecera 8 B, rec 26 B, s en metros).
+  3. `longitud 44-49` y `cota final 560-600`: expectativas del diseño
+     viejo (46.2 km). Actualizadas a 50-56 km (diseno 52.9) y 540-600 m
+     (salida del diseño a y~551).
+- **Ribbon pegado (UNICO fallo restante, 65 OK / 1 FAIL):** preexistente
+  (baseline tambien fallaba: 1.495 m / 30-93 bins; ahora 3.488 m /
+  58-106). NO es la fusion: los peores centroides estan a >35 m de
+  cualquier cruce y las muestras malas solo suben de 6% a 12% cerca de
+  cruces. Verificado OFFLINE que ampliar la autoridad del lecho
+  (bed_m 12/16/20) NO cambia el worst — no es ancho de repisa. Causa:
+  quads no-planos del metric (mezcla esquina derecha de i con izquierda
+  de i+1) sobre laderas al 60-250% en horquillas; la ruta nueva es mas
+  larga y empinada. Backlog: redisenio del bench en horquillas / metric
+  por segmento en vez de diagonal.
+
 ## 10. Cosas que NO debes hacer
 
 - No rompas los invariantes de §5 (auto-distancia y tautología): son la razón

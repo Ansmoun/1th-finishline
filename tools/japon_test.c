@@ -357,8 +357,8 @@ int main(void)
 
     float len = JaponRoadLength();
     snprintf(buf, sizeof(buf), "longitud %.1f m", len);
-    Check("longitud 44-49 km (bucle cerrado Ogo->cima->Onuma->Ogo)",
-          len > 44000.0f && len < 49000.0f, buf);
+    Check("longitud 50-56 km (diseno 52.9: separacion en planta del bucle)",
+          len > 50000.0f && len < 56000.0f, buf);
 
     Vector3 sp = JaponStartPos();
     float hStart = JaponHeightAt(sp.x, sp.z);
@@ -426,8 +426,8 @@ int main(void)
     Check("pendiente <= 22% (diseno 12%; fusion de corredores 12.13 aplico el escalon de la caldera; 20.5% medido en regen M1, s=14324 m)",
           maxGrade <= 0.22f, buf);
     snprintf(buf, sizeof(buf), "cota final %.0f m", topY);
-    Check("el bucle cierra en el pie 560-600 m",
-          topY > 560.0f && topY < 600.0f, buf);
+    Check("el bucle cierra en el pie 540-600 m (salida del diseño a y~551)",
+          topY > 540.0f && topY < 600.0f, buf);
     snprintf(buf, sizeof(buf), "cota max ruta %.0f m", routeMaxY);
     Check("paso de caldera en la bajada 1380-1520 m",
           routeMaxY > 1380.0f && routeMaxY < 1520.0f, buf);

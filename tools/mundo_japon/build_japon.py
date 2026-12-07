@@ -227,61 +227,159 @@ def write_overview(u16, hmdim, wx0, wy0, win, hmpx, hmin, hmax, out_dir):
     return ovdim
 
 
-def fuse_shared_corridor(px, py, zs, sres, match_r=64.0, s_gap=300.0,
-                         iters=60):
-    """Fusion topologica de pases que comparten corredor (12.2).
+def fuse_shared_corridor(px, py, zs, sres, match_r=10.0, s_gap=300.0,
+                         iters=40, thr2=0.5, rounds2=60):
+    """Fusion de CRUCES del bucle consigo mismo (12.2, reescrita 12.14).
 
-    Donde un pase queda a < match_r en planta de otro con s-gap > s_gap, el
-    lecho es el mismo (calzada bidireccional o cruce apilado del bucle
-    consigo mismo): el heightmap es 2.5D y no puede sostener dos lechos a
-    distinta cota en el mismo sitio. Relajacion iterativa: cada par
-    conflictivo atrae a ambas cotas hacia su media (peso por distancia,
-    smoothstep), con clamp_grade en cada iteracion -> las transiciones
-    emergen de la geometria y la pendiente queda acotada. Sustituye al
-    mecanismo de runs+rampas por indice, cuyo ma5 mezclaba cotas de cruces
-    distintos pegados por indice (checkerboard de pendiente 50-150%).
+    El heightmap es 2.5D: dos pases a <10 m en planta con cota distinta no
+    pueden coexistir (la bilineal del lecho mezcla celdas y el perfil hereda
+    un V de pendiente 30-100%). Los pases paralelos a 12-64 m los resuelve
+    el estampado Voronoi del lecho; aqui solo se funden los cruces reales.
+
+    Algoritmo (validado offline: residual 24 m -> 3 m, pendiente <=12%):
+    1. peor cruce primero: desplazamiento RIGIDO atenuado (coseno) de la
+       ventana completa (±40 muestras ~240 m) de cada pierna hacia la cota
+       comun -> rampas de 4-5% que clamp_grade no pelea, y las zonas ya
+       fusionadas se trasladan solidarias (no se re-rompen).
+    2. remate: media directa por par (peor primero) hasta dz<0.8 m.
     """
     n = len(zs)
     Z = np.asarray(zs, dtype=np.float64).copy()
     P = np.asarray(list(zip(px, py)), dtype=np.float64)
     S = np.asarray(sres, dtype=np.float64)
     Z0 = Z.copy()
-    jl, kl, wl = [], [], []
-    for j in range(n):
-        cand = np.where(S[:j] < S[j] - s_gap)[0]
-        if len(cand) == 0:
-            continue
-        d = np.sqrt(((P[cand] - P[j]) ** 2).sum(-1))
-        k = int(d.argmin())
-        if d[k] < match_r and abs(Z[cand[k]] - Z[j]) > 0.5:
-            t = np.clip((match_r - d[k]) / (0.5 * match_r), 0.0, 1.0)
-            jl.append(j)
-            kl.append(int(cand[k]))
-            wl.append(float(t * t * (3.0 - 2.0 * t)))
-    if not jl:
-        print('fusion corredores: sin tramos compartidos')
-        return zs
-    jl = np.asarray(jl)
-    kl = np.asarray(kl)
-    wl = np.asarray(wl)
+    W = 40
+    coss = 0.5 * (1.0 + np.cos(np.pi * np.arange(-W, W + 1) / (W + 1)))
+
+    K = 6
+
+    def detect(thr):
+        # TODOS los vecinos dentro de match_r (hasta K por muestra): el
+        # emparejamiento solo-con-el-mas-cercano deja pares fisicamente
+        # adyacentes fuera del grafo y su dz nunca se iguala.
+        out = []
+        for i0 in range(0, n, 256):
+            i1 = min(n, i0 + 256)
+            D = np.sqrt(((P[i0:i1, None, :] - P[None, :, :]) ** 2).sum(-1))
+            far = (S[None, :] < S[i0:i1, None] - s_gap)
+            D = np.where(far, D, 1e18)
+            part = np.argpartition(D, K, axis=1)[:, :K]
+            dvals = np.take_along_axis(D, part, 1)
+            dz = np.abs(Z[part] - Z[i0:i1, None])
+            ok = (dvals < match_r) & (dz > thr)
+            ii, kk = np.where(ok)
+            for a, b in zip(ii, kk):
+                out.append((float(dz[a, b]), int(i0 + a), int(part[a, b])))
+        out.sort(reverse=True)
+        return out
+
+    def shift_window(c, delta):
+        lo, hi = max(0, c - W), min(n, c + W + 1)
+        o = np.abs(np.arange(lo, hi) - c)
+        tt = 0.5 * (1.0 + np.cos(np.pi * o / (W + 1)))
+        Z[lo:hi] += tt * delta
+
+    merged = 0
     for _ in range(iters):
-        acc = np.zeros(n)
-        cnt = np.zeros(n)
-        pull = 0.5 * wl
-        np.add.at(acc, jl, pull * (Z[kl] - Z[jl]))
-        np.add.at(cnt, jl, pull)
-        np.add.at(acc, kl, pull * (Z[jl] - Z[kl]))
-        np.add.at(cnt, kl, pull)
-        upd = cnt > 1e-9
-        Z[upd] += (acc[upd] / cnt[upd]) * np.minimum(cnt[upd], 1.0)
-        Z = np.asarray(clamp_grade(px, py, list(Z), GRADE_MAX), dtype=np.float64)
-    touched = np.zeros(n, dtype=bool)
-    touched[jl] = True
-    touched[kl] = True
-    print('fusion corredores: %d pares conflictivos, %d muestras tocadas, '
-          'dz max eliminado %.2f m'
-          % (len(jl), int(touched.sum()),
-             float(np.max(np.abs(Z[touched] - Z0[touched])))))
+        crs = detect(1.0)
+        if not crs:
+            break
+        dz, i, k = crs[0]
+        m = 0.5 * (Z[i] + Z[k])
+        shift_window(i, m - Z[i])
+        shift_window(k, m - Z[k])
+        merged += 1
+        Z = np.asarray(clamp_grade(px, py, list(Z), GRADE_MAX),
+                       dtype=np.float64)
+    for _ in range(rounds2):
+        crs = detect(thr2)
+        if not crs:
+            break
+        for (_, i, k) in crs:
+            m = 0.5 * (Z[i] + Z[k])
+            Z[i] = m
+            Z[k] = m
+        Z = np.asarray(clamp_grade(px, py, list(Z), GRADE_MAX),
+                       dtype=np.float64)
+    resid = detect(thr2)
+    print('fusion cruces: %d fundidos, %d residuales (dz max %.2f m, '
+          'dz eliminado max %.2f m)'
+          % (merged, len(resid),
+             resid[0][0] if resid else 0.0,
+             float(np.max(np.abs(Z - Z0)))))
+    return list(Z)
+
+def freeze_residual_clusters(px, py, zs, match_r=10.0, s_gap=300.0,
+                             thr=0.3, passes=6):
+    """Remate final: cada cluster de pares residuales (union-find) recibe
+    su cota media como RESTRICCION dura y clamp con puntos congelados
+    construye las rampas <=12% entre restricciones. Tras las pasadas de
+    fuse el residual es pequeno (dz<=2 m) y los objetivos son compatibles
+    entre clusters adyacentes; sin esto, la media por pares se estanca en
+    dz~1.9 m que la bilineal del lecho convierte en el ultimo escalon.
+    """
+    n = len(zs)
+    Z = np.asarray(zs, dtype=np.float64).copy()
+    P = np.asarray(list(zip(px, py)), dtype=np.float64)
+    S = np.arange(n, dtype=np.float64) * 6.0
+    ds = np.hypot(np.diff(px), np.diff(py))
+    out = []
+    for i0 in range(0, n, 256):
+        i1 = min(n, i0 + 256)
+        D = np.sqrt(((P[i0:i1, None, :] - P[None, :, :]) ** 2).sum(-1))
+        D = np.where(S[None, :] < S[i0:i1, None] - s_gap, D, 1e18)
+        part = np.argpartition(D, 6, axis=1)[:, :6]
+        dvals = np.take_along_axis(D, part, 1)
+        dz = np.abs(Z[part] - Z[i0:i1, None])
+        ok = (dvals < match_r) & (dz > thr)
+        ii, kk = np.where(ok)
+        for a, b in zip(ii, kk):
+            out.append((int(i0 + a), int(part[a, b])))
+    if not out:
+        print('remate frozen: 0 clusters (sin pares residuales)')
+        return list(Z)
+    parent = {}
+    def find(a):
+        while parent.setdefault(a, a) != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+    for i, k in out:
+        ra, rb = find(i), find(k)
+        if ra != rb:
+            parent[ra] = rb
+    groups = {}
+    for i, k in out:
+        groups.setdefault(find(i), set()).update([i, k])
+    frozen = {}
+    for members in groups.values():
+        tgt = float(np.mean([Z[c] for c in members]))
+        for c in members:
+            frozen[c] = tgt
+    for c, t in frozen.items():
+        Z[c] = t
+    for _ in range(passes):
+        for i in range(1, n):
+            if i in frozen:
+                continue
+            lim = GRADE_MAX * ds[i - 1]
+            dh = Z[i] - Z[i - 1]
+            if dh > lim:
+                Z[i] = Z[i - 1] + lim
+            elif dh < -lim:
+                Z[i] = Z[i - 1] - lim
+        for i in range(n - 2, -1, -1):
+            if i in frozen:
+                continue
+            lim = GRADE_MAX * ds[i]
+            dh = Z[i] - Z[i + 1]
+            if dh > lim:
+                Z[i] = Z[i + 1] + lim
+            elif dh < -lim:
+                Z[i] = Z[i + 1] - lim
+    print('remate frozen: %d clusters, %d puntos fijados (dz residuo max '
+          '%.2f m)' % (len(groups), len(frozen),
+                       max((abs(Z[i] - Z[k]) for i, k in out), default=0.0)))
     return list(Z)
 
 def carve_secondary(pr, td2, tz, ctx):
@@ -619,31 +717,58 @@ def main():
     npr = len(P)
     sres = np.arange(npr) * PROFILE_STEP
     disp = np.zeros((npr, 2))
-    for _ in range(14):
+    T = np.zeros_like(P)
+    T[1:-1] = P[2:] - P[:-2]
+    T[0] = P[1] - P[0]
+    T[-1] = P[-1] - P[-2]
+    T /= np.maximum(np.sqrt((T ** 2).sum(-1))[:, None], 1e-9)
+    for it in range(30):
         P2 = P + disp
+        if it % 6 == 5:
+            znew = []
+            for xx, yy in P2:
+                v = dem_at(xx, yy)
+                znew.append(v if v is not None else 500.0)
+            Z = np.asarray(clamp_grade(list(P2[:, 0]), list(P2[:, 1]),
+                                       moving_avg(znew, int(round(150.0 / PROFILE_STEP))),
+                                       GRADE_MAX), dtype=np.float64)
+            P2 = P + disp
         push = np.zeros((npr, 2))
         for i0 in range(0, npr, 256):
             i1 = min(npr, i0 + 256)
             D = np.sqrt(((P2[i0:i1, None, :] - P2[None, :, :]) ** 2).sum(-1))
-            far = (np.abs(sres[i0:i1, None] - sres[None, :]) > 40.0) & \
-                  (np.abs(Z[i0:i1, None] - Z[None, :]) > 2.0)
+            dsabs = np.abs(sres[i0:i1, None] - sres[None, :])
+            dzm = np.abs(Z[i0:i1, None] - Z[None, :])
+            tj = (T[i0:i1, None, :] * T[None, :, :]).sum(-1)
+            apex = (dsabs > 10.0) & (dsabs <= 60.0) & (tj < -0.5)
+            far = ((dsabs > 40.0) & (dzm > 2.0)) | apex
             D = np.where(far, D, 1e18)
             j = D.argmin(axis=1)
             dm = D[np.arange(i1 - i0), j]
-            dzp = np.abs(Z[i0:i1, None] - Z[None, :])[np.arange(i1 - i0), j]
-            need = np.minimum(24.0 + 1.5 * dzp, 64.0)
-            idx = np.where(dm < need)[0]
+            dzp = dzm[np.arange(i1 - i0), j]
+            need = np.where(dzp > 2.0,
+                            np.minimum(45.0 + 1.5 * dzp, 100.0), 28.0)
+            idx = np.where((dm < need) & (j != i0 + np.arange(i1 - i0)))[0]
             if len(idx):
                 vec = P2[i0 + idx] - P2[j[idx]]
                 ln = np.maximum(np.sqrt((vec ** 2).sum(-1)), 1e-6)
-                push[i0 + idx] += (((need[idx] - dm[idx]) / ln)[:, None] * vec)
+                pa = (((need[idx] - dm[idx]) / ln)[:, None] * vec)
+                tn = T[i0 + idx]
+                dot = (pa * tn).sum(-1)[:, None]
+                perp = pa - dot * tn
+                pn = np.sqrt((perp ** 2).sum(-1))
+                an = np.sqrt((pa ** 2).sum(-1))
+                weak = pn < 0.25 * an
+                perp[weak] = pa[weak]
+                np.add.at(push, i0 + idx, 0.5 * perp)
+                np.add.at(push, j[idx], -0.5 * perp)
         disp = disp + push
         mag = np.sqrt((disp ** 2).sum(-1))
         over = mag > 90.0
         if over.any():
             disp[over] *= (90.0 / mag[over])[:, None]
-        disp[:, 0] = moving_avg(list(disp[:, 0]), 11)
-        disp[:, 1] = moving_avg(list(disp[:, 1]), 11)
+        disp[:, 0] = moving_avg(list(disp[:, 0]), 7)
+        disp[:, 1] = moving_avg(list(disp[:, 1]), 7)
     px = list(P[:, 0] + disp[:, 0])
     py = list(P[:, 1] + disp[:, 1])
     rp = list(zip(px, py))
@@ -664,6 +789,19 @@ def main():
     # el clamp previo no vio. Se re-suaviza y se re-fija la pendiente.
     zs = moving_avg(zs, 9)
     zs = clamp_grade(px, py, zs, GRADE_MAX)
+    # segunda pasada: el suavizado reabre pares fusionados (media de ventana
+    # asimetrica en la curva del cruce); el fuse los recaptura y convergen a
+    # 0. Sin ella quedan pares a 3-9 m con dz 2.5-4 m que la bilineal del
+    # lecho convierte en escalones de 25-45%.
+    zs = fuse_shared_corridor(px, py, zs, sres)
+    zs = moving_avg(zs, 5)
+    zs = clamp_grade(px, py, zs, GRADE_MAX)
+    # tercera pasada: la media de ventana reabre pares (rampas asimetricas
+    # en cada pierna, hasta dz 1.6 m a 3-9 m); se recapturan sin media
+    # posterior (el clamp final fija la pendiente)
+    zs = fuse_shared_corridor(px, py, zs, sres)
+    zs = clamp_grade(px, py, zs, GRADE_MAX)
+    zs = freeze_residual_clusters(px, py, zs)
     profiles.append({"cls": "main", "pts": rp, "z": zs, "half": ROAD_HALF,
                      "shoulder": 18.0})
 
@@ -956,7 +1094,70 @@ def main():
                     [p[1] for p in main_pr["pts"]],
                     main_pr["z"]))
     route3 = resample3(mpts, 8.0)
+    # el remate de segmento en un vertice acumula dz de dos tramos en un
+    # paso corto (hasta 33%); re-fijar pendiente sobre la geometria final
+    r3x = [p[0] for p in route3]
+    r3y = [p[1] for p in route3]
+    r3z = clamp_grade(r3x, r3y, [p[2] for p in route3], GRADE_MAX)
+    route3 = list(zip(r3x, r3y, r3z))
     route = [(p[0], p[1]) for p in route3]
+
+    # lecho autoritario: cada celda recibe una interpolacion IDW (p=1) de
+    # sus 2 muestras route3 mas cercanas; sin esto, pases apilados que
+    # quedaron a <30 m se contaminan por bilineal y el perfil hereda picos
+    # de la otra pierna. IDW en vez de Voronoi duro: en la frontera entre
+    # dos piernas a distinta cota convierte el escalon en rampa a traves
+    # del hueco (una muestra sobre su pierna conserva SU cota: d1~0),
+    # y sin blur posterior que vuelva a mezclar las piernas.
+    bed_m = max(main_pr["half"], 12.0)
+    rad_px = bed_m / HM_PX
+    gx = np.arange(HM_DIM, dtype=np.float32)
+    if os.environ.get("JPN_DUMP_PROFILES"):
+        hmap.astype(np.float32).tofile(
+            os.environ["JPN_DUMP_PROFILES"] + ".hmap_pre.f32")
+    best_d2 = np.full((HM_DIM, HM_DIM), 1e18, dtype=np.float32)
+    best_z = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
+    snd_d2 = np.full((HM_DIM, HM_DIM), 1e18, dtype=np.float32)
+    snd_z = np.zeros((HM_DIM, HM_DIM), dtype=np.float32)
+    r_int = int(math.ceil(rad_px)) + 1
+    for x, y, z in route3:
+        fx = (x - wx0) / HM_PX - 0.5
+        fy = (y - wy0) / HM_PX - 0.5
+        ix, iy = int(round(fx)), int(round(fy))
+        x0, x1 = max(0, ix - r_int), min(HM_DIM, ix + r_int + 1)
+        y0, y1 = max(0, iy - r_int), min(HM_DIM, iy + r_int + 1)
+        if x0 >= x1 or y0 >= y1:
+            continue
+        dx = gx[x0:x1] - np.float32(fx)
+        dy = gx[y0:y1] - np.float32(fy)
+        d2 = (dy[:, None] ** 2 + dx[None, :] ** 2).astype(np.float32)
+        sub1 = best_d2[y0:y1, x0:x1]
+        sub2 = snd_d2[y0:y1, x0:x1]
+        old_z1 = best_z[y0:y1, x0:x1]
+        old_z2 = snd_z[y0:y1, x0:x1]
+        m1 = d2 < sub1
+        m2 = (d2 < sub2) & ~m1
+        snd_d2[y0:y1, x0:x1] = np.where(
+            m1, sub1, np.where(m2, d2, sub2))
+        snd_z[y0:y1, x0:x1] = np.where(
+            m1, old_z1, np.where(m2, np.float32(z), old_z2))
+        sub1[m1] = d2[m1]
+        best_z[y0:y1, x0:x1][m1] = np.float32(z)
+    inside = best_d2 < rad_px * rad_px
+    d1 = np.sqrt(best_d2) + 1e-3
+    d2n = np.sqrt(snd_d2)
+    d2e = np.maximum(d2n, d1 + 12.0 / HM_PX)
+    zf = (best_z / d1 + snd_z / d2e) / (1.0 / d1 + 1.0 / d2e)
+    amb = d2n < 2.0 * d1 + 0.75
+    zsm = np.where(inside & amb, zf, np.where(inside, best_z, hmap))
+    d_cent = np.sqrt(best_d2)
+    w = np.clip((rad_px - d_cent) / (0.25 * rad_px), 0.0, 1.0) * inside
+    hmap = hmap * (1.0 - w) + zsm * w
+    phase('lecho autoritario (estampado IDW %d muestras)' % len(route3))
+    if os.environ.get("JPN_DUMP_PROFILES"):
+        json.dump({"route3": route3},
+                  open(os.environ["JPN_DUMP_PROFILES"] + ".main.json", "w"),
+                  default=float)
 
     PLAZA_R = 12.0
     plaza_cx, plaza_cy = route[-1]
