@@ -14,6 +14,7 @@
 #include "select.h"
 #include "ui_core.h"
 #include "save.h"
+#include "economy.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -90,6 +91,15 @@ int main(int argc, char **argv)
     if (sprintMode) {
         EventosLoad();
         EventosArm("sprint_alpina1_mitad");
+    }
+    /* A7: modo drift - coche derrapando para capturar el panel J5 */
+    const bool driftMode = (argc > 4 && !strcmp(argv[4], "drift"));
+    if (driftMode) {
+        car.drifting = true;
+        car.driftAmount = 0.85f;
+        car.t_slipDeg = 27.0f;
+        for (int i = 0; i < 30; i++)
+            Economy_DriftTick(true, 0.1f, 220.0f);
     }
 
     BeginDrawing();
