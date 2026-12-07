@@ -250,20 +250,18 @@ bool EventosSprintMeta(Vector3 *outPos, float *outYaw)
                 s_metaValid = true;
             }
         } else {
-            Vector3 p = TrackStartPos();
-            for (int iter = 0; iter < 9000 && !s_metaValid; iter++) {
-                float d = 0.0f;
-                if (JaponProgressAt(p.x, p.z, &d) >= sev->meta) {
-                    s_metaPos = p;
-                    s_metaValid = true;
-                    break;
-                }
-                float yw = 0.0f;
-                Vector3 rp = JaponRespawnNearest(p.x, p.z, &yw);
-                if (rp.y < -999.0f) break;
-                p.x += -sinf(yw) * 6.0f;
-                p.z += -cosf(yw) * 6.0f;
-                s_metaYaw = yw;
+            /* la caminata por respawn desviaba la meta fuera de la carretera
+               (llegaba al final de la ruta con d grande): usar la centerline
+               como en las otras pistas; la fraccion de indice coincide con la
+               u que mide JaponProgressAt */
+            int n = JaponRouteCount();
+            if (n > 2) {
+                int idx = (int)(sev->meta * (float)n) % n;
+                if (idx < 0) idx += n;
+                s_metaPos = JaponRoutePoint(idx);
+                Vector3 b = JaponRoutePoint((idx + 1) % n);
+                s_metaYaw = atan2f(-(b.x - s_metaPos.x), -(b.z - s_metaPos.z));
+                s_metaValid = true;
             }
         }
     }
