@@ -467,6 +467,10 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
     /* A2 (#16): un solo modo por carrera. El sprint armado en esta pista
        es el modo y excluye el duelo SP (sin evento armado = carrera libre:
        duelo o contrarreloj segun el modo guardado). */
+    /* A8: ganchos de BRAVO conectados. Ghost por coche elegido (id>0 =
+       record separado por coche, ver track.h) y ciclo de clima automatico. */
+    TrackSetGhostCar(curSlot + 1);
+    JaponSetRainAuto(true);
     bool sprint = EventosSprintActivo(TrackName(TrackCurrent()));
     RivalCarStart((crono || sprint) ? NULL : RivalForTrack(TrackName(TrackCurrent())));
     RivalCarReset();
@@ -584,6 +588,10 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         float vn = car->velocity.x * wallN.x + car->velocity.z * wallN.y;
         if (vn < 0.0f) {
             float imp = -vn;
+            /* A8: gancho de BRAVO (camera.h): sacudida de impacto al chocar. */
+            float kick = 0.05f + 0.30f * (imp / 18.0f);
+            if (kick > 0.35f) kick = 0.35f;
+            ChaseCamKick(cc, kick);
             if (imp > 2.0f) {
                 float s = imp / 18.0f;
                 if (s > 1.0f) s = 1.0f;

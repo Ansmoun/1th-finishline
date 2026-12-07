@@ -96,8 +96,9 @@ void DrawLapHud(const LapHudInfo *info)
     FmtTime(last, sizeof(last), info->last);
     FmtTime(best, sizeof(best), info->best);
 
+    int secs = TrackSectorCount();
     int w = (int)(252 * s);
-    int h = (int)(78 * s);
+    int h = (int)(78 * s) + (secs > 0 ? (int)(18 * s) : 0);
     int x, y;
     UIAnchor(0.5f, 0.0f, -w / 2.0f, 8, &x, &y);
     Panel((Rectangle){ (float)x, (float)y, (float)w, (float)h }, RAYWHITE);
@@ -126,6 +127,33 @@ void DrawLapHud(const LapHudInfo *info)
         UIText(TextFormat("%d", k + 1), (int)c.x + cbSize / 2 - 3,
                (int)c.y + (int)(3 * s), (int)(13 * s),
                info->cp[k] ? BLACK : GRAY);
+    }
+
+    /* J1: sectores de contrarreloj de BRAVO (delta last-best por sector;
+       + = mas lento que el mejor). Solo si la pista define sectores. */
+    if (secs > 0) {
+        int fsS = (int)(12 * s);
+        int sy = cbY + cbSize + (int)(5 * s);
+        int cellW = (w - 2 * pad) / (secs > 3 ? secs : 3);
+        for (int k = 0; k < secs && k < 3; k++) {
+            float lastS = TrackSectorLast(k);
+            float bestS = TrackSectorBest(k);
+            float d = TrackSectorDelta(k);
+            const char *txt;
+            Color col = GRAY;
+            if (lastS <= 0.0f)
+                txt = TextFormat("S%d --", k + 1);
+            else if (bestS <= 0.0f) {
+                char sb[16];
+                FmtTime(sb, sizeof(sb), lastS);
+                txt = TextFormat("S%d %s", k + 1, sb);
+                col = LIGHTGRAY;
+            } else {
+                txt = TextFormat("S%d %+.2f", k + 1, d);
+                col = d <= -0.005f ? LIME : (d >= 0.005f ? ORANGE : RAYWHITE);
+            }
+            UIText(txt, x + pad + k * cellW, sy, fsS, col);
+        }
     }
 }
 
