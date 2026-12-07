@@ -53,12 +53,10 @@ static void PortraitFreeEntry(PortraitEntry *e)
     if (s_count > 0) s_count--;
 }
 
-void PortraitsSetBudget(int maxConcurrent)
+/* desaloja por LRU hasta dejar la cache en 'level' entradas */
+static void PortraitEvictTo(int level)
 {
-    s_budget = maxConcurrent;
-    if (s_budget < 0) return;
-    /* desaloja por LRU hasta caber en el presupuesto */
-    while (s_count > s_budget) {
+    while (s_count > level) {
         int victim = -1;
         double oldest = 1e30;
         for (int i = 0; i < s_count; i++) {
@@ -69,13 +67,20 @@ void PortraitsSetBudget(int maxConcurrent)
         }
         if (victim < 0) break;
         TraceLog(LOG_INFO, "Portrait: desalojo LRU de %s (presupuesto %d)",
-                 s_cache[victim].vrmName, s_budget);
+                 s_cache[victim].vrmName, level);
         PortraitFreeEntry(&s_cache[victim]);
         /* compacta la cache */
         for (int i = victim; i < PORTRAIT_CACHE_MAX - 1; i++)
             s_cache[i] = s_cache[i + 1];
         memset(&s_cache[PORTRAIT_CACHE_MAX - 1], 0, sizeof(PortraitEntry));
     }
+}
+
+void PortraitsSetBudget(int maxConcurrent)
+{
+    s_budget = maxConcurrent;
+    if (s_budget < 0) return;
+    PortraitEvictTo(s_budget);
 }
 
 int PortraitsBudgetMax(void)
@@ -212,8 +217,10 @@ bool LoadPortraitVrm(const char *vrmName, RenderTexture *out)
         *out = e->tex;
         return e->valid;
     }
-    /* A6: presupuesto de simultaneos: desaloja LRU si hay tope */
-    if (s_budget >= 0 && s_count >= s_budget) PortraitsSetBudget(s_budget);
+    /* A6: presupuesto de simultaneos: con la cache llena se desaloja el
+       LRU para hacer hueco (bajar a tope-1, sin tocar el tope); con tope
+       0 no se carga */
+    if (s_budget > 0 && s_count >= s_budget) PortraitEvictTo(s_budget - 1);
     if (s_count >= PORTRAIT_CACHE_MAX || (s_budget >= 0 && s_count >= s_budget))
         return false;
     e = &s_cache[s_count++];
