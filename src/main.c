@@ -207,6 +207,10 @@ static void LapUpdate(Car *car, float dt)
                         if (RivalCarActive() && s_spPlayer <= 0.01f)
                             pos = 2;
                     }
+                    /* J2 (gancho de BRAVO, japon.h): con rivales de ruta el
+                       puesto real lo da el progreso sobre la ruta. */
+                    if (!RivalCarActive() && JaponRaceTotal() > 1)
+                        pos = JaponRaceRank(car->position.x, car->position.z);
                     Economy_OnLapComplete(s_lap.last, pos);
                     Economy_LastPayout(&s_results.pay);
                     s_results.time = s_lap.last;
