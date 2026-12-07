@@ -20,6 +20,10 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots);
 void GarageApplyPerf(int carIndex, CarSpec *sp);
 /* Etapa instalada de una categoria (0 = original). */
 int  GaragePerfStage(int carIndex, int cat);
+/* Accesores puros para tests: -1 si fuera de rango. */
+int   GaragePerfPrecio(int cat, int etapa);
+float GaragePerfMult(int cat, int etapa);
+int   GarageWsetPrecio(int idx);
 
 /* Categorias de rendimiento (indices estables para save). */
 enum {

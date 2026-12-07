@@ -96,6 +96,30 @@ int GaragePerfStage(int carIndex, int cat)
     return v;
 }
 
+/* Accesores puros para tests: precios y multiplicadores de las tablas
+   de rendimiento/llantas, con guardas de rango (-1 si fuera de rango). */
+int GaragePerfPrecio(int cat, int etapa)
+{
+    if (cat < 0 || cat >= GAR_PERF_COUNT || etapa < 0 || etapa > 3) return -1;
+    return kPerfPrecio[cat][etapa];
+}
+
+float GaragePerfMult(int cat, int etapa)
+{
+    if (cat < 0 || cat >= GAR_PERF_COUNT || etapa < 0 || etapa > 3) return -1.0f;
+    switch (cat) {
+    case GAR_PERF_MOTOR:      return kMotorTorque[etapa];
+    case GAR_PERF_NEUMATICOS: return kTireGrip[etapa];
+    default:                  return kBrakeForce[etapa];
+    }
+}
+
+int GarageWsetPrecio(int idx)
+{
+    if (idx < 0 || idx >= TUNING_WHEELSET_COUNT) return -1;
+    return kWsetPrecio[idx];
+}
+
 bool GarageWsetOwned(int carIndex, int idx)
 {
     if (idx <= 0) return true;
