@@ -305,8 +305,9 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
   data_check, save_q2). CI PASS tras el fix de vsync (runs 47752669076 y siguientes);
   los únicos fallos intermedios (47751600447, 47752509860) fueron el check
   de vsync, corregido en el objetivo 26.
-- Barrido local completo: build.sh sin warnings, build_harnesses.sh limpio,
-  19/19 tests rc=0, smoke 60 s exit 124 con 0 errores.
+- CIERRE (09:05 UTC): build.sh rc=0 sin warnings, smoke 60 s exit 124 con
+  0 errores, barrido local 23/23 tests rc=0, build_harnesses.sh limpio
+  (36 harnesses), árbol limpio y todo pusheado.
 - Capturas headless verificadas visualmente (sin cortes/solapes): garage
   (pestañas y 3 resoluciones A4 + a5_*), hud_v2 (3 resoluciones),
   veredicto15 (60).
