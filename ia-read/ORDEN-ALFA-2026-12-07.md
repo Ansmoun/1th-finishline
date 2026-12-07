@@ -33,60 +33,43 @@ operativa completa. Sustituye al §2 de `ia-read/ORDEN-SESION-2026-12-07.md`
    gancho ahí, expón la petición como función en TU cabecera y anótala en la
    entrega para que se conecte en integración.
 
-## 2. Tareas (en orden; criterio de aceptación en cada una)
+## 2. Contratos fijos (definidos AHORA; cero coordinación durante la sesión)
 
-**A1 — #32 tutorial solo una vez (quick win, primero):**
-flag persistente en save (`SaveTutorialSeen`); el tutorial se dispara SOLO en la
-primera partida o si el jugador lo pide en EXTRAS/OPCIONES. Criterio: seleccionar
-pista 3 veces seguidas = tutorial 0 veces tras la primera partida; test de save.
+BRAVO implementará en SU model.h (su rama, su tiempo) exactamente estas firmas.
+Tú NO las esperas ni las pides: codificas tu UI/save contra estos prototipos y
+compilas con TUS STUBS provisionales en `src/alfa_stubs.c` (archivo tuyo):
+implementación trivial (tinte global como placeholder). En la integración se
+borra el stub y enlaza la real de BRAVO. Si BRAVO no llegó, tu UI sigue
+funcionando con el placeholder y queda registrada la dependencia.
 
-**A2 — #31 menú de vinilos pulido:**
-galería con preview del vinilo sobre EL COCHE (rotación), categorías, compra con
-dinero, vinilos guardados por coche en save. Criterio: comprar y aplicar un
-vinilo end-to-end desde el garage sin consola.
+```c
+enum { MODEL_REGION_BODY = 0, MODEL_REGION_INTERIOR, MODEL_REGION_GLASS, MODEL_REGION_WHEELS, MODEL_REGION_COUNT };
+void ModelSetPaintRegion(int carId, int region, Color c);
+int  ModelApplyVinyl(int carId, int vinylId, float escala, int region);
+int  ModelSetWheelFrom(int carId, int srcCarId, int wheelSet);
+```
 
-**A3 — #25/#24 UI de pintura y vinilos por máscara (lado tuyo):**
-selectors de color de carrocería y de interior + aplicación de vinilo, todos
-contra las máscaras que expone BRAVO (`ModelVinylRegion` / pintura por parte —
-ver su orden B5). Tu lado: UI en garage, persistencia en save, preview.
-Pactar con BRAVO la firma de las funciones y documentarla en tu entrega.
+## 3. RUTA FINAL ALFA (estrictamente serial, solo archivos tuyos)
 
-**A4 — #26 ruedas intercambiables (lado datos/UI):**
-slot de rueda en parts.c con 3 sets que reutilizan la geometría de ruedas de
-modelos del catálogo actual (catálogo de sets = tabla de datos, no assets nuevos);
-UI en garage con preview girando y stats. El montaje 3D es de BRAVO (B6).
+| Paso | Tarea (registro) | Archivos tuyos | Criterio de aceptación |
+|---|---|---|---|
+| A1 | #32 tutorial solo UNA vez: flag en save; fuera de la selección de pista | save.c, menu.c, tutorial.c | 3 selecciones de pista tras la 1a partida = 0 tutoriales; test de save |
+| A2 | #16 exclusión mutua de eventos: un solo modo por carrera (SP/sprint/drift/liga/crono), dictado por el evento armado; sin evento = carrera libre | main.c, menu.c | armar sprint = 0 duelos SP simultáneos; test lógico del estado |
+| A3 | #18 música: recomponer pieza con `tools/gen_music.py` — melodías de BACH (dominio público, m. 1750), arreglo eurobeat/j-rave propio (BPM 150-160); NUNCA samplear grabaciones ajenas | assets/audio + script | 3 candidatos + comparativa; motor audio_sys INTOCABLE |
+| A4 | #31 menú de vinilos pulido: galería con preview sobre el coche, categorías, compra, guardado por coche | vinyl.c, garage.c, save.c | comprar+aplicar end-to-end desde el garage |
+| A5 | #25/#24 UI de pintura e interiores + #26 selección de ruedas: pickers y persistencia contra el CONTRATO fijo (§2) con stubs en `src/alfa_stubs.c` | garage.c, parts.c, save.c, src/alfa_stubs.c | UI completa y persistente; placeholder visible hasta integración |
+| A6 | #14 VRM P0 (parte automatizable): carga perezosa, presupuesto draw calls/texturas, nº simultáneo; paquete de veredicto de los 15 indeterminados (TRIAGE-2026-12-07.md) con capturas + métricas | anim_vrm.c, tools/chars/* | métricas antes/después por modelo; paquete de veredicto listo |
+| A7 | #29 drift (lado HUD): puntuación J5 visible (ángulo, cadena, banco, multiplicador) | hud.c, main.c | puntos visibles y persistentes durante una curva derrapada |
+| A8 | Ganchos ya entregados por BRAVO (existen hoy): ChaseCamKick, TrackSetGhostCar, sectores J1 en HUD, JaponSetRainAuto | main.c, hud.c, garage.c | compilados y en juego |
+| A9+ | Si queda tiempo (auto-objetivos): H1 capítulos, U2 fusionar HUDs, A2 SFX (derrape/viento/choques), A7 catálogo ordenado (issue #8), A4 ambiente | los tuyos | cada uno con su test/captura |
 
-**A5 — #29 drift (lado HUD/juice):**
-puntuación J5 visible en carrera (ángulo, cadena, banco, multiplicador), colores
-de estado, feedback de "drift limpio/perdido". La física la ajusta BRAVO (B7);
-tu contrato ya existe (`JaponDriftScore/Current`).
-
-**A6 — #18 recomponer la pieza musical (Bach eurobeat/j-rave):**
-melodías de **Bach = dominio público (m. 1750)** — arregla con `tools/gen_music.py`
-(BPM 150-160, 4-on-the-floor, bajo contratiempo, supersaw/arpegios, sirenas para
-j-rave). NUNCA samplees grabaciones o arreglos de terceros (esos SÍ tienen
-derechos). El motor de música está APROBADO: no toques audio_sys. 3 candidatos
-(mp3/ogg) + comparativa para veredicto del admin.
-
-**A7 — #14 VRM (P0, parte automatizable):**
-presupuesto por VRM: carga perezosa, atlas/dedup de texturas, límite de draw
-calls, nº simultáneo; métricas exactas por modelo con `tools/chars/vrm_viewer` y
-`vrm_audit`. Referencial de estilo: Sierra + ALLMIND (TRIAGE-2026-12-07.md);
-15 modelos están INDETERMINADOS — genera capturas correctas y deja el paquete
-de veredicto listo (el render real es en la máquina del admin).
-
-**A8 — Si queda tiempo:** conectar ganchos huérfanos de BRAVO (ENTREGA-BRAVO
-2026-12-06 §6): `ChaseCamKick`, `TrackSetGhostCar`, sectores J1 en HUD de
-contrarreloj, `JaponSetRainAuto(true)` al empezar partida. Luego: U2 (fusionar
-HUDs solapados), U13 residual, H1 (sistema de capítulos) si hay tiempo.
-
-## 3. Si te bloqueas
+## 4. Si te bloqueas
 
 No paras: pasa a la siguiente tarea y anota el bloqueo con file:line en la
 entrega. Un bloqueo de "necesito veredicto visual" se resuelve dejando el
 candidato + capturas + métricas documentados y sigues adelante.
 
-## 4. Cierre (a las 7 h 30 min, esté donde esté)
+## 5. Cierre (a las 7 h 30 min, esté donde esté)
 
 Commit + push de lo estable y escribe `ia-read/ENTREGA-ALFA-2026-12-08.md`:
 tareas hechas, medias (file:line), PROPUESTAS pendientes de veredicto,
