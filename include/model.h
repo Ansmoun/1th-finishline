@@ -11,6 +11,37 @@
 #define CAR_WHEEL_CORNERS 4
 #define CAR_MAX_WHEEL_MESHES 12
 
+/* B6/#24/#25/#26: regiones de pintura por mascara de material/mesh.
+ * Contrato fijo §2 de ia-read/ORDEN-BRAVO-2026-12-07.md: ALFA compila su UI
+ * contra estas firmas exactas con stubs propios. carId = indice de
+ * ModelSlot (0..MODEL_COUNT-1). Clasificacion determinista en carga:
+ * nombre de material del GLB (body/carpaint, glass, interior, wheel/tire/
+ * brake) + deteccion geometrica de ruedas (ModelSplitWheels) + fallbacks
+ * (alpha<200 = cristal; el mesh mas grande siempre es carroceria). */
+enum {
+    MODEL_REGION_BODY = 0,
+    MODEL_REGION_INTERIOR,
+    MODEL_REGION_GLASS,
+    MODEL_REGION_WHEELS,
+    MODEL_REGION_COUNT
+};
+
+/* Pinta una region con color propio (sin tintado global). BODY ademas
+ * actualiza el tinte persistente del slot. */
+void ModelSetPaintRegion(int carId, int region, Color c);
+
+/* Hornea un vinilo (indice en la carpeta de vinilos) SOLO en la carroceria
+ * via albedo del material body (vinyl.c). escala = ancho del decal como
+ * fraccion del albedo (0 < escala <= 4). Devuelve 0 OK, -1 argumento/
+ * estado invalido, -2 region no soportada (solo BODY se hornea). */
+int  ModelApplyVinyl(int carId, int vinylId, float escala, int region);
+
+/* Monta la geometria de rueda de srcCarId en carId (comparte buffers del
+ * src, NO liberar dos veces). wheelSet 0 = restaurar las originales;
+ * >= 1 = ruedas de srcCarId (variante futura de sets). Devuelve 0 OK,
+ * -1 error. La posicion/pivote se adapta a las esquinas de carId. */
+int  ModelSetWheelFrom(int carId, int srcCarId, int wheelSet);
+
 /* Piezas visuales parametricas (implementacion en src/tuning.c). */
 #define TUNING_SPOILER_COUNT 3   /* variantes ademas de oem (0) */
 #define TUNING_WHEELSET_COUNT 8  /* llantas Kenney CC0 (0 = originales) */
@@ -54,6 +85,14 @@ typedef struct {
     bool  *wheelMask;
     int    wheelMaskCount;
     bool   hasWheels;
+    /* B6: mascara de region por mesh + color por region (sin tintado global) */
+    unsigned char *meshRegion;
+    int    meshRegionCount;
+    Color  regionCol[MODEL_REGION_COUNT];
+    bool   regionTouched[MODEL_REGION_COUNT];
+    /* B6: ruedas prestadas de otro coche (buffers compartidos con src) */
+    Vector3 wheelOff[CAR_MAX_WHEEL_MESHES];
+    bool   wheelShared[CAR_MAX_WHEEL_MESHES];
     VinylState vinyl;
     TuningState tuning;
 } ModelSlot;

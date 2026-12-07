@@ -19,6 +19,191 @@ static char g_status[160] = "sin modelo";
 
 const char *ModelStatus(void) { return g_status; }
 
+/* B6: registro del array de slots para el contrato por carId (ALFA llama
+ * con el indice; el array vive en main.c, aqui solo apuntamos). */
+static ModelSlot *g_slots = NULL;
+
+/* --- B6/#24/#25/#26: motor de mascaras por region ------------------------
+ * Clasificacion determinista en carga. Fuente primaria: nombres de
+ * material del JSON del GLB (los 14 coches usan body/carpaint, glass,
+ * interior, wheel/tire/brake). La posicion del material en el JSON
+ * coincide con el indice de raylib (LoadGLTF los recorre en orden); se
+ * exige conteo igual para no colar el mapa en cargas VD. Fallbacks:
+ * ruedas geometricas (ModelSplitWheels), alpha<200 = cristal, y el mesh
+ * mas grande es siempre carroceria (sr_hr nombra "interior" al cuerpo). */
+
+static int RegionOfName(const char *n)
+{
+    if (n == NULL || n[0] == '\0') return -1;
+    if (strstr(n, "glass") || strstr(n, "window") || strstr(n, "wind"))
+        return MODEL_REGION_GLASS;
+    if (strstr(n, "wheel") || strstr(n, "tire") || strstr(n, "brake"))
+        return MODEL_REGION_WHEELS;
+    if (strstr(n, "interior") || strstr(n, "seat") || strstr(n, "dash")
+        || strstr(n, "cabin"))
+        return MODEL_REGION_INTERIOR;
+    if (strstr(n, "body") || strstr(n, "carpaint") || strstr(n, "paint"))
+        return MODEL_REGION_BODY;
+    return -1;
+}
+
+/* Extrae los "name" de primer nivel del array "materials" del JSON del
+ * GLB. Devuelve false si el archivo no es GLB legible o hay > maxNames. */
+static bool GlbMaterialNames(const char *path, char names[][32], int maxNames,
+                             int *outCount)
+{
+    *outCount = 0;
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) return false;
+    unsigned char hdr[20];
+    if (fread(hdr, 1, 20, f) != 20 || hdr[0] != 'g' || hdr[1] != 'l'
+        || hdr[2] != 'T' || hdr[3] != 'F') {
+        fclose(f);
+        return false;
+    }
+    unsigned int jsonLen = (unsigned int)hdr[12]
+                         | ((unsigned int)hdr[13] << 8)
+                         | ((unsigned int)hdr[14] << 16)
+                         | ((unsigned int)hdr[15] << 24);
+    if (jsonLen == 0 || jsonLen > 8u * 1024u * 1024u) {
+        fclose(f);
+        return false;
+    }
+    char *js = (char *)malloc((size_t)jsonLen + 1);
+    if (js == NULL) {
+        fclose(f);
+        return false;
+    }
+    bool ok = fread(js, 1, jsonLen, f) == jsonLen;
+    fclose(f);
+    if (!ok) {
+        free(js);
+        return false;
+    }
+    js[jsonLen] = '\0';
+    const char *p = strstr(js, "\"materials\"");
+    if (p == NULL) {
+        free(js);
+        return false;
+    }
+    const char *arr = strchr(p, '[');
+    if (arr == NULL) {
+        free(js);
+        return false;
+    }
+    int count = 0;
+    const char *c = arr;
+    while (*c != '\0' && count <= maxNames) {
+        if (*c == ']') break;
+        if (*c != '{') {
+            c++;
+            continue;
+        }
+        const char *e = c + 1;
+        int d2 = 1;
+        while (*e != '\0' && d2 > 0) {
+            if (*e == '{') d2++;
+            else if (*e == '}') d2--;
+            e++;
+        }
+        const char *nm = NULL;
+        for (const char *s = c; s + 6 < e; s++) {
+            if (strncmp(s, "\"name\"", 6) == 0) {
+                nm = s + 6;
+                break;
+            }
+        }
+        if (nm != NULL) {
+            while (*nm && *nm != ':' && nm < e) nm++;
+            if (*nm == ':') nm++;
+            while (*nm && (*nm == ' ' || *nm == '\t') && nm < e) nm++;
+            if (*nm == '"' && count < maxNames) {
+                nm++;
+                int k = 0;
+                while (*nm && *nm != '"' && nm < e && k < 31)
+                    names[count][k++] = *nm++;
+                names[count][k] = '\0';
+                count++;
+            }
+        }
+        c = e;
+    }
+    free(js);
+    if (count > maxNames) return false;
+    *outCount = count;
+    return count > 0;
+}
+
+static void ClassifyRegions(ModelSlot *slot, const char *glbPath)
+{
+    Model *m = &slot->model;
+    if (slot->meshRegion != NULL) {
+        MemFree(slot->meshRegion);
+        slot->meshRegion = NULL;
+    }
+    slot->meshRegionCount = 0;
+    if (m->meshCount <= 0) return;
+    slot->meshRegion = (unsigned char *)MemAlloc((size_t)m->meshCount);
+    slot->meshRegionCount = m->meshCount;
+    for (int i = 0; i < m->meshCount; i++) slot->meshRegion[i] = MODEL_REGION_BODY;
+
+    if (slot->wheelMask != NULL) {
+        for (int i = 0; i < m->meshCount && i < slot->wheelMaskCount; i++)
+            if (slot->wheelMask[i]) slot->meshRegion[i] = MODEL_REGION_WHEELS;
+    }
+
+    char names[16][32];
+    int nm = 0;
+    /* raylib agrega 1 material default tras los del JSON (aqui mats=7 con 6
+     * nombres): aceptamos nm == materialCount o nm+1 == materialCount y
+     * mapeamos por orden; el sobrante queda como BODY. */
+    if (GlbMaterialNames(glbPath, names, 16, &nm)
+        && (nm == m->materialCount || nm + 1 == m->materialCount)) {
+        int mreg[16];
+        for (int j = 0; j < nm; j++) mreg[j] = RegionOfName(names[j]);
+        /* raylib hornea el material default en el indice 0 y corre los del
+         * JSON un puesto (rmodels.c: meshMaterial = matJSON + 1) */
+        int off = (nm + 1 == m->materialCount) ? 1 : 0;
+        for (int i = 0; i < m->meshCount; i++) {
+            if (slot->meshRegion[i] != MODEL_REGION_BODY) continue;
+            int mi = m->meshMaterial[i] - off;
+            if (mi >= 0 && mi < nm && mreg[mi] >= 0)
+                slot->meshRegion[i] = (unsigned char)mreg[mi];
+        }
+    }
+
+    for (int i = 0; i < m->meshCount; i++) {
+        if (slot->meshRegion[i] != MODEL_REGION_BODY) continue;
+        int mi = m->meshMaterial[i];
+        if (mi < 0 || mi >= m->materialCount || m->materials[mi].maps == NULL)
+            continue;
+        Color c = m->materials[mi].maps[MATERIAL_MAP_ALBEDO].color;
+        if (m->materials[mi].maps[MATERIAL_MAP_ALBEDO].texture.id != 0
+            && c.a < 200)
+            slot->meshRegion[i] = MODEL_REGION_GLASS;
+    }
+
+    int big = -1;
+    long bigTris = -1;
+    for (int i = 0; i < m->meshCount; i++) {
+        long tris = (long)m->meshes[i].triangleCount;
+        if (tris > bigTris) {
+            bigTris = tris;
+            big = i;
+        }
+    }
+    if (big >= 0 && slot->meshRegion[big] == MODEL_REGION_INTERIOR)
+        slot->meshRegion[big] = MODEL_REGION_BODY;
+
+    int hist[MODEL_REGION_COUNT] = { 0 };
+    for (int i = 0; i < m->meshCount; i++) hist[slot->meshRegion[i]]++;
+    TraceLog(LOG_INFO,
+             "Regiones %s: body=%d interior=%d glass=%d wheels=%d (%d meshes)",
+             GetFileName(glbPath), hist[MODEL_REGION_BODY],
+             hist[MODEL_REGION_INTERIOR], hist[MODEL_REGION_GLASS],
+             hist[MODEL_REGION_WHEELS], m->meshCount);
+}
+
 static const char kCarVS[] =
     "#version 330                       \n"
     "in vec3 vertexPosition;            \n"
@@ -362,7 +547,23 @@ void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint)
             && slot->wheelMask[i]) continue;
         Material mat = m->materials[m->meshMaterial[i]];
         Color colDiffuse = mat.maps[MATERIAL_MAP_DIFFUSE].color;
-        mat.maps[MATERIAL_MAP_DIFFUSE].color = tint;
+        /* B6: color por region. BODY = tinte del slot (los llamadores pasan
+         * WHITE, el color real vive en slot->tint); regiones tocadas usan
+         * su color propio; el resto conserva el color original del material
+         * (cristal e interior ya NO heredan el tinte de la carroceria). */
+        Color use = colDiffuse;
+        int reg = MODEL_REGION_BODY;
+        if (slot->meshRegion != NULL && i < slot->meshRegionCount)
+            reg = slot->meshRegion[i];
+        if (reg == MODEL_REGION_BODY) {
+            /* WHITE = neutro: manda el color del slot (ModelSetPaintRegion/
+             * ModelCycleTint); un tinte explicito del llamador gana. */
+            use = (tint.r == 255 && tint.g == 255 && tint.b == 255
+                   && tint.a == 255) ? slot->tint : tint;
+        } else if (slot->regionTouched[reg]) {
+            use = slot->regionCol[reg];
+        }
+        mat.maps[MATERIAL_MAP_DIFFUSE].color = use;
         DrawMesh(m->meshes[i], mat, m->transform);
         mat.maps[MATERIAL_MAP_DIFFUSE].color = colDiffuse;
     }
@@ -404,18 +605,25 @@ void ModelDrawWheels(ModelSlot *slot, Vector3 offset, float steerAngle, float sp
 {
     if (!slot->loaded || !slot->hasWheels) return;
     ApplyUvFlipForSlot(slot);
+    Color colW = slot->regionTouched[MODEL_REGION_WHEELS]
+                     ? slot->regionCol[MODEL_REGION_WHEELS] : WHITE;
     for (int k = 0; k < slot->wheelCount; k++) {
         Model *w = &slot->wheelM[k];
         Vector3 ctr = slot->wheelCtr[k];
         /* convencion raylib: Multiply(A,B) aplica A primero, luego B.
-           Pivote en ctr: alejar del pivote -> girar -> volver. */
+           Pivote en ctr: alejar del pivote -> girar -> volver. B6: las
+           ruedas prestadas conservan el pivote del src y se recolocan con
+           wheelOff (dstCtr - srcCtr) al final. */
         Matrix t = MatrixTranslate(-ctr.x, -ctr.y, -ctr.z);
         t = MatrixMultiply(t, MatrixRotateX(spinAngle));
         if (slot->wheelFront[k] && fabsf(steerAngle) > 0.0001f)
             t = MatrixMultiply(t, MatrixRotateY(steerAngle));
         t = MatrixMultiply(t, MatrixTranslate(ctr.x, ctr.y, ctr.z));
+        Vector3 off = slot->wheelOff[k];
+        if (off.x != 0.0f || off.y != 0.0f || off.z != 0.0f)
+            t = MatrixMultiply(t, MatrixTranslate(off.x, off.y, off.z));
         w->transform = t;
-        DrawModel(*w, offset, 1.0f, WHITE);
+        DrawModel(*w, offset, 1.0f, colW);
     }
 }
 
@@ -449,6 +657,7 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
         }
         TuningResetWheels(slot);
         ModelSplitWheels(slot);
+        ClassifyRegions(slot, g_modelPaths[i]);
         TuningRestore(slot, g_modelPaths[i]);
         VinylRestore(&slot->vinyl, &slot->model, g_modelPaths[i]);
         return true;
@@ -459,6 +668,7 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
 }
 
 void ModelInitSlots(ModelSlot *slots) {
+    g_slots = slots;
     for (int i = 0; i < MODEL_COUNT; i++) {
         slots[i].scale     = 1.5f;
         slots[i].uvFlip    = 0;
@@ -466,6 +676,16 @@ void ModelInitSlots(ModelSlot *slots) {
         slots[i].yawOffset = 0.0f;
         slots[i].tint      = WHITE;
         snprintf(slots[i].tintName, sizeof(slots[i].tintName), "original");
+        slots[i].meshRegion = NULL;
+        slots[i].meshRegionCount = 0;
+        for (int r = 0; r < MODEL_REGION_COUNT; r++) {
+            slots[i].regionCol[r] = WHITE;
+            slots[i].regionTouched[r] = false;
+        }
+        for (int k = 0; k < CAR_MAX_WHEEL_MESHES; k++) {
+            slots[i].wheelOff[k] = (Vector3) { 0, 0, 0 };
+            slots[i].wheelShared[k] = false;
+        }
         VinylInit(&slots[i].vinyl);
         TuningInit(&slots[i].tuning);
     }
@@ -559,9 +779,15 @@ void ModelUnloadAll(ModelSlot *slots) {
         if (!slots[i].loaded) continue;
         TuningResetWheels(&slots[i]);
         for (int k = 0; k < slots[i].wheelCount; k++) {
+            if (slots[i].wheelShared[k]) continue; /* buffers del src: no liberar aqui */
             MemFree(slots[i].wheelM[k].meshes);
             MemFree(slots[i].wheelM[k].meshMaterial);
         }
+        if (slots[i].meshRegion != NULL) {
+            MemFree(slots[i].meshRegion);
+            slots[i].meshRegion = NULL;
+        }
+        slots[i].meshRegionCount = 0;
         if (slots[i].wheelMask != NULL) {
             MemFree(slots[i].wheelMask);
             slots[i].wheelMask = NULL;
@@ -833,4 +1059,90 @@ bool ModelRimMake(int style, float dia, float wid, Color tint, Model *out)
     UploadMesh(&m, false);
     *out = LoadModelFromMesh(m);
     return true;
+}
+
+/* --- B6/#24/#25/#26: contrato fijo §2 (pintura por region, vinilo en
+ * carroceria, ruedas de otro coche). Ver include/model.h. --------------- */
+
+void ModelSetPaintRegion(int carId, int region, Color c)
+{
+    if (g_slots == NULL || carId < 0 || carId >= MODEL_COUNT) return;
+    ModelSlot *s = &g_slots[carId];
+    if (!s->loaded || region < 0 || region >= MODEL_REGION_COUNT) return;
+    s->regionCol[region] = c;
+    s->regionTouched[region] = true;
+    if (region == MODEL_REGION_BODY) {
+        s->tint = c;
+        snprintf(s->tintName, sizeof(s->tintName), "personalizado");
+    }
+    snprintf(g_status, sizeof(g_status), "Pintura region %d: (%d,%d,%d)",
+             region, c.r, c.g, c.b);
+}
+
+int ModelApplyVinyl(int carId, int vinylId, float escala, int region)
+{
+    if (g_slots == NULL || carId < 0 || carId >= MODEL_COUNT) return -1;
+    ModelSlot *s = &g_slots[carId];
+    if (!s->loaded) return -1;
+    if (region != MODEL_REGION_BODY) return -2;
+    if (!isfinite(escala) || escala <= 0.0f || escala > 4.0f) return -1;
+    if (VinylCount() <= 0 && !VinylScan()) return -1;
+    if (vinylId < 0 || vinylId >= VinylCount()) return -1;
+    s->vinyl.decal = vinylId;
+    s->vinyl.scale = escala;
+    if (!VinylEnsureBase(&s->vinyl, &s->model)) return -1;
+    VinylBake(&s->vinyl, &s->model);
+    snprintf(g_status, sizeof(g_status), "Vinilo %s en carroceria (esc %.2f)",
+             VinylNameOf(vinylId), escala);
+    return 0;
+}
+
+int ModelSetWheelFrom(int carId, int srcCarId, int wheelSet)
+{
+    if (g_slots == NULL || carId < 0 || carId >= MODEL_COUNT
+        || srcCarId < 0 || srcCarId >= MODEL_COUNT) return -1;
+    ModelSlot *d = &g_slots[carId];
+    ModelSlot *s = &g_slots[srcCarId];
+    if (!d->loaded) return -1;
+    if (wheelSet <= 0 || srcCarId == carId || !s->loaded || !s->hasWheels
+        || !d->hasWheels) {
+        for (int k = 0; k < d->wheelCount && k < CAR_MAX_WHEEL_MESHES; k++) {
+            if (d->wheelShared[k]) {
+                d->wheelM[k].meshes = NULL;
+                d->wheelM[k].meshMaterial = NULL;
+            }
+            d->wheelShared[k] = false;
+            d->wheelOff[k] = (Vector3) { 0, 0, 0 };
+        }
+        ModelSplitWheels(d);
+        snprintf(g_status, sizeof(g_status), "Ruedas originales restauradas");
+        return (wheelSet <= 0) ? 0 : -1;
+    }
+    int n = d->wheelCount < s->wheelCount ? d->wheelCount : s->wheelCount;
+    if (n <= 0) return -1;
+    for (int k = 0; k < d->wheelCount && k < CAR_MAX_WHEEL_MESHES; k++) {
+        if (d->wheelShared[k]) {
+            d->wheelM[k].meshes = NULL;
+            d->wheelM[k].meshMaterial = NULL;
+            d->wheelShared[k] = false;
+        } else {
+            MemFree(d->wheelM[k].meshes);
+            MemFree(d->wheelM[k].meshMaterial);
+        }
+        d->wheelOff[k] = (Vector3) { 0, 0, 0 };
+        d->wheelM[k] = (Model) { 0 };
+    }
+    for (int k = 0; k < n; k++) {
+        Vector3 dstCtr = d->wheelCtr[k];
+        d->wheelM[k] = s->wheelM[k];
+        d->wheelShared[k] = true;
+        d->wheelCtr[k] = s->wheelCtr[k];
+        d->wheelOff[k] = (Vector3) { dstCtr.x - s->wheelCtr[k].x,
+                                     dstCtr.y - s->wheelCtr[k].y,
+                                     dstCtr.z - s->wheelCtr[k].z };
+    }
+    d->hasWheels = true;
+    snprintf(g_status, sizeof(g_status), "Ruedas de %s montadas (%d esquinas)",
+             ModelDisplayName(srcCarId), n);
+    return 0;
 }
