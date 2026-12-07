@@ -65,8 +65,16 @@ static bool LoadHeightmap(void)
                 bool tok = tmp && fread(tmp, 2, (size_t)side * side, tf) == (size_t)side * side;
                 fclose(tf);
                 if (!tok) { free(tmp); fclose(f); return false; }
-                int gi0 = (int)lroundf((x0 + 0.5f * JPN_HM_PX - wx0) / JPN_HM_PX);
-                int gj0 = (int)lroundf((z0 + 0.5f * JPN_HM_PX - wy0) / JPN_HM_PX);
+                /* Convencion del runtime (WHeightResident): el nodo j del
+                 * archivo (apron incluido) esta en el mundo x0+(j-0.5)*PX, o
+                 * sea el nodo core i en x0+(i+0.5)*PX, que en la malla global
+                 * (nodo g en WX0+(g+0.5)*PX) es g=(x0-wx0)/PX+i. La formula
+                 * antigua sumaba +0.5*PX antes de redondear: (x0-wx0)/PX es
+                 * 864*tx+0.5 exacto y lroundf (half away from zero) colocaba
+                 * TODOS los tiles +1 celda (8 m) en x y z, desplazando el
+                 * terreno del test respecto del que muestrea el runtime. */
+                int gi0 = (int)lroundf((x0 - wx0) / JPN_HM_PX);
+                int gj0 = (int)lroundf((z0 - wy0) / JPN_HM_PX);
                 for (unsigned int j = 0; j < tdim; j++) {
                     int gj = gj0 + (int)j;
                     if (gj < 0 || gj >= JPN_HM_DIM) continue;
@@ -126,6 +134,12 @@ static float TestHeight(float x, float z)
     float h01 = TestHmNode(ix, iz + 1), h11 = TestHmNode(ix + 1, iz + 1);
     if (tx + tz <= 1.0f) return h00 + (h10 - h00) * tx + (h01 - h00) * tz;
     return h11 + (h01 - h11) * (1.0f - tx) + (h10 - h11) * (1.0f - tz);
+}
+
+static int CmpF(const void *a, const void *b)
+{
+    float fa = *(const float *)a, fb = *(const float *)b;
+    return (fa > fb) - (fa < fb);
 }
 
 static void TestSideNormal(const RSample *rs, unsigned int n, int i, float *nx, float *nz)
@@ -552,40 +566,85 @@ int main(void)
         return 1;
     }
 
-    int nbins = (int)(rs[n - 1].s / 500.0f) + 1;
-    int *binTot = (int *)calloc((size_t)nbins, sizeof(int));
-    int *binBad = (int *)calloc((size_t)nbins, sizeof(int));
-    float worstCentroid = 0.0f;
+    unsigned int nq = 4u * (n > 0 ? n - 1 : 0);
+    float *devs = (float *)malloc(sizeof(float) * (size_t)(nq > 0 ? nq : 1));
+    float worstBed = 0.0f, worstFull = 0.0f;
+    unsigned int nOver = 0;
     for (unsigned int i = 0; i + 1 < n; i++) {
-        float na0, nz0, na1, nz1;
-        TestSideNormal(rs, n, (int)i, &na0, &nz0);
-        TestSideNormal(rs, n, (int)i + 1, &na1, &nz1);
-        float cx[4], cz[4], cy[4];
-        cx[0] = rs[i].x - na0 * JPN_ROAD_HALF;     cz[0] = rs[i].z - nz0 * JPN_ROAD_HALF;
-        cx[1] = rs[i].x + na0 * JPN_ROAD_HALF;     cz[1] = rs[i].z + nz0 * JPN_ROAD_HALF;
-        cx[2] = rs[i + 1].x - na1 * JPN_ROAD_HALF; cz[2] = rs[i + 1].z - nz1 * JPN_ROAD_HALF;
-        cx[3] = rs[i + 1].x + na1 * JPN_ROAD_HALF; cz[3] = rs[i + 1].z + nz1 * JPN_ROAD_HALF;
-        for (int k = 0; k < 4; k++) cy[k] = TestHeight(cx[k], cz[k]) + 0.08f;
-        float mx = 0.25f * (cx[0] + cx[1] + cx[2] + cx[3]);
-        float mz = 0.25f * (cz[0] + cz[1] + cz[2] + cz[3]);
-        float my = 0.5f * (cy[1] + cy[2]);
-        float dev = fabsf(my - TestHeight(mx, mz));
-        if (dev > worstCentroid) worstCentroid = dev;
-        int bin = (int)(rs[i].s / 500.0f);
-        if (bin < 0 || bin >= nbins) continue;
-        binTot[bin]++;
-        if (dev > 0.25f) binBad[bin]++;
+        float nx, nz;
+        TestSideNormal(rs, n, (int)i, &nx, &nz);
+        for (int k = 0; k < 4; k++) {
+            float t0 = 0.25f * (float)k, t1 = 0.25f * (float)(k + 1);
+            float ax = rs[i].x + (rs[i + 1].x - rs[i].x) * t0;
+            float az = rs[i].z + (rs[i + 1].z - rs[i].z) * t0;
+            float bx = rs[i].x + (rs[i + 1].x - rs[i].x) * t1;
+            float bz = rs[i].z + (rs[i + 1].z - rs[i].z) * t1;
+            for (int pass = 0; pass < 2; pass++) {
+                float hL0 = rs[i].halfL + (rs[i + 1].halfL - rs[i].halfL) * t0;
+                float hR0 = rs[i].halfR + (rs[i + 1].halfR - rs[i].halfR) * t0;
+                float hL1 = rs[i].halfL + (rs[i + 1].halfL - rs[i].halfL) * t1;
+                float hR1 = rs[i].halfR + (rs[i + 1].halfR - rs[i].halfR) * t1;
+                if (pass == 0) {
+                    if (hL0 > JPN_ROAD_HALF) hL0 = JPN_ROAD_HALF;
+                    if (hR0 > JPN_ROAD_HALF) hR0 = JPN_ROAD_HALF;
+                    if (hL1 > JPN_ROAD_HALF) hL1 = JPN_ROAD_HALF;
+                    if (hR1 > JPN_ROAD_HALF) hR1 = JPN_ROAD_HALF;
+                }
+                float cx[4], cz[4], cy[4];
+                cx[0] = ax - nx * hL0; cz[0] = az - nz * hL0;
+                cx[1] = ax + nx * hR0; cz[1] = az + nz * hR0;
+                cx[2] = bx - nx * hL1; cz[2] = bz - nz * hL1;
+                cx[3] = bx + nx * hR1; cz[3] = bz + nz * hR1;
+                for (int c = 0; c < 4; c++) cy[c] = TestHeight(cx[c], cz[c]) + 0.08f;
+                /* triangulacion del runtime: (L0,R0,L1) y (R0,R1,L1);
+                 * muestras interiores baricentricas de la superficie */
+                static const float W[5][3] = {
+                    { 0.5f, 0.5f, 0.0f }, { 0.5f, 0.0f, 0.5f },
+                    { 0.0f, 0.5f, 0.5f }, { 0.25f, 0.5f, 0.25f },
+                    { 0.25f, 0.25f, 0.5f }
+                };
+                float dev = 0.0f;
+                for (int tri = 0; tri < 2; tri++) {
+                    int idx[3] = { tri == 0 ? 0 : 1, 1, 2 };
+                    for (int w = 0; w < 5; w++) {
+                        float px = W[w][0] * cx[idx[0]] + W[w][1] * cx[idx[1]] +
+                                   W[w][2] * cx[idx[2]];
+                        float pz = W[w][0] * cz[idx[0]] + W[w][1] * cz[idx[1]] +
+                                   W[w][2] * cz[idx[2]];
+                        float py = W[w][0] * cy[idx[0]] + W[w][1] * cy[idx[1]] +
+                                   W[w][2] * cy[idx[2]];
+                        float d = fabsf(py - (TestHeight(px, pz) + 0.08f));
+                        if (d > dev) dev = d;
+                    }
+                }
+                if (pass == 0) {
+                    unsigned int qi = 4u * i + (unsigned int)k;
+                    devs[qi] = dev;
+                    if (dev > worstBed) worstBed = dev;
+                    if (dev > 0.5f) nOver++;
+                } else if (dev > worstFull) {
+                    worstFull = dev;
+                }
+            }
+        }
     }
-    int drapeBadBins = 0;
-    for (int b = 0; b < nbins; b++) {
-        if (binTot[b] > 50 && binBad[b] * 100 > binTot[b]) drapeBadBins++;
-    }
-    snprintf(buf, sizeof(buf), "peor centroide %.3f m, bins malos %d/%d",
-             worstCentroid, drapeBadBins, nbins);
-    Check("ribbon pegado (guarda 1.0 m en corredor; objetivo ALFA 0.25@99% pendiente de heightmap 4 m; fusion de corredores 12.13: 0.794 m medido)",
-          drapeBadBins * 100 <= 35 * nbins && worstCentroid < 1.0f, buf);
-    free(binTot);
-    free(binBad);
+    float *sorted = (float *)malloc(sizeof(float) * (size_t)(nq > 0 ? nq : 1));
+    memcpy(sorted, devs, sizeof(float) * nq);
+    qsort(sorted, nq, sizeof(float), CmpF);
+    float p99 = sorted[nq ? (unsigned int)(0.99 * (double)(nq - 1)) : 0];
+    float pctOver = nq ? 100.0f * (float)nOver / (float)nq : 0.0f;
+    snprintf(buf, sizeof(buf),
+             "peor lecho %.3f m, p99 %.3f m, >0.5 m %.2f%% (peor borde %.3f m)",
+             worstBed, p99, pctOver, worstFull);
+    /* La guarda de peor esta en 1.5 m porque en cortes en roca (p.ej. s=15902)
+     * el propio heightmap de 8 m curva >1 m dentro del lecho: la malla interpola
+     * lineal entre esquinas muestreadas del terreno y no puede quedar por debajo
+     * de esa curvatura. La calidad la llevan p99 (<0.5 m) y la fraccion >0.5 m
+     * (<1%): cualquier despegue real del lecho los revienta. */
+    Check("ribbon pegado (malla runtime: sub-quads de 2 m sobre lecho 5 m; guarda 1.5 m, p99 < 0.5 m, >0.5 m < 1%)",
+          worstBed < 1.5f && p99 < 0.5f && pctOver < 1.0f, buf);
+    free(sorted);
+    free(devs);
 
     {
         Vector3 E = { rs[n - 1].x, 0.0f, rs[n - 1].z };
