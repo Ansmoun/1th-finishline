@@ -253,20 +253,29 @@ def fuse_shared_corridor(px, py, zs, sres, match_r=10.0, s_gap=300.0,
 
     K = 6
 
-    def detect(thr):
+    def detect(thr, apex=False):
         # TODOS los vecinos dentro de match_r (hasta K por muestra): el
         # emparejamiento solo-con-el-mas-cercano deja pares fisicamente
         # adyacentes fuera del grafo y su dz nunca se iguala.
+        # apex=True ademas empareja los dos carriles de una horquilla
+        # (30<ds, plan<16 m): su lecho de 10 m se solapa y el Voronoi
+        # deja la cota del carril vecino dentro del quad del carril
+        # local (causa raiz del ribbon). La media por rondas los funde
+        # en un apice de meseta comun; clamp_grade acota las rampas.
+        rmax = 16.0 if apex else match_r
         out = []
         for i0 in range(0, n, 256):
             i1 = min(n, i0 + 256)
             D = np.sqrt(((P[i0:i1, None, :] - P[None, :, :]) ** 2).sum(-1))
-            far = (S[None, :] < S[i0:i1, None] - s_gap)
+            ds = S[i0:i1, None] - S[None, :]
+            far = (ds > s_gap)
+            if apex:
+                far = far | ((ds > 30.0) & (D < rmax))
             D = np.where(far, D, 1e18)
             part = np.argpartition(D, K, axis=1)[:, :K]
             dvals = np.take_along_axis(D, part, 1)
             dz = np.abs(Z[part] - Z[i0:i1, None])
-            ok = (dvals < match_r) & (dz > thr)
+            ok = (dvals < rmax) & (dz > thr)
             ii, kk = np.where(ok)
             for a, b in zip(ii, kk):
                 out.append((float(dz[a, b]), int(i0 + a), int(part[a, b])))
@@ -292,7 +301,7 @@ def fuse_shared_corridor(px, py, zs, sres, match_r=10.0, s_gap=300.0,
         Z = np.asarray(clamp_grade(px, py, list(Z), GRADE_MAX),
                        dtype=np.float64)
     for _ in range(rounds2):
-        crs = detect(thr2)
+        crs = detect(thr2, apex=True)
         if not crs:
             break
         for (_, i, k) in crs:
@@ -301,7 +310,7 @@ def fuse_shared_corridor(px, py, zs, sres, match_r=10.0, s_gap=300.0,
             Z[k] = m
         Z = np.asarray(clamp_grade(px, py, list(Z), GRADE_MAX),
                        dtype=np.float64)
-    resid = detect(thr2)
+    resid = detect(thr2, apex=True)
     print('fusion cruces: %d fundidos, %d residuales (dz max %.2f m, '
           'dz eliminado max %.2f m)'
           % (merged, len(resid),
@@ -327,11 +336,13 @@ def freeze_residual_clusters(px, py, zs, match_r=10.0, s_gap=300.0,
     for i0 in range(0, n, 256):
         i1 = min(n, i0 + 256)
         D = np.sqrt(((P[i0:i1, None, :] - P[None, :, :]) ** 2).sum(-1))
-        D = np.where(S[None, :] < S[i0:i1, None] - s_gap, D, 1e18)
+        ds = S[i0:i1, None] - S[None, :]
+        far = (ds > s_gap) | ((ds > 30.0) & (D < 16.0))
+        D = np.where(far, D, 1e18)
         part = np.argpartition(D, 6, axis=1)[:, :6]
         dvals = np.take_along_axis(D, part, 1)
         dz = np.abs(Z[part] - Z[i0:i1, None])
-        ok = (dvals < match_r) & (dz > thr)
+        ok = (dvals < 16.0) & (dz > thr)
         ii, kk = np.where(ok)
         for a, b in zip(ii, kk):
             out.append((int(i0 + a), int(part[a, b])))
