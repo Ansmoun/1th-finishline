@@ -55,13 +55,23 @@ exit 124, tests lógicos TODO OK antes de continuar.
 ## 4. Verificación
 
 - build.sh: 0 warnings (PLATFORM_MEMORY).
-- smoke 25 s: exit 124 (limpio) tras A6 y tras el fix de garage.
-- Tests lógicos: options/garage/tuning_restore/save/economy/ui/dialog/
-  capitulos/rim/vinyl/paint/drift — TODO OK.
+- smoke 25 s: exit 124 (limpio) tras cada cambio de juego (A6, garage,
+  presupuesto y preview).
+- **CI VERDE en el PR #20** (build-test pass, 6m18s): todos los pasos
+  (25 tests de lógica + tuning_restore + car_audit + wheeltest + vinyl_snap
+  + gen_creditos sin diff + smoke), incluido el portrait_test nuevo.
+- Tests lógicos locales: options/garage/portrait/tuning_restore/save/
+  economy/ui/dialog/capitulos/rim/vinyl/paint/drift — TODO OK.
+- portrait_test NUEVO (17 checks): presupuesto LRU, desalojo con cache llena,
+  budget 0 bloquea, -1 sin límite, métricas coherentes, UnloadAll.
 - Barridos uisnap: OPCIONES a 640x360 / 1280x720 / 1920x1080 (23 filas dentro
-  del panel); GARAGE RINES con preview en 3 estados de cursor.
-- CI del PR #20: los dos fallos detectados y corregidos en sesión (ver §3);
-  re-run tras el fix en curso al momento de redactar.
+  del panel); GARAGE RINES con preview en 3 estados de cursor; multires de
+  EXTRAS/OPCIONES/PAUSA con 0 px cortados en bordes.
+- **Fix silencioso tipo vinilos**: `docs/verificacion/` estaba en .gitignore
+  y NINGUNA captura de esta sesión (ni las de A5/A8) se había subido. Regla
+  anclada `docs/verificacion/*` + `!docs/verificacion/alfa1207b` y alta de
+  las 30 capturas (commit 7c44e67).
+- Issue #18 cerrado con evidencia (TrackGhostDelta entregado en PR #19).
 
 ## 5. DECISIONES SIN VEREDICTO
 
@@ -76,6 +86,10 @@ exit 124, tests lógicos TODO OK antes de continuar.
    original.
 4. **"Rin desde otro coche" sigue como placeholder** (A5 #26): montaje de
    motor pendiente en model.c (BRAVO).
+5. **El presupuesto VRM solo actúa en carrera**: main.c aplica
+   `PortraitsSetBudget(OptionsGetVrmSim())` al entrar en GAMEPLAY y `-1`
+   (sin límite) al salir, para que los diálogos/escenas conserven sus
+   retratos aunque el jugador ponga "Personajes en carrera: 0".
 
 ## 6. Trabajo previo de la sesión (contexto)
 
