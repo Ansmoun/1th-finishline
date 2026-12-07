@@ -72,6 +72,12 @@ int     JaponSkidCount(void);
 int     JaponFurnitureCount(void);
 /* B2/#21: arboles 3D near-field colocados en chunks residentes (QA/test) */
 int     JaponTree3DCount(void);
+/* B5/#28: obra de tierra y chevrones horneados en chunks residentes (QA) */
+int     JaponEarthworksCount(void);
+int     JaponChevronCount(void);
+/* B5/#28: profundidad de corte del terreno junto a la via en el punto i
+ * (max de ambos lados, m; 0 = terreno a ras) — QA de muros/cunetas */
+float   JaponCutDepth(int i);
 /* acceso de lectura al mobiliario (gancho ALFA: minimapa/HUD); kind:
  * 0 farola, 1 tienda, 2 basura, 3 aviso, 4 marquesina, 5 semaforo, 6 cebra */
 Vector3 JaponFurniturePos(int i, int *kindOut);

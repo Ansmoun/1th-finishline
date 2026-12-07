@@ -250,6 +250,8 @@ static Model s_secRailsC[JPN_SLOT_N];
 static Model s_bldsC[JPN_SLOT_N];
 static Model s_curbsC[JPN_SLOT_N];
 static Model s_signsC[JPN_SLOT_N];
+static Model s_earthC[JPN_SLOT_N];
+static Model s_chevC[JPN_SLOT_N];
 static float s_chunkMinY[JPN_SLOT_N];
 static float s_chunkMaxY[JPN_SLOT_N];
 static float s_chunkBakeX[JPN_SLOT_N];
@@ -3875,6 +3877,141 @@ static void EmitBuilding(MeshBuilder *mb, int b)
     free(ring);
 }
 
+/* B5/#28: obra de tierra en cortes — muro de hormigon donde el terreno corta
+ * la via y cuneta sombreada pegada al borde en el mismo lado */
+static bool BuildEarthworksChunk(int ci, int cj, Model *out)
+{
+    float x0 = JPN_WIN_X0 + (float)ci * JPN_CHUNK_SIZE;
+    float z0 = JPN_WIN_Z0 + (float)cj * JPN_CHUNK_SIZE;
+    MeshBuilder mb;
+    MB_Init(&mb);
+    Color ditch = { 58, 55, 50, 255 };
+    for (int i = 0; i < s_routeN - 1; i++) {
+        float mx = 0.5f * (s_routeP[i].x + s_routeP[i + 1].x);
+        float mz = 0.5f * (s_routeP[i].y + s_routeP[i + 1].y);
+        if (mx < x0 || mx >= x0 + JPN_CHUNK_SIZE ||
+            mz < z0 || mz >= z0 + JPN_CHUNK_SIZE) continue;
+        for (int side = -1; side <= 1; side += 2) {
+            float h = RouteHalfIdx(i, side);
+            float nx, nz;
+            SideNormal(i, &nx, &nz);
+            float t2x = s_routeP[i].x + nx * (h + 2.2f) * side;
+            float t2z = s_routeP[i].y + nz * (h + 2.2f) * side;
+            float ry = s_routeY[i];
+            float ty = JapHeightRaw(t2x, t2z);
+            if (ty - ry < 0.55f) continue;
+            float wh = ty - ry + 0.25f;
+            if (wh > 2.6f) wh = 2.6f;
+            float wx0 = s_routeP[i].x + nx * (h + 0.30f) * side;
+            float wz0 = s_routeP[i].y + nz * (h + 0.30f) * side;
+            float nx2, nz2;
+            SideNormal(i + 1, &nx2, &nz2);
+            float h1 = RouteHalfIdx(i + 1, side);
+            float wx1 = s_routeP[i + 1].x + nx2 * (h1 + 0.30f) * side;
+            float wz1 = s_routeP[i + 1].y + nz2 * (h1 + 0.30f) * side;
+            float ry1 = s_routeY[i + 1];
+            float p0 = s_routeS[i] * 0.35f;
+            float p1 = s_routeS[i + 1] * 0.35f;
+            float v1 = wh / 1.4f;
+            int w0 = MB_VertUV(&mb, wx0, ry + 0.05f, wz0, p0, 0.0f, WHITE);
+            int w1 = MB_VertUV(&mb, wx1, ry1 + 0.05f, wz1, p1, 0.0f, WHITE);
+            int w2 = MB_VertUV(&mb, wx1, ry1 + 0.05f + wh, wz1, p1, v1, WHITE);
+            int w3 = MB_VertUV(&mb, wx0, ry + 0.05f + wh, wz0, p0, v1, WHITE);
+            if (side < 0) {
+                MB_Tri(&mb, w0, w1, w2);
+                MB_Tri(&mb, w0, w2, w3);
+            } else {
+                MB_Tri(&mb, w1, w0, w3);
+                MB_Tri(&mb, w1, w3, w2);
+            }
+            float d0x = s_routeP[i].x + nx * (h + 0.05f) * side;
+            float d0z = s_routeP[i].y + nz * (h + 0.05f) * side;
+            float d1x = s_routeP[i].x + nx * (h + 0.80f) * side;
+            float d1z = s_routeP[i].y + nz * (h + 0.80f) * side;
+            float d2x = s_routeP[i + 1].x + nx2 * (h1 + 0.80f) * side;
+            float d2z = s_routeP[i + 1].y + nz2 * (h1 + 0.80f) * side;
+            float d3x = s_routeP[i + 1].x + nx2 * (h1 + 0.05f) * side;
+            float d3z = s_routeP[i + 1].y + nz2 * (h1 + 0.05f) * side;
+            int c0 = MB_Vert(&mb, d0x, ry + 0.03f, d0z, ditch);
+            int c1 = MB_Vert(&mb, d3x, ry1 + 0.03f, d3z, ditch);
+            int c2 = MB_Vert(&mb, d2x, JapHeightRaw(d2x, d2z) + 0.06f, d2z, ditch);
+            int c3 = MB_Vert(&mb, d1x, JapHeightRaw(d1x, d1z) + 0.06f, d1z, ditch);
+            if (side < 0) {
+                MB_Tri(&mb, c0, c1, c2);
+                MB_Tri(&mb, c0, c2, c3);
+            } else {
+                MB_Tri(&mb, c1, c0, c3);
+                MB_Tri(&mb, c1, c3, c2);
+            }
+        }
+    }
+    if (MB_Build(&mb, out)) {
+        out->materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = s_wallTex;
+        return true;
+    }
+    return false;
+}
+
+/* B5/#28: chevron amarillo/negro en horquillas (r < 30 m), cara mirando al
+ * conductor que llega: normal de placa = -tangente */
+static void EmitChevron(MeshBuilder *mb, float x, float z, float gy, float yaw)
+{
+    Color yel = { 244, 196, 48, 255 };
+    Color blk = { 26, 24, 22, 255 };
+    Color bak = { 96, 94, 90, 255 };
+    MB_AddBox(mb, x, gy + 0.60f, z, 0.05f, 0.60f, 0.05f, 0.0f, 0.0f, blk);
+    float rx = cosf(yaw), rz = -sinf(yaw);
+    float y0 = gy + 1.00f, y1 = gy + 1.58f;
+    for (int k = 0; k < 3; k++) {
+        float off = 0.32f * (float)(k - 1);
+        MB_AddFace(mb, x + rx * off, z + rz * off, y0, y1, yaw, 0.16f,
+                   0.0f, 0.0f, 0.0f, 0.0f, (k == 1) ? blk : yel);
+    }
+    MB_AddFace(mb, x - rx * 0.02f, z - rz * 0.02f, y0, y1, yaw + 3.14159f,
+               0.48f, 0.0f, 0.0f, 0.0f, 0.0f, bak);
+}
+
+static bool BuildChevronsChunk(int ci, int cj, Model *out)
+{
+    float x0 = JPN_WIN_X0 + (float)ci * JPN_CHUNK_SIZE;
+    float z0 = JPN_WIN_Z0 + (float)cj * JPN_CHUNK_SIZE;
+    MeshBuilder mb;
+    MB_Init(&mb);
+    for (int i = 2; i + 2 < s_routeN; i++) {
+        float mx = 0.5f * (s_routeP[i].x + s_routeP[i + 1].x);
+        float mz = 0.5f * (s_routeP[i].y + s_routeP[i + 1].y);
+        if (mx < x0 || mx >= x0 + JPN_CHUNK_SIZE ||
+            mz < z0 || mz >= z0 + JPN_CHUNK_SIZE) continue;
+        if ((i & 1) != 0) continue;
+        float ax = s_routeP[i - 2].x, az = s_routeP[i - 2].y;
+        float bx = s_routeP[i + 2].x, bz = s_routeP[i + 2].y;
+        float chL = sqrtf((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+        if (chL < 1e-4f) continue;
+        float Dx = s_routeP[i + 2].x - 2.0f * s_routeP[i].x + ax;
+        float Dz = s_routeP[i + 2].y - 2.0f * s_routeP[i].y + az;
+        float Dl = sqrtf(Dx * Dx + Dz * Dz);
+        if (Dl < 1e-5f) continue;
+        float r = chL * chL / (8.0f * Dl);
+        if (r > 30.0f) continue;
+        float nx, nz;
+        SideNormal(i, &nx, &nz);
+        float dn = (Dx * nx + Dz * nz) / Dl;
+        int side = (dn > 0.0f) ? -1 : 1;
+        float h = RouteHalfIdx(i, side);
+        float px = s_routeP[i].x + nx * (h + 1.4f) * side;
+        float pz = s_routeP[i].y + nz * (h + 1.4f) * side;
+        float gy = JapHeightRaw(px, pz);
+        float tx = s_routeP[i + 1].x - s_routeP[i].x;
+        float tz = s_routeP[i + 1].y - s_routeP[i].y;
+        float ln = sqrtf(tx * tx + tz * tz);
+        if (ln < 1e-6f) continue;
+        tx /= ln;
+        tz /= ln;
+        EmitChevron(&mb, px, pz, gy, atan2f(-tx, -tz));
+    }
+    return MB_Build(&mb, out);
+}
+
 static bool BuildBuildingsChunk(int ci, int cj, Model *out)
 {
     int slot = cj * JPN_CHUNK_N + ci;
@@ -4105,6 +4242,12 @@ static void BuildChunkExtras(int slot)
     if (!BuildFurnitureChunk(ci, cj, &s_furnC[slot])) {
         s_furnC[slot] = (Model) { 0 };
     }
+    if (!BuildEarthworksChunk(ci, cj, &s_earthC[slot])) {
+        s_earthC[slot] = (Model) { 0 };
+    }
+    if (!BuildChevronsChunk(ci, cj, &s_chevC[slot])) {
+        s_chevC[slot] = (Model) { 0 };
+    }
     s_extrasBuilt[slot] = true;
 }
 
@@ -4272,6 +4415,35 @@ void Trees3DUnloadSlot(int slot)
 }
 
 int JaponTree3DCount(void) { return s_tree3dTotal; }
+
+static int ExtrasModelCount(const Model *m)
+{
+    int n = 0;
+    for (int slot = 0; slot < JPN_SLOT_N; slot++) {
+        if (m[slot].meshCount > 0) n++;
+    }
+    return n;
+}
+
+int JaponEarthworksCount(void) { return ExtrasModelCount(s_earthC); }
+
+int JaponChevronCount(void) { return ExtrasModelCount(s_chevC); }
+
+float JaponCutDepth(int i)
+{
+    if (i < 0 || i >= s_routeN) return 0.0f;
+    float best = 0.0f;
+    for (int side = -1; side <= 1; side += 2) {
+        float h = RouteHalfIdx(i, side);
+        float nx, nz;
+        SideNormal(i, &nx, &nz);
+        float tx = s_routeP[i].x + nx * (h + 2.2f) * side;
+        float tz = s_routeP[i].y + nz * (h + 2.2f) * side;
+        float d = JapHeightRaw(tx, tz) - s_routeY[i];
+        if (d > best) best = d;
+    }
+    return best;
+}
 
 static bool BuildChunk(int ci, int cj, int lod)
 {
@@ -4517,7 +4689,11 @@ static void UnloadChunk(int slot)
         if (s_curbsC[slot].meshCount > 0) UnloadModel(s_curbsC[slot]);
         if (s_signsC[slot].meshCount > 0) UnloadModel(s_signsC[slot]);
         if (s_furnC[slot].meshCount > 0) UnloadModel(s_furnC[slot]);
+        if (s_earthC[slot].meshCount > 0) UnloadModel(s_earthC[slot]);
+        if (s_chevC[slot].meshCount > 0) UnloadModel(s_chevC[slot]);
         s_furnC[slot] = (Model) { 0 };
+        s_earthC[slot] = (Model) { 0 };
+        s_chevC[slot] = (Model) { 0 };
         s_ribbonC[slot] = (Model) { 0 };
         s_railsC[slot] = (Model) { 0 };
         s_secRailsC[slot] = (Model) { 0 };
@@ -4854,6 +5030,18 @@ void JaponDraw(void)
                     if (s_furnC[slot].meshCount > 0) {
                         s_furnC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                         DrawModel(s_furnC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+                    }
+                    if (s_earthC[slot].meshCount > 0) {
+                        s_earthC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
+                        DrawModel(s_earthC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+                    }
+                    if (s_chevC[slot].meshCount > 0) {
+                        Color cv = amb;
+                        if (cv.r < 130) cv.r = 130;
+                        if (cv.g < 130) cv.g = 130;
+                        if (cv.b < 130) cv.b = 130;
+                        s_chevC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = cv;
+                        DrawModel(s_chevC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
                 }
             }
@@ -5357,9 +5545,10 @@ int JaponTriangleCount(void)
             }
         }
         if (s_extrasBuilt[slot]) {
-            Model *ex[6] = { &s_ribbonC[slot], &s_railsC[slot], &s_secRailsC[slot],
-                             &s_bldsC[slot], &s_curbsC[slot], &s_signsC[slot] };
-            for (int k = 0; k < 6; k++) {
+            Model *ex[8] = { &s_ribbonC[slot], &s_railsC[slot], &s_secRailsC[slot],
+                             &s_bldsC[slot], &s_curbsC[slot], &s_signsC[slot],
+                             &s_earthC[slot], &s_chevC[slot] };
+            for (int k = 0; k < 8; k++) {
                 for (int m = 0; m < ex[k]->meshCount; m++) {
                     tris += ex[k]->meshes[m].triangleCount;
                 }
