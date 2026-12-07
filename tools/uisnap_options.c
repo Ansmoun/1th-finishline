@@ -1,5 +1,7 @@
 /* uisnap_options: captura de verificacion del menu OPCIONES.
-   usage: uisnap_options <out.png> [W H] (default 1180x560) */
+   usage: uisnap_options <out.png> [W H] [pieza_menu pieza_carrera]
+   pieza_*: indice del selector de musica (0 ORIGINAL, 4 EUROBEAT, ...,
+   10 ROTACION) para capturar el estado del selector A2. */
 #include "raylib.h"
 #include "options.h"
 #include "save.h"
@@ -14,6 +16,11 @@ int main(int argc, char **argv)
     SetTraceLogLevel(LOG_NONE);
     InitWindow(w, h, "uisnap_options");
     SaveInit();
+    if (argc > 5) {
+        SaveSetOptionInt("mus_v2", 1);
+        SaveSetOptionInt("mus_menu", atoi(argv[4]));
+        SaveSetOptionInt("mus_race", atoi(argv[5]));
+    }
     OptionsApplyPersisted();
     BeginDrawing();
     ClearBackground((Color){ 12, 8, 30, 255 });
