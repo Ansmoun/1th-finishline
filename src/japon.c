@@ -3959,16 +3959,16 @@ static void EmitChevron(MeshBuilder *mb, float x, float z, float gy, float yaw)
     Color yel = { 244, 196, 48, 255 };
     Color blk = { 26, 24, 22, 255 };
     Color bak = { 96, 94, 90, 255 };
-    MB_AddBox(mb, x, gy + 0.60f, z, 0.05f, 0.60f, 0.05f, 0.0f, 0.0f, blk);
+    MB_AddBox(mb, x, gy + 0.65f, z, 0.05f, 0.65f, 0.05f, 0.0f, 0.0f, blk);
     float rx = cosf(yaw), rz = -sinf(yaw);
-    float y0 = gy + 1.00f, y1 = gy + 1.58f;
+    float y0 = gy + 1.10f, y1 = gy + 1.86f;
     for (int k = 0; k < 3; k++) {
-        float off = 0.32f * (float)(k - 1);
-        MB_AddFace(mb, x + rx * off, z + rz * off, y0, y1, yaw, 0.16f,
+        float off = 0.40f * (float)(k - 1);
+        MB_AddFace(mb, x + rx * off, z + rz * off, y0, y1, yaw, 0.20f,
                    0.0f, 0.0f, 0.0f, 0.0f, (k == 1) ? blk : yel);
     }
     MB_AddFace(mb, x - rx * 0.02f, z - rz * 0.02f, y0, y1, yaw + 3.14159f,
-               0.48f, 0.0f, 0.0f, 0.0f, 0.0f, bak);
+               0.60f, 0.0f, 0.0f, 0.0f, 0.0f, bak);
 }
 
 static bool BuildChevronsChunk(int ci, int cj, Model *out)
