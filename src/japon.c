@@ -4450,6 +4450,17 @@ static Color GroundColorH(float x, float z, float h, float slope)
     cb += rk * (0.30f * tr + 0.65f * t2);
     cr += (n2 - 0.5f) * 9.0f * (1.0f - tr) * (1.0f - t2);
     cg += (n2 - 0.5f) * 13.0f * (1.0f - tr) * (1.0f - t2);
+    /* M9 pulido "páramo": los chunks lod1/lod2 son terreno pelado (sin
+     * decor ni arboles 3D) y las montañas de media/larga distancia leian
+     * como pradera vacia. Tener el terreno con el MISMO ruido de bosque
+     * que usa Tree3DCandidate (cluster > 0.56 lleno) da siluetas de bosque
+     * coherentes a cualquier distancia y empalman con los arboles 3D. */
+    float forest = GNoise2(x * 0.0045f + 91.7f, z * 0.0045f - 44.2f);
+    float fk = GClamp01((forest - 0.50f) / 0.14f) *
+               (1.0f - t2) * (1.0f - 0.5f * tr) * (1.0f - 0.7f * dtw);
+    cr += (56.0f - cr) * fk;
+    cg += (92.0f - cg) * fk;
+    cb += (48.0f - cb) * fk;
     Color f = FogColor(x, z);
     Color outc;
     outc.r = (unsigned char)(cr * f.r / 255.0f);
