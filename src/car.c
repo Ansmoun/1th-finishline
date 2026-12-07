@@ -522,4 +522,47 @@ void CarDraw(const Car *car) {
     DrawCube((Vector3){0, 0,  len * 0.5f + 0.2f}, 0.3f, 0.3f, 0.3f, ORANGE);
 
     rlPopMatrix();
+    CarLightsDraw(car, 0.0f);
+}
+
+/* B8/#30: emisivos freno/reversa + cono de luz de los faros de noche.
+ * Local del coche: forward = -z, derecha = +x (misma convencion que
+ * CarDraw). El charco de luz del faro es UN quad alargado sobre el suelo
+ * (presupuesto Celeron), teñido por nightF. */
+void CarLightsDraw(const Car *c, float nightF) {
+    bool night = nightF > 0.35f;
+    bool braking = c->brakeInput > 0.2f;
+    bool reversing = c->reversing && c->brakeInput > 0.2f;
+
+    rlPushMatrix();
+    rlTranslatef(c->position.x, c->position.y, c->position.z);
+    rlRotatef(c->yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+    rlRotatef(c->pitch * RAD2DEG, 1.0f, 0.0f, 0.0f);
+    rlRotatef(c->roll * RAD2DEG, 0.0f, 0.0f, 1.0f);
+
+    /* traseras: freno = rojo vivo, reversa = blanca, noche = posicion */
+    Color tail = braking ? (Color) { 255, 64, 44, 255 }
+                 : (night ? (Color) { 190, 32, 24, 255 }
+                          : (Color) { 120, 26, 20, 255 });
+    float tailS = braking ? 1.35f : 1.0f;
+    for (int s = -1; s <= 1; s += 2) {
+        DrawCube((Vector3) { 0.60f * s, 0.10f, 2.02f }, 0.15f * tailS,
+                 0.09f * tailS, 0.04f, tail);
+        if (reversing)
+            DrawCube((Vector3) { 0.42f * s, 0.10f, 2.02f }, 0.11f, 0.08f,
+                     0.04f, (Color) { 255, 250, 235, 235 });
+    }
+
+    if (night) {
+        /* faros: cubos calidos en el frontal */
+        for (int s = -1; s <= 1; s += 2)
+            DrawCube((Vector3) { 0.58f * s, 0.12f, -2.02f }, 0.14f, 0.08f,
+                     0.04f, (Color) { 255, 244, 200, 255 });
+        /* cono de luz: quad alargado sobre el suelo delante del coche */
+        Color pool = { 255, 232, 176,
+                       (unsigned char)(74.0f * nightF + 18.0f) };
+        DrawPlane((Vector3) { 0.0f, -0.42f, -8.5f }, (Vector2) { 5.2f, 13.0f },
+                  pool);
+    }
+    rlPopMatrix();
 }

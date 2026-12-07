@@ -1664,6 +1664,7 @@ static Car s_rivalCar[JPN_RIVAL_N];
 static float s_rivalS[JPN_RIVAL_N];
 static float s_rivalSkill[JPN_RIVAL_N];
 static float s_rivalStuckT[JPN_RIVAL_N];
+static float s_rivalBrake[JPN_RIVAL_N];   /* B8/#30: freno percibido */
 static Model s_rivalModel[JPN_RIVAL_N];
 static bool s_rivalMeshMade = false;
 
@@ -1849,6 +1850,7 @@ static void RivalTick(float dt)
         if (steer < -1.0f) steer = -1.0f;
         if (spd < vTarget) th = 1.0f;
         else if (spd > vTarget + 2.5f) br = 1.0f;
+        s_rivalBrake[i] = br;
         CarTestSetInputs(c, steer, th, br, 0.0f);
         CarTestStep(c, dt);
         /* terreno */
@@ -1888,6 +1890,12 @@ Vector3 JaponRivalPos(int i)
     Vector3 out = { 0.0f, 0.0f, 0.0f };
     if (!s_rivalOn || !s_dataLoaded || i < 0 || i >= JPN_RIVAL_N) return out;
     return s_rivalCar[i].position;
+}
+
+float JaponRivalYaw(int i)
+{
+    if (!s_rivalOn || !s_dataLoaded || i < 0 || i >= JPN_RIVAL_N) return 0.0f;
+    return s_rivalCar[i].yaw;
 }
 
 float JaponRivalProgress(int i)
@@ -5087,6 +5095,7 @@ void JaponDraw(void)
      * blanca calida); la trasera siempre visible como luz de posicion tenue */
     if (s_trafficOn) {
         bool nightLights = nightF > 0.35f;
+        int pools = 0;
         if (nightLights) {
             for (int i = 0; i < JPN_TRAFFIC_N; i++) {
                 float dx = s_traffic[i].pos.x - s_listener.x;
@@ -5116,6 +5125,22 @@ void JaponDraw(void)
                 DrawCube((Vector3) { -0.58f, 0.0f, 0.0f }, 0.13f, 0.07f, 0.03f,
                          (Color) { 255, 244, 200, 255 });
                 rlPopMatrix();
+                /* B8/#30: cono de luz solo para el trafico CERCANO, tope 4
+                 * quads por frame (presupuesto Celeron) */
+                float tdx = s_traffic[i].pos.x - s_listener.x;
+                float tdz = s_traffic[i].pos.z - s_listener.z;
+                if (tdx * tdx + tdz * tdz < 70.0f * 70.0f && pools < 4) {
+                    pools++;
+                    rlPushMatrix();
+                    rlTranslatef(s_traffic[i].pos.x, s_traffic[i].pos.y,
+                                 s_traffic[i].pos.z);
+                    rlRotatef(s_traffic[i].yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+                    DrawPlane((Vector3) { 0.0f, -0.42f, -8.5f },
+                              (Vector2) { 5.2f, 13.0f },
+                              (Color) { 255, 232, 176,
+                                        (unsigned char)(74.0f * nightF + 18.0f) });
+                    rlPopMatrix();
+                }
             }
         }
     }
@@ -5159,13 +5184,21 @@ void JaponDraw(void)
                 Vector3 pf = { s_rivalCar[i].position.x - rx,
                                s_rivalCar[i].position.y + 0.10f,
                                s_rivalCar[i].position.z - rz };
+                /* B8/#30: freno percibido (rojo vivo al frenar, blanco en
+                 * reversa, rojo de posicion el resto de la noche) */
+                bool rb = s_rivalBrake[i] > 0.2f;
+                float rtS = rb ? 1.35f : 1.0f;
                 rlPushMatrix();
                 rlTranslatef(pr.x, pr.y, pr.z);
                 rlRotatef(s_rivalCar[i].yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
-                DrawCube((Vector3) { 0.60f, 0.0f, 0.0f }, 0.14f, 0.08f, 0.03f,
-                         (Color) { 255, 34, 26, 255 });
-                DrawCube((Vector3) { -0.60f, 0.0f, 0.0f }, 0.14f, 0.08f, 0.03f,
-                         (Color) { 255, 34, 26, 255 });
+                Color rt = s_rivalCar[i].reversing
+                           ? (Color) { 255, 250, 235, 255 }
+                           : (rb ? (Color) { 255, 64, 44, 255 }
+                                 : (Color) { 255, 34, 26, 255 });
+                DrawCube((Vector3) { 0.60f, 0.0f, 0.0f }, 0.14f * rtS,
+                         0.08f * rtS, 0.03f, rt);
+                DrawCube((Vector3) { -0.60f, 0.0f, 0.0f }, 0.14f * rtS,
+                         0.08f * rtS, 0.03f, rt);
                 rlPopMatrix();
                 rlPushMatrix();
                 rlTranslatef(pf.x, pf.y, pf.z);
@@ -5175,6 +5208,22 @@ void JaponDraw(void)
                 DrawCube((Vector3) { -0.58f, 0.0f, 0.0f }, 0.13f, 0.07f, 0.03f,
                          (Color) { 255, 244, 200, 255 });
                 rlPopMatrix();
+                /* B8/#30: cono de luz del faro del rival (1 quad, solo
+                 * de noche y a menos de 90 m del oyente) */
+                float rdx = s_rivalCar[i].position.x - s_listener.x;
+                float rdz = s_rivalCar[i].position.z - s_listener.z;
+                if (rdx * rdx + rdz * rdz < 90.0f * 90.0f) {
+                    rlPushMatrix();
+                    rlTranslatef(s_rivalCar[i].position.x,
+                                 s_rivalCar[i].position.y,
+                                 s_rivalCar[i].position.z);
+                    rlRotatef(s_rivalCar[i].yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+                    DrawPlane((Vector3) { 0.0f, -0.42f, -8.5f },
+                              (Vector2) { 5.2f, 13.0f },
+                              (Color) { 255, 232, 176,
+                                        (unsigned char)(74.0f * nightF + 18.0f) });
+                    rlPopMatrix();
+                }
             }
         }
     }

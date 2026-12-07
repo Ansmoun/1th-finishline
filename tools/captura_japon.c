@@ -9,6 +9,21 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../include/car.h"
+
+/* B8/#30: coche proxy del jugador para el modo faros (frenando) */
+static Car s_proxyCar;
+static bool s_proxyOn = false;
+
+static void ExtraDraw(void)
+{
+    if (!s_proxyOn) return;
+    CarDraw(&s_proxyCar);
+    float nightF = 0.0f;
+    JaponSkyPalette(JaponGetTimeOfDay(), NULL, NULL, &nightF);
+    CarLightsDraw(&s_proxyCar, nightF);
+}
+
 static void Shot(const char *base, const char *suf, Camera3D cam, Vector3 lis)
 {
     JaponSetListener(lis);
@@ -30,6 +45,7 @@ static void Shot(const char *base, const char *suf, Camera3D cam, Vector3 lis)
     ClearBackground(JaponGetSkyColor());
     BeginMode3D(cam);
     JaponDraw();
+    ExtraDraw();
     EndMode3D();
     EndDrawing();
     char path[256];
@@ -293,6 +309,39 @@ int main(int argc, char **argv)
     CamAt(&cam, p, q);
     printf("touge: %.1f %.1f alt %.1f m\n", p.x, p.z, p.y);
     Shot(base, "touge", cam, p);
+
+    /* modo faros: captura nocturna con el proxy del jugador frenando y un
+     * rival delante (charcos de luz + emisivos, QA B8/#30) */
+    if (argc > 4 && strcmp(argv[4], "faros") == 0) {
+        if (JaponRivalCount() < 1) {
+            printf("FAIL: sin rivales\n");
+        } else {
+            Vector3 rp = JaponRivalPos(0);
+            Vector3 behind = { rp.x + sinf(JaponRivalYaw(0)) * 10.0f,
+                               rp.y,
+                               rp.z + cosf(JaponRivalYaw(0)) * 10.0f };
+            Vector3 q = JaponRespawnNearest(behind.x, behind.z, NULL);
+            CarInit(&s_proxyCar);
+            s_proxyCar.position = q;
+            float yaw = atan2f(rp.x - q.x, rp.z - q.z);
+            s_proxyCar.yaw = yaw;
+            CarTestSetInputs(&s_proxyCar, 0.0f, 0.0f, 1.0f, 0.0f);
+            s_proxyOn = true;
+            Camera3D c8 = { 0 };
+            c8.fovy = 62.0f;
+            c8.projection = CAMERA_PERSPECTIVE;
+            c8.up = (Vector3) { 0, 1, 0 };
+            CamAt(&c8, q, rp);
+            Shot(base, (argc > 7) ? argv[7] : "faros", c8, q);
+            s_proxyOn = false;
+            printf("faros: proxy en %.1f %.1f, rival en %.1f %.1f\n",
+                   q.x, q.z, rp.x, rp.z);
+        }
+        JaponUnload();
+        CloseWindow();
+        printf("captura_japon OK\n");
+        return 0;
+    }
 
     printf("arboles3d=%d\n", JaponTree3DCount());
     JaponUnload();

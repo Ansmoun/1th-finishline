@@ -97,6 +97,7 @@ int     JaponSignalPhase(float t, int dir);
  * rubber-banding +-250 m; colision coche-coche via JaponWallHit (C4) */
 int     JaponRivalCount(void);
 Vector3 JaponRivalPos(int i);
+float   JaponRivalYaw(int i);   /* B8/#30: rumbo del rival (QA faros) */
 float   JaponRivalProgress(int i);
 /* J2: posiciones de carrera. Gancho ALFA: en el fin de vuelta de main.c,
  * llamar Economy_OnLapComplete(lapTime, JaponRaceRank(pos.x, pos.z)) */
