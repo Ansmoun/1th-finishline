@@ -190,6 +190,36 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
    título/pestañas/panel/footer con margen propio — el HUD da 44% porque sus
    paneles SE anclan a bordes): SIN CORTES. Metodo en
    `docs/PAQUETE-CAPTURAS-SESION-2026-12-07.md`.
+28. **Cobertura de escala mínima COMPLETA**: ya no queda ninguna pantalla
+    del juego sin captura a 640×360 verificada por scan de píxeles: garaje
+    (3 pestañas), OPCIONES, selección (fichas/coche), diálogo, PAUSA y
+    MENÚ principal (harness nuevo `tools/uisnap_menu.c`, registrado).
+    Capturas comparadas con su contraparte a 960×540: layouts idénticos,
+    sin cortes. Verificación extra del FIX UIAnchor en el límite del clamp
+    (2560×1440, s=2.0): panel de drift con bbox EXACTA (dx=0, dy=0).
+29. **garage_test (21 checks, en CI)**: coherencia de las tablas del
+    TALLER (precios de rendimiento y llantas, multiplicadores de
+    motor/neumáticos/frenos): etapa 0 gratis y neutra, crecimiento
+    monótono, fuera de rango = -1 (no corrupción de índices). Requirió
+    3 accesores puros nuevos en garage.c/garage.h
+    (`GaragePerfPrecio`/`GaragePerfMult`/`GarageWsetPrecio`); el cobro
+    incremental ya era correcto (garage.c:261: `precio[cand]-precio[inst]`).
+30. **Persistencia verificada en los tests de lógica**: liga_test +2 (flush
+    a disco con `SavePersist` + save nuevo → 9 checks) y codigos_test +4
+    (canjes y dinero sobreviven a la recarga; re-canje rechazado → 16
+    checks). Hallazgo de API documentado: `SaveInit` NO recarga si el save
+    ya está cargado (`s_loaded`) — en tests hay que llamar
+    `SaveResetForTest()` antes; añadidos `LigaResetForTest` (existía) y
+    `CodigosResetForTest` (nuevo) para forzar la recarga.
+31. **CI: data_check entra al loop** (integridad referencial de
+    assets/data vs código: pistas, triggers, códigos, capítulos, POIs; sin
+    GL ni persistencia) → 21 harnesses en el loop.
+32. **Higiene de harnesses**: `uisnap_garage` y `uisnap_select` estaban sin
+    registrar en build_harnesses.sh (se compilaban a mano); registrados y
+    verificados en build limpio. NO añadidos a CI a propósito:
+    phys_test/ghost_test/rim_test/worldprog_test son de BRAVO (decisión de
+    la sesión anterior); worldprog_test pasa en local (0 fallos) — si el
+    admin quiere, BRAVO puede incorporarlo a CI.
 
 ## 5. PROPUESTAS pendientes de veredicto del admin
 
@@ -229,12 +259,14 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
 - `RAYLIB_BASE=<ruta> RAYLIB_PLATFORM=PLATFORM_MEMORY bash build.sh`: sin
   warnings en todos los builds (12+ builds de la jornada).
 - Smoke headless: 25 s (varias veces) y 60 s → exit 124, 0 errores en el log.
-- Tests lógicos 19/19 en el loop de CI (save, economy, world, tutorial,
-  modos, vinyl, paint, drift, minimap_align, sectors, sprint_meta, eventos,
-  duelo, dialog, options, liga, codigos, capitulos, save_q2). CI PASS tras
-  el fix de vsync (runs 47751479613 y siguientes); el único fallo
-  intermedio (47751600447) fue el check de vsync, corregido en el
-  objetivo 26.
+- Tests lógicos 21/21 en el loop de CI (save, economy, world, tutorial,
+  modos, vinyl, paint, garage, drift, minimap_align, sectors, sprint_meta,
+  eventos, duelo, dialog, options, liga, codigos, capitulos, data_check,
+  save_q2). CI PASS tras el fix de vsync (runs 47752669076 y siguientes);
+  los únicos fallos intermedios (47751600447, 47752509860) fueron el check
+  de vsync, corregido en el objetivo 26.
+- Barrido local completo: build.sh sin warnings, build_harnesses.sh limpio,
+  19/19 tests rc=0, smoke 60 s exit 124 con 0 errores.
 - Capturas headless verificadas visualmente (sin cortes/solapes): garage
   (pestañas y 3 resoluciones A4 + a5_*), hud_v2 (3 resoluciones),
   veredicto15 (60).
