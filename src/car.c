@@ -40,7 +40,7 @@
 #define CAR_DRIFT_THRESH   0.15f
 #define CAR_DRIFT_MIN_VX   4.0f
 /* B7/#29: drift como mecanica */
-#define CAR_DRIFT_HOLD_GRIP 0.45f  /* soltura del eje trasero con potencia */
+#define CAR_DRIFT_HOLD_GRIP 0.30f  /* soltura del eje trasero con potencia */
 #define CAR_DRIFT_SLIP_CAP  0.55f  /* techo de slip trasero bajo potencia */
 #define CAR_DRIFT_CS_EXT    0.55f  /* banda extra de contra-volante en drift */
 #define CAR_DRIFT_ASSIST_W  0.9f   /* escala simetrica de banda en drift */
@@ -264,8 +264,15 @@ static void CarPhysicsStep(Car *c, float dt) {
      * drift; al levantar el pie vuelve el agarre completo y el coche
      * recupera por si solo. */
     float driftHold = 0.0f;
+    /* B7/#29: la gate usa el angulo de deriva real (beta), no el slip del
+     * eje: en curva limita el slipRear crece pero beta sigue pequeno; solo
+     * con el coche CRUZADO (beta>0.10) el acelerador suelta el trasero.
+     * Techo de 0.7 rad (~40 deg): mas alla el agarre vuelve completo y el
+     * torque de alineacion entero endereza el coche; sin esto, potencia
+     * + align desvanecido = donut perpetuo (los rivales no avanzaban). */
     if (hb <= 0.0f && th > CAR_DRIFT_TH_MIN && fabsf(vx) > CAR_DRIFT_MIN_VX
-        && fabsf(slipRear) < CAR_SPIN_BETA)
+        && fabsf(slipRear) < CAR_SPIN_BETA && fabsf(betaDrift) > 0.10f
+        && fabsf(betaDrift) < 0.55f)
         driftHold = clampf((fabsf(slipRear) - CAR_DRIFT_LO_SLIP) * CAR_DRIFT_GAIN,
                            0.0f, 1.0f);
     if (vx > CAR_STEER_ASSIST_V) {
@@ -375,7 +382,7 @@ static void CarPhysicsStep(Car *c, float dt) {
      * pie el torque completo vuelve y el coche se alinea solo. */
     if (hb <= 0.0f && fabsf(beta) > CAR_ALIGN_BETA_MIN && fabsf(vx) > CAR_ALIGN_VX_MIN)
         yawTorque += CAR_ALIGN_GAIN * beta * sp->inertia
-                     * (1.0f - 0.7f * driftHold);
+                     * (1.0f - 0.5f * driftHold);
     /* B7/#29: salvavidas de trompo. Pasado ~60 deg de deriva con velocidad,
      * par de alineacion fuerte + techo de yawRate: el trompo SIEMPRE vuelve
      * controlable sin input perfecto (soltar volante y esperar recupera). */
