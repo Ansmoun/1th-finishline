@@ -35,7 +35,7 @@ else
     SYS_LIBS="-lGL -lm -lpthread -ldl -lrt -lX11"
 fi
 
-TOOLS="japon_test phys_test ghost_test bench captura_japon rival_snap"
+TOOLS="japon_test phys_test ghost_test bench captura_japon rival_snap mundo_test"
 
 for t in $TOOLS; do
     gcc -Wall -Wextra -std=c99 -O2 \
