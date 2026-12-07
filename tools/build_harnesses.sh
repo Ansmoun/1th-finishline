@@ -65,6 +65,7 @@ build car_audit tools/cars/car_audit.c
 build carsnap3 tools/cars/carsnap3.c
 build anim_debug tools/chars/anim_debug.c
 build vrm_metrics tools/chars/vrm_metrics.c
+build vrm_bench tools/chars/vrm_bench.c
 build uisnap_road tools/uisnap_road.c
 build fontsnap tools/fontsnap.c
 build rival_snap tools/rival_snap.c

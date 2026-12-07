@@ -21,6 +21,12 @@ exit 124, tests lógicos TODO OK antes de continuar.
   panel de 400 px).
 - Métricas por personaje (vrm_metrics): 18 draw calls, 30.7k tris, 41 MB de
   texturas — con presupuesto 3 el techo razonable queda documentado.
+- **Benchmark agregado (vrm_bench NUEVO, tools/chars/vrm_bench.c)**: ms/frame
+  con 0..3 personajes simultáneos en render software (320x240, 120 frames):
+  n=0: 0.77 ms · n=1: 9.45 ms · n=2: 24.4 ms · n=3: 36.0 ms
+  (+~15 ms por personaje, dominado por el envío de malla en software; en GL
+  real el coste por personaje es muy inferior). Con presupuesto 2-3 el juego
+  sigue por encima de 27 fps incluso en el peor caso software.
 
 ## 2. A9 (garage): preview 3D de rines + fix de índices — COMPLETADO
 
