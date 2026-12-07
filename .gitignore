@@ -9,7 +9,7 @@ assets/oldZ.glb
 __pycache__/
 
 docs/verificacion/
-vinilos/
+/vinilos/
 /v[0-9]*_*.png
 /t[0-9]*_*.png
 /d[0-9]*_*.png
