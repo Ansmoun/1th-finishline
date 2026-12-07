@@ -57,6 +57,13 @@ Panel de drift (`hud_drift_hud_<res>.png`), bbox real vs esperado
   `hud_drift_*`, `hud_japon_*`, `hud_sprint_*` (960/1280/1920) y
   `hud_min_*`, `hud_min_sprint_*`, `hud_drift_min_*` (640×360).
 
+## Verificación extra en el límite del clamp (2026-12-07)
+
+A 2560×1440 la escala satura en `UIHudS() = 2.0` (clamp [0.55,2.0]).
+`hud_drift_2560x1440.png`: bbox real del panel de drift (2028,1048) 504×116
+vs esperada (2028,1048) 504×116 — dx=0, dy=0, margen derecho 28 px (esperado
+27, redondeo). El fix se sostiene también en el límite superior de escala.
+
 ## Solape preexistente (no corregido, veredicto pendiente)
 
 El panel de resultados en duelo mide 266 px (`hud.c:344-346`) desde y=96·s:
