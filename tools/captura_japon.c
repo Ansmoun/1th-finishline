@@ -161,6 +161,7 @@ int main(int argc, char **argv)
 
     JaponUnload();
     CloseWindow();
+    printf("arboles3d=%d\n", JaponTree3DCount());
     printf("captura_japon OK\n");
     return 0;
 }

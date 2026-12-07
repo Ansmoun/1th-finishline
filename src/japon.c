@@ -3,6 +3,7 @@
 #include "parts.h"
 #include "rlgl.h"
 #include "raymath.h"
+#include "model.h"
 #include "../assets/mundo_japon/japon_meta.h"
 #include <math.h>
 #include <stdio.h>
@@ -221,6 +222,24 @@ static Model s_chunks[JPN_SLOT_N];
 static Model s_chunksMid[JPN_SLOT_N];
 static Model s_chunksFar[JPN_SLOT_N];
 static Model s_decor[JPN_SLOT_N];
+/* B2/#21: arboles 3D low-poly (Quaternius CC0, assets/decor/nature) en el
+ * campo cercano; el far sigue siendo billboard. Posicion DATA-DRIVEN:
+ * altitud + pendiente + distancia a via + clusters de ruido (bosques). */
+#define JPN_TREE3D_MODELS 6
+#define JPN_TREE3D_PER_CHUNK 6
+typedef struct {
+    float x, y, z;
+    float scale;
+    float yaw;
+    unsigned char model;
+} Tree3DInst;
+static Model s_tree3d[JPN_TREE3D_MODELS];
+static Color s_tree3dBase[JPN_TREE3D_MODELS];
+static float s_tree3dScale[JPN_TREE3D_MODELS];
+static bool s_tree3dLoaded = false;
+static Tree3DInst s_trees3d[JPN_SLOT_N][JPN_TREE3D_PER_CHUNK];
+static unsigned char s_tree3dN[JPN_SLOT_N];
+static int s_tree3dTotal = 0;
 static bool s_chunkBuilt[JPN_SLOT_N];
 static bool s_chunkMidBuilt[JPN_SLOT_N];
 static bool s_chunkFarBuilt[JPN_SLOT_N];
@@ -4041,6 +4060,84 @@ static Color GroundColorH(float x, float z, float h, float slope)
     return outc;
 }
 
+/* B2/#21: candidato de arbol 3D en (x,z); todo data-driven del heightmap */
+static bool Tree3DCandidate(float x, float z, Tree3DInst *out)
+{
+    float y = JapHeightRaw(x, z);
+    if (y < 560.0f || y > 1520.0f) return false;
+    /* manchas de bosque: ruido de baja frecuencia (clusters con sentido) */
+    float cluster = GNoise2(x * 0.0045f + 91.7f, z * 0.0045f - 44.2f);
+    if (cluster < 0.56f) return false;
+    float dxT = x - JPN_TOWN_X, dzT = z - JPN_TOWN_Z;
+    if (dxT * dxT + dzT * dzT < JPN_TOWN_R * JPN_TOWN_R * 1.44f) return false;
+    float dxT2 = x - JPN_TOWN2_X, dzT2 = z - JPN_TOWN2_Z;
+    if (dxT2 * dxT2 + dzT2 * dzT2 < JPN_TOWN2_R * JPN_TOWN2_R * 0.36f) return false;
+    RoadHit hit;
+    RoadQuery(x, z, &hit);
+    if (hit.idx >= 0) {
+        if (hit.dist < 11.0f) return false;   /* nunca sobre el lecho */
+        if (hit.dist > 80.0f) return false;   /* el bosque acompana la via */
+    }
+    float sA = JapHeightRaw(x + 4.0f, z) - JapHeightRaw(x - 4.0f, z);
+    float sB = JapHeightRaw(x, z + 4.0f) - JapHeightRaw(x, z - 4.0f);
+    float slope = sqrtf(sA * sA + sB * sB) / 8.0f;
+    if (slope > 0.50f) return false;
+    unsigned int h = (unsigned int)(x * 73.0f) * 374761393u ^
+                     (unsigned int)(z * 73.0f) * 668265263u;
+    h ^= h >> 13; h *= 1274126177u; h ^= h >> 16;
+    float r0 = (float)(h & 0xFF) / 255.0f;
+    float r1 = (float)((h >> 8) & 0xFF) / 255.0f;
+    /* especie por altitud: sugi (pino) en alto, frondoso en el pie */
+    int mi;
+    if (y > 950.0f) mi = (int)(r0 * 3.0f) % 3;
+    else if (y > 700.0f) mi = 3 + (int)(r0 * 2.0f) % 2;
+    else mi = 3 + (int)(r0 * 3.0f) % 3;
+    if (mi >= JPN_TREE3D_MODELS) mi = JPN_TREE3D_MODELS - 1;
+    out->x = x;
+    out->y = y;
+    out->z = z;
+    out->scale = 0.85f + r1 * 0.5f;
+    out->yaw = r0 * 6.2831f;
+    out->model = (unsigned char)mi;
+    return true;
+}
+
+/* coloca los arboles 3D de un chunk lod0 en rejilla de 32 m con jitter
+ * determinista por celda mundial (estable entre horneados) */
+static void BuildTrees3D(int slot, float ox, float oz)
+{
+    s_tree3dTotal -= s_tree3dN[slot];
+    s_tree3dN[slot] = 0;
+    if (!s_tree3dLoaded) return;
+    const float cell = 32.0f;
+    int cells = (int)(JPN_CHUNK_SIZE / cell);
+    for (int j = 0; j < cells; j++) {
+        for (int i = 0; i < cells; i++) {
+            if (s_tree3dN[slot] >= JPN_TREE3D_PER_CHUNK) return;
+            float bx = ox + (float)i * cell;
+            float bz = oz + (float)j * cell;
+            unsigned int hc = (unsigned int)((bx + bz) * 0.25f) * 2654435761u;
+            hc ^= hc >> 13; hc *= 1274126177u; hc ^= hc >> 16;
+            float jx = ((float)(hc & 0xFF) / 255.0f - 0.5f) * 20.0f;
+            float jz = ((float)((hc >> 8) & 0xFF) / 255.0f - 0.5f) * 20.0f;
+            float cx = bx + cell * 0.5f + jx;
+            float cz = bz + cell * 0.5f + jz;
+            Tree3DInst inst;
+            if (!Tree3DCandidate(cx, cz, &inst)) continue;
+            s_trees3d[slot][s_tree3dN[slot]++] = inst;
+            s_tree3dTotal++;
+        }
+    }
+}
+
+void Trees3DUnloadSlot(int slot)
+{
+    s_tree3dTotal -= s_tree3dN[slot];
+    s_tree3dN[slot] = 0;
+}
+
+int JaponTree3DCount(void) { return s_tree3dTotal; }
+
 static bool BuildChunk(int ci, int cj, int lod)
 {
     int slot = cj * JPN_CHUNK_N + ci;
@@ -4149,10 +4246,13 @@ static bool BuildChunk(int ci, int cj, int lod)
 
     if (lod != 0) return true;
 
+    BuildTrees3D(slot, ox, oz);
+
     MeshBuilder mb;
     MB_Init(&mb);
     unsigned seed = (unsigned)(slot * 2654435761u + 12345u);
     for (int t = 0; t < 120; t++) {
+        bool densSkip = false;
         seed = seed * 1664525u + 1013904223u;
         float r0 = (float)((seed >> 8) & 0xFFFF) / 65535.0f;
         seed = seed * 1664525u + 1013904223u;
@@ -4163,6 +4263,12 @@ static bool BuildChunk(int ci, int cj, int lod)
         float r3 = (float)((seed >> 8) & 0xFFFF) / 65535.0f;
         float x = ox + r0 * JPN_CHUNK_SIZE;
         float z = oz + r1 * JPN_CHUNK_SIZE;
+        for (int ti = 0; ti < s_tree3dN[slot]; ti++) {
+            float tdx = s_trees3d[slot][ti].x - x;
+            float tdz = s_trees3d[slot][ti].z - z;
+            if (tdx * tdx + tdz * tdz < 64.0f) { densSkip = true; break; }
+        }
+        if (densSkip) continue;
         float y = JapHeightRaw(x, z);
         float dens = 0.0f;
         if (y < 620.0f) dens = 0.22f;
@@ -4264,6 +4370,7 @@ static void UnloadChunk(int slot)
     }
     if (s_decor[slot].meshCount > 0) UnloadModel(s_decor[slot]);
     s_decor[slot] = (Model) { 0 };
+    Trees3DUnloadSlot(slot);
     if (s_extrasBuilt[slot]) {
         if (s_ribbonC[slot].meshCount > 0) UnloadModel(s_ribbonC[slot]);
         if (s_railsC[slot].meshCount > 0) UnloadModel(s_railsC[slot]);
@@ -4386,6 +4493,35 @@ bool JaponBuild(void)
             s_cutout = LoadShaderFromMemory(NULL, JPN_CUTOUT_FS);
         }
         if (s_cutout.id != 0) s_cutoutLoaded = true;
+    }
+    if (!s_tree3dLoaded) {
+        static const char *TREE_GLBS[JPN_TREE3D_MODELS] = {
+            "assets/decor/nature/PineTree_1.glb",
+            "assets/decor/nature/PineTree_2.glb",
+            "assets/decor/nature/PineTree_3.glb",
+            "assets/decor/nature/CommonTree_1.glb",
+            "assets/decor/nature/CommonTree_2.glb",
+            "assets/decor/nature/CommonTree_3.glb"
+        };
+        static const float TREE_H[JPN_TREE3D_MODELS] = {
+            9.0f, 10.0f, 8.5f, 8.0f, 9.0f, 8.0f
+        };
+        int okN = 0;
+        for (int i = 0; i < JPN_TREE3D_MODELS; i++) {
+            if (!ModelTryLoadRel(TREE_GLBS[i], &s_tree3d[i])) continue;
+            BoundingBox bb = GetModelBoundingBox(s_tree3d[i]);
+            float nat = bb.max.y - bb.min.y;
+            if (nat < 0.01f) nat = 1.0f;
+            /* altura objetivo: escala precalculada por modelo */
+            s_tree3dScale[i] = TREE_H[i] / nat;
+            s_tree3dBase[i] = s_tree3d[i].materials[0].maps[MATERIAL_MAP_DIFFUSE].color;
+            okN++;
+        }
+        if (okN > 0) {
+            s_tree3dLoaded = true;
+            TraceLog(LOG_INFO, "japon: arboles 3D cargados (%d/%d)", okN,
+                     JPN_TREE3D_MODELS);
+        }
     }
     if (!s_bldShaderLoaded) {
         if (getenv("JPN_NO_CUTOUT") == NULL) {
@@ -4517,6 +4653,32 @@ void JaponDraw(void)
                 if (lod == 0 && s_decor[slot].meshCount > 0) {
                     s_decor[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                     DrawModel(s_decor[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+                }
+                if (lod == 0 && s_tree3dN[slot] > 0) {
+                    /* B2/#21: arboles 3D near-field; cull por chunk (lod0) y
+                     * radio 180 m; tinte = color base del GLB x ambiente */
+                    for (int ti = 0; ti < s_tree3dN[slot]; ti++) {
+                        Tree3DInst *ti3 = &s_trees3d[slot][ti];
+                        float tdx = ti3->x - s_listener.x;
+                        float tdz = ti3->z - s_listener.z;
+                        if (tdx * tdx + tdz * tdz > 180.0f * 180.0f) continue;
+                        Model *tm = &s_tree3d[ti3->model];
+                        Color base = s_tree3dBase[ti3->model];
+                        Color tint = {
+                            (unsigned char)(base.r * amb.r / 255),
+                            (unsigned char)(base.g * amb.g / 255),
+                            (unsigned char)(base.b * amb.b / 255),
+                            255
+                        };
+                        tm->materials[0].maps[MATERIAL_MAP_DIFFUSE].color = tint;
+                        DrawModelEx(*tm, (Vector3) { ti3->x, ti3->y, ti3->z },
+                                    (Vector3) { 0.0f, 1.0f, 0.0f },
+                                    ti3->yaw * RAD2DEG,
+                                    (Vector3) { ti3->scale * s_tree3dScale[ti3->model],
+                                                ti3->scale * s_tree3dScale[ti3->model],
+                                                ti3->scale * s_tree3dScale[ti3->model] },
+                                    WHITE);
+                    }
                 }
                 if (s_extrasBuilt[slot]) {
                     if (s_ribbonC[slot].meshCount > 0) {
@@ -4730,6 +4892,12 @@ void JaponUnload(void)
         }
         s_rivalMeshMade = false;
         s_rivalOn = false;
+    }
+    if (s_tree3dLoaded) {
+        for (int i = 0; i < JPN_TREE3D_MODELS; i++) UnloadModel(s_tree3d[i]);
+        s_tree3dLoaded = false;
+        s_tree3dTotal = 0;
+        memset(s_tree3dN, 0, sizeof(s_tree3dN));
     }
     free(s_urban);
     s_urban = NULL;

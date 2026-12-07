@@ -70,6 +70,8 @@ int     JaponSkidCount(void);
 /* mobiliario urbano (M10): farolas y tiendas de los dos pueblos; las farolas
  * brillan de noche (LampGlowDraw) y las ventanas via shader (alpha 254) */
 int     JaponFurnitureCount(void);
+/* B2/#21: arboles 3D near-field colocados en chunks residentes (QA/test) */
+int     JaponTree3DCount(void);
 /* acceso de lectura al mobiliario (gancho ALFA: minimapa/HUD); kind:
  * 0 farola, 1 tienda, 2 basura, 3 aviso, 4 marquesina, 5 semaforo, 6 cebra */
 Vector3 JaponFurniturePos(int i, int *kindOut);
