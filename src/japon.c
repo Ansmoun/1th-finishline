@@ -312,6 +312,7 @@ static float HmNode(int ix, int iz)
 
 static float JapHeightRaw(float x, float z);
 static float JapHeightBase(float x, float z);
+static float JapRoadDelta(float x, float z);
 static float JapFineDelta(float x, float z);
 static float JapHeightMulti(float x, float z);
 static float WOverviewHeight(float x, float z);
@@ -320,6 +321,7 @@ static float JapHeightRaw(float x, float z)
 {
     float h = JapHeightBase(x, z);
     if (s_fineOn) h += JapFineDelta(x, z);
+    h += JapRoadDelta(x, z);
     return h;
 }
 
@@ -771,6 +773,121 @@ static void RoadQuery(float x, float z, RoadHit *out)
     }
     out->idx = bestSegA;
     out->dist = sqrtf(bestSegD2);
+}
+
+/* ---- B4/#27: peralte transversal variable + imperfecciones del lecho.
+ * Ambos son terminos deterministas calculados desde roads.bin en carga
+ * (sin regenerar el asset): el peralte es antisimetrico en el lateral y las
+ * imperfecciones arrancan a 1.2 m del eje, asi que el lecho (t=0) conserva
+ * la tautologia bit a bit. Replay offline numpy: k1<=0.22 y |delta borde|
+ * <= 0.88 m (gate ribbon 1.0 m con margen). ---- */
+static float *s_bank = NULL;
+
+static float GNoise2(float x, float z);
+
+static void BankBuild(void)
+{
+    free(s_bank);
+    s_bank = NULL;
+    int n = s_routeN;
+    if (!s_dataLoaded || n < 8) return;
+    float *hd = (float *)malloc(sizeof(float) * (size_t)n);
+    float *kk = (float *)malloc(sizeof(float) * (size_t)n);
+    float *e = (float *)malloc(sizeof(float) * (size_t)n);
+    s_bank = (float *)malloc(sizeof(float) * (size_t)n);
+    if (!hd || !kk || !e || !s_bank) {
+        free(hd); free(kk); free(e);
+        free(s_bank); s_bank = NULL;
+        return;
+    }
+    for (int i = 0; i < n; i++) {
+        int a = i > 0 ? i - 1 : 0;
+        int b = i < n - 1 ? i + 1 : i;
+        hd[i] = atan2f(s_routeP[b].x - s_routeP[a].x,
+                       s_routeP[b].y - s_routeP[a].y);
+    }
+    for (int i = 0; i < n; i++) {
+        int a = i > 1 ? i - 2 : 0;
+        int b = i < n - 2 ? i + 2 : i;
+        float dh = hd[b] - hd[a];
+        while (dh > 3.14159f) dh -= 6.28318f;
+        while (dh < -3.14159f) dh += 6.28318f;
+        float ds = s_routeS[b] - s_routeS[a];
+        kk[i] = dh / (ds > 1e-6f ? ds : 1e-6f);
+    }
+    /* ventanas de suavizado equivalentes al replay numpy (3 y 31 pts) */
+    for (int i = 0; i < n; i++) {
+        float acc = 0.0f;
+        int w = 0;
+        for (int j = i - 1; j <= i + 1; j++) {
+            if (j < 0 || j >= n) continue;
+            acc += kk[j];
+            w++;
+        }
+        e[i] = acc / (float)w;
+    }
+    for (int i = 0; i < n; i++) {
+        float v = sqrtf(3.4f / (fabsf(e[i]) > 1e-6f ? fabsf(e[i]) : 1e-6f));
+        if (v < 8.0f) v = 8.0f;
+        if (v > 33.0f) v = 33.0f;
+        e[i] = v * v * e[i] / 9.81f;
+        if (e[i] > 0.22f) e[i] = 0.22f;
+        if (e[i] < -0.22f) e[i] = -0.22f;
+    }
+    for (int i = 0; i < n; i++) {
+        float acc = 0.0f;
+        int w = 0;
+        for (int j = i - 15; j <= i + 15; j++) {
+            if (j < 0 || j >= n) continue;
+            acc += e[j];
+            w++;
+        }
+        e[i] = acc / (float)w;
+        if (e[i] > 0.22f) e[i] = 0.22f;
+        if (e[i] < -0.22f) e[i] = -0.22f;
+        float lat = s_routeHalfL[i] > s_routeHalfR[i] ? s_routeHalfL[i]
+                                                      : s_routeHalfR[i];
+        float cap = 0.88f / (lat > 1.0f ? lat : 1.0f);
+        if (e[i] > cap) e[i] = cap;
+        if (e[i] < -cap) e[i] = -cap;
+    }
+    free(hd);
+    free(kk);
+    free(e);
+}
+
+static float JapRoadDelta(float x, float z)
+{
+    if (!s_bank) return 0.0f;
+    RoadHit hit;
+    RoadQuery(x, z, &hit);
+    if (hit.idx < 0) return 0.0f;
+    float hl = s_routeHalfL[hit.idx];
+    float hr = s_routeHalfR[hit.idx];
+    float t = hit.lateral;
+    float at = fabsf(t);
+    /* peralte: lineal dentro de la calzada, rampa a 0 en 8 m fuera */
+    float tc = t;
+    float ramp = 1.0f;
+    float half = t > 0.0f ? hr : hl;
+    if (at > half) {
+        tc = (t > 0.0f) ? half : -half;
+        ramp = 1.0f - (at - half) / 8.0f;
+        if (ramp < 0.0f) ramp = 0.0f;
+    }
+    float d = s_bank[hit.idx] * tc * ramp;
+    /* imperfecciones cm-dm: dos octavas de valor noise en (s, t) */
+    float in = (at - 1.2f) / 2.5f;
+    if (in < 0.0f) in = 0.0f;
+    if (in > 1.0f) in = 1.0f;
+    float outF = 1.0f - (at - half - 2.0f) / 6.0f;
+    if (outF < 0.0f) outF = 0.0f;
+    if (outF > 1.0f) outF = 1.0f;
+    if (in <= 0.0f || outF <= 0.0f) return d;
+    float n1 = GNoise2(hit.along * (1.0f / 3.0f), t * (1.0f / 1.6f));
+    float n2 = GNoise2(hit.along * 0.96f + 17.0f, t * 1.7f - 9.0f);
+    d += ((n1 - 0.5f) * 0.07f + (n2 - 0.5f) * 0.024f) * in * outF;
+    return d;
 }
 
 static float JapFineDelta(float x, float z)
@@ -3045,6 +3162,7 @@ bool JaponLoadData(void)
     fclose(f);
     s_routeLen = s_routeS[s_routeN - 1];
     BuildHash();
+    BankBuild();
     JaponFineLoad();
 
     snprintf(path, sizeof(path), JPN_ASSET_DIR "rails.bin");
@@ -3233,6 +3351,8 @@ void JaponDataUnload(void)
     if (!s_dataLoaded) return;
     s_trafficOn = false;
     JaponWorldUnload();
+    free(s_bank);
+    s_bank = NULL;
     free(s_hm);
     s_hm = NULL;
     free(s_routeP);
@@ -4199,6 +4319,9 @@ static bool BuildChunk(int ci, int cj, int lod)
                 float sB = HmNode(gx, gz + 2) - HmNode(gx, gz - 2);
                 slope = sqrtf(sA * sA + sB * sB) / 16.0f;
             }
+            /* B4/#27: el terreno de lod1/lod2 acompana el peralte para que
+             * la costura de lod junto a la via no muestre un escalon */
+            if (lod != 0) y += JapRoadDelta(x, z);
             if (y < mnY) mnY = y;
             if (y > mxY) mxY = y;
             mesh.vertices[v * 3 + 0] = x;
