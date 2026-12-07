@@ -60,7 +60,26 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
    ya tenían LICENSES.md.
 4. **Issue #8 cerrado por nuestra parte**: comentario con la verificación de
    que garaje/save no cachean índices del catálogo (claves por ruta).
-5. **Verificado ya-implementado** (no requieren trabajo): A2 SFX completos
+6. **Minimapa de Japon enriquecido (A9, hooks §6 de BRAVO)**: ruta
+   (`JaponRouteCount/Point`), POIs de la pista activa (taller dorado,
+   reunion celeste, salida verde), mobiliario (tiendas naranja, semaforos
+   violeta) y leyenda de 2 filas; `src/japon_debug.c` + harness
+   `tools/minimap_snap.c`. Captura `docs/capturas/minimapa_akagi.png`;
+   verificación píxel a píxel (10 tiendas, 6 semáforos, POI taller en el
+   píxel proyectado exacto).
+7. **P4 #17 verificado con evidencia dura**: la transform
+   minimapa<->mundo está bien acoplada — `tools/minimap_align.c` (en CI)
+   mide 95/95 muestras sobre la ruta pintada de `preview.png` (100%,
+   margen 2 px = 16 m). Informe: `docs/VERIFICACION-MINIMAPA-17.md`;
+   veredicto publicado en el hilo del PR #17.
+8. **Paquete de capturas de sesión**: 28 capturas (HUD base/sprint/drift,
+   garaje CARROCERIA/PINTURA/RINES, diálogo, EXTRAS) a 3 resoluciones en
+   `docs/verificacion/sesion_1207/` + índice
+   `docs/PAQUETE-CAPTURAS-SESION-2026-12-07.md`.
+9. **Verificado ya-implementado (adicional)**: la robustez de save ante
+   corrupción ya existe (checksum FNV + cuarentena `.corrupt` en
+   `LoadIni`, src/save.c:556-570); no requiere trabajo.
+10. **Verificado ya-implementado** (no requieren trabajo): A2 SFX completos
    (skid/wind/rumble/crash/shift/nitro en audio_sys.c:376-414), H1/H6 capítulos
    (capitulos.c wired en main.c:196,639 y menu.c), H2 plantillas de eventos
    (duelo/tiempo/entrega/sprint en eventos.c + assets/data/eventos.txt), U6
