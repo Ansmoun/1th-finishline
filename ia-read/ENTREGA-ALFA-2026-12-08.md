@@ -227,7 +227,11 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
     (hud.c:286, offset -266,-196) cuyo esperado (2028,1048) a s=2.0
     coincide EXACTO con la verificación por píxeles de la captura
     `hud_drift_2560x1440.png`. Un cambio futuro que reintroduzca la doble
-    escala rompe CI.
+    escala rompe CI. NOTA CI: con Xvfb el display virtual puede recortar
+    `InitWindow(2560,1440)`, así que los esperados a esa resolución se
+    derivan del tamaño REAL de ventana (`SEsperado()`); el check exacto
+    (2028,1048) solo se exige si el display lo permite. Falló una vez por
+    esto (run 47758395381) y quedó robusto (run 47758979591 PASS).
 34. **Auditoría UIAnchor completa**: las 6 llamadas restantes en hud.c
     (48/96/226/286/350/516) pasan unidades base; UIAnchor solo se usa en
     hud.c. Banderas de diálogo: por diseño por sesión (no persisten),
