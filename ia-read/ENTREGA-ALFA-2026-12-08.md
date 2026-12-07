@@ -153,7 +153,7 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
    Sin GL; registrado en CI.
 
 ### Pendiente hallado por dialog_test (no corregido, propuesta)
-- **DialogAdvance dispara opciones ocultas por cond** (`src/dialog.c:174-179`):
+- **DialogAdvance dispara opciones ocultas por cond** (`src/dialog.c:197-198`, dentro de DialogAdvance 192-202):
   usa `options[d->selected]` directamente; si la opción seleccionada (por
   defecto la 0) tiene `cond` inactiva, ENTER la sigue aunque no se muestre.
   LATENTE: ningún diálogo actual usa `cond` en opciones (verificado con el
@@ -203,7 +203,7 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
     monótono, fuera de rango = -1 (no corrupción de índices). Requirió
     3 accesores puros nuevos en garage.c/garage.h
     (`GaragePerfPrecio`/`GaragePerfMult`/`GarageWsetPrecio`); el cobro
-    incremental ya era correcto (garage.c:261: `precio[cand]-precio[inst]`).
+    incremental ya era correcto (garage.c:285: `precio[cand]-precio[inst]`).
 30. **Persistencia verificada en los tests de lógica**: liga_test +2 (flush
     a disco con `SavePersist` + save nuevo → 9 checks) y codigos_test +4
     (canjes y dinero sobreviven a la recarga; re-canje rechazado → 16
@@ -281,7 +281,7 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
    dura (~5 s); ocurre también a resolución base desde antes del FIX
    UIAnchor. Opciones: ocultar resultados al derrapar o acortar hold.
    Documentado en `docs/VERIFICACION-FIX-UIANCHOR-HUD.md`.
-7. **DialogAdvance dispara opciones ocultas por cond** (dialog.c:174-179):
+7. **DialogAdvance dispara opciones ocultas por cond** (dialog.c:197-198):
    latente (ningún diálogo real usa cond en opciones); propuesta: saltar a
    la primera opción visible. Cambia semántica del motor.
 
