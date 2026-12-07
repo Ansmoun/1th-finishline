@@ -9,9 +9,7 @@
 evo9=0
 brz=0
 sr_xz=0
-sr_mo=0
 sr_sz=0
-sr_hr=0
 sr_s8=0
 sr_fn=0
 sr_lk4=0

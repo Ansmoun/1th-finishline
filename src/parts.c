@@ -177,17 +177,15 @@ static const SteeringPart kSteering[] = {
 /*
  * Cada coche = una pieza de cada categoria. El indice debe coincidir
  * con g_modelPaths de model.c:
- *  0 evo9 | 1 brz | 2 sr_xz | 3 sr_mo | 4 sr_sz | 5 sr_hr | 6 sr_s8
- *  7 sr_fn | 8 sr_lk4 | 9 sr_hi | 10 sr_y7 | 11 sr_360 | 12 sr_3S
- *  13 sr_CT | 14 sr_FM | 15 sr_N1 | 16 sr_S1 | 17 sr_TC6
+ *  0 evo9 | 1 brz | 2 sr_xz | 3 sr_sz | 4 sr_s8 | 5 sr_fn | 6 sr_lk4
+ *  7 sr_hi | 8 sr_y7 | 9 sr_360 | 10 sr_3S | 11 sr_CT | 12 sr_FM
+ *  13 sr_N1 | 14 sr_S1 | 15 sr_TC6
  */
 static const CarBuild kBuilds[MODEL_COUNT] = {
     { 5,  5,  5,  5,  5,  1  },
     { 6,  6,  6,  6,  6,  3  },
     { 7,  7,  7,  7,  7,  4  },
-    { 8,  8,  8,  8,  8,  9  },
     { 9,  9,  9,  9,  9,  3  },
-    { 10, 10, 10, 10, 10, 4  },
     { 11, 11, 11, 11, 11, 8  },
     { 12, 12, 12, 12, 12, 4  },
     { 13, 13, 13, 13, 13, 8  },

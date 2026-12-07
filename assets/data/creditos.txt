@@ -34,7 +34,8 @@ Modelo "AC6 allmind" © rookie_arai — VRoid Hub (sin credito requerido)
 Coche evo9.glb © VeTi (CC-BY-SA) — Stunt Rally
 Coche brz.glb © Socksthecat (CC-BY 4.0) — Stunt Rally
 Coche sr_xz.glb © Neubi (CC0) — Stunt Rally
-Coche sr_mo.glb © aleksandr.yatsenco (CC-BY 4.0) — Stunt Rally
+Coche sr_mo.glb (monster truck) retirado del catalogo (decision admin)
+Coche sr_hr.glb (Hummer) retirado del catalogo (decision admin)
 Coche sr_sz.glb © cobe571 (CC-BY) — Stunt Rally
 Coche sr_hr.glb © thiagohenrinrique (CC-BY) — Stunt Rally
 Coche sr_s8.glb © lubomircenovsky (CC-BY-SA 3.0) — Stunt Rally
@@ -52,9 +53,8 @@ Coche sr_TC6.glb (Celica GT-Four) © Ny (GPL v3, VDrift) — Stunt Rally 2.1
 Motor audio/brz_engine.wav (GPL v3)
 Motor audio/evo9_engine.wav (GPL v3)
 Motor audio/sr_fn_engine.wav (GPL v3)
-Motor audio/sr_hr_engine.wav (GPL v3)
+
 Motor audio/sr_lk4_engine.wav (GPL v3)
-Motor audio/sr_mo_engine.wav (GPL v3)
 Motor audio/sr_s8_engine.wav (GPL v3)
 Motor audio/sr_sz_engine.wav (GPL v3)
 Motor audio/sr_xz_engine.wav (GPL v3)
