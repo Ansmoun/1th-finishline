@@ -4,7 +4,7 @@
 #include "parts.h"
 #include "save.h"
 #include "vinyl.h"
-#include "alfa_stubs.h"
+#include "model.h"
 #include "audio_sys.h"
 #include "raylib.h"
 #include "rlgl.h"
