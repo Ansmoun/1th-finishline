@@ -40,7 +40,10 @@ int main(int argc, char **argv)
     if (uiS < 0.55f) uiS = 0.55f;
     UI_SetScale(uiS);
 
-    TrackBuild();
+    /* modo japon: pista Akagi con el minimapa enriquecido (A9) */
+    const bool japonMode = (argc > 4 && !strcmp(argv[4], "japon"));
+    if (japonMode) TrackSelect(3);
+    else TrackBuild();
     Car car;
     CarInit(&car);
     car.position = TrackStartPos();
@@ -122,6 +125,12 @@ int main(int argc, char **argv)
         res.evWon = true;
         res.evReward = 400;
         DrawResultsHud(&res);
+    } else if (japonMode) {
+        /* sin panel de resultados: interesa ver el minimapa de Japon
+           (ruta + POIs + mobiliario) en el contexto de carrera */
+        DrawMinimap(&car.position, car.yaw);
+        DrawRivalHud(&car.position);
+        DrawDuelSpHud();
     } else {
         DrawMinimap(&car.position, car.yaw);
         DrawRivalHud(&car.position);

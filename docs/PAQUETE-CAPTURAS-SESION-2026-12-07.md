@@ -18,6 +18,8 @@ Objetivo: revision visual rapida de todo lo nuevo de la jornada.
 - `garage_rines_*.png` — pestana RINES (A5 #26): rin montado desde otro coche.
 
 ## Otros
+- `hud_japon_*.png` — HUD en pista Akagi con el minimapa enriquecido en
+  contexto de carrera (sin panel de resultados para verlo completo).
 - `dialogo_1280x720.png` — dialogo con retrato VRM optimizado (A6: carga
   lo16000/lo6000 por defecto, precarga en DialogUiLoad).
 - `uisnap_extras` — EXTRAS/OPCIONES (eventos, vinilos, rebinding, volumenes).
