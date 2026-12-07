@@ -405,7 +405,7 @@ void DrawOptionsMenu(void) {
     UIDrawPanel(panel);
 
     int startY = (int)(92 * s);
-    int spacing = (int)(21 * s);   /* 19 filas caben en el panel de 400 */
+    int spacing = (int)(18 * s);   /* 21 filas caben en el panel de 400 */
 
     for (int i = 0; i < OPT_TOTAL_COUNT; i++) {
         Color textColor = (i == currentLine) ? GOLD : LIGHTGRAY;
