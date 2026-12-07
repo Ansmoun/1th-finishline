@@ -1,7 +1,8 @@
 /* wheeltest - regresion del sistema de llantas de tuning (M5).
-   Carga TODOS los coches del juego, separa ruedas, cicla los 9 estados
-   (0 = originales, 1-8 = sets Kenney) y verifica por coche que el ciclo
-   0-8-0 sea exacto comparando el frame restaurado contra el original
+   Carga TODOS los coches del juego, separa ruedas, cicla los sets GLB
+   (0 = originales, 1-8 = sets Kenney; A4: los rines procedurales alargan
+   el ciclo total) y verifica por coche que el ciclo envuelva a 0 exacto
+   comparando el frame restaurado contra el original
    (0 px de diferencia = restauracion por memcpy correcta).
    Uso (compilar a mano, ver deuda #3 del reporte):
      gcc -Wall -Wextra -std=c99 -O2 -I<raylib>/src -Iinclude \
@@ -12,6 +13,8 @@
    Salida esperada: "RESUMEN: ok=14 sinRuedas=0 de 14 coches" + OK. */
 #include "raylib.h"
 #include "model.h"
+
+extern int TuningWheelSetCount(void);
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -83,7 +86,11 @@ int main(void)
                    ModelPathOf(i), invisibleSets);
             bad += invisibleSets;
         }
-        TuningCycleWheels(sl); /* vuelve a 0 */
+        /* A4: los rines procedurales alargan el ciclo
+           (0..TuningWheelSetCount()); envolver hasta volver a 0. */
+        int guard = TuningWheelSetCount() + 2;
+        TuningCycleWheels(sl);
+        while (sl->tuning.wheelSet != 0 && guard-- > 0) TuningCycleWheels(sl);
         if (sl->tuning.wheelSet != 0) bad++;
 
         /* comparar frame restaurado contra el original */
@@ -102,7 +109,7 @@ int main(void)
         UnloadImage(img2);
 
         if (bad == 0 && diffpx == 0) {
-            printf("%s: OK ruedas=%d ciclo 0-8-0 exacto\n", ModelPathOf(i), before);
+            printf("%s: OK ruedas=%d ciclo envuelto a 0 exacto\n", ModelPathOf(i), before);
             totalOk++;
         } else {
             printf("%s: PROBLEMA ruedas=%d bad=%d diffpx=%d\n", ModelPathOf(i), before, bad, diffpx);
