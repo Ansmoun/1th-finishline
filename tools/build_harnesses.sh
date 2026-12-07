@@ -81,6 +81,7 @@ build uisnap_dialogo tools/uisnap_dialogo.c
 build uisnap_extras tools/uisnap_extras.c
 build uisnap_garage tools/uisnap_garage.c
 build uisnap_rimcycle tools/uisnap_rimcycle.c
+build music_audit tools/music_audit.c
 build uisnap_select tools/uisnap_select.c
 build branding_snap tools/branding_snap.c
 build portrait_debug tools/portrait_debug.c
