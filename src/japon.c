@@ -1875,7 +1875,6 @@ static void RivalTick(float dt)
                                  / fmaxf(angPos, 0.02f));
         float vTarget = (vCornerPos < vBase) ? vCornerPos : vBase;
         if (vAllow < vTarget) vTarget = vAllow;
-        vTarget *= 1.0f - 0.75f * curveMax;
         float ds = s_rivalS[i] - playerS;
         float half = s_routeLen * 0.5f;
         if (ds > half) ds -= s_routeLen;
@@ -1904,16 +1903,6 @@ static void RivalTick(float dt)
         s_rivalBrake[i] = br;
         CarTestSetInputs(c, steer, th, br, 0.0f);
         CarTestStep(c, dt);
-        if (i == 0 && getenv("JPN_RIVAL_DBG")) {
-            static int dbgN = 0;
-            if ((dbgN++ % 60) == 0)
-                fprintf(stderr, "r0 t=%.1f v=%.1f vx=%+.1f yr=%+.2f beta=%+.2f slipR=%+.2f st=%+.2f th=%.1f br=%.1f cmax=%.2f vAll=%.1f vT=%.1f apex=%+.1f prog=%.0f stuck=%.1f\n",
-                        dbgN / 60.0f, c->absVel, c->velocityLocal.x,
-                        c->yawRate,
-                        atan2f(c->velocityLocal.y, fmaxf(fabsf(c->velocityLocal.x), 0.01f)),
-                        c->slipRear, steer, th, br, curveMax, vAllow,
-                        vTarget, apexBias, s_rivalS[i], s_rivalStuckT[i]);
-        }
         /* terreno */
         float sX, sZ;
         JaponSlopeAt(c->position.x, c->position.z, &sX, &sZ);
