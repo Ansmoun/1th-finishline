@@ -302,19 +302,22 @@ static void TryInstallPerf(int carIndex, int cat)
     SaveSetOptionInt(PerfKey(carIndex, cat), cand);
 }
 
-/* Gancho de verificacion headless (uisnap_garage): pestana/item iniciales
-   via 1TH_GARAGE_TAB (0..3) y 1TH_GARAGE_ITEM. */
+/* Gancho de verificacion headless (uisnap_garage, uisnap_rimcycle): pestana/item
+   via 1TH_GARAGE_TAB (0..3) y 1TH_GARAGE_ITEM; re-aplica si el env cambia para
+   poder ciclar estados entre pasos de un mismo proceso. */
 void GarageApplyDebugEnv(void)
 {
-    static bool s_envHook = false;
-    if (s_envHook) return;
-    s_envHook = true;
     const char *tabEnv = getenv("1TH_GARAGE_TAB");
-    if (tabEnv && tabEnv[0] >= '0' && tabEnv[0] < '0' + GAR_TAB_COUNT) {
-        s_tab = (GarageTab)(tabEnv[0] - '0');
-        const char *itemEnv = getenv("1TH_GARAGE_ITEM");
-        if (itemEnv && itemEnv[0]) s_item = atoi(itemEnv);
-    }
+    if (!tabEnv || tabEnv[0] < '0' || tabEnv[0] >= '0' + GAR_TAB_COUNT) return;
+    static int lastTab = -1, lastItem = -1;
+    const char *itemEnv = getenv("1TH_GARAGE_ITEM");
+    int item = (itemEnv && itemEnv[0]) ? atoi(itemEnv) : -1;
+    int tab = tabEnv[0] - '0';
+    if (tab == lastTab && item == lastItem) return;
+    lastTab = tab;
+    lastItem = item;
+    s_tab = (GarageTab)tab;
+    if (item >= 0) s_item = item;
 }
 
 static void GarageFreeRimPreview(void);
@@ -342,6 +345,7 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
             PersistVinyl(*curSlot, v);
         }
         *state = GAME_STATE_MENU;
+        GarageFreeRimPreview();
         return;
     }
 
@@ -494,29 +498,45 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
 /* A9: preview 3D del rin procedural bajo el cursor (pestana RINES). */
 static Model s_rimPrev = { 0 };
 static int s_rimPrevStyle = -1;
+static Color s_rimPrevTint = { 0, 0, 0, 0 };
+static int s_rimPrevGen = 0;
+
+int GarageRimPreviewStyle(void) { return s_rimPrevStyle; }
+int GarageRimPreviewGen(void) { return s_rimPrevGen; }
+int GarageDebugTab(void) { return (int)s_tab; }
+int GarageDebugItem(void) { return s_item; }
 
 static void GarageFreeRimPreview(void)
 {
     if (s_rimPrevStyle >= 0) UnloadModel(s_rimPrev);
     s_rimPrev = (Model){ 0 };
     s_rimPrevStyle = -1;
+    s_rimPrevTint = (Color){ 0, 0, 0, 0 };
 }
 
 static void DrawRimPreview(const ModelSlot *slots, int curSlot)
 {
     int rimN = ModelRimStyleCount();
-    if (s_tab != GAR_TAB_RINES || rimN <= 0) return;
+    if (s_tab != GAR_TAB_RINES || rimN <= 0) { GarageFreeRimPreview(); return; }
     int first = TUNING_WHEELSET_COUNT + 1;
-    if (s_item < first || s_item >= first + rimN) return;
+    if (s_item < first || s_item >= first + rimN)
+    {
+        GarageFreeRimPreview();
+        return;
+    }
     int style = s_item - first;
     Color tint = (curSlot >= 0 && slots[curSlot].loaded) ? slots[curSlot].tint
                                                          : WHITE;
-    if (style != s_rimPrevStyle) {
+    if (style != s_rimPrevStyle || s_rimPrevTint.r != tint.r
+        || s_rimPrevTint.g != tint.g || s_rimPrevTint.b != tint.b
+        || s_rimPrevTint.a != tint.a) {
         Model m;
         if (ModelRimMake(style, 0.66f, 0.30f, tint, &m)) {
             GarageFreeRimPreview();
             s_rimPrev = m;
             s_rimPrevStyle = style;
+            s_rimPrevTint = tint;
+            s_rimPrevGen++;
         }
     }
     if (s_rimPrevStyle < 0) return;
