@@ -238,6 +238,23 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
     cubiertas por dialog_test; tope de drift 5000 pts ya testado en
     economy_test y drift_test.
 
+## 4b. Tareas a medias (requieren a BRAVO o al admin)
+
+1. **A4/A5 stints del contrato BRAVO**: los pickers de pintura/rines/vinilos
+   están completos y persisten, pero aplican a través de stubs
+   (`src/alfa_stubs.c`, contrato en ORDEN-ALFA §2). La máscara real por
+   material/UV (`ModelVinylRegion`, model.c) y el montaje de geometría de
+   rueda (parts.c/model.c) son de BRAVO; al integrarlos la UI ya los
+   consumirá sin cambios.
+2. **A8 hook `TrackGhostDelta`** (track.c, BRAVO): petición no bloqueante
+   en issue coord #18; el HUD de vueltas sigue sin delta de ghost hasta
+   integración.
+3. **#14 VRM (P0)**: parte ALFA hecha (retratos optimizados, precarga,
+   paquete de veredicto); el triage de trabas reales es MANUAL en máquina
+   del admin con GL real (`./build/vrm_viewer --snap /tmp/snaps`).
+4. **#17 minimapa**: acople verificado 95/95 en sandbox; re-verificación
+   visual final en máquina del admin.
+
 ## 5. PROPUESTAS pendientes de veredicto del admin
 
 1. **Música (A3)**: elegir 1 de los 3 candidatos de `assets/audio/candidatos/`
