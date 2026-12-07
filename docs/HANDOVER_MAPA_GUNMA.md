@@ -505,20 +505,23 @@ build solo confirma, no explora.**
   de i+1) sobre laderas al 60-250% en horquillas; la ruta nueva es mas
   larga y empinada. Backlog: redisenio del bench en horquillas / metric
   por segmento en vez de diagonal.
-- **Evidencia nueva del ribbon (sim local idx 4521, s=35957, bed
-  12/16/20):** el quad es ASIMETRICO — las esquinas del lado derecho
-  quedan estampadas a cota de ruta (985.15/984.49 ~ y 985.11/984.38)
-  pero las del lado IZQUIERDO leen +2.4 m (986.95/986.92) incluso con
-  bed 20 y con la muestra mas cercana a solo 5.0 m (y=985.11). El
-  estampado no esta aterrizando la cota en las celdas del lado -normal;
-  sospecha principal: interaccion fase muestra-vs-celda (round(fx) del
-  stamp vs floor del muestreador bilineal) o entrada y del stamp
-  (route3 z del build vs roads.bin y del sim — roads.bin y se re-muestrea
-  del heightmap final, hay realimentacion). SIGUIENTE PASO: replay
-  offline del stamp con las y de route3 reales (`.main.json`) comparado
-  celda a celda contra el heightmap final del build en ese vecindario;
-  identificar la celda que conserva PRE y de qué muestra del loop
-  proviene. NO quemar builds hasta cerrar esto en el sim.
+- **Causa raiz del ribbon CERRADA (sim local idx 4521, s=35957):** el
+  quad es asimetrico porque las celdas del lado interno de la horquilla
+  reciben la cota del OTRO CARRIL de la misma curva: la celda que lee la
+  esquina izquierda tiene como muestra mas cercana la 4515/4516 (el
+  carril de subida, y~988.5, a 7 m en planta y 40 m de arco) en vez de
+  la local 4521 (y=985.1). No es fase muestra-vs-celda ni ancho de bed
+  (bed 12/16/20 dan lo mismo; el sim con roads.bin y replica al build
+  con route3 z a ±0.04 m). Diagnostico: en los apices de horquilla los
+  dos carriles quedan a 7-9 m con dz 3-4 m; sus lechos de 10 m se
+  SOLAPAN y la frontera Voronoi muestra-a-muestra deja la cota del
+  carril vecino dentro del area que lee el quad (±5 m) del carril
+  local. FIX REAL (feature horquillas del backlog): en el perfil,
+  detectar pases de horquilla a <14 m en planta y FUNDERLOS en un unico
+  apice ancho (la horquilla real de Gunma: meseta ancha con lineas de
+  emergencia) o separarlos a >=14 m; luego re-fusion, re-estampado y
+  re-validacion completa (k1/k5, cruces dz, ribbon) — todo simulable
+  offline antes del build de confirmacion.
 
 ## 10. Cosas que NO debes hacer
 
