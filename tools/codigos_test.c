@@ -51,6 +51,23 @@ int main(void) {
     ok = CodigosRedeem("YOKOHAMA", msg, sizeof(msg));
     Check("codigo informativo aceptado", ok);
 
+    /* Persistencia: tras el flush a disco y recargar la sesion, los
+       canjes no se pueden repetir y el dinero sigue. */
+    int moneyFinal = SaveGetMoney();
+    int doneAntes = CodigosDoneCount();
+    SavePersist();
+    SaveResetForTest();
+    CodigosResetForTest();
+    SaveInit();
+    (void)CodigosCount();
+    Check("canjes persisten entre sesiones",
+          CodigosDoneCount() == doneAntes);
+    Check("dinero persiste entre sesiones",
+          SaveGetMoney() == moneyFinal);
+    ok = CodigosRedeem("TOUGE2026", msg, sizeof(msg));
+    Check("re-canje tras recarga rechazado", !ok);
+    Check("no re-pago tras recarga", SaveGetMoney() == moneyFinal);
+
     remove("build/save.ini");
     printf(g_fails == 0 ? "\nTODO OK\n" : "\n%d FALLOS\n", g_fails);
     return g_fails == 0 ? 0 : 1;

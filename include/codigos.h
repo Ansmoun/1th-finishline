@@ -11,6 +11,8 @@
 void CodigosLoad(void);
 int  CodigosCount(void);
 int  CodigosDoneCount(void);
+/* Test: fuerza recarga de catalogo + estado de canjes del save. */
+void CodigosResetForTest(void);
 
 /* Intenta canjear el codigo introducido. Devuelve el mensaje para el
    toast y true si el canje tuvo efecto (nuevo). */

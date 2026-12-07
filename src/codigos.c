@@ -80,6 +80,8 @@ void CodigosLoad(void)
     }
 }
 
+void CodigosResetForTest(void) { s_loaded = false; s_count = 0; }
+
 int CodigosCount(void)
 {
     CodigosLoad();
