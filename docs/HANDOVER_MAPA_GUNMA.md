@@ -523,6 +523,36 @@ build solo confirma, no explora.**
   re-validacion completa (k1/k5, cruces dz, ribbon) — todo simulable
   offline antes del build de confirmacion.
 
+### 9c.4 Sesion 4 (2026-12-07): fix apex de horquillas — PARCIAL, ribbon sigue FAIL
+
+Se cableo el fix apex en build_japon.py (commit bb5a477): detect(thr, apex=True)
+en rounds2/resid y en freeze_residual_clusters, emparejando pares 30<ds con
+plan<16 m y fundiendolos por media directa + clamp_grade. Replay offline valido
+14 pares (dz 3.4-4.7 -> <=0.52, k1 zona 14.3%->12.0%).
+
+- Build 43 murio: el ds 2D del bucle de emparejamiento en freeze_residual_clusters
+  sombreaba el ds 1D de pasos y rompia los pases de clamp cuando hay clusters
+  (solo se manifiesta con apex, antes out quedaba vacio y retornaba temprano).
+  Fix: renombrado a dsm (commit posterior). Leccion: cuando un patch cambia la
+  cardinalidad de una rama, revisar variables sombreadas en el mismo scope.
+- Build 44 (assets commiteados): pendiente fisica max k1 21.2% -> 13.7% (MEJORA
+  grande de conducibilidad), k5 ~13.1%, desvio lecho 0.00, cruces OK, fine.bin
+  regenerado contra el perfil nuevo (corredor <24 m: delta 0.0000 m).
+- PERO el ribbon EMPEORO: peor centroide 1.403 -> 3.674 m, bins malos 58/106
+  (55%). La fusion de apices en el PERFIL no arregla el defecto del HEIGHTMAP:
+  la hipotesis "Voronoi planta el carril vecino" queda debilitada — con los dos
+  carriles a la misma cota la mezcla del quad no deberia desviarse. Nueva
+  hipotesis a validar OFFLINE (sin builds): (a) el quad del test mezcla
+  right@i con left@(i+1) cruzando la meseta fusionada y el escalon de la rampa
+  clamp (13.7%) cae DENTRO del quad; (b) el stamping IDW con rad_px 1.5 celdas
+  (12 m) no alcanza a cubrir el lecho de 10 m de cada carril cuando los dos
+  se estampan sobre las mismas celdas con pesos similares. Simular con
+  hmap_pre.f32 + route3 del dump (JPN_DUMP_PROFILES) antes de cualquier build.
+- Regla de sesion respetada: un build solo confirma; no se itero sin hipotesis.
+- Estado final japon_test: 65 OK / 1 FAIL (ribbon, preexistente y ahora peor
+  en metrica). Backlog: el fix apex de PERFIL es correcto y se queda (k1);
+  el defecto del HEIGHTMAP en apices sigue abierto.
+
 ## 10. Cosas que NO debes hacer
 
 - No rompas los invariantes de §5 (auto-distancia y tautología): son la razón
