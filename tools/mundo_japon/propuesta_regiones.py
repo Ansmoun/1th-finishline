@@ -31,12 +31,18 @@ BASE_PCT = 12.0           # percentil de cota = "base" del valle
 
 
 def read_roads(path):
+    """Formato real de roads.bin (ver japon_test.c): u32 n, u32 version y
+    por punto 4 floats (x,z,y,s) + 2 bytes (wall,flags) + 2 floats (halfL,
+    halfR). El parser viejo leia 16+1 bytes por punto: desincronizaba y
+    producia cota/pendiente basura."""
     with open(path, "rb") as f:
         (n,) = struct.unpack("<I", f.read(4))
+        f.read(4)
         recs = []
         for _ in range(n):
             x, z, y, s = struct.unpack("<ffff", f.read(16))
-            f.read(1)
+            f.read(2)
+            f.read(8)
             recs.append((x, z, y, s))
     return recs
 
@@ -93,7 +99,7 @@ def main():
         if isinstance(t, dict) and "x" in t:
             towns.append((t["x"], t["z"], t.get("r", 800.0)))
     if not towns:
-        towns = [(4901.67, 9626.65, 820.0), (479.09, 20714.73, 1600.0)]
+        towns = [(4899.64, 9625.81, 820.0), (1118.79, 20410.69, 1600.0)]
     labels, base = classify(recs, towns)
     sp = spans(recs, labels, SPAN_MIN_M)
     total = recs[-1][3]
