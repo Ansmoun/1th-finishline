@@ -1999,7 +1999,7 @@ static int RivalCollide(float x, float z, float radius, Vector2 *normal,
 
 
 /* ---- M12: lluvia ligera (particulas alrededor del oyente) ---- */
-#define JPN_RAIN_N 380
+#define JPN_RAIN_N 560
 typedef struct {
     float x, y, z, spd;
 } RainDrop;
@@ -2551,9 +2551,13 @@ void JaponSkyPalette(float hours, Color *sky, Color *ambient, float *night)
     Lerp3(AMBS[seg], AMBS[seg2], t, am);
     float nf = NIGHTS[seg] + (NIGHTS[seg2] - NIGHTS[seg]) * t;
     if (sky) {
-        sky->r = sk[0];
-        sky->g = sk[1];
-        sky->b = sk[2];
+        /* M12 pulido: con lluvia el cielo se tapa (gris cubierto); va en
+         * ClearBackground y en el objetivo de la bruma horneada, visible
+         * tambien en el renderer software del sandbox */
+        float rl = s_rainLevel * 0.65f;
+        sky->r = (unsigned char)(sk[0] + (152.0f - sk[0]) * rl);
+        sky->g = (unsigned char)(sk[1] + (158.0f - sk[1]) * rl);
+        sky->b = (unsigned char)(sk[2] + (168.0f - sk[2]) * rl);
         sky->a = 255;
     }
     if (ambient) {
