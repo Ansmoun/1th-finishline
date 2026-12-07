@@ -900,7 +900,11 @@ int main(void) {
             }
             EventosToastDraw();
             TutorialDraw();
-            if (s_results.clock > 0.0f) {
+            /* A7: mientras dura un derrape activo el panel de resultados se
+               oculta (su reloj se pausa: no pierde tiempo de lectura) y
+               reaparece al terminar el derrape. Evita el solape con el HUD
+               de derrape (mismas esquinas derechas del HUD). */
+            if (s_results.clock > 0.0f && !car.drifting) {
                 s_results.clock -= dt;
                 DrawResultsHud(&s_results);
             }
