@@ -88,3 +88,15 @@ veredicto "edificios horribles") y **P22c** como segundo pase. P22e solo
 tras restaurar el cache de datos. #20 (luz/noche no percibida) NO se
 arregla aquí: es un problema de shader en máquina del admin — pedir
 captura_japon allí antes de invertir en más iluminación.
+
+## 6. Nota de renderer (2026-12-08, BRAVO)
+
+Las capturas nocturnas de este documento (p22_*_noche) SUBESTIMAN el tinte de
+material: en la ruta GL 1.1/RLSW del sandbox, DrawMesh (rmodels.c:1474) fija
+rlColor4ub(material.diffuse) pero los meshes con GL_COLOR_ARRAY (colores de
+vertice horneados, como todos los chunks del mundo) lo IGNORAN en el pipeline
+fijo; en GL 3.3 de escritorio material.colDiffuse es un uniform del shader y
+SI multiplica. El look "noche = dia" de las capturas es artefacto del sandbox,
+no del juego. La validacion visual del tinte (noche, lluvia/mojado) requiere
+captura_japon en la maquina del admin. Lo que SI es fiel en sandbox: todo lo
+horneado en colores de vertice (niebla, asfalto, marcas) y geometria.
