@@ -1365,6 +1365,43 @@ int main(void)
     JaponSetRainAuto(false);
     JaponSetRain(0.0f);
 
+    /* M9: los 25 GLB de vegetacion deben existir (14 arboles + 11
+     * arbustos/rocas); si alguien renombra o borra uno, la variedad cae
+     * en silencio porque ModelTryLoadRel falla sin abortar */
+    static const char *VEG_GLBS[] = {
+        "assets/decor/nature/PineTree_1.glb",
+        "assets/decor/nature/PineTree_2.glb",
+        "assets/decor/nature/PineTree_3.glb",
+        "assets/decor/nature/PineTree_4.glb",
+        "assets/decor/nature/PineTree_5.glb",
+        "assets/decor/nature/CommonTree_1.glb",
+        "assets/decor/nature/CommonTree_2.glb",
+        "assets/decor/nature/CommonTree_3.glb",
+        "assets/decor/nature/CommonTree_4.glb",
+        "assets/decor/nature/CommonTree_5.glb",
+        "assets/decor/nature/CommonTree_Autumn_1.glb",
+        "assets/decor/nature/CommonTree_Autumn_2.glb",
+        "assets/decor/nature/PineTree_Autumn_1.glb",
+        "assets/decor/nature/PineTree_Autumn_2.glb",
+        "assets/decor/nature/Bush_1.glb",
+        "assets/decor/nature/Bush_2.glb",
+        "assets/decor/nature/BushBerries_1.glb",
+        "assets/decor/nature/Rock_1.glb",
+        "assets/decor/nature/Rock_Moss_1.glb",
+        "assets/decor/nature/Grass.glb",
+        "assets/decor/nature/TreeStump.glb",
+        "assets/decor/nature/WoodLog.glb",
+        "assets/decor/nature/Rock_2.glb",
+        "assets/decor/nature/Rock_3.glb",
+        "assets/decor/nature/Rock_4.glb"
+    };
+    int missing = 0;
+    for (unsigned long k = 0; k < sizeof(VEG_GLBS) / sizeof(VEG_GLBS[0]); k++)
+        if (!FileExists(VEG_GLBS[k])) missing++;
+    snprintf(buf, sizeof(buf), "%d GLB de vegetacion, %d ausentes",
+             (int)(sizeof(VEG_GLBS) / sizeof(VEG_GLBS[0])), missing);
+    Check("assets de vegetacion M9 presentes", missing == 0, buf);
+
     free(rs);
     printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS", g_fails);
     return g_fails == 0 ? 0 : 1;
