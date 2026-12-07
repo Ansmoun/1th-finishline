@@ -3404,8 +3404,16 @@ static void RibbonRow(MeshBuilder *mb, int i, float t, int *v0, int *v1)
     float y1 = JapHeightRaw(vx1, vz1) + JPN_RIBBON_LIFT;
     Color c0 = RibbonTint(vx0, vz0, s);
     Color c1 = RibbonTint(vx1, vz1, s);
-    *v0 = MB_VertUV(mb, vx0, y0, vz0, 0.0f, vv, c0);
-    *v1 = MB_VertUV(mb, vx1, y1, vz1, 1.0f, vv, c1);
+    /* B3/#19: u = lateral real en metros anclada al eje (tile 10 m = 2 x
+     * JPN_ROAD_HALF, el diseno de road.png). Antes u era 0..1 normalizado:
+     * la textura se estiraba con el ancho variable (10-18.5 m) y en curvas
+     * de radio pequeno la densidad interior/exterior hacia nadar el tile.
+     * Con metros, el patron dobla con la via sin cizalla y las marcas
+     * viales quedan pegadas a su posicion metrica respecto del eje */
+    float u0 = 0.5f - halfL / (2.0f * JPN_ROAD_HALF);
+    float u1 = 0.5f + halfR / (2.0f * JPN_ROAD_HALF);
+    *v0 = MB_VertUV(mb, vx0, y0, vz0, u0, vv, c0);
+    *v1 = MB_VertUV(mb, vx1, y1, vz1, u1, vv, c1);
 }
 
 static bool BuildRibbonChunk(int ci, int cj, Model *out)
@@ -3419,11 +3427,17 @@ static bool BuildRibbonChunk(int ci, int cj, Model *out)
         float mz = 0.5f * (s_routeP[i].y + s_routeP[i + 1].y);
         if (mx < x0 || mx >= x0 + JPN_CHUNK_SIZE ||
             mz < z0 || mz >= z0 + JPN_CHUNK_SIZE) continue;
-        int a0, a1, b0, b1;
-        RibbonRow(&mb, i, 0.0f, &a0, &a1);
-        RibbonRow(&mb, i, 0.5f, &b0, &b1);
-        MB_Tri(&mb, a0, a1, b0);
-        MB_Tri(&mb, a1, b1, b0);
+        /* B3/#19: 4 sub-quads por segmento: en horquillas la cuerda de un
+         * quad largo corta la curva y el tile se ve facetado/cizallado */
+        int a0, a1, b0 = -1, b1 = -1;
+        for (int k = 0; k < 4; k++) {
+            a0 = b0; a1 = b1;
+            RibbonRow(&mb, i, 0.25f * (float)k, &b0, &b1);
+            if (k > 0) {
+                MB_Tri(&mb, a0, a1, b0);
+                MB_Tri(&mb, a1, b1, b0);
+            }
+        }
         RibbonRow(&mb, i, 1.0f, &b0, &b1);
         MB_Tri(&mb, a0, a1, b0);
         MB_Tri(&mb, a1, b1, b0);
@@ -4463,10 +4477,11 @@ bool JaponBuild(void)
         if (rf) {
             fclose(rf);
             s_roadTex = LoadTexture(JPN_ASSET_DIR "road.png");
+            GenTextureMipmaps(&s_roadTex);
         } else {
             s_roadTex = MakeRoadTexture();
         }
-        SetTextureFilter(s_roadTex, TEXTURE_FILTER_BILINEAR);
+        SetTextureFilter(s_roadTex, TEXTURE_FILTER_TRILINEAR);
         s_roadTexLoaded = true;
     }
     if (!s_wallTexLoaded) {
