@@ -67,3 +67,13 @@ advertencias de lectura en su README. Conclusión IA: 100Avatars cumplen
 presupuesto (P1) de sobra pero frenan por estética; LBG tienen el estilo
 anime mejor pero llegan con 7 skins/24 materiales que exigen optimización;
 el techo común sigue siendo el P0 #14.
+
+## LIMPIEZA 2026-12-07 (orden del admin)
+
+Todas las rondas quedaron DESCARTADAS por el triage de 2026-12-07
+(`../TRIAGE-2026-12-07.md`): referencial vigente = Sierra + ALLMIND (los 2
+controles del juego). Borrados del repo: modelos 100Avatars, itch_lbg_studios
+completo, renders m3_modular (ronda 2, licencia sin resolver), vroid_recolor
+(ronda 1), previews y biblioteca itch_cc0. Queda solo este README, la licencia
+CC-BY, hojas de contacto y las capturas de los 2 controles. Las descargas
+crudas viven fuera del repo (releases si se necesitan de nuevo).
