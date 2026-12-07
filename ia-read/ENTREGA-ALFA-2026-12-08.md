@@ -1,0 +1,119 @@
+# ENTREGA ALFA — sesión 2026-12-07 (rama `vibe/alfa-1207`, PR #17)
+
+Jornada de 7 h 30 min de TRABAJO EFECTIVO. Admin dormido: todas las decisiones
+se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
+
+## 1. Tareas hechas (ruta A1-A9 completa)
+
+| Tarea | Estado | Evidencia |
+|---|---|---|
+| A1 #32 tutorial una sola vez | HECHA | flag persistido + guardado inmediato; `tools/tutorial_test.c` (en CI) |
+| A2 #16 exclusión mutua de modos | HECHA | sprint dicta el modo; sin duelo SP simultáneo; `tools/modos_test.c` (en CI) |
+| A3 #18 música (PROPUESTA) | HECHA (propuesta) | 3 candidatos Bach eurobeat; `docs/PROPUESTA-A3-MUSICA-BACH.md`; `assets/audio/candidatos/`; audio_sys INTOCADO |
+| A4 #31 menú de vinilos | HECHA | galería + categorías + compra persistida + preview en vivo; `tools/vinyl_test.c`; capturas `docs/verificacion/garage_vinilos/` |
+| A5 #25/#26 pintura + rines | HECHA | selectores contra contrato con BRAVO; stubs `src/alfa_stubs.c`; persistencia paintbody/paintinterior/wheelsrc; `tools/paint_test.c`; capturas a5_* |
+| A6 #14 VRM P0 (parte automatizable) | HECHA | ver §3 (mucho más de lo previsto) |
+| A7 #29 HUD de derrape | HECHA | ángulo + cadena + banco + multiplicador x1-x3; `tools/drift_test.c` (en CI) |
+| A8 hooks de BRAVO | HECHAS | ChaseCamKick (main.c), TrackSetGhostCar(curSlot+1) en ResetRace, JaponSetRainAuto(true), sectores J1 en HUD |
+| A9+ auto-objetivos | HECHAS | ver §4 |
+
+## 2. A6 en detalle (P0 #14)
+
+- **El juego cargaba siempre los VRM completos de `assets/characters/`**
+  (7-16 MB gzip) mientras `assets/characters_opt/` (35 archivos lo6000/lo16000)
+  no era referenciado por NADA en `src/`. Ahora `portrait.c` prefiere
+  `<id>__lo16000.vrm` (fallback lo6000, fallback original). Medición (Sierra):
+  663.6 ms → 307.7 ms (lo16000) → 107.1 ms (lo6000); texturas 61 → 37 → 6.2 MB.
+- **Precarga de retratos de diálogo** en `DialogUiLoad` (fuera del primer frame).
+- **Instrumentación**: `LoadPortraitVrm` loggea el coste de cada carga.
+- **`tools/chars/vrm_metrics.c`** (nuevo, en build_harnesses.sh): coste de carga,
+  triángulos, huesos, draw calls, memoria de texturas y coste de animación por
+  modelo. Hallazgos de método: RLSW tiene tope de ~128 objetos de textura por
+  proceso (medir UN modelo por proceso) y los temporales de /tmp colisionaban
+  entre procesos (fix: nombre con PID en `vrm_loader.h`).
+- **Paquete de veredicto de los 15 indeterminados**:
+  `docs/personajes/PAQUETE-VEREDICTO-15.md` + 60 capturas
+  (`docs/personajes/veredicto15/capturas/`, 4 vistas x 15 modelos). Outlier:
+  Serika10th (90 draw calls, 152 MB texturas, 1.46 s de carga) → recomendación
+  de descarte del elenco base.
+- **Animación**: horneado ~11 ms y 1.9 MB por retrato; coste por frame escala con
+  huesos (67-189 transforms), no con el tamaño del modelo. 2 retratos animados
+  simultáneos es asumible; HUD ya usa retratos estáticos.
+
+## 3. Fix CRÍTICO fuera de ruta (descubierto por el fallo de CI)
+
+- **`assets/vinilos/` estaba silenciado por la regla `vinilos/` del
+  `.gitignore`**: los 7 PNG de la galería del A4 NUNCA se habían subido (un
+  clon fresco tenía el menú de vinilos vacío; `vinyl_test` fallaba en CI).
+  Fix: regla anclada a raíz (`/vinilos/`) + alta de los 7 PNG + LICENSES.md
+  (commit a23a3ec). Auditoría posterior: ningún otro directorio de assets
+  afectado (los 15 directorios verificados están íntegros en git).
+
+## 4. Auto-objetivos (§0.4 del plan)
+
+1. **U2 completada**: la línea de pista vive dentro del panel de vuelta;
+   `DrawTrackStrip` eliminada (hud.h/hud.c/main.c/uisnap_hud.c). Capturas
+   `docs/verificacion/hud_v2/` a 960x540, 1280x720, 1920x1080.
+2. **J1 en resultados (U7)**: los tiempos por sector del hook de track.h ahora
+   se muestran en el panel de resultados (delta last-best, verde/rojo).
+3. **Q5**: `assets/vinilos/LICENSES.md` (7 PNG propios, CC0). audio y diálogos
+   ya tenían LICENSES.md.
+4. **Issue #8 cerrado por nuestra parte**: comentario con la verificación de
+   que garaje/save no cachean índices del catálogo (claves por ruta).
+5. **Verificado ya-implementado** (no requieren trabajo): A2 SFX completos
+   (skid/wind/rumble/crash/shift/nitro en audio_sys.c:376-414), H1/H6 capítulos
+   (capitulos.c wired en main.c:196,639 y menu.c), H2 plantillas de eventos
+   (duelo/tiempo/entrega/sprint en eventos.c + assets/data/eventos.txt), U6
+   fondo nocturno animado + transiciones (ui_core.c:116-312), U8 selecciones
+   con thumbs/ficha/dificultad (select.c), U10 rebinding (options.c:152,428),
+   U11 volúmenes separados (options.c:80-85,339-342), U12 minimapa en carrera
+   (main.c:851).
+
+## 5. PROPUESTAS pendientes de veredicto del admin
+
+1. **Música (A3)**: elegir 1 de los 3 candidatos de `assets/audio/candidatos/`
+   con la comparativa de `docs/PROPUESTA-A3-MUSICA-BACH.md` (BPM, RMS, costura).
+2. **15 indeterminados de personajes**: veredicto visual QUEDA/DESCARTADO con
+   `docs/personajes/PAQUETE-VEREDICTO-15.md` + capturas (en el sandbox el canal
+   R/B sale invertido; en tu máquina se ven correctos). Recomendación interna:
+   descartar Serika10th del elenco base por coste (90 draws).
+3. **Alan `3930719021866106395`**: sin ficha de licencia; resolver o descartar.
+4. **Multiplicador de derrape x1-x3 en 6 s** (A7): cambia el balance de la
+   economía del drift (los puntos crecen más rápido). Revertible con una
+   constante (`Economy_DriftMult`, src/economy.c).
+5. **Variante VRM por defecto lo16000** (A6): calidad vs coste de carga; cambiar
+   a lo6000 ahorra otro ~60% en retratos del HUD si el veredicto visual lo
+   permite a 72-256 px.
+
+## 6. Decisiones sin veredicto (tomadas por la regla §0)
+
+- Ids de ghost por coche = `curSlot + 1` (0 lo reserva track.c como modo
+  legado). Semántica anotada en src/track.c:197 y respetada.
+- El banco del HUD de drift muestra los créditos pendientes de liquidar esta
+  vuelta (`(int)(pending * $2/pt)`), no un banco histórico.
+- Eliminado `DrawTrackStrip` (código muerto tras la fusión U2) en vez de
+  mantenerlo por compatibilidad de harnesses; `tools/uisnap_hud.c` actualizado.
+
+## 7. Verificación de la sesión
+
+- `RAYLIB_BASE=<ruta> RAYLIB_PLATFORM=PLATFORM_MEMORY bash build.sh`: sin
+  warnings en todos los builds (12+ builds de la jornada).
+- Smoke headless: 25 s (varias veces) y 60 s → exit 124, 0 errores en el log.
+- Tests lógicos 8/8 en verde: save, economy, world, tutorial, modos, vinyl,
+  paint (nuevo), drift (nuevo). CI `build-test` PASS tras el fix de vinilos.
+- Capturas headless verificadas visualmente (sin cortes/solapes): garage
+  (pestañas y 3 resoluciones A4 + a5_*), hud_v2 (3 resoluciones),
+  veredicto15 (60).
+
+## 8. Primera tarea recomendada de la sesión siguiente
+
+**Cierre del veredicto visual de personajes en máquina del admin** (10-15 min
+con el paquete listo): correr `./build/vrm_viewer --snap /tmp/snaps` con GL
+real sobre los 15 indeterminados, decidir QUEDA/DESCARTADO con
+`docs/personajes/PAQUETE-VEREDICTO-15.md` en mano, y aplicar el resultado al
+elenco (rivales/dialogos/capitulos ya referencian por id, el reemplazo es
+solo datos). Desbloquea P4 (elenco final) y parte del guion H3.
+
+Segunda recomendación: elegir el candidato de música (A3) — los 3 están
+renderizados y medidos; integrarlo en `MusicUpdate` (src/main.c:68) es un
+cambio de ~10 líneas una vez elegido.
