@@ -178,6 +178,13 @@ void EventosDisarm(void)
     s_armed = false;
 }
 
+bool EventosSprintActivo(const char *trackName)
+{
+    const EventoDef *e = EventosArmada();
+    return e != NULL && strcmp(e->tipo, "sprint") == 0
+        && trackName != NULL && strcmp(e->pista, trackName) == 0;
+}
+
 const EventoDef *EventosNotifySprint(const char *trackName, float time)
 {
     EventosLoad();

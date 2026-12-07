@@ -464,9 +464,13 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
     /* J1: modo contrarreloj (opcion "modo" = 1, toggle en seleccion de
        pista) corre sin rival: solo el cronometro y el record. */
     bool crono = SaveGetOptionInt("modo", 0) == 1;
-    RivalCarStart(crono ? NULL : RivalForTrack(TrackName(TrackCurrent())));
+    /* A2 (#16): un solo modo por carrera. El sprint armado en esta pista
+       es el modo y excluye el duelo SP (sin evento armado = carrera libre:
+       duelo o contrarreloj segun el modo guardado). */
+    bool sprint = EventosSprintActivo(TrackName(TrackCurrent()));
+    RivalCarStart((crono || sprint) ? NULL : RivalForTrack(TrackName(TrackCurrent())));
     RivalCarReset();
-    if (!crono) {
+    if (!crono && !sprint) {
         /* P6: precargar el retrato del rival fuera de la carrera */
         const RivalDef *rvP = RivalForTrack(TrackName(TrackCurrent()));
         if (rvP != NULL && rvP->retrato[0] != '\0') {

@@ -51,6 +51,10 @@ void EventosNotifyDuel(const char *trackName, bool won);
 const EventoDef *EventosArmada(void);
 void EventosArm(const char *id);
 void EventosDisarm(void);
+/* A2 (#16): exclusion mutua de modos. true si el evento armado es un
+   sprint de ESA pista: la carrera es SPRINT y excluye el duelo SP y el
+   contrarreloj. Sin evento armado = carrera libre (duelo o crono). */
+bool EventosSprintActivo(const char *trackName);
 /* Evalua el sprint armado al cruzar su meta: completa si bate el
    objetivo (paga + toast) y desarma en cualquier caso. */
 const EventoDef *EventosNotifySprint(const char *trackName, float time);

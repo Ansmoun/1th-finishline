@@ -48,6 +48,7 @@ build save_test tools/save_test.c
 build economy_test tools/economy_test.c
 build world_test tools/world_test.c
 build tutorial_test tools/tutorial_test.c
+build modos_test tools/modos_test.c
 
 # harnesses de render/verificacion
 build wheeltest tools/cars/wheeltest.c
