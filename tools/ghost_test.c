@@ -74,6 +74,16 @@ static RoutePt *LoadRoute(int *nOut)
         fclose(f);
         return NULL;
     }
+    unsigned int ver = 0;
+    if (fread(&ver, 4, 1, f) != 1) {
+        fclose(f);
+        return NULL;
+    }
+    /* roads.bin v2: cabecera 8 B (count + version 2002), rec 26 B con s en m */
+    if (ver != 2002u) {
+        fclose(f);
+        return NULL;
+    }
     RoutePt *pts = (RoutePt *)malloc(sizeof(RoutePt) * (size_t)cnt);
     if (!pts) {
         fclose(f);
@@ -81,8 +91,11 @@ static RoutePt *LoadRoute(int *nOut)
     }
     for (unsigned int i = 0; i < cnt; i++) {
         float rec[4];
-        unsigned char wall;
-        if (fread(rec, sizeof(float), 4, f) != 4 || fread(&wall, 1, 1, f) != 1) {
+        unsigned char meta[2];
+        float halves[2];
+        if (fread(rec, sizeof(float), 4, f) != 4 ||
+            fread(meta, 1, 2, f) != 2 ||
+            fread(halves, sizeof(float), 2, f) != 2) {
             free(pts);
             fclose(f);
             return NULL;

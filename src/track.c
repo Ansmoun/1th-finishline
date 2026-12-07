@@ -281,8 +281,10 @@ static void GhostRecordUpdate(Vector3 pos)
     float u = TrackProgressAt(pos.x, pos.z, &dist);
     bool onRoute = dist < GHOST_ON_ROUTE_MAX;
 
-    /* yaw derivado del desplazamiento (forward = (-sin yaw, -cos yaw)) */
-    float yaw = s_gLastValid ? s_gRec[s_gRecN - 1].yaw : 0.0f;
+    /* yaw derivado del desplazamiento (forward = (-sin yaw, -cos yaw));
+     * tras cruzar la meta s_gRecN==0 con s_gLastValid aun true: sin muestras
+     * previas el yaw arranca en 0 hasta el siguiente desplazamiento medible */
+    float yaw = (s_gLastValid && s_gRecN > 0) ? s_gRec[s_gRecN - 1].yaw : 0.0f;
     if (s_gLastValid) {
         float dx = pos.x - s_gLastPos.x;
         float dz = pos.z - s_gLastPos.z;
