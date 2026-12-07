@@ -29,6 +29,8 @@ typedef enum {
     OPT_VOL_MUSICA,
     OPT_VOL_MOTOR,
     OPT_VOL_SFX,
+    OPT_MUSICA_MENU,
+    OPT_MUSICA_CARRERA,
     OPT_FOV,
     OPT_BRILLO,
     OPT_DRAW_DIST,
@@ -67,6 +69,15 @@ static int selectedVolumeIdx = 4;
 static int selectedMotorIdx = 4;
 static int selectedSfxIdx = 4;
 static int selectedMusicaIdx = 4;
+
+/* A1(b): pieza musical de menu y de carrera (0 original, 1..3 Bach,
+   4 rotacion por carrera). Piezas distintas posibles para menu/carrera. */
+static const char *kMusicPieceNames[] = {
+    "ORIGINAL", "MINUET", "TOCATA", "BADINERIE", "ROTACION"
+};
+#define MUSIC_PIECE_N ((int)(sizeof(kMusicPieceNames) / sizeof(kMusicPieceNames[0])))
+static int selectedMusicMenuIdx = 0;
+static int selectedMusicRaceIdx = 0;
 
 static const int kFovLevels[] = { 50, 60, 70, 80, 90 };
 static const char *kFovNames[] = { "50 (cerrado)", "60", "70", "80", "90 (abierto)" };
@@ -126,6 +137,10 @@ void OptionsApplyPersisted(void) {
     if (vs >= 0 && vs < VOLUME_N) selectedSfxIdx = vs;
     int vmus = SaveGetOptionInt("vol_musica", 4);
     if (vmus >= 0 && vmus < VOLUME_N) selectedMusicaIdx = vmus;
+    int mMenu = SaveGetOptionInt("mus_menu", 0);
+    if (mMenu >= 0 && mMenu < MUSIC_PIECE_N) selectedMusicMenuIdx = mMenu;
+    int mRace = SaveGetOptionInt("mus_race", 0);
+    if (mRace >= 0 && mRace < MUSIC_PIECE_N) selectedMusicRaceIdx = mRace;
     int fov = SaveGetOptionInt("fov", 1);
     if (fov >= 0 && fov < FOV_N) selectedFovIdx = fov;
     int dq = SaveGetOptionInt("decorq", 2);
@@ -244,6 +259,32 @@ void UpdateOptionsMenu(GameState *state) {
             }
             break;
 
+        case OPT_MUSICA_MENU:
+            if (IsMenuRightPressed()) {
+                selectedMusicMenuIdx = (selectedMusicMenuIdx + 1) % MUSIC_PIECE_N;
+                SaveSetOptionInt("mus_menu", selectedMusicMenuIdx);
+                AudioSysUiNavigate();
+            }
+            if (IsMenuLeftPressed()) {
+                selectedMusicMenuIdx = (selectedMusicMenuIdx - 1 + MUSIC_PIECE_N) % MUSIC_PIECE_N;
+                SaveSetOptionInt("mus_menu", selectedMusicMenuIdx);
+                AudioSysUiNavigate();
+            }
+            break;
+
+        case OPT_MUSICA_CARRERA:
+            if (IsMenuRightPressed()) {
+                selectedMusicRaceIdx = (selectedMusicRaceIdx + 1) % MUSIC_PIECE_N;
+                SaveSetOptionInt("mus_race", selectedMusicRaceIdx);
+                AudioSysUiNavigate();
+            }
+            if (IsMenuLeftPressed()) {
+                selectedMusicRaceIdx = (selectedMusicRaceIdx - 1 + MUSIC_PIECE_N) % MUSIC_PIECE_N;
+                SaveSetOptionInt("mus_race", selectedMusicRaceIdx);
+                AudioSysUiNavigate();
+            }
+            break;
+
         case OPT_FOV:
             if (IsMenuRightPressed()) {
                 selectedFovIdx = (selectedFovIdx + 1) % FOV_N;
@@ -340,6 +381,8 @@ void DrawOptionsMenu(void) {
         "Volumen musica:",
         "Volumen motor:",
         "Volumen efectos:",
+        "Musica del menu:",
+        "Musica de carrera:",
         "FOV de camara:",
         "Brillo:",
         "Distancia de dibujo:",
@@ -397,6 +440,14 @@ void DrawOptionsMenu(void) {
             case OPT_VOL_SFX:
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
                                             kVolumeNames[selectedSfxIdx]));
+                break;
+            case OPT_MUSICA_MENU:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kMusicPieceNames[selectedMusicMenuIdx]));
+                break;
+            case OPT_MUSICA_CARRERA:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kMusicPieceNames[selectedMusicRaceIdx]));
                 break;
             case OPT_FOV:
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
@@ -463,4 +514,22 @@ float OptionsGetMusicVolume(void)
     if (selectedMusicaIdx < 0) selectedMusicaIdx = 0;
     if (selectedMusicaIdx >= VOLUME_N) selectedMusicaIdx = VOLUME_N - 1;
     return kVolumeLevels[selectedMusicaIdx];
+}
+
+int OptionsGetMusicMenu(void)
+{
+    if (selectedMusicMenuIdx < 0 || selectedMusicMenuIdx >= MUSIC_PIECE_N)
+        selectedMusicMenuIdx = SaveGetOptionInt("mus_menu", 0);
+    if (selectedMusicMenuIdx < 0 || selectedMusicMenuIdx >= MUSIC_PIECE_N)
+        selectedMusicMenuIdx = 0;
+    return selectedMusicMenuIdx;
+}
+
+int OptionsGetMusicRace(void)
+{
+    if (selectedMusicRaceIdx < 0 || selectedMusicRaceIdx >= MUSIC_PIECE_N)
+        selectedMusicRaceIdx = SaveGetOptionInt("mus_race", 0);
+    if (selectedMusicRaceIdx < 0 || selectedMusicRaceIdx >= MUSIC_PIECE_N)
+        selectedMusicRaceIdx = 0;
+    return selectedMusicRaceIdx;
 }

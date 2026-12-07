@@ -61,10 +61,44 @@ static void SpFlashMsg(bool won)
     s_spMsgWon = won;
 }
 /* A1: musica procedural (propuesta pendiente de aprobacion). */
-static Music s_musicMenu = { 0 };
-static Music s_musicRace = { 0 };
+/* A1(b): catalogo cargado: pieza 0 = original (menu/carrera), 1..3 = Bach
+   (Minuet/Tocata/Badinerie). Menu y carrera pueden llevar piezas distintas
+   (OptionsGetMusicMenu/OptionsGetMusicRace); ROTACION (4) avanza una pieza
+   por contexto: al entrar al menu y por cada carrera nueva. */
+#define MUSIC_PIECES 4
+static const char *kMusicPieceFiles[MUSIC_PIECES - 1] = {
+    "assets/audio/race_minuet.wav",
+    "assets/audio/race_toccata.wav",
+    "assets/audio/race_badinerie.wav",
+};
+static Music s_musicOrigMenu = { 0 };
+static Music s_musicOrigRace = { 0 };
+static Music s_musicBach[MUSIC_PIECES - 1];
 static int s_musicWhich = 0;   /* 0 = nada, 1 = menu, 2 = carrera */
+static int s_musicPiece = -1;  /* pieza activa en el contexto actual */
+static int s_musicRotMenu = 0;
+static int s_musicRotRace = 0;
 static float s_musicVol = 0.0f;
+
+static Music *MusicActive(void)
+{
+    if (s_musicPiece == 0)
+        return (s_musicWhich == 1) ? &s_musicOrigMenu : &s_musicOrigRace;
+    if (s_musicPiece > 0 && s_musicPiece < MUSIC_PIECES)
+        return &s_musicBach[s_musicPiece - 1];
+    return NULL;
+}
+
+static void MusicPickPiece(int which)
+{
+    int sel = (which == 1) ? OptionsGetMusicMenu() : OptionsGetMusicRace();
+    if (sel == 4) {
+        if (which == 1) { s_musicPiece = s_musicRotMenu; s_musicRotMenu = (s_musicRotMenu + 1) % MUSIC_PIECES; }
+        else            { s_musicPiece = s_musicRotRace; s_musicRotRace = (s_musicRotRace + 1) % MUSIC_PIECES; }
+    } else {
+        s_musicPiece = sel % MUSIC_PIECES;
+    }
+}
 
 static void MusicUpdate(GameState state, float dt)
 {
@@ -78,28 +112,31 @@ static void MusicUpdate(GameState state, float dt)
     float target = OptionsGetMusicVolume();
     s_musicVol += (target - s_musicVol) * (1.0f - expf(-6.0f * dt));
     if (want != s_musicWhich) {
-        Music *cur = (s_musicWhich == 1) ? &s_musicMenu
-                   : (s_musicWhich == 2) ? &s_musicRace : NULL;
+        Music *cur = MusicActive();
         if (cur && IsMusicStreamPlaying(*cur)) StopMusicStream(*cur);
         s_musicWhich = want;
-        Music *nxt = (want == 1) ? &s_musicMenu : (want == 2) ? &s_musicRace : NULL;
+        MusicPickPiece(want);
+        Music *nxt = MusicActive();
         if (nxt) {
             PlayMusicStream(*nxt);
             SeekMusicStream(*nxt, 0.0f);
         }
     }
-    if (s_musicWhich == 1) { SetMusicVolume(s_musicMenu, s_musicVol); UpdateMusicStream(s_musicMenu); }
-    else if (s_musicWhich == 2) { SetMusicVolume(s_musicRace, s_musicVol); UpdateMusicStream(s_musicRace); }
+    Music *cur = MusicActive();
+    if (cur) { SetMusicVolume(*cur, s_musicVol); UpdateMusicStream(*cur); }
 }
 
 static void MusicUnload(void)
 {
-    if (IsMusicStreamPlaying(s_musicMenu)) StopMusicStream(s_musicMenu);
-    if (IsMusicStreamPlaying(s_musicRace)) StopMusicStream(s_musicRace);
-    if (s_musicMenu.frameCount > 0) UnloadMusicStream(s_musicMenu);
-    if (s_musicRace.frameCount > 0) UnloadMusicStream(s_musicRace);
-    s_musicMenu.frameCount = 0;
-    s_musicRace.frameCount = 0;
+    Music *all[] = { &s_musicOrigMenu, &s_musicOrigRace,
+                     &s_musicBach[0], &s_musicBach[1], &s_musicBach[2] };
+    for (int i = 0; i < (int)(sizeof(all) / sizeof(all[0])); i++) {
+        if (IsMusicStreamPlaying(*all[i])) StopMusicStream(*all[i]);
+        if (all[i]->frameCount > 0) UnloadMusicStream(*all[i]);
+        all[i]->frameCount = 0;
+    }
+    s_musicWhich = 0;
+    s_musicPiece = -1;
 }
 
 static bool s_introPending = false;
@@ -657,13 +694,21 @@ int main(void) {
     OptionsApplyPersisted();
     if (IsAudioDeviceReady()) {
         if (FileExists("assets/audio/menu_loop.wav"))
-            s_musicMenu = LoadMusicStream("assets/audio/menu_loop.wav");
+            s_musicOrigMenu = LoadMusicStream("assets/audio/menu_loop.wav");
         if (FileExists("assets/audio/race_loop.wav"))
-            s_musicRace = LoadMusicStream("assets/audio/race_loop.wav");
-        if (s_musicMenu.frameCount > 0)
-            TRACELOG(LOG_INFO, "AUDIO: musica de menu cargada (%.1f s)", (float)s_musicMenu.frameCount / s_musicMenu.sampleRate);
-        if (s_musicRace.frameCount > 0)
-            TRACELOG(LOG_INFO, "AUDIO: musica de carrera cargada (%.1f s)", (float)s_musicRace.frameCount / s_musicRace.sampleRate);
+            s_musicOrigRace = LoadMusicStream("assets/audio/race_loop.wav");
+        for (int i = 0; i < MUSIC_PIECES - 1; i++) {
+            if (FileExists(kMusicPieceFiles[i]))
+                s_musicBach[i] = LoadMusicStream(kMusicPieceFiles[i]);
+        }
+        if (s_musicOrigMenu.frameCount > 0)
+            TRACELOG(LOG_INFO, "AUDIO: musica de menu cargada (%.1f s)", (float)s_musicOrigMenu.frameCount / s_musicOrigMenu.sampleRate);
+        if (s_musicOrigRace.frameCount > 0)
+            TRACELOG(LOG_INFO, "AUDIO: musica de carrera cargada (%.1f s)", (float)s_musicOrigRace.frameCount / s_musicOrigRace.sampleRate);
+        for (int i = 0; i < MUSIC_PIECES - 1; i++) {
+            if (s_musicBach[i].frameCount > 0)
+                TRACELOG(LOG_INFO, "AUDIO: pieza Bach %d cargada (%.1f s)", i + 1, (float)s_musicBach[i].frameCount / s_musicBach[i].sampleRate);
+        }
     }
 
     Car car; CarInit(&car);

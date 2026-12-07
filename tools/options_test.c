@@ -27,6 +27,12 @@ static void AplicaCon(int fov, int brillo, int volMusica, int volume) {
     OptionsApplyPersisted();
 }
 
+static void AplicaMusica(int menu, int race) {
+    SaveSetOptionInt("mus_menu", menu);
+    SaveSetOptionInt("mus_race", race);
+    OptionsApplyPersisted();
+}
+
 int main(void) {
     SetTraceLogLevel(LOG_NONE);
     InitWindow(320, 240, "options_test");
@@ -67,6 +73,25 @@ int main(void) {
     /* los setters de volumen de audio no cuelgan en headless */
     AudioSysSetVolumes(0.5f, 0.5f, 0.5f);
     Check("AudioSysSetVolumes tolera audio no iniciado", true);
+
+    /* A1(b): pieza musical de menu/carrera persistida y validada */
+    AplicaMusica(999, 999);
+    Check("pieza musical por defecto ORIGINAL (menu)", OptionsGetMusicMenu() == 0);
+    Check("pieza musical por defecto ORIGINAL (carrera)", OptionsGetMusicRace() == 0);
+    AplicaMusica(1, 2);
+    Check("mus_menu 1 -> MINUET", OptionsGetMusicMenu() == 1);
+    Check("mus_race 2 -> TOCATA", OptionsGetMusicRace() == 2);
+    Check("menu y carrera admiten piezas distintas",
+          OptionsGetMusicMenu() != OptionsGetMusicRace());
+    AplicaMusica(3, 4);
+    Check("mus_menu 3 -> BADINERIE", OptionsGetMusicMenu() == 3);
+    Check("mus_race 4 -> ROTACION", OptionsGetMusicRace() == 4);
+    AplicaMusica(-5, 7);
+    Check("mus_menu fuera de rango no corrompe", OptionsGetMusicMenu() == 3);
+    Check("mus_race fuera de rango no corrompe", OptionsGetMusicRace() == 4);
+    AplicaMusica(0, 0);
+    Check("vuelta a ORIGINAL persiste", OptionsGetMusicMenu() == 0
+          && OptionsGetMusicRace() == 0);
 
     CloseWindow();
     printf("options_test: %d fallos\n", g_fails);

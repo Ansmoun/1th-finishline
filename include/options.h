@@ -11,5 +11,11 @@ int  OptionsGetFov(void);
 int  OptionsGetBrillo(void);
 /* A1: volumen del bus de musica (0..1). */
 float OptionsGetMusicVolume(void);
+/* A1(b): pieza musical elegida. 0 original, 1..3 Bach, 4 rotacion por
+   carrera (cada carrera suena la siguiente pieza de la lista). Menu y
+   carrera llevan piezas independientes. */
+#define OPTIONS_MUSIC_N 5
+int  OptionsGetMusicMenu(void);
+int  OptionsGetMusicRace(void);
 
 #endif
