@@ -240,6 +240,17 @@ static bool s_tree3dLoaded = false;
 static Tree3DInst s_trees3d[JPN_SLOT_N][JPN_TREE3D_PER_CHUNK];
 static unsigned char s_tree3dN[JPN_SLOT_N];
 static int s_tree3dTotal = 0;
+/* M9: arbustos y rocas near-field (mismo pipeline que los arboles B2);
+ * modelos con licencia ya en assets/decor/nature */
+#define JPN_BUSH3D_MODELS 5
+#define JPN_BUSH3D_PER_CHUNK 10
+static Model s_bush3d[JPN_BUSH3D_MODELS];
+static Color s_bush3dBase[JPN_BUSH3D_MODELS];
+static float s_bush3dScale[JPN_BUSH3D_MODELS];
+static bool s_bush3dLoaded = false;
+static Tree3DInst s_bushes3d[JPN_SLOT_N][JPN_BUSH3D_PER_CHUNK];
+static unsigned char s_bush3dN[JPN_SLOT_N];
+static int s_bush3dTotal = 0;
 static bool s_chunkBuilt[JPN_SLOT_N];
 static bool s_chunkMidBuilt[JPN_SLOT_N];
 static bool s_chunkFarBuilt[JPN_SLOT_N];
@@ -4523,6 +4534,84 @@ void Trees3DUnloadSlot(int slot)
 {
     s_tree3dTotal -= s_tree3dN[slot];
     s_tree3dN[slot] = 0;
+    s_bush3dTotal -= s_bush3dN[slot];
+    s_bush3dN[slot] = 0;
+}
+
+int JaponBush3DCount(void) { return s_bush3dTotal; }
+
+/* M9: candidato de arbusto/roca en (x,z). Reglas: borde de bosque
+ * (cluster en transicion), laderas rocosas (pendiente alta) y mata a pie
+ * de via (margen 8.5-20 m, escaso); nunca en nucleo urbano ni lecho */
+static bool Bush3DCandidate(float x, float z, Tree3DInst *out)
+{
+    float y = JapHeightRaw(x, z);
+    if (y < 360.0f || y > 1450.0f) return false;
+    float dxT = x - JPN_TOWN_X, dzT = z - JPN_TOWN_Z;
+    if (dxT * dxT + dzT * dzT < JPN_TOWN_R * JPN_TOWN_R * 1.2f) return false;
+    float dxT2 = x - JPN_TOWN2_X, dzT2 = z - JPN_TOWN2_Z;
+    if (dxT2 * dxT2 + dzT2 * dzT2 < JPN_TOWN2_R * JPN_TOWN2_R * 0.30f)
+        return false;
+    RoadHit hit;
+    RoadQuery(x, z, &hit);
+    float rd = -1.0f;
+    if (hit.idx >= 0) {
+        if (hit.dist < 8.5f) return false;
+        rd = hit.dist;
+    }
+    float sA = JapHeightRaw(x + 4.0f, z) - JapHeightRaw(x - 4.0f, z);
+    float sB = JapHeightRaw(x, z + 4.0f) - JapHeightRaw(x, z - 4.0f);
+    float slope = sqrtf(sA * sA + sB * sB) / 8.0f;
+    if (slope > 0.85f) return false;
+    float cluster = GNoise2(x * 0.0045f + 91.7f, z * 0.0045f - 44.2f);
+    bool edge = cluster > 0.40f && cluster < 0.60f;
+    bool rocky = slope > 0.42f;
+    unsigned int h = (unsigned int)(x * 73.0f) * 374761393u ^
+                     (unsigned int)(z * 73.0f) * 668265263u;
+    h ^= h >> 13; h *= 1274126177u; h ^= h >> 16;
+    float r0 = (float)(h & 0xFF) / 255.0f;
+    float r1 = (float)((h >> 8) & 0xFF) / 255.0f;
+    float r2 = (float)((h >> 16) & 0xFF) / 255.0f;
+    bool verge = (rd >= 0.0f && rd < 20.0f && r2 < 0.30f);
+    if (!edge && !rocky && !verge) return false;
+    int mi;
+    if (rocky && r0 < 0.55f) mi = 3 + (int)(r1 * 2.0f) % 2;
+    else if (y < 700.0f && r0 < 0.30f) mi = 2;
+    else mi = (int)(r0 * 2.0f) % 2;
+    out->x = x;
+    out->y = y;
+    out->z = z;
+    out->scale = 0.80f + r1 * 0.60f;
+    out->yaw = r2 * 6.2831f;
+    out->model = (unsigned char)mi;
+    return true;
+}
+
+/* rejilla de 16 m con jitter determinista; tope por chunk */
+static void BuildBushes3D(int slot, float ox, float oz)
+{
+    s_bush3dTotal -= s_bush3dN[slot];
+    s_bush3dN[slot] = 0;
+    if (!s_bush3dLoaded) return;
+    const float cell = 16.0f;
+    int cells = (int)(JPN_CHUNK_SIZE / cell);
+    for (int j = 0; j < cells; j++) {
+        for (int i = 0; i < cells; i++) {
+            if (s_bush3dN[slot] >= JPN_BUSH3D_PER_CHUNK) return;
+            float bx = ox + (float)i * cell;
+            float bz = oz + (float)j * cell;
+            unsigned int hc = (unsigned int)((bx + bz) * 0.5f) * 2654435761u;
+            hc ^= hc >> 13; hc *= 1274126177u; hc ^= hc >> 16;
+            float jx = ((float)(hc & 0xFF) / 255.0f - 0.5f) * 11.0f;
+            float jz = ((float)((hc >> 8) & 0xFF) / 255.0f - 0.5f) * 11.0f;
+            float cx = bx + cell * 0.5f + jx;
+            float cz = bz + cell * 0.5f + jz;
+            Tree3DInst inst;
+            if (!Bush3DCandidate(cx, cz, &inst)) continue;
+            s_bushes3d[slot][s_bush3dN[slot]++] = inst;
+            s_bush3dTotal++;
+        }
+    }
 }
 
 int JaponTree3DCount(void) { return s_tree3dTotal; }
@@ -4668,6 +4757,7 @@ static bool BuildChunk(int ci, int cj, int lod)
     if (lod != 0) return true;
 
     BuildTrees3D(slot, ox, oz);
+    BuildBushes3D(slot, ox, oz);
 
     MeshBuilder mb;
     MB_Init(&mb);
@@ -4949,6 +5039,33 @@ bool JaponBuild(void)
                      JPN_TREE3D_MODELS);
         }
     }
+    if (!s_bush3dLoaded) {
+        static const char *BUSH_GLBS[JPN_BUSH3D_MODELS] = {
+            "assets/decor/nature/Bush_1.glb",
+            "assets/decor/nature/Bush_2.glb",
+            "assets/decor/nature/BushBerries_1.glb",
+            "assets/decor/nature/Rock_1.glb",
+            "assets/decor/nature/Rock_Moss_1.glb"
+        };
+        static const float BUSH_H[JPN_BUSH3D_MODELS] = {
+            1.30f, 1.10f, 1.20f, 1.00f, 1.20f
+        };
+        int okB = 0;
+        for (int i = 0; i < JPN_BUSH3D_MODELS; i++) {
+            if (!ModelTryLoadRel(BUSH_GLBS[i], &s_bush3d[i])) continue;
+            BoundingBox bb = GetModelBoundingBox(s_bush3d[i]);
+            float nat = bb.max.y - bb.min.y;
+            if (nat < 0.01f) nat = 1.0f;
+            s_bush3dScale[i] = BUSH_H[i] / nat;
+            s_bush3dBase[i] = s_bush3d[i].materials[0].maps[MATERIAL_MAP_DIFFUSE].color;
+            okB++;
+        }
+        if (okB > 0) {
+            s_bush3dLoaded = true;
+            TraceLog(LOG_INFO, "japon: arbustos 3D cargados (%d/%d)", okB,
+                     JPN_BUSH3D_MODELS);
+        }
+    }
     if (!s_bldShaderLoaded) {
         if (getenv("JPN_NO_CUTOUT") == NULL) {
             s_bldShader = LoadShaderFromMemory(NULL, JPN_BLD_FS);
@@ -5103,6 +5220,31 @@ void JaponDraw(void)
                                     (Vector3) { ti3->scale * s_tree3dScale[ti3->model],
                                                 ti3->scale * s_tree3dScale[ti3->model],
                                                 ti3->scale * s_tree3dScale[ti3->model] },
+                                    WHITE);
+                    }
+                }
+                if (lod == 0 && s_bush3dN[slot] > 0) {
+                    /* M9: arbustos/rocas near-field, cull 120 m (son pequenos) */
+                    for (int bi = 0; bi < s_bush3dN[slot]; bi++) {
+                        Tree3DInst *bi3 = &s_bushes3d[slot][bi];
+                        float bdx = bi3->x - s_listener.x;
+                        float bdz = bi3->z - s_listener.z;
+                        if (bdx * bdx + bdz * bdz > 120.0f * 120.0f) continue;
+                        Model *bm = &s_bush3d[bi3->model];
+                        Color base = s_bush3dBase[bi3->model];
+                        Color tint = {
+                            (unsigned char)(base.r * amb.r / 255),
+                            (unsigned char)(base.g * amb.g / 255),
+                            (unsigned char)(base.b * amb.b / 255),
+                            255
+                        };
+                        bm->materials[0].maps[MATERIAL_MAP_DIFFUSE].color = tint;
+                        DrawModelEx(*bm, (Vector3) { bi3->x, bi3->y, bi3->z },
+                                    (Vector3) { 0.0f, 1.0f, 0.0f },
+                                    bi3->yaw * RAD2DEG,
+                                    (Vector3) { bi3->scale * s_bush3dScale[bi3->model],
+                                                bi3->scale * s_bush3dScale[bi3->model],
+                                                bi3->scale * s_bush3dScale[bi3->model] },
                                     WHITE);
                     }
                 }
