@@ -55,6 +55,12 @@ Audio assets/audio/race_loop.wav — Generado por `tools/gen_music.py` (128 BPM,
 Audio assets/audio/race_minuet.wav — Generado por `tools/gen_music_bach.py`: melodía de J.S. Bach (m. 1750, dominio público) + arreglo/síntesis propios (CC0 1.0)
 Audio assets/audio/race_toccata.wav — Generado por `tools/gen_music_bach.py`: melodía de J.S. Bach (m. 1750, dominio público) + arreglo/síntesis propios (CC0 1.0)
 Audio assets/audio/race_badinerie.wav — Generado por `tools/gen_music_bach.py`: melodía de J.S. Bach (m. 1750, dominio público) + arreglo/síntesis propios (CC0 1.0)
+Audio assets/audio/race_eurobeat_grieg.wav — Generado por `tools/gen_music_generos.py`: melodía de E. Grieg (dominio público) + arreglo eurobeat/síntesis propios (CC0 1.0)
+Audio assets/audio/race_jrave_vivaldi.wav — Generado por `tools/gen_music_generos.py`: melodía de A. Vivaldi (dominio público) + arreglo j-rave/síntesis propios (CC0 1.0)
+Audio assets/audio/race_phonk_mozart.wav — Generado por `tools/gen_music_generos.py`: melodía de W.A. Mozart (dominio público) + arreglo phonk/síntesis propios (CC0 1.0)
+Audio assets/audio/race_funk_joplin.wav — Generado por `tools/gen_music_generos.py`: melodía de S. Joplin (dominio público) + arreglo funk/síntesis propios (CC0 1.0)
+Audio assets/audio/race_house_satie.wav — Generado por `tools/gen_music_generos.py`: melodía de E. Satie (dominio público) + arreglo house/síntesis propios (CC0 1.0)
+Audio assets/audio/race_rallyhouse_beethoven.wav — Generado por `tools/gen_music_generos.py`: melodía de L. v. Beethoven (dominio público) + arreglo rally-house/síntesis propios (CC0 1.0)
 Audio assets/audio/candidatos/*.wav — Generado por `tools/gen_music_generos.py`: melodías de dominio público (Grieg/Vivaldi/Mozart/Joplin/Satie/Beethoven) + síntesis propia por género (CC0 1.0)
 Audio assets/audio/sfx/*.wav — Generado por `tools/gen_sfx.py` (derrape/viento/lluvia/choques, loops y golpes) (CC0 1.0)
 
