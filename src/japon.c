@@ -1757,7 +1757,7 @@ static void RivalInit(void)
 static void RivalRespawn(int i)
 {
     Vector3 p;
-    TrafficSample(s_rivalS[i], 0, 0.0f, &p, &s_rivalCar[i].yaw);
+    TrafficSample(s_rivalS[i], 0, 1.6f, &p, &s_rivalCar[i].yaw);
     p.y = JapHeightRaw(p.x, p.z) + 0.5f;
     s_rivalCar[i].position = p;
     s_rivalCar[i].velocity = (Vector3) { 0.0f, 0.0f, 0.0f };
@@ -1782,29 +1782,19 @@ static void RivalTick(float dt)
             RivalRespawn(i);
             continue;
         }
-        /* objetivo: pure pursuit sobre la ruta */
+        /* B9/#15: sondas de curvatura PRIMERO (alimentan trazada y freno).
+         * La sonda 0 (posicion actual) pesa entera; las futuras definen la
+         * velocidad de paso en curva y, con v^2 = vCorner^2 + 2*a*d, el
+         * punto de frenada: el rival enciende las luces de freno ANTES de
+         * la curva (frenada anticipada PERCIBIBLE). */
         float spd = c->absVel;
-        float look = 10.0f + 0.9f * spd;
-        if (look > 45.0f) look = 45.0f;
-        Vector3 tp;
-        TrafficSample(WrapS(s_rivalS[i] + look), 0, 0.0f, &tp, NULL);
-        float dx = tp.x - c->position.x;
-        float dz = tp.z - c->position.z;
-        float sy = sinf(c->yaw), cyw = cosf(c->yaw);
-        float lf = -dx * sy - dz * cyw;
-        float lr = dx * cyw - dz * sy;
-        float ang = atan2f(lr, fmaxf(lf, 0.05f));
-        float steer = -1.4f * ang;
-        if (steer > 1.0f) steer = 1.0f;
-        if (steer < -1.0f) steer = -1.0f;
-        /* velocidad objetivo por curvatura + skill + rubber-banding.
-         * Sondas de curvatura anticipadas: la de la posicion pesa entera y
-         * las que estan mas adelante pesan menos (frena ANTES de la curva
-         * en vez de dentro) */
-        float vTarget = 19.0f * s_rivalSkill[i];
+        float vBase = 19.0f * s_rivalSkill[i];
         float curveMax = 0.0f;
+        float angPos = 0.02f;
+        float apexBias = 0.0f;
+        float vAllow = 1e9f;
         const float probeOff[4] = { -18.0f, 18.0f, 42.0f, 66.0f };
-        const float probeW[4] = { 1.00f, 0.80f, 0.62f, 0.45f };
+        const float probeW[4] = { 1.00f, 1.00f, 1.00f, 1.00f };
         for (int pr = 0; pr < 4; pr++) {
             Vector3 qa, qb, qc;
             TrafficSample(WrapS(s_rivalS[i] + probeOff[pr] - 18.0f), 0, 0.0f, &qa, NULL);
@@ -1814,16 +1804,77 @@ static void RivalTick(float dt)
             float vbx = qc.x - qb.x, vbz = qc.z - qb.z;
             float la = sqrtf(vax * vax + vaz * vaz);
             float lb = sqrtf(vbx * vbx + vbz * vbz);
-            if (la > 1e-4f && lb > 1e-4f) {
-                float dot = (vax / la) * (vbx / lb) + (vaz / la) * (vbz / lb);
-                if (dot < -1.0f) dot = -1.0f;
-                if (dot > 1.0f) dot = 1.0f;
-                float curve = acosf(dot) / 36.0f;
-                if (curve > 1.0f) curve = 1.0f;
-                curve *= probeW[pr];
-                if (curve > curveMax) curveMax = curve;
+            if (la <= 1e-4f || lb <= 1e-4f) continue;
+            float dot = (vax / la) * (vbx / lb) + (vaz / la) * (vbz / lb);
+            if (dot < -1.0f) dot = -1.0f;
+            if (dot > 1.0f) dot = 1.0f;
+            float curve = acosf(dot) / 36.0f;
+            if (curve > 1.0f) curve = 1.0f;
+            curve *= probeW[pr];
+            if (curve > curveMax) curveMax = curve;
+            if (pr == 0) {
+                /* B9/#15: signo del giro -> recorte de apex (trazada
+                 * legible: se pega al interior de la curva). cross>0 =
+                 * giro a la derecha = apex al lane positivo (derecha de
+                 * la ruta, misma convencion que el lateral de la via) */
+                float cross = vax * vbz - vaz * vbx;
+                float mag = acosf(dot) / 0.55f;
+                if (mag > 1.0f) mag = 1.0f;
+                apexBias = cross * 3.2f * mag;
+                if (apexBias > 1.4f) apexBias = 1.4f;
+                if (apexBias < -1.4f) apexBias = -1.4f;
+                angPos = acosf(dot);
+            } else {
+                /* B9/#15: velocidad de paso por RADIO REAL de la sonda
+                 * (R = 36 m / angulo): la metrica antigua ang/36 daba
+                 * vCorner ~16 m/s hasta en una horquilla. vCorner =
+                 * sqrt(lat*R) con lat ~6.5*skill; la frenada anticipada
+                 * usa v^2 = vCorner^2 + 2*a*d (a = 5.5 m/s^2). */
+                float angP = acosf(dot);
+                float vCorner = sqrtf(6.5f * s_rivalSkill[i] * 36.0f
+                                      / fmaxf(angP, 0.02f));
+                if (vCorner > vBase) vCorner = vBase;
+                /* distancia conservadora: la esquina puede estar hasta 24 m
+                 * antes del centro de la sonda (ventana +-18 + margen) */
+                float d = probeOff[pr] - 24.0f;
+                if (d < 0.0f) d = 0.0f;
+                float allowed = sqrtf(vCorner * vCorner + 2.0f * 5.5f * d);
+                if (allowed < vAllow) vAllow = allowed;
             }
         }
+        /* objetivo: pure pursuit con carril izquierdo (mano japonesa, el
+         * trafico circula a lane +1.9) + sesgo al apex de la curva */
+        float look = 10.0f + 0.9f * spd;
+        if (look > 45.0f) look = 45.0f;
+        float laneT = 1.6f + apexBias;
+        Vector3 tp;
+        TrafficSample(WrapS(s_rivalS[i] + look), 0, laneT, &tp, NULL);
+        float dx = tp.x - c->position.x;
+        float dz = tp.z - c->position.z;
+        float sy = sinf(c->yaw), cyw = cosf(c->yaw);
+        float lf = -dx * sy - dz * cyw;
+        float lr = dx * cyw - dz * sy;
+        float ang = atan2f(lr, fmaxf(lf, 0.05f));
+        /* B9/#15: BUG RAIZ del "medio rotos": la ganancia fija iba con
+         * signo INVERTIDO (steer=-1.4*ang giraba ALEJANDOSE del objetivo:
+         * oscilacion saturada +-1, trompos y respawn en bucle). Ahora
+         * pure pursuit geometrico: yrDes = 2*v*sin(ang)/look, delta =
+         * L*yrDes/v, input = delta/banda(v) (la misma banda que car.c). */
+        float bandv = atanf(c->spec.wheelBase * 9.8f * c->spec.tireD
+                            / fmaxf(spd * spd, 4.0f));
+        if (bandv < 0.13f) bandv = 0.13f;
+        if (bandv > c->spec.maxSteer) bandv = c->spec.maxSteer;
+        float yrDes = 2.0f * spd * sinf(ang) / fmaxf(look, 6.0f);
+        float delta = c->spec.wheelBase * yrDes / fmaxf(spd, 2.0f);
+        float steer = delta / bandv;
+        if (steer > 1.0f) steer = 1.0f;
+        if (steer < -1.0f) steer = -1.0f;
+        /* velocidad objetivo: radio real de la curva actual + frenada
+         * anticipada de las sondas futuras + rubber-banding */
+        float vCornerPos = sqrtf(6.5f * s_rivalSkill[i] * 36.0f
+                                 / fmaxf(angPos, 0.02f));
+        float vTarget = (vCornerPos < vBase) ? vCornerPos : vBase;
+        if (vAllow < vTarget) vTarget = vAllow;
         vTarget *= 1.0f - 0.75f * curveMax;
         float ds = s_rivalS[i] - playerS;
         float half = s_routeLen * 0.5f;
@@ -1853,6 +1904,16 @@ static void RivalTick(float dt)
         s_rivalBrake[i] = br;
         CarTestSetInputs(c, steer, th, br, 0.0f);
         CarTestStep(c, dt);
+        if (i == 0 && getenv("JPN_RIVAL_DBG")) {
+            static int dbgN = 0;
+            if ((dbgN++ % 60) == 0)
+                fprintf(stderr, "r0 t=%.1f v=%.1f vx=%+.1f yr=%+.2f beta=%+.2f slipR=%+.2f st=%+.2f th=%.1f br=%.1f cmax=%.2f vAll=%.1f vT=%.1f apex=%+.1f prog=%.0f stuck=%.1f\n",
+                        dbgN / 60.0f, c->absVel, c->velocityLocal.x,
+                        c->yawRate,
+                        atan2f(c->velocityLocal.y, fmaxf(fabsf(c->velocityLocal.x), 0.01f)),
+                        c->slipRear, steer, th, br, curveMax, vAllow,
+                        vTarget, apexBias, s_rivalS[i], s_rivalStuckT[i]);
+        }
         /* terreno */
         float sX, sZ;
         JaponSlopeAt(c->position.x, c->position.z, &sX, &sZ);
@@ -1896,6 +1957,25 @@ float JaponRivalYaw(int i)
 {
     if (!s_rivalOn || !s_dataLoaded || i < 0 || i >= JPN_RIVAL_N) return 0.0f;
     return s_rivalCar[i].yaw;
+}
+
+float JaponRivalBrake(int i)
+{
+    if (!s_rivalOn || !s_dataLoaded || i < 0 || i >= JPN_RIVAL_N) return 0.0f;
+    return s_rivalBrake[i];
+}
+
+float JaponRivalSpeed(int i)
+{
+    if (!s_rivalOn || !s_dataLoaded || i < 0 || i >= JPN_RIVAL_N) return 0.0f;
+    return s_rivalCar[i].absVel;
+}
+
+void JaponRivalTeleport(int i, float s)
+{
+    if (!s_rivalOn || !s_dataLoaded || i < 0 || i >= JPN_RIVAL_N) return;
+    s_rivalS[i] = WrapS(s);
+    RivalRespawn(i);
 }
 
 float JaponRivalProgress(int i)

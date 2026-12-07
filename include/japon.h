@@ -98,6 +98,10 @@ int     JaponSignalPhase(float t, int dir);
 int     JaponRivalCount(void);
 Vector3 JaponRivalPos(int i);
 float   JaponRivalYaw(int i);   /* B8/#30: rumbo del rival (QA faros) */
+float   JaponRivalBrake(int i); /* B9/#15: freno 0-1 del rival (luz trasera) */
+float   JaponRivalSpeed(int i); /* B9/#15: velocidad del rival (HUD/capturas) */
+void    JaponRivalTeleport(int i, float s); /* B9: QA/dev, coloca al rival en
+                                             * el metro s de la ruta */
 float   JaponRivalProgress(int i);
 /* J2: posiciones de carrera. Gancho ALFA: en el fin de vuelta de main.c,
  * llamar Economy_OnLapComplete(lapTime, JaponRaceRank(pos.x, pos.z)) */

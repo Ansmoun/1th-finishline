@@ -1,3 +1,4 @@
+#define _POSIX_C_SOURCE 200809L
 /* Captura de QA visual del mundo japon (headless, RLSW).
  * Uso: ./captura_japon <nombre_base> <hora 0-24> [lluvia 0-1]
  * Genera build/<nombre_base>_town.png, _town2.png y _touge.png.
@@ -336,6 +337,86 @@ int main(int argc, char **argv)
             s_proxyOn = false;
             printf("faros: proxy en %.1f %.1f, rival en %.1f %.1f\n",
                    q.x, q.z, rp.x, rp.z);
+        }
+        JaponUnload();
+        CloseWindow();
+        printf("captura_japon OK\n");
+        return 0;
+    }
+
+    /* modo carrera: 60 s de simulacion (rivales con fisica + trafico) con
+     * camara persecucion tras el rival 0; 3 capturas (QA B9 #15/#23) */
+    if (argc > 4 && strcmp(argv[4], "carrera") == 0) {
+        if (JaponRivalCount() < 1) {
+            printf("FAIL: sin rivales\n");
+        } else {
+            Camera3D c9 = { 0 };
+            c9.fovy = 62.0f;
+            c9.projection = CAMERA_PERSPECTIVE;
+            c9.up = (Vector3) { 0, 1, 0 };
+            float dt = 1.0f / 60.0f;
+            int shotIdx = 0;
+            int brakeF = 0;
+            bool brakeShot = false;
+            for (int f = 0; f < 10800; f++) {
+                JaponTrafficTick(dt);
+                /* B9: al llegar a la horquilla de la ruta (pt 2168, R~15 m,
+                 * s~17260 m), el rival frena ANTES de la curva: la 2ª captura
+                 * salta al primer frenado fuerte y la 3ª pilla el centro */
+                if (f == 700 && shotIdx == 1) {
+                    JaponRivalTeleport(0, 17260.0f - 150.0f);
+                    printf("teleport rival 0 a s=%.0f (horquilla en 17260)\n",
+                           17260.0f - 150.0f);
+                    /* pre-hornear chunks alrededor de la horquilla ANTES de
+                     * la frenada (los warm frames de Shot tican la sim y
+                     * desfasarian la captura) */
+                    Vector3 cp = JaponRoutePoint(2168);
+                    Camera3D cb = c9;
+                    Vector3 prev = { cp.x + sinf(JaponRivalYaw(0)) * 30.0f,
+                                     cp.y, cp.z + cosf(JaponRivalYaw(0)) * 30.0f };
+                    CamAt(&cb, prev, cp);
+                    JaponSetListener(cp);
+                    setenv("JPN_WARM", "0", 1);
+                    for (int w = 0; w < 90; w++) {
+                        JaponTrafficTick(dt);
+                        BeginDrawing();
+                        ClearBackground(JaponGetSkyColor());
+                        BeginMode3D(cb);
+                        JaponDraw();
+                        ExtraDraw();
+                        EndMode3D();
+                        EndDrawing();
+                    }
+                    setenv("JPN_WARM", "8", 1);
+                }
+                if (shotIdx == 1 && !brakeShot) {
+                    if (JaponRivalBrake(0) > 0.4f
+                        && JaponRivalProgress(0) > 17150.0f) brakeShot = true;
+                    else continue;
+                }
+                bool doShot = (shotIdx == 0 && f == 600)
+                              || (shotIdx == 1 && brakeShot)
+                              || (shotIdx == 2 && brakeShot
+                                  && f == brakeF + 60);
+                if (doShot) {
+                    Vector3 rp = JaponRivalPos(0);
+                    float chase = (shotIdx == 0) ? 30.0f : 12.0f;
+                    Vector3 prev = { rp.x + sinf(JaponRivalYaw(0)) * chase,
+                                     rp.y,
+                                     rp.z + cosf(JaponRivalYaw(0)) * chase };
+                    CamAt(&c9, prev, rp);
+                    char suf[32];
+                    snprintf(suf, sizeof(suf), "carrera%d", shotIdx);
+                    Shot(base, suf, c9, rp);
+                    if (shotIdx == 1) brakeF = f;
+                    printf("carrera%d: t=%.0f s rival en %.1f %.1f v=%.1f freno=%.1f prog=%.0f\n",
+                           shotIdx, f / 60.0f, rp.x, rp.z,
+                           JaponRivalSpeed(0), JaponRivalBrake(0),
+                           JaponRivalProgress(0));
+                    shotIdx++;
+                    if (shotIdx >= 3) break;
+                }
+            }
         }
         JaponUnload();
         CloseWindow();
