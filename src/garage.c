@@ -317,6 +317,8 @@ void GarageApplyDebugEnv(void)
     }
 }
 
+static void GarageFreeRimPreview(void);
+
 void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float dt)
 {
     GarageApplyDebugEnv();
@@ -346,6 +348,7 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
     if (IsKeyPressed(KEY_TAB)) {
         s_tab = (GarageTab)((s_tab + 1) % GAR_TAB_COUNT);
         s_item = 0;
+        GarageFreeRimPreview();
         AudioSysUiNavigate();
     }
 
@@ -492,6 +495,13 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
 static Model s_rimPrev = { 0 };
 static int s_rimPrevStyle = -1;
 
+static void GarageFreeRimPreview(void)
+{
+    if (s_rimPrevStyle >= 0) UnloadModel(s_rimPrev);
+    s_rimPrev = (Model){ 0 };
+    s_rimPrevStyle = -1;
+}
+
 static void DrawRimPreview(const ModelSlot *slots, int curSlot)
 {
     int rimN = ModelRimStyleCount();
@@ -504,7 +514,7 @@ static void DrawRimPreview(const ModelSlot *slots, int curSlot)
     if (style != s_rimPrevStyle) {
         Model m;
         if (ModelRimMake(style, 0.66f, 0.30f, tint, &m)) {
-            if (s_rimPrevStyle >= 0) UnloadModel(s_rimPrev);
+            GarageFreeRimPreview();
             s_rimPrev = m;
             s_rimPrevStyle = style;
         }
