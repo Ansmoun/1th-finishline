@@ -571,6 +571,12 @@ float OptionsGetMusicVolume(void)
     return kVolumeLevels[selectedMusicaIdx];
 }
 
+/* A6: personajes 3D simultaneos en carrera (0..3, default 2). */
+int OptionsGetVrmSim(void)
+{
+    return selectedVrmSimIdx;
+}
+
 int OptionsGetMusicMenu(void)
 {
     if (selectedMusicMenuIdx < 0 || selectedMusicMenuIdx >= MUSIC_PIECE_N)

@@ -93,6 +93,23 @@ int main(void) {
     Check("vuelta a ORIGINAL persiste", OptionsGetMusicMenu() == 0
           && OptionsGetMusicRace() == 0);
 
+    /* A6: personajes 3D simultaneos en carrera (presupuesto VRM) */
+    SaveSetOptionInt("vrm_sim", 999);
+    OptionsApplyPersisted();
+    Check("vrm_sim por defecto 2", OptionsGetVrmSim() == 2);
+    SaveSetOptionInt("vrm_sim", 3);
+    OptionsApplyPersisted();
+    Check("vrm_sim 3 -> 3", OptionsGetVrmSim() == 3);
+    SaveSetOptionInt("vrm_sim", -1);
+    OptionsApplyPersisted();
+    Check("vrm_sim fuera de rango no corrompe", OptionsGetVrmSim() == 3);
+    SaveSetOptionInt("vrm_sim", 0);
+    OptionsApplyPersisted();
+    Check("vrm_sim 0 = OFF", OptionsGetVrmSim() == 0);
+    SaveSetOptionInt("vrm_sim", 2);
+    OptionsApplyPersisted();
+    Check("vrm_sim vuelve a default 2", OptionsGetVrmSim() == 2);
+
     CloseWindow();
     printf("options_test: %d fallos\n", g_fails);
     return g_fails == 0 ? 0 : 1;

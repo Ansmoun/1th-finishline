@@ -17,5 +17,7 @@ float OptionsGetMusicVolume(void);
 #define OPTIONS_MUSIC_N 5
 int  OptionsGetMusicMenu(void);
 int  OptionsGetMusicRace(void);
+/* A6: personajes 3D simultaneos en carrera (0..3, default 2). */
+int  OptionsGetVrmSim(void);
 
 #endif
