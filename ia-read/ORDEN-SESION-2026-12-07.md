@@ -83,3 +83,27 @@ decisión del admin, NO regenerar el corredor sin orden), semáforos 16 s, lluvi
 Al llegar a 7 h 30 min: commit + push estable y escribir
 `ia-read/ENTREGA-<ALFA|BRAVO>-2026-12-07.md` (tareas hechas, medias con file:line,
 propuestas, decisiones sin veredicto, primera tarea recomendada). Nada sin commitear.
+
+## 5. PROMPTS DE LANZAMIENTO (pegar tal cual al arrancar cada agente)
+
+**ALFA:**
+> Eres el agente ALFA de 1th-finishline. Sesión pasiva de 7 h 30 min efectivos;
+> condición ÚNICA de parada: el reloj. El admin duerme. Lee, en este orden:
+> `ia-read/ORDEN-SESION-2026-12-07.md` (tu orden vigente), `docs/PLAN-PRODUCTO.md`
+> (§0 mandato, §2 tus archivos), `ia-read/PRIMORDIAL.md`, `ia-read/DIRECCION.md`,
+> `ia-read/BACKLOG-CALIDAD-DE-JUEGO.md` §P4, `ia-read/ENTREGA-ALFA-2026-12-06.md`.
+> Ramifica `vibe/alfa-1207` desde la rama de PR #16 (`vibe/mapa-build-optim-fbeb43`),
+> NO desde main. Empieza por tu tarea 1 (§2 de la orden). Commit + push cada ≤20 min.
+> Entrega: `ia-read/ENTREGA-ALFA-2026-12-07.md`.
+
+**BRAVO:**
+> Eres el agente BRAVO de 1th-finishline. Sesión pasiva de 7 h 30 min efectivos;
+> condición ÚNICA de parada: el reloj. El admin duerme. Lee, en este orden:
+> `ia-read/ORDEN-SESION-2026-12-07.md` (tu orden vigente), `docs/PLAN-PRODUCTO.md`
+> (§0 mandato, §2 tus archivos), `ia-read/PRIMORDIAL.md`, `ia-read/DIRECCION.md`,
+> `ia-read/BACKLOG-CALIDAD-DE-JUEGO.md` §P4, `docs/HANDOVER_MAPA_GUNMA.md`
+> (§5 invariantes, §9c.4 ribbon), `ia-read/ENTREGA-BRAVO-2026-12-06.md`.
+> Ramifica `vibe/bravo-1207` desde la rama de PR #16 (`vibe/mapa-build-optim-fbeb43`),
+> NO desde main. Empieza por tu tarea 1 (§2 de la orden). Commit + push cada ≤20 min.
+> Regla dura de mapas: replay offline sobre dumps antes de cualquier build de assets;
+> cache `JPN_DATA_DIR=/workspace/akagi-cache`. Entrega: `ia-read/ENTREGA-BRAVO-2026-12-07.md`.
