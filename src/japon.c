@@ -186,6 +186,9 @@ static Vector2 *s_routeP = NULL;
 static float *s_routeY = NULL;
 static float *s_routeS = NULL;
 static unsigned char *s_routeWall = NULL;
+static float *s_routeHalfL = NULL;
+static float *s_routeHalfR = NULL;
+static unsigned char *s_routeFlags = NULL;
 static int s_secRoadN = 0;
 static int s_secN = 0;
 static int *s_secRoadStart = NULL;
@@ -269,6 +272,7 @@ static unsigned int s_chunkEnvVer[JPN_SLOT_N];
 
 static Vector3 s_start;
 static float s_startYaw;
+static float s_sectionFrac = -1.0f;
 static float s_progressHint;
 static Vector3 s_listener;
 static float s_listenerSpd = 0.0f;
@@ -900,6 +904,33 @@ static int SegAtS(float s)
     return lo;
 }
 
+/* Ancho variable de la ruta principal (roads.bin v2): side -1 = lado -n,
+ * +1 = lado +n. Especial 0 = media de ambos lados. */
+static float RouteHalfIdx(int i, int side)
+{
+    if (i < 0 || i >= s_routeN) return JPN_ROAD_HALF;
+    if (side == 0) return 0.5f * (s_routeHalfL[i] + s_routeHalfR[i]);
+    return side > 0 ? s_routeHalfR[i] : s_routeHalfL[i];
+}
+
+static float RouteHalfIP(int i, int j, float t, int side)
+{
+    float a = RouteHalfIdx(i, side);
+    float b = RouteHalfIdx(j, side);
+    return a + (b - a) * t;
+}
+
+static float RouteHalfAtS(float s, int side)
+{
+    if (!s_dataLoaded || s_routeN < 2) return JPN_ROAD_HALF;
+    s = WrapS(s);
+    int i = SegAtS(s);
+    int j = i + 1 < s_routeN ? i + 1 : i;
+    float segLen = s_routeS[j] - s_routeS[i];
+    float t = segLen > 1e-6f ? (s - s_routeS[i]) / segLen : 0.0f;
+    return RouteHalfIP(i, j, t, side);
+}
+
 static void TrafficSample(float s, int rev, float lane, Vector3 *pos, float *yaw)
 {
     s = WrapS(s);
@@ -918,9 +949,11 @@ static void TrafficSample(float s, int rev, float lane, Vector3 *pos, float *yaw
     float d = rev ? -1.0f : 1.0f;
     float dirx = tx * d, dirz = tz * d;
     /* lateral>0 en RoadQuery = lado derecho del sentido de la ruta;
-     * mano japonesa: cada sentido circula por su izquierda */
-    px += d * tz * lane;
-    pz -= d * tx * lane;
+     * mano japonesa: cada sentido circula por su izquierda. El carril
+     * escala con el ancho variable (los lane estaban afinados a half 4). */
+    float laneScale = RouteHalfAtS(s, 0) * (1.0f / 4.0f);
+    px += d * tz * lane * laneScale;
+    pz -= d * tx * lane * laneScale;
     pos->x = px;
     pos->y = JapHeightRaw(px, pz) + 0.5f;
     pos->z = pz;
@@ -1350,6 +1383,36 @@ static void PedBuildMeshes(void)
     s_pedMeshMade = true;
 }
 
+static void SideNormal(int i, float *nx, float *nz);
+
+/* Posicion de peaton: banda de acera relativa al borde de la calzada real
+ * (half del lado + margen), no un carril absoluto escalado: con ancho
+ * variable la acera se mueve con el borde. */
+static void PedSample(Ped *p)
+{
+    float s = WrapS(p->s);
+    int i = SegAtS(s);
+    int j = i + 1 < s_routeN ? i + 1 : i;
+    float segLen = s_routeS[j] - s_routeS[i];
+    float t = segLen > 1e-6f ? (s - s_routeS[i]) / segLen : 0.0f;
+    float px = s_routeP[i].x + (s_routeP[j].x - s_routeP[i].x) * t;
+    float pz = s_routeP[i].y + (s_routeP[j].y - s_routeP[i].y) * t;
+    int a = i > 0 ? i - 1 : i;
+    int b = j < s_routeN - 1 ? j + 1 : j;
+    float tx = s_routeP[b].x - s_routeP[a].x;
+    float tz = s_routeP[b].y - s_routeP[a].y;
+    float tl = sqrtf(tx * tx + tz * tz);
+    if (tl > 1e-6f) { tx /= tl; tz /= tl; }
+    float d = p->dir > 0 ? -1.0f : 1.0f;
+    float lat = RouteHalfIP(i, j, t, d > 0.0f ? -1 : 1) + p->lane;
+    px += d * tz * lat;
+    pz -= d * tx * lat;
+    p->pos.x = px;
+    p->pos.y = JapHeightRaw(px, pz) + 0.5f;
+    p->pos.z = pz;
+    p->yaw = atan2f(-(d * tx), -(d * tz));
+}
+
 static void PedsInit(void)
 {
     /* UrbanBuild ya corre en JaponLoadData antes de FurnitureBuild (los
@@ -1364,12 +1427,12 @@ static void PedsInit(void)
         float span = s_urban[r].s1 - s_urban[r].s0;
         p->s = s_urban[r].s0 + span * (float)((i * 29) % 16) / 16.0f;
         p->dir = (i & 1) ? -1 : 1;
-        p->lane = 5.4f + 1.1f * (float)((i * 13) % 5) / 4.0f;
+        p->lane = 0.9f + 1.1f * (float)((i * 13) % 5) / 4.0f;
         p->spd = 0.9f + 0.5f * (float)((i * 7) % 5) / 4.0f;
         p->phase = (float)(i % 7);
         p->variant = i % JPN_PED_VARIANTS;
         p->yaw = 0.0f;
-        TrafficSample(p->s, p->dir > 0, p->lane, &p->pos, &p->yaw);
+        PedSample(p);
     }
     PedBuildMeshes();
 }
@@ -1424,7 +1487,7 @@ static void PedsTick(float dt)
         if (p->s > ur->s1) { p->s = ur->s1; p->dir = -1; }
         if (p->s < ur->s0) { p->s = ur->s0; p->dir = 1; }
         p->phase += p->spd * dt * 3.0f;
-        TrafficSample(p->s, p->dir > 0, p->lane, &p->pos, &p->yaw);
+        PedSample(p);
         p->pos.y += 0.04f * fabsf(sinf(p->phase));
     }
 }
@@ -2021,7 +2084,8 @@ static void SprintGateDraw(void)
         Vector3 p = (k == 0) ? pa : pb;
         float yaw = (k == 0) ? yawA : yawB;
         float hx = cosf(yaw), hz = -sinf(yaw);
-        float postR = JPN_ROAD_HALF + 0.7f;
+        float sGate = (k == 0) ? s_sprintS0 : s_sprintS1;
+        float postR = 0.5f * (RouteHalfAtS(sGate, 1) + RouteHalfAtS(sGate, -1)) + 0.7f;
         Color postC = { 228, 230, 234, 255 };
         for (int side = -1; side <= 1; side += 2) {
             Vector3 q = { p.x + hx * postR * side,
@@ -2497,7 +2561,7 @@ static void PushSign(int i, int kind, int cap)
     float Dz = s_routeP[b].y - 2.0f * s_routeP[i].y + s_routeP[a].y;
     float dn = Dx * rx + Dz * rz;
     float sgn = (dn > 0.0f) ? -1.0f : 1.0f;
-    float lat = JPN_ROAD_HALF + ((kind == 2) ? 2.2f : 1.6f);
+    float lat = RouteHalfIdx(i, sgn > 0.0f ? 1 : -1) + ((kind == 2) ? 2.2f : 1.6f);
     float x = s_routeP[i].x + rx * lat * sgn;
     float z = s_routeP[i].y + rz * lat * sgn;
     s_signs[s_signN].x = x;
@@ -2683,7 +2747,7 @@ static void FurnitureBuild(void)
             tx /= ln;
             tz /= ln;
             side ^= 1;
-            float lat = (side ? -1.0f : 1.0f) * (JPN_ROAD_HALF + 1.0f);
+            float lat = (side ? -1.0f : 1.0f) * (RouteHalfIdx(i, side ? -1 : 1) + 1.0f);
             float x = s_routeP[i].x - tz * lat;
             float z = s_routeP[i].y + tx * lat;
             s_furn[s_furnN].x = x;
@@ -2740,7 +2804,7 @@ static void FurnitureBuild(void)
             if (ln3 > 1e-6f) {
                 tx3 /= ln3;
                 tz3 /= ln3;
-                float lat3 = JPN_ROAD_HALF + 0.9f;
+                float lat3 = RouteHalfIdx(i, -1) + 0.9f;
                 float x3 = s_routeP[i].x + tz3 * lat3;
                 float z3 = s_routeP[i].y - tx3 * lat3;
                 float dd3x = x3 - tcx, dd3z = z3 - tcz;
@@ -2889,7 +2953,9 @@ bool JaponLoadData(void)
     f = fopen(path, "rb");
     if (!f) return false;
     unsigned int cnt = 0;
-    if (fread(&cnt, 4, 1, f) != 1 || cnt == 0 || cnt > 200000u) {
+    unsigned int version = 0;
+    if (fread(&cnt, 4, 1, f) != 1 || cnt == 0 || cnt > 200000u ||
+        fread(&version, 4, 1, f) != 1 || version != 2002u) {
         fclose(f);
         return false;
     }
@@ -2898,10 +2964,21 @@ bool JaponLoadData(void)
     s_routeY = (float *)malloc(sizeof(float) * (size_t)s_routeN);
     s_routeS = (float *)malloc(sizeof(float) * (size_t)s_routeN);
     s_routeWall = (unsigned char *)malloc((size_t)s_routeN);
+    s_routeHalfL = (float *)malloc(sizeof(float) * (size_t)s_routeN);
+    s_routeHalfR = (float *)malloc(sizeof(float) * (size_t)s_routeN);
+    s_routeFlags = (unsigned char *)malloc((size_t)s_routeN);
+    if (!s_routeP || !s_routeY || !s_routeS || !s_routeWall ||
+        !s_routeHalfL || !s_routeHalfR || !s_routeFlags) {
+        fclose(f);
+        return false;
+    }
     for (int i = 0; i < s_routeN; i++) {
         float rec[4];
+        unsigned char meta[2];
+        float halves[2];
         if (fread(rec, sizeof(float), 4, f) != 4 ||
-            fread(&s_routeWall[i], 1, 1, f) != 1) {
+            fread(meta, 1, 2, f) != 2 ||
+            fread(halves, sizeof(float), 2, f) != 2) {
             fclose(f);
             return false;
         }
@@ -2909,6 +2986,10 @@ bool JaponLoadData(void)
         s_routeP[i].y = rec[1];
         s_routeY[i] = rec[2];
         s_routeS[i] = rec[3];
+        s_routeWall[i] = meta[0];
+        s_routeFlags[i] = meta[1];
+        s_routeHalfL[i] = halves[0];
+        s_routeHalfR[i] = halves[1];
     }
     fclose(f);
     s_routeLen = s_routeS[s_routeN - 1];
@@ -3069,6 +3150,22 @@ bool JaponLoadData(void)
     s_start.y = JapHeightRaw(JPN_START_X, JPN_START_Z) + 0.5f;
     s_start.z = JPN_START_Z;
     s_startYaw = JPN_START_YAW;
+    if (s_sectionFrac >= 0.0f && s_routeN > 8) {
+        float sTarget = s_sectionFrac * s_routeS[s_routeN - 1];
+        int i = SegAtS(sTarget);
+        int j = i + 1 < s_routeN ? i + 1 : i;
+        float tx = s_routeP[j].x - s_routeP[i].x;
+        float tz = s_routeP[j].y - s_routeP[i].y;
+        float tl = sqrtf(tx * tx + tz * tz);
+        if (tl > 1e-6f) {
+            tx /= tl;
+            tz /= tl;
+        }
+        s_start.x = s_routeP[i].x;
+        s_start.z = s_routeP[i].y;
+        s_start.y = JapHeightRaw(s_start.x, s_start.z) + 0.5f;
+        s_startYaw = atan2f(-tx, -tz);
+    }
     s_progressHint = 0.0f;
     s_listener = s_start;
     s_dataLoaded = true;
@@ -3095,6 +3192,12 @@ void JaponDataUnload(void)
     s_routeS = NULL;
     free(s_routeWall);
     s_routeWall = NULL;
+    free(s_routeHalfL);
+    s_routeHalfL = NULL;
+    free(s_routeHalfR);
+    s_routeHalfR = NULL;
+    free(s_routeFlags);
+    s_routeFlags = NULL;
     free(s_hashItems);
     s_hashItems = NULL;
     s_hashItemCount = 0;
@@ -3242,8 +3345,10 @@ static void RibbonRow(MeshBuilder *mb, int i, float t, int *v0, int *v1)
     SideNormal(i, &nx, &nz);
     float s = s_routeS[i] + (s_routeS[j] - s_routeS[i]) * t;
     float vv = s / 10.0f;
-    float vx0 = x - nx * JPN_ROAD_HALF, vz0 = z - nz * JPN_ROAD_HALF;
-    float vx1 = x + nx * JPN_ROAD_HALF, vz1 = z + nz * JPN_ROAD_HALF;
+    float halfL = RouteHalfIP(i, j, t, -1);
+    float halfR = RouteHalfIP(i, j, t, 1);
+    float vx0 = x - nx * halfL, vz0 = z - nz * halfL;
+    float vx1 = x + nx * halfR, vz1 = z + nz * halfR;
     float y0 = JapHeightRaw(vx0, vz0) + JPN_RIBBON_LIFT;
     float y1 = JapHeightRaw(vx1, vz1) + JPN_RIBBON_LIFT;
     Color c0 = RibbonTint(vx0, vz0, s);
@@ -3279,47 +3384,37 @@ static bool BuildRibbonChunk(int ci, int cj, Model *out)
     return false;
 }
 
-static void RailPost(MeshBuilder *mb, int i, int side)
-{
-    float nx, nz;
-    SideNormal(i, &nx, &nz);
-    float px = s_routeP[i].x + nx * (JPN_ROAD_HALF + 0.55f) * side;
-    float pz = s_routeP[i].y + nz * (JPN_ROAD_HALF + 0.55f) * side;
-    float y = JapHeightRaw(px, pz);
-    MB_AddBox(mb, px, y + 0.30f, pz, 0.08f, 0.26f, 0.08f, 0.0f, 0.0f,
-              (Color) { 150, 150, 154, 255 });
-}
-
 static bool BuildRailsChunk(int ci, int cj, Model *out)
 {
     float x0 = JPN_WIN_X0 + (float)ci * JPN_CHUNK_SIZE;
     float z0 = JPN_WIN_Z0 + (float)cj * JPN_CHUNK_SIZE;
     MeshBuilder mb;
     MB_Init(&mb);
-    for (int i = 0; i < s_routeN; i += 2) {
-        float px = s_routeP[i].x;
-        float pz = s_routeP[i].y;
-        if (px < x0 || px >= x0 + JPN_CHUNK_SIZE ||
-            pz < z0 || pz >= z0 + JPN_CHUNK_SIZE) continue;
-        if (!s_routeWall[i]) continue;
+    for (int i = 0; i < s_routeN - 1; i++) {
+        float mx = 0.5f * (s_routeP[i].x + s_routeP[i + 1].x);
+        float mz = 0.5f * (s_routeP[i].y + s_routeP[i + 1].y);
+        if (mx < x0 || mx >= x0 + JPN_CHUNK_SIZE ||
+            mz < z0 || mz >= z0 + JPN_CHUNK_SIZE) continue;
         for (int side = -1; side <= 1; side += 2) {
-            RailPost(&mb, i, side);
-            if (i + 2 >= s_routeN || !s_routeWall[i + 2]) continue;
+            unsigned char bit = side < 0 ? 1u : 2u;
+            if (!(s_routeWall[i] & bit) || !(s_routeWall[i + 1] & bit)) continue;
+            float h0 = RouteHalfIdx(i, side);
+            float h1 = RouteHalfIdx(i + 1, side);
             float nx, nz, nx2, nz2;
             SideNormal(i, &nx, &nz);
-            SideNormal(i + 2, &nx2, &nz2);
-            float ax = px + nx * (JPN_ROAD_HALF + 0.55f) * side;
-            float az = pz + nz * (JPN_ROAD_HALF + 0.55f) * side;
-            float bx = s_routeP[i + 2].x + nx2 * (JPN_ROAD_HALF + 0.55f) * side;
-            float bz = s_routeP[i + 2].y + nz2 * (JPN_ROAD_HALF + 0.55f) * side;
-            float y0 = JapHeightRaw(ax, az) + 0.58f;
-            float y1 = JapHeightRaw(bx, bz) + 0.58f;
+            SideNormal(i + 1, &nx2, &nz2);
+            float ax = s_routeP[i].x + nx * h0 * side;
+            float az = s_routeP[i].y + nz * h0 * side;
+            float bx = s_routeP[i + 1].x + nx2 * h1 * side;
+            float bz = s_routeP[i + 1].y + nz2 * h1 * side;
+            float ga = JapHeightRaw(ax, az);
+            float gb = JapHeightRaw(bx, bz);
             float p0 = s_routeS[i] * 0.5f;
-            float p1 = s_routeS[i + 2] * 0.5f;
-            int w0 = MB_VertUV(&mb, ax, y0 - 0.58f, az, p0, 0.0f, WHITE);
-            int w1 = MB_VertUV(&mb, bx, y1 - 0.58f, bz, p1, 0.0f, WHITE);
-            int w2 = MB_VertUV(&mb, bx, y1 + 0.27f, bz, p1, 1.0f, WHITE);
-            int w3 = MB_VertUV(&mb, ax, y0 + 0.27f, az, p0, 1.0f, WHITE);
+            float p1 = s_routeS[i + 1] * 0.5f;
+            int w0 = MB_VertUV(&mb, ax, ga + 0.40f, az, p0, 0.0f, WHITE);
+            int w1 = MB_VertUV(&mb, bx, gb + 0.40f, bz, p1, 0.0f, WHITE);
+            int w2 = MB_VertUV(&mb, bx, gb + 0.85f, bz, p1, 1.0f, WHITE);
+            int w3 = MB_VertUV(&mb, ax, ga + 0.85f, az, p0, 1.0f, WHITE);
             if (side < 0) {
                 MB_Tri(&mb, w0, w1, w2);
                 MB_Tri(&mb, w0, w2, w3);
@@ -3327,20 +3422,12 @@ static bool BuildRailsChunk(int ci, int cj, Model *out)
                 MB_Tri(&mb, w1, w0, w3);
                 MB_Tri(&mb, w1, w3, w2);
             }
-            int steps = 4;
-            for (int k = 0; k < steps; k++) {
-                float t0 = (float)k / steps;
-                float t1 = (float)(k + 1) / steps;
-                float tm = 0.5f * (t0 + t1);
-                float cx = ax + (bx - ax) * tm;
-                float cz = az + (bz - az) * tm;
-                float cy = y0 + (y1 - y0) * tm;
-                float seg = sqrtf((bx - ax) * (bx - ax) + (bz - az) * (bz - az)) / steps;
-                float ang = atan2f(bz - az, bx - ax);
-                float hx = fabsf(cosf(ang)) * seg * 0.5f + fabsf(sinf(ang)) * 0.035f;
-                float hz = fabsf(sinf(ang)) * seg * 0.5f + fabsf(cosf(ang)) * 0.035f;
-                MB_AddBox(&mb, cx, cy, cz, hx, 0.035f, hz, 0.0f, 0.0f,
-                          (Color) { 196, 196, 200, 255 });
+            if ((i & 1) == 0) {
+                float gx = s_routeP[i].x + nx * (h0 + 0.65f) * side;
+                float gz = s_routeP[i].y + nz * (h0 + 0.65f) * side;
+                float gy = JapHeightRaw(gx, gz);
+                MB_AddBox(&mb, gx, gy + 0.375f, gz, 0.08f, 0.75f, 0.08f, 0.0f, 0.0f,
+                          (Color) { 150, 150, 154, 255 });
             }
         }
     }
@@ -3380,8 +3467,9 @@ static bool BuildCurbsChunk(int ci, int cj, Model *out)
             float az = s_routeP[i].y + (s_routeP[i + 1].y - s_routeP[i].y) * t0;
             float bx = s_routeP[i].x + (s_routeP[i + 1].x - s_routeP[i].x) * t1;
             float bz = s_routeP[i].y + (s_routeP[i + 1].y - s_routeP[i].y) * t1;
-            float inL = (JPN_ROAD_HALF - 0.90f) * sgn;
-            float outL = (JPN_ROAD_HALF - 0.05f) * sgn;
+            int hside = (sgn > 0.0f) ? -1 : 1;
+            float inL = (RouteHalfIdx(i, hside) - 0.90f) * sgn;
+            float outL = (RouteHalfIdx(i, hside) - 0.05f) * sgn;
             float pax = ax + nx * inL, paz = az + nz * inL;
             float pox = ax + nx * outL, poz = az + nz * outL;
             float pbx = bx + nx * inL, pbz = bz + nz * inL;
@@ -3414,6 +3502,46 @@ static bool BuildCurbsChunk(int ci, int cj, Model *out)
                 MB_Tri(&mb, f1, f0, f3);
                 MB_Tri(&mb, f1, f3, f2);
             }
+        }
+    }
+    for (int i = 0; i < s_routeN - 1; i++) {
+        if (!(s_routeFlags[i] & 1u) || !(s_routeFlags[i + 1] & 1u)) continue;
+        float mx = 0.5f * (s_routeP[i].x + s_routeP[i + 1].x);
+        float mz = 0.5f * (s_routeP[i].y + s_routeP[i + 1].y);
+        if (mx < x0 || mx >= x0 + JPN_CHUNK_SIZE ||
+            mz < z0 || mz >= z0 + JPN_CHUNK_SIZE) continue;
+        int side = (RouteHalfIdx(i, 1) > RouteHalfIdx(i, -1)) ? 1 : -1;
+        float lat0 = RouteHalfIdx(i, side);
+        float lat1 = RouteHalfIdx(i + 1, side);
+        float inner0 = lat0 < RouteHalfIdx(i, -side) ? lat0 : RouteHalfIdx(i, -side);
+        float inner1 = lat1 < RouteHalfIdx(i + 1, -side) ? lat1 : RouteHalfIdx(i + 1, -side);
+        float nx, nz, nx2, nz2;
+        SideNormal(i, &nx, &nz);
+        SideNormal(i + 1, &nx2, &nz2);
+        float ax = s_routeP[i].x + nx * inner0 * side;
+        float az = s_routeP[i].y + nz * inner0 * side;
+        float bx = s_routeP[i + 1].x + nx2 * inner1 * side;
+        float bz = s_routeP[i + 1].y + nz2 * inner1 * side;
+        float cx = s_routeP[i].x + nx * lat0 * side;
+        float cz = s_routeP[i].y + nz * lat0 * side;
+        float dx = s_routeP[i + 1].x + nx2 * lat1 * side;
+        float dz = s_routeP[i + 1].y + nz2 * lat1 * side;
+        float ya = JapHeightRaw(ax, az) + JPN_RIBBON_LIFT + 0.03f;
+        float yb = JapHeightRaw(bx, bz) + JPN_RIBBON_LIFT + 0.03f;
+        float yc = JapHeightRaw(cx, cz) + JPN_RIBBON_LIFT + 0.03f;
+        float yd = JapHeightRaw(dx, dz) + JPN_RIBBON_LIFT + 0.03f;
+        Color cc = (((int)(s_routeS[i] / 4.0f)) & 1) ? (Color) { 198, 42, 42, 255 }
+                                                     : (Color) { 232, 232, 232, 255 };
+        int v0 = MB_VertUV(&mb, ax, ya, az, 0.0f, 0.0f, cc);
+        int v1 = MB_VertUV(&mb, bx, yb, bz, 0.0f, 0.0f, cc);
+        int v2 = MB_VertUV(&mb, dx, yd, dz, 0.0f, 0.0f, cc);
+        int v3 = MB_VertUV(&mb, cx, yc, cz, 0.0f, 0.0f, cc);
+        if (side > 0) {
+            MB_Tri(&mb, v0, v3, v2);
+            MB_Tri(&mb, v0, v2, v1);
+        } else {
+            MB_Tri(&mb, v0, v1, v2);
+            MB_Tri(&mb, v0, v2, v3);
         }
     }
     return MB_Build(&mb, out);
@@ -3616,10 +3744,6 @@ static bool BuildSecRailsChunk(int ci, int cj, Model *out)
                 float ax = px + nx * off * side;
                 float az = pz + nz * off * side;
                 float y0 = JapHeightRaw(ax, az);
-                if ((i - s0) % 2 == 0) {
-                    MB_AddBox(&mb, ax, y0 + 0.30f, az, 0.08f, 0.26f, 0.08f, 0.0f, 0.0f,
-                              (Color) { 150, 150, 154, 255 });
-                }
                 if (i + 1 >= s1 || !(s_secMask[i + 1] & bit)) continue;
                 float nx2, nz2;
                 SecNormal(i + 1, s0, s1, &nx2, &nz2);
@@ -3715,7 +3839,11 @@ static bool BuildFurnitureChunk(int ci, int cj, Model *out)
             float fy = fd->yaw;
             float fx2 = -sinf(fy), fz2 = -cosf(fy);
             float rx2 = cosf(fy), rz2 = -sinf(fy);
-            float hw = JPN_ROAD_HALF - 0.4f;
+            RoadHit rh;
+            RoadQuery(fd->x, fd->z, &rh);
+            float hw = (rh.idx >= 0 ? 0.5f * (RouteHalfIdx(rh.idx, 1) +
+                                              RouteHalfIdx(rh.idx, -1))
+                                   : JPN_ROAD_HALF) - 0.4f;
             Color zc = { 218, 220, 224, 255 };
             float yz = fd->y + JPN_RIBBON_LIFT + 0.03f;
             for (int st = 0; st < 6; st++) {
@@ -4636,7 +4764,10 @@ bool JaponOnRoad(float x, float z)
     if (!s_dataLoaded) return false;
     RoadHit hit;
     RoadQuery(x, z, &hit);
-    return hit.idx >= 0 && hit.dist < JPN_ROAD_HALF + 0.2f;
+    if (hit.idx < 0) return false;
+    float h = hit.lateral >= 0.0f ? RouteHalfIdx(hit.idx, 1)
+                                  : RouteHalfIdx(hit.idx, -1);
+    return hit.dist < h + 0.2f;
 }
 
 static bool SecWallHit(float x, float z, Vector2 *normal, float *pen)
@@ -4747,8 +4878,13 @@ bool JaponWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
     RoadQuery(pos.x, pos.z, &hit);
     if (hit.idx >= 0 && hit.dist <= JPN_WALL_LIMIT + 30.0f) {
         int i = hit.idx;
-        if ((s_routeWall[i] || (i + 1 < s_routeN && s_routeWall[i + 1])) &&
-            fabsf(hit.lateral) >= JPN_WALL_LIMIT) {
+        int side = (hit.lateral >= 0.0f) ? 2 : 1;
+        float wallHalf = hit.lateral >= 0.0f ? RouteHalfIdx(i, 1)
+                                             : RouteHalfIdx(i, -1);
+        float limit = wallHalf + JPN_WALL_MARGIN;
+        if (((s_routeWall[i] & (unsigned char)side) ||
+             (i + 1 < s_routeN && (s_routeWall[i + 1] & (unsigned char)side))) &&
+            fabsf(hit.lateral) >= limit) {
             float ax = s_routeP[i].x, az = s_routeP[i].y;
             float bx = s_routeP[i + 1 < s_routeN ? i + 1 : i].x;
             float bz = s_routeP[i + 1 < s_routeN ? i + 1 : i].y;
@@ -4760,7 +4896,7 @@ bool JaponWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
                 float sgn = (hit.lateral > 0.0f) ? 1.0f : -1.0f;
                 normal->x = -tz * -sgn;
                 normal->y = tx * -sgn;
-                *pen = fabsf(hit.lateral) - JPN_WALL_LIMIT;
+                *pen = fabsf(hit.lateral) - limit;
                 return true;
             }
         }
@@ -4816,6 +4952,11 @@ Vector3 JaponRoutePoint(int i)
     out.z = s_routeP[i].y;
     out.y = JapHeightRaw(out.x, out.z);
     return out;
+}
+
+void JaponSetSectionFrac(float frac)
+{
+    s_sectionFrac = frac;
 }
 
 Vector3 JaponStartPos(void)

@@ -23,6 +23,7 @@ Z = 13
 # con margen ~2 km
 BBOX = (139.020, 36.355, 139.300, 36.650)
 OVERPASS = [
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",

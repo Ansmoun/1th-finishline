@@ -30,7 +30,7 @@ codigo y `meta.json`, no este README.
   `JPN_HMIN/JPN_HMAX`. Build actual: 16 tiles (4x4) para la ventana de
   22016 m (86x86 chunks) que incluye el corredor Akagi + Maebashi. La
   ventana NO es fija — `build_japon.py` la calcula del bbox de la ruta
-  (defaults del codigo: 6912 m).
+  (minimo del codigo: 9216 m, `JPN_MIN_WINDOW`).
 - `tiles.bin`: indice binario de tiles (n, lado, dim, px overview, por tile
   tx/tz/origen, origen mundo + hmin/hmax) y `overview.u16`: malla global de
   fallback a 64 m. `heightmap.u16` monolitico fue retirado (T3).

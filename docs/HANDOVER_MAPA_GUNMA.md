@@ -319,6 +319,240 @@ Si terminas la cola principal, ataca esto en orden (cada uno con commit+push):
 7. **Conexión touge-ciudad y bucle de regreso** (§8 del doc): la región actual
    es punto a punto; el mundo completo necesita rutas con retorno.
 
+## 9c. Hecho 2026-12-06 (BRAVO): ancho variable + barreras + secciones
+
+- **roads.bin v2** (backlog #19 parcial: el sistema solo extraía la FORMA,
+  no el tamaño): cada muestra lleva `wall` (bits por lado), `flags` (bit0
+  bolsa de escape) y `halfL/halfR` por lado. Base por clase (~5 m half
+  prefectural), ensanche por curvatura en horquillas (+2.5 m half) y 6
+  bolsas de escape (+3.5 m half exterior). El C lo consume: ribbon, bordes,
+  curbs, señales, farolas, mobiliario, cebras, postes de sprint, `JaponOnRoad`
+  y `JaponWallHit` (por lado). Lectores: `japon_test.c` (check de anchos),
+  `valida_cruces.py` y `chain_from_roads.py` (registro de 26 bytes).
+- **Barrera W-beam flotante** (bug gráfico de z-fighting resuelto): banda
+  continua por muestra (sin tramos de 15 m), postes detrás de la banda cada
+  2 muestras, sin cajas coplanares. El parapeto de hormigón de secundarias
+  también perdió sus postes coplanares. `RAIL_CLEAR_R` 13→16 m en el pipeline.
+- **Carriles de escape pintados**: franjas rojas/blancas sobre el asfalto en
+  las bolsas (flags bit0), dentro de `BuildCurbsChunk`.
+- **Secciones de depuración**: `kTracks` con S1-S6 (fracciones 0..5/6 del
+  bucle), `JaponSetSectionFrac` mueve la salida; tarjetas en `select.c`.
+  Ghost/records propios por sección (TrackCurrent distinto). "Japon (Akagi)"
+  conserva su nombre exacto (lo referencia `assets/data/eventos.txt`).
+- **Perfil re-fijado tras fusión de corredores**: sobre el DEM real (barrancos)
+  la fusión dejaba zigzag de ±8 m/16 m (50% pendiente). Ahora se re-suaviza
+  (ma9) y se re-aplica `clamp_grade` tras `fuse_shared_corridor`.
+- **Pipeline instrumentado**: `phase()` imprime tiempo por fase; ciudades
+  procesadas POR PARTES (cada celda con sus vías/edificios/centro; fusión
+  solo en el punto de uso; TOWN2 = centro de la parte más grande).
+- **Peatones**: invariant de acera RELATIVO AL BORDE (`PedSample`: half del
+  lado + margen 0.9-2.0 m), aplicado en `PedsInit` Y `PedsTick` (antes el
+  tick lo deshacía con `TrafficSample`, que escala el carril con el ancho).
+  El check M8 de `japon_test` mide distancia lateral al segmento con banda
+  [half+0.4, half+2.6].
+
+### 9c.1 Hecho 2026-12-06 (BRAVO): tallado del terreno — 571 s → segundos
+
+- **Causa del zigzag de pendiente (50.7% en s≈13680)**: NO era el umbral
+  far-blend. El bucle se cruza a sí mismo (s≈13684 vs s≈16884, Δarco ≈3200 m)
+  a solo 2.4 m de distancia con Δelev 14-30 m. En `carve()` el nearest-wins
+  por celda alterna entre pasadas (checkerboard 1-2 px) y el far-blend
+  conservaba ese valor con peso wnear/(wnear+fws) ≈ 59% de la diferencia →
+  oscilación ±5-9 m por píxel que `rz = bh_at(...)` hereda en roads.bin.
+- **Fix**: donde hay solape de tramos lejanos (`fws > 1e-9`), la cota se
+  sustituye por el promedio gaussiano de TODOS los segmentos (`twz/tws`,
+  ya acumulado en el primer bucle), suave por construcción.
+- **Tallado de secundarias en paralelo**: `carve_secondary` + Pool con
+  reducción min elementwise (validado byte-idéntico al secuencial).
+- **Bug de scope**: `HM_DIM = side // 8` era local de `main()`; los workers
+  veían la global del módulo (864) y el merge explotaba con shapes
+  (864,864) vs (2752,2752). Ahora `global HM_DIM`.
+- **Medición**: `carve paralelo: 20380 vías en 4 workers, 5.8 s` (antes la
+  fase completa de tallado era ~571 s del ~600 s del build).
+
+### 9c.2 Contrato 2026-12-06 (BRAVO, sesion 2): build optimizado + diagnostico de pendiente — estado EXACTO
+
+Este es el estado real al cerrar la sesion. Nada de esto estaba commiteado
+hasta ahora; esta seccion es el contrato para no perderlo.
+
+**Logrado (verificado):**
+- **Build ~600 s -> ~50 s**: carve de secundarias en paralelo (Pool 4
+  workers, reduccion min elementwise, validado byte-identico al secuencial:
+  `carve paralelo: 20380 vias en 4 workers, 5.9 s`) + bucle `weight`
+  restringido al bbox local de cada via (resultado identico, eran ~10 min
+  solo en `zone = dnode <= corridor` sobre el mapa 2752^2 x 20380 veces).
+- **Pendiente fisica 149.9% -> 43.8%** (p95=12.8%, p99=16.2%; solo picos
+  aislados). Cadena de causas encontradas y arregladas:
+  1. Far-blend del carve conservaba el checkerboard del nearest-wins ->
+     ahora promedio gaussiano `twz/tws` donde `fws > 1e-9`.
+  2. Gaussiana sigma=3 m demasiado estrecha para mezclar ramas de horquilla
+     -> `exp(-d2/200)` (sigma~10 m) en las 3 ocurrencias de `carve()`.
+  3. **El aplanado urbano destruia el lecho en la salida/meta**: el pueblo
+     del pie (`foot = main_pts[0]`, TOWN_R=820) esta centrado en la meta y
+     la mezcla 85% hacia malla 24x24 subia el lecho +30 m en la salida ->
+     `tw *= 1.0 - np.maximum(weight, mw)` (el aplanado no toca el corredor).
+  4. `fuse_shared_corridor` REESCRITA completa como relajacion iterativa
+     simetrica (pares por distancia en planta, atraccion a cota comun con
+     clamp_grade, 60 iter). La version runs/union-find anterior fallaba.
+- **Peatones fijos a la acera por construccion**: `PedSample()` en
+  `japon.c` posiciona respecto al BORDE de calzada en init Y tick; el check
+  M8 mide distancia lateral real (banda [half+0.4, half+2.6]).
+- **Instrumentacion util que queda**: `JPN_DUMP_PROFILES=<path>` escribe el
+  perfil post-fusion y `<path>.pre.json` con el perfil PRE-fusion (para
+  comparar lecho vs fusion sin re-hacer el diagnostico).
+- **Ciudades por partes y secciones S1-S6**: intactas y verificadas en el
+  build 23 (5 partes, 8671 edificios).
+
+**Lo que SIGUE estorbando (contrato de la proxima sesion):**
+- **Pendiente 43.8% en s~14532** (objetivo <=22%). La relajacion de fusion
+  se ESTANCA en dz~16.6 m: hay pases apilados a 6-40 m en planta con
+  dz 16-29 m (la ruta se cruza a si misma en s~13680, delta arco ~3200 m).
+  Ninguna fusion de perfil 2.5D puede unirlos sin violar 22%. La solucion
+  correcta es SEPARAR LOS PASES EN PLANTA: auto-distancia mas agresiva
+  (hoy: 14 iter, cap 90 m, ma11 — solo bajo 46.2->43.8%) para que los
+  corredores de tallado (~35 m de semiancho total: bed 17 + shoulder 18)
+  no se solapen; la relajacion queda solo para residuales. Alternativa:
+  reducir el corredor de tallado del pase principal.
+- **Verificacion pendiente**: `japon_test` COMPLETO (~3-4 min) y
+  `valida_cruces.py` sobre los assets nuevos (build 23). Harnesses ya
+  recompilados con el fix de peatones.
+- **Preview**: revisar visualmente `preview.png` (checkerboard del cruce).
+
+### 9c.3 Contrato 2026-12-06 (sesion 3): pipeline de fusion 2-pasadas + verificacion offline SIN builds
+
+**Metodologia de verificacion (obligatoria, leida del build 37-41):**
+
+El pipeline es determinista: `perfil -> fusion -> estampado -> cuantizacion ->
+roads.bin`. Verificar cada hipotesis con un build completo (~2 min) es el error
+que costo 6 builds. Regla: **nunca dos builds para separar hipotesis; un
+build solo confirma, no explora.**
+
+- *Perfil (offline, segundos)*: `JPN_DUMP_PROFILES` escribe `<path>.pre.json`
+  (perfil PRE-fusion). Repetir fuse+ma+clamp en un replay numpy hasta
+  converger; medir ahi (maxgrade por distancia EN PLANTA, no por arco s).
+- *Estampado (offline)*: `JPN_DUMP_PROFILES` tambien escribe
+  `<path>.hmap_pre.f32` (heightmap PRE-estampado, 2752^2 f32 = 30 MB, en metros) y
+  `<path>.main.json` (route3 post-resample). Con eso se simula
+  estampado IDW + bilineal + medicion k1/k5 identica a la de roads.bin,
+  sin tocar el build.
+- *Build (uno solo)*: solo cuando el replay offline pasa y antes de
+  commitear, como smoke test de que el artefacto real coincide.
+- Cuidado con el orden de floats de roads.bin: cabecera 8 bytes (cnt,ver
+  2002), luego rec[4f]=x,z_norte,y_elev,s; el s esta en METROS.
+
+**Logrado (verificado en build 40, assets medicion directa):**
+- **Pendiente fisica 43.8% -> 31.5% con UN solo punto malo** (k=1: 31.5% en
+  s=19326; k=5: 15.9%, bajo el gate 22%). Desvio lecho 0.00 m.
+- Cadena de causas (todas reales, verificadas con dumps):
+  1. `fuse_shared_corridor` tenia bug de broadcasting (`S[:i1]` en vez de
+     `S` completo) — el detect se rompia con n>256.
+  2. El `moving_avg` POST-fusion REABRE los pares fusionados (media de
+     ventana asimetrica en la curva del cruce; ma9 reabre dz hasta 4 m,
+     ma5 hasta 1.6 m). Pipeline nuevo: fuse -> ma9 -> clamp -> fuse ->
+     ma5 -> clamp -> fuse -> clamp (la 3a pasada recaptura lo reabierto
+     sin media posterior; el clamp final fija la pendiente).
+  3. Estampado del lecho: Voronoi duro + blur sigma0.5 mezclaban las
+     piernas cuando el hueco es 8-16 m. Ahora IDW (p=1) de las 2 muestras
+     mas cercanas SOLO en celdas ambiguas (`d2 < 2*d1 + 0.75 px`); vecino
+     duro en el resto para no contaminar pases apilados paralelos (dz
+     16-20 m a 12-15 m no se tocan). Una muestra sobre su pierna conserva
+     SU cota.
+  4. clamp_grade despues de `resample3`: el remate de segmento en un
+     vertice acumula dz de dos tramos en un paso corto (hasta 33%).
+- El residual dz~2.5 m de la fusion (clusters ciclicos de 3+ piernas) no
+  se elimina por promediado por pares (se sabotean entre si); lo mata la
+  2a/3a pasada tras suavizado. La medio-fenomenologia: pases a 3-9 m con
+  dz >= 1.6 m no son representables sin escalon; el objetivo es dz<=1.6
+  en todos los pares <10 m.
+
+**Cierre sesion 3 (build 42, verificado):**
+
+- Build 42 (506 s): fusiones 40/12 (3.69), 40/8 (2.16), 40/8 (1.91),
+  remate frozen: 21 clusters / 58 puntos, dz residual 0.00. Medido en
+  roads.bin: desvio lecho 0.00 m, **k1=21.2% (0 tramos >22%), k5=13.1%**
+  — el build coincide EXACTAMENTE con el sim offline (metodologia
+  validada). El objetivo de sesion (pendiente <=22%) esta LOGRADO: el
+  baseline commiteado medía 31.1% y FALLABA el gate.
+- `valida_cruces.py` OK (0 muros <13 m de otra via); preview.png sin
+  checkerboard ni escalones en cruces.
+- **Clasificacion de los 7 fallos de japon_test (ninguna regresion de la
+  fusion):**
+  1. `cota salida`, `OnRoad(start)`, `anillo final`: artefactos del
+     BINARIO VIEJO — build/japon_test estaba compilado (Dec 6 20:57)
+     con un japon_meta.h antiguo (START_Y=580); los assets nuevos
+     cambian START/PLAZA. Reconstruir el test SIEMPRE tras un build:
+     gcc tools/japon_test.c src/japon.c src/japon_debug.c src/car.c
+     src/parts.c src/input.c + libraylib.a (PLATFORM_MEMORY, sin -lGL).
+     Los 3 pasan reconstruido.
+  2. `strip capa fina 3.281 m en s=26312`: fine.bin estaba VIEJO
+     (11556 filas x 4 m = 46.2 km = ruta ANTERIOR; la ruta nueva 52.7 km
+     nunca regenero la capa fina). Regenerado con
+     `JPN_PROFILES=/tmp/profilesJ.json python3 tools/mundo_japon/build_fine.py`
+     (13174 filas; requiere re-descargar DEM z15 a /workspace/akagi-cache,
+     compilar base_dump contra el meta nuevo, y scipy). Pasa: 0.245 m.
+     NOTA: build_fine.py parseaba roads.bin v1 (17 B/rec); parcheado a v2
+     (cabecera 8 B, rec 26 B, s en metros).
+  3. `longitud 44-49` y `cota final 560-600`: expectativas del diseño
+     viejo (46.2 km). Actualizadas a 50-56 km (diseno 52.9) y 540-600 m
+     (salida del diseño a y~551).
+- **Ribbon pegado (UNICO fallo restante, 65 OK / 1 FAIL):** preexistente
+  (baseline tambien fallaba: 1.495 m / 30-93 bins; ahora 3.488 m /
+  58-106). NO es la fusion: los peores centroides estan a >35 m de
+  cualquier cruce y las muestras malas solo suben de 6% a 12% cerca de
+  cruces. Verificado OFFLINE que ampliar la autoridad del lecho
+  (bed_m 12/16/20) NO cambia el worst — no es ancho de repisa. Causa:
+  quads no-planos del metric (mezcla esquina derecha de i con izquierda
+  de i+1) sobre laderas al 60-250% en horquillas; la ruta nueva es mas
+  larga y empinada. Backlog: redisenio del bench en horquillas / metric
+  por segmento en vez de diagonal.
+- **Causa raiz del ribbon CERRADA (sim local idx 4521, s=35957):** el
+  quad es asimetrico porque las celdas del lado interno de la horquilla
+  reciben la cota del OTRO CARRIL de la misma curva: la celda que lee la
+  esquina izquierda tiene como muestra mas cercana la 4515/4516 (el
+  carril de subida, y~988.5, a 7 m en planta y 40 m de arco) en vez de
+  la local 4521 (y=985.1). No es fase muestra-vs-celda ni ancho de bed
+  (bed 12/16/20 dan lo mismo; el sim con roads.bin y replica al build
+  con route3 z a ±0.04 m). Diagnostico: en los apices de horquilla los
+  dos carriles quedan a 7-9 m con dz 3-4 m; sus lechos de 10 m se
+  SOLAPAN y la frontera Voronoi muestra-a-muestra deja la cota del
+  carril vecino dentro del area que lee el quad (±5 m) del carril
+  local. FIX REAL (feature horquillas del backlog): en el perfil,
+  detectar pases de horquilla a <14 m en planta y FUNDERLOS en un unico
+  apice ancho (la horquilla real de Gunma: meseta ancha con lineas de
+  emergencia) o separarlos a >=14 m; luego re-fusion, re-estampado y
+  re-validacion completa (k1/k5, cruces dz, ribbon) — todo simulable
+  offline antes del build de confirmacion.
+
+### 9c.4 Sesion 4 (2026-12-07): fix apex de horquillas — PARCIAL, ribbon sigue FAIL
+
+Se cableo el fix apex en build_japon.py (commit bb5a477): detect(thr, apex=True)
+en rounds2/resid y en freeze_residual_clusters, emparejando pares 30<ds con
+plan<16 m y fundiendolos por media directa + clamp_grade. Replay offline valido
+14 pares (dz 3.4-4.7 -> <=0.52, k1 zona 14.3%->12.0%).
+
+- Build 43 murio: el ds 2D del bucle de emparejamiento en freeze_residual_clusters
+  sombreaba el ds 1D de pasos y rompia los pases de clamp cuando hay clusters
+  (solo se manifiesta con apex, antes out quedaba vacio y retornaba temprano).
+  Fix: renombrado a dsm (commit posterior). Leccion: cuando un patch cambia la
+  cardinalidad de una rama, revisar variables sombreadas en el mismo scope.
+- Build 44 (assets commiteados): pendiente fisica max k1 21.2% -> 13.7% (MEJORA
+  grande de conducibilidad), k5 ~13.1%, desvio lecho 0.00, cruces OK, fine.bin
+  regenerado contra el perfil nuevo (corredor <24 m: delta 0.0000 m).
+- PERO el ribbon EMPEORO: peor centroide 1.403 -> 3.674 m, bins malos 58/106
+  (55%). La fusion de apices en el PERFIL no arregla el defecto del HEIGHTMAP:
+  la hipotesis "Voronoi planta el carril vecino" queda debilitada — con los dos
+  carriles a la misma cota la mezcla del quad no deberia desviarse. Nueva
+  hipotesis a validar OFFLINE (sin builds): (a) el quad del test mezcla
+  right@i con left@(i+1) cruzando la meseta fusionada y el escalon de la rampa
+  clamp (13.7%) cae DENTRO del quad; (b) el stamping IDW con rad_px 1.5 celdas
+  (12 m) no alcanza a cubrir el lecho de 10 m de cada carril cuando los dos
+  se estampan sobre las mismas celdas con pesos similares. Simular con
+  hmap_pre.f32 + route3 del dump (JPN_DUMP_PROFILES) antes de cualquier build.
+- Regla de sesion respetada: un build solo confirma; no se itero sin hipotesis.
+- Estado final japon_test: 65 OK / 1 FAIL (ribbon, preexistente y ahora peor
+  en metrica). Backlog: el fix apex de PERFIL es correcto y se queda (k1);
+  el defecto del HEIGHTMAP en apices sigue abierto.
+
 ## 10. Cosas que NO debes hacer
 
 - No rompas los invariantes de §5 (auto-distancia y tautología): son la razón

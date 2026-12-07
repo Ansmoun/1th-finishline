@@ -20,6 +20,7 @@ import urllib.parse
 DATA_DIR = os.environ.get("JPN_DATA_DIR", "/workspace/akagi-cache")
 
 MIRRORS = [
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",

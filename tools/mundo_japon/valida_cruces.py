@@ -32,7 +32,9 @@ def densify(pts):
 def load_roads(path):
     data = open(path, 'rb').read()
     n = struct.unpack_from('<I', data, 0)[0]
-    off = 4
+    version = struct.unpack_from('<I', data, 4)[0]
+    assert version == 2002, f'roads.bin version {version}, se espera 2002'
+    off = 8
     pts = []
     walls = []
     for _ in range(n):
@@ -40,7 +42,7 @@ def load_roads(path):
         w = data[off + 16]
         pts.append((x, y))
         walls.append(w)
-        off += 17
+        off += 26
     return pts, walls
 
 
