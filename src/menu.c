@@ -273,6 +273,20 @@ static int s_ligaSel = 0;
 static int s_creditsTop = 0;
 static float s_creditsRepeat = 0.0f;
 
+/* A8: tutoriales de sistemas (escenas del motor de dialogos). */
+static bool s_tutOpen = false;
+static int s_tutSel = 0;
+static const char *kTutNames[3] = {
+    "EL TALLER: pestanas y compras",
+    "TUNING: ajustes por coche",
+    "LIGA NOCTURNA: duelos y SP",
+};
+static const char *kTutScenes[3] = {
+    "assets/dialogos/tutorial_garage.txt",
+    "assets/dialogos/tutorial_tuning.txt",
+    "assets/dialogos/tutorial_liga.txt",
+};
+
 #define CREDITS_VISIBLE 18
 
 /* Segundos -> "m:ss.hh" para objetivos de eventos y records. */
@@ -292,6 +306,7 @@ static const char *FormatoReloj(float t)
 void MenuExtrasSnapOpen(int screen, const char *codePrefill, bool codeOk)
 {
     s_creditsOpen = s_eventosOpen = s_statsOpen = s_codeOpen = s_ligaOpen = false;
+    s_tutOpen = false;
     s_eventosSel = 0;
     s_ligaSel = 0;
     switch (screen) {
@@ -311,12 +326,29 @@ void MenuExtrasSnapOpen(int screen, const char *codePrefill, bool codeOk)
         }
         break;
     case 5: s_creditsOpen = true; break;
+    case 6: s_tutOpen = true; s_tutSel = 0; break;
     default: break;
     }
 }
 
 void UpdateExtrasState(GameState *state) {
     EventosDisarm();
+    if (s_tutOpen) {
+        if (IsMenuDownPressed()) { s_tutSel = (s_tutSel + 1) % 3; AudioSysUiNavigate(); }
+        if (IsMenuUpPressed())   { s_tutSel = (s_tutSel + 2) % 3; AudioSysUiNavigate(); }
+        if (IsMenuConfirmPressed()) {
+            AudioSysUiConfirm();
+            DialogUiSetReturnState(GAME_STATE_EXTRAS);
+            DialogUiLoad(kTutScenes[s_tutSel]);
+            s_tutOpen = false;
+            *state = GAME_STATE_DIALOG;
+        }
+        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_T)) {
+            AudioSysUiBack();
+            s_tutOpen = false;
+        }
+        return;
+    }
     if (s_ligaOpen) {
         int n = LigaCount();
         if (IsMenuDownPressed() && n > 0) { s_ligaSel = (s_ligaSel + 1) % n; AudioSysUiNavigate(); }
@@ -413,6 +445,10 @@ void UpdateExtrasState(GameState *state) {
         }
         if (IsKeyPressed(KEY_S))
             s_statsOpen = true;
+        if (IsKeyPressed(KEY_T)) {
+            s_tutOpen = true;
+            s_tutSel = 0;
+        }
         if (IsKeyPressed(KEY_L)) {
             s_ligaOpen = true;
             s_ligaSel = 0;
@@ -465,6 +501,28 @@ void UpdateExtrasState(GameState *state) {
 
 void DrawExtrasState(void) {
     float s = UIGetScale();
+    if (s_tutOpen) {
+        int sw = GetScreenWidth();
+        int sh = GetScreenHeight();
+        DrawRectangle(0, 0, sw, sh, (Color){ 8, 8, 12, 245 });
+        UIText("TUTORIALES DE SISTEMAS",
+               sw/2 - UIMeasureText("TUTORIALES DE SISTEMAS", (int)(26*s))/2,
+               (int)(20*s), (int)(26*s), GOLD);
+        int y = (int)(90*s);
+        for (int i = 0; i < 3; i++) {
+            bool sel = (i == s_tutSel);
+            if (sel)
+                UIText(">", (int)(90*s), y, (int)(18*s), GOLD);
+            UIText(kTutNames[i], (int)(120*s), y, (int)(18*s),
+                   sel ? GOLD : RAYWHITE);
+            y += (int)(44*s);
+        }
+        y += (int)(20*s);
+        UIText("Cada tutorial es una escena de dialogo del motor de historia.",
+               (int)(90*s), y, (int)(14*s), SKYBLUE);
+        UIDrawFooter("[ARRIBA/ABAJO] elegir   [ENTER] ver   [T/ESC] Volver");
+        return;
+    }
     if (s_ligaOpen) {
         int sw = GetScreenWidth();
         int sh = GetScreenHeight();
@@ -639,6 +697,7 @@ void DrawExtrasState(void) {
     UIText("ESTADISTICAS - [S]", 100, (int)(270*s), (int)(22*s), GOLD);
     UIText("LIGA NOCTURNA - [L]", 100, (int)(300*s), (int)(22*s), GOLD);
     UIText("INGRESAR CODIGO - [G]", 100, (int)(330*s), (int)(22*s), GOLD);
+    UIText("TUTORIALES DE SISTEMAS - [T]", 100, (int)(360*s), (int)(22*s), GOLD);
     UIText("CREDITOS DE ASSETS - [C]", 100, (int)(390*s), (int)(22*s), LIGHTGRAY);
     if (s_codeOpen) {
         int sw = GetScreenWidth();
