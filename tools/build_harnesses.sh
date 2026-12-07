@@ -83,3 +83,4 @@ build data_check tools/data_check.c
 build track_len_probe tools/track_len_probe.c
 build minimap_snap tools/minimap_snap.c
 build minimap_align tools/minimap_align.c
+build sectors_test tools/sectors_test.c
