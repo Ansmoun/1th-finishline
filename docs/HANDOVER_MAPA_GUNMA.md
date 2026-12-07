@@ -505,6 +505,20 @@ build solo confirma, no explora.**
   de i+1) sobre laderas al 60-250% en horquillas; la ruta nueva es mas
   larga y empinada. Backlog: redisenio del bench en horquillas / metric
   por segmento en vez de diagonal.
+- **Evidencia nueva del ribbon (sim local idx 4521, s=35957, bed
+  12/16/20):** el quad es ASIMETRICO — las esquinas del lado derecho
+  quedan estampadas a cota de ruta (985.15/984.49 ~ y 985.11/984.38)
+  pero las del lado IZQUIERDO leen +2.4 m (986.95/986.92) incluso con
+  bed 20 y con la muestra mas cercana a solo 5.0 m (y=985.11). El
+  estampado no esta aterrizando la cota en las celdas del lado -normal;
+  sospecha principal: interaccion fase muestra-vs-celda (round(fx) del
+  stamp vs floor del muestreador bilineal) o entrada y del stamp
+  (route3 z del build vs roads.bin y del sim — roads.bin y se re-muestrea
+  del heightmap final, hay realimentacion). SIGUIENTE PASO: replay
+  offline del stamp con las y de route3 reales (`.main.json`) comparado
+  celda a celda contra el heightmap final del build en ese vecindario;
+  identificar la celda que conserva PRE y de qué muestra del loop
+  proviene. NO quemar builds hasta cerrar esto en el sim.
 
 ## 10. Cosas que NO debes hacer
 
