@@ -177,6 +177,14 @@ static GhostSmp *s_gPlay = NULL;
 static int s_gPlayN = 0;
 static float s_gPlayT = 0.0f;
 static int s_gPlayTrack = -1;
+/* gancho coord #18: delta del jugador contra el record, medido en el MISMO
+ * punto de la ruta (u): delta = reloj de vuelta del jugador - t del record
+ * al pasar por ese u. El u por muestra se precomputa al cargar la traza y
+ * el delta se refresca cada frame en GhostDeltaUpdate (direcciones mixtas
+ * validas: u es progreso de ruta, no direccion). + = jugador por detras. */
+static float *s_gPlayU = NULL;
+static float s_gDelta = 0.0f;
+static bool s_gDeltaValid = false;
 
 static void GhostReset(void)
 {
@@ -191,6 +199,9 @@ static void GhostReset(void)
     s_gPlay = NULL;
     s_gPlayN = 0;
     s_gPlayTrack = -1;
+    free(s_gPlayU);
+    s_gPlayU = NULL;
+    s_gDeltaValid = false;
 }
 
 /* coche activo para el ghost (0 = legado, un solo record por circuito).
@@ -348,6 +359,68 @@ static void GhostPlayLoad(void)
     s_gPlayN = cnt;
     s_gPlayT = 0.0f;
     fclose(f);
+
+    /* precompute del progreso u por muestra (una sola vez por carga;
+     * 10 Hz x vuelta -> ~1-2k consultas, coste despreciable) */
+    free(s_gPlayU);
+    s_gPlayU = (float *)malloc(sizeof(float) * (size_t)s_gPlayN);
+    if (!s_gPlayU) return;
+    float dDummy = 0.0f;
+    for (int i = 0; i < s_gPlayN; i++) {
+        s_gPlayU[i] = TrackProgressAt(s_gPlay[i].x, s_gPlay[i].z, &dDummy);
+    }
+}
+
+/* coord #18: refresco del delta en el punto actual del jugador. Busca en la
+ * traza las muestras que pasan por el mismo u (DISTANCIA CIRCULAR: en la
+ * meta u=0 y u=1 son el mismo punto; sin esto, al cruzar la linea el match
+ * salta al otro extremo del trace y el delta se infla una vuelta entera) y
+ * entre ellas elige la de tiempo mas cercano al reloj del jugador. Dos
+ * pasadas: ventana estrecha (0.002 = 0.2% de la vuelta, suficiente para
+ * cubrir el espaciado de 10 Hz) y, si no hay match, una amplia (0.02) con
+ * compuerta temporal de 15 s que excluye el paso equivocado por la otra
+ * rama en los cruces de la ruta. Sin vuelta en curso o sin traza el delta
+ * es invalido. */
+static void GhostDeltaUpdate(Vector3 pos)
+{
+    s_gDeltaValid = false;
+    if (!s_gPlay || !s_gPlayU || s_gPlayN < 2 || !s_gLapActive) return;
+    float dist = 0.0f;
+    float u = TrackProgressAt(pos.x, pos.z, &dist);
+    if (dist >= 25.0f) return;
+    static const float wins[2] = { 0.002f, 0.02f };
+    static const float dtGate[2] = { 1e9f, 15.0f };
+    for (int pass = 0; pass < 2 && !s_gDeltaValid; pass++) {
+        int bestI = -1;
+        float bestD = 1e9f;
+        float bestDt = 1e9f;
+        for (int i = 0; i < s_gPlayN; i++) {
+            float d = fabsf(s_gPlayU[i] - u);
+            if (d > 0.5f) d = 1.0f - d;
+            if (d > wins[pass]) continue;
+            float dt = fabsf(s_gPlay[i].t - s_gClock);
+            if (dt > dtGate[pass]) continue;
+            if (dt < bestDt || (dt <= bestDt && d < bestD)) {
+                bestDt = dt;
+                bestD = d;
+                bestI = i;
+            }
+        }
+        if (bestI >= 0) {
+            s_gDelta = s_gClock - s_gPlay[bestI].t;
+            s_gDeltaValid = true;
+        }
+    }
+}
+
+bool TrackGhostDeltaValid(void)
+{
+    return s_gDeltaValid;
+}
+
+float TrackGhostDelta(void)
+{
+    return s_gDeltaValid ? s_gDelta : 0.0f;
 }
 
 /* ---- J1: tiempos por sectores (autocontenido, sin cambios en main.c) ----
@@ -538,6 +611,7 @@ void TrackSetListener(Vector3 pos)
     if (IsWorldTrack()) WorldSetListener(pos);
     if (IsJaponTrack()) JaponSetListener(pos);
     GhostRecordUpdate(pos);
+    GhostDeltaUpdate(pos);
     SectorUpdate(pos);
 }
 

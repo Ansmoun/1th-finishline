@@ -41,6 +41,11 @@ void    TrackDustPuff(float x, float z);
 void    TrackSetGhostCar(int carId);
 bool    TrackGhostActive(void);
 float   TrackGhostBestTime(void);
+/* coord #18: delta del jugador contra el record en el mismo punto de la
+ * ruta. + = jugador por detras del record; valido solo con vuelta en curso
+ * y ghost cargado para la pista actual. */
+bool    TrackGhostDeltaValid(void);
+float   TrackGhostDelta(void);
 /* sectores de contrarreloj (J1): 3 sectores en u = 0.25/0.50/0.75, mismos
  * checkpoints que el HUD de main.c. Para el HUD/resultados (ALFA, opcional):
  * TrackSectorLast/Best por sector, TrackSectorDelta (last-best, + = mas

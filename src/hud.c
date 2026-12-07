@@ -87,11 +87,15 @@ void DrawLapHud(const LapHudInfo *info)
     FmtTime(best, sizeof(best), info->best);
 
     int secs = TrackSectorCount();
+    /* coord #18: delta contra el ghost del record (GHOST +0.42), una fila
+       mas bajo los sectores; se calcula ANTES del panel para dimensionarlo */
+    bool hasGhost = TrackGhostDeltaValid();
     int w = (int)(252 * s);
     /* U2: el panel de vuelta absorbe la linea de pista (antiguo
        DrawTrackStrip) para que el HUD de carrera tenga una sola zona
        superior. */
-    int h = (int)(92 * s) + (secs > 0 ? (int)(18 * s) : 0);
+    int h = (int)(92 * s) + (secs > 0 ? (int)(18 * s) : 0) +
+            (hasGhost ? (int)(18 * s) : 0);
     int x, y;
     UIAnchor(0.5f, 0.0f, -126.0f, 8, &x, &y);
     Panel((Rectangle){ (float)x, (float)y, (float)w, (float)h }, RAYWHITE);
@@ -123,6 +127,17 @@ void DrawLapHud(const LapHudInfo *info)
         UIText(TextFormat("%d", k + 1), (int)c.x + cbSize / 2 - 3,
                (int)c.y + (int)(3 * s), (int)(13 * s),
                info->cp[k] ? BLACK : GRAY);
+    }
+
+    /* coord #18: delta contra el ghost del record; verde = por delante,
+       naranja = por detras (misma convencion que los sectores J1) */
+    if (hasGhost) {
+        float gd = TrackGhostDelta();
+        int fsG = (int)(12 * s);
+        int gy = cbY + cbSize + (int)(5 * s) +
+                 (secs > 0 ? (int)(18 * s) : 0);
+        Color gc = gd <= -0.005f ? LIME : (gd >= 0.005f ? ORANGE : RAYWHITE);
+        UIText(TextFormat("GHOST %+.2f", gd), x + pad, gy, fsG, gc);
     }
 
     /* J1: sectores de contrarreloj de BRAVO (delta last-best por sector;
