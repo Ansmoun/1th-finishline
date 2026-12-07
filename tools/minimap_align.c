@@ -21,7 +21,11 @@ static int IsRouteRed(Color c)
 
 int main(void)
 {
+    /* JaponLoadData carga texturas: en PLATFORM_DESKTOP hace falta contexto
+       GL antes (CI corre con Xvfb; en PLATFORM_MEMORY tambien funciona). */
+    InitWindow(320, 240, "minimap_align");
     if (!JaponLoadData()) {
+        CloseWindow();
         printf("FAIL: JaponLoadData\n");
         return 1;
     }
@@ -34,6 +38,7 @@ int main(void)
     int n = JaponRouteCount();
     if (n < 32) {
         printf("FAIL: ruta vacia (%d pts)\n", n);
+        CloseWindow();
         return 1;
     }
     int onRoute = 0, total = 0;
@@ -58,6 +63,7 @@ int main(void)
     }
     UnloadImageColors(c);
     UnloadImage(im);
+    CloseWindow();
     float pct = 100.0f * (float)onRoute / (float)total;
     printf("acople minimapa: %d/%d muestras sobre la ruta pintada (%.1f%%, margen %d px)\n",
            onRoute, total, pct, MARGIN_PX);
