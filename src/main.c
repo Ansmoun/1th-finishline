@@ -884,7 +884,11 @@ int main(void) {
             if (TrackIsJaponTrack()) {
                 DrawText(JaponPerfLine(), 10, 30, 16, LIME);
                 DrawText("F9 marca bug (bug_report.txt) | F10 vuelca lista", 10, 50, 14, LIME);
-                JaponDebugMinimapDraw(car.position);
+                /* en carrera el minimapa ya lo dibuja DrawMinimap (hud.c):
+                   no lo dupliquemos; fuera de carrera y con el panel de
+                   resultados abierto lo pintamos aqui */
+                if (state != GAME_STATE_GAMEPLAY || s_results.clock > 0.0f)
+                    JaponDebugMinimapDraw(car.position);
             }
         }
 
