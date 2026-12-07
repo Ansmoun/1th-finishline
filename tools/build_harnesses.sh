@@ -87,3 +87,4 @@ build sectors_test tools/sectors_test.c
 build sprint_meta_test tools/sprint_meta_test.c
 build eventos_test tools/eventos_test.c
 build duelo_test tools/duelo_test.c
+build dialog_test tools/dialog_test.c

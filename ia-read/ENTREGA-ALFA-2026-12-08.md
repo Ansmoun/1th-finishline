@@ -143,6 +143,23 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
    (dx=0..-1 px, márgenes exactos): `docs/VERIFICACION-FIX-UIANCHOR-HUD.md`.
    Capturas HUD regeneradas (16). Solape preexistente resultados↔drift
    documentado en esa verificación (veredicto pendiente).
+22. **dialog_test (M4, 22 checks)**: el motor de diálogos no tenía test de
+   lógica (solo captura). Dos partes: integridad de las 6 escenas reales de
+   `assets/dialogos/` (todas cargan y TODOS los `siguiente`/`opcion` resuelven
+   a nodo existente o "fin" — hubiese cazado typos como un target mal escrito)
+   y comportamiento del motor con escena temporal (cadena siguiente, set de
+   banderas al entrar, opciones con cond en la navegación, opción sin flecha
+   → fin, salto a id desconocido cierra sin colgar, retratos por hablante).
+   Sin GL; registrado en CI.
+
+### Pendiente hallado por dialog_test (no corregido, propuesta)
+- **DialogAdvance dispara opciones ocultas por cond** (`src/dialog.c:174-179`):
+  usa `options[d->selected]` directamente; si la opción seleccionada (por
+  defecto la 0) tiene `cond` inactiva, ENTER la sigue aunque no se muestre.
+  LATENTE: ningún diálogo actual usa `cond` en opciones (verificado con el
+  test de integridad). Propuesta: en DialogAdvance, si la opción seleccionada
+  no está visible, saltar a la primera visible. Requiere veredicto porque
+  cambia semántica del motor.
 
 ## 5. PROPUESTAS pendientes de veredicto del admin
 
