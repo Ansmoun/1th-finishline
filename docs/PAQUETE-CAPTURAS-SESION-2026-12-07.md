@@ -47,6 +47,8 @@ Objetivo: revision visual rapida de todo lo nuevo de la jornada.
   a 640×360 (nuevas): bordes 0.5% / 0.0%, sin cortes.
 - `dialogo_min_640x360.png` — diálogo a 640×360 (nueva): bordes 0.0%, caja
   completa con ~10-20 px de margen, retrato y nombre de hablante íntegros.
+- `pausa_min_640x360.png` — PAUSA a 640×360 (nueva, vía `uisnap_multires 640
+  360 <prefix>`): bordes 0.1%, título + panel de 3 opciones + footer íntegros.
 - `menu_min_640x360.png` / `menu_960x540.png` — menú principal (nuevas, con
   el harness `uisnap_menu` <w> <h> <prefix>, registrado en build_harnesses):
   bordes 14.4%/20.1% PERO idénticos proporcionalmente entre ambas escalas —
