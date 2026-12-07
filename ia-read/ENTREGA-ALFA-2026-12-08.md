@@ -220,6 +220,19 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
     phys_test/ghost_test/rim_test/worldprog_test son de BRAVO (decisión de
     la sesión anterior); worldprog_test pasa en local (0 fallos) — si el
     admin quiere, BRAVO puede incorporarlo a CI.
+33. **ui_test (6 checks, en CI)**: fija la convención del fix UIAnchor en
+    el propio código: offsets en UNIDADES BASE multiplicados UNA vez por
+    `UIHudS()` (ui_core.c:71-75), clamps [0.55,2.0] verificados en los dos
+    límites (320×240 y 2560×1440), y el caso del panel de drift
+    (hud.c:286, offset -266,-196) cuyo esperado (2028,1048) a s=2.0
+    coincide EXACTO con la verificación por píxeles de la captura
+    `hud_drift_2560x1440.png`. Un cambio futuro que reintroduzca la doble
+    escala rompe CI.
+34. **Auditoría UIAnchor completa**: las 6 llamadas restantes en hud.c
+    (48/96/226/286/350/516) pasan unidades base; UIAnchor solo se usa en
+    hud.c. Banderas de diálogo: por diseño por sesión (no persisten),
+    cubiertas por dialog_test; tope de drift 5000 pts ya testado en
+    economy_test y drift_test.
 
 ## 5. PROPUESTAS pendientes de veredicto del admin
 
@@ -259,10 +272,10 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
 - `RAYLIB_BASE=<ruta> RAYLIB_PLATFORM=PLATFORM_MEMORY bash build.sh`: sin
   warnings en todos los builds (12+ builds de la jornada).
 - Smoke headless: 25 s (varias veces) y 60 s → exit 124, 0 errores en el log.
-- Tests lógicos 21/21 en el loop de CI (save, economy, world, tutorial,
-  modos, vinyl, paint, garage, drift, minimap_align, sectors, sprint_meta,
-  eventos, duelo, dialog, options, liga, codigos, capitulos, data_check,
-  save_q2). CI PASS tras el fix de vsync (runs 47752669076 y siguientes);
+- Tests lógicos 22/22 en el loop de CI (save, economy, world, tutorial,
+  modos, vinyl, paint, garage, ui, drift, minimap_align, sectors,
+  sprint_meta, eventos, duelo, dialog, options, liga, codigos, capitulos,
+  data_check, save_q2). CI PASS tras el fix de vsync (runs 47752669076 y siguientes);
   los únicos fallos intermedios (47751600447, 47752509860) fueron el check
   de vsync, corregido en el objetivo 26.
 - Barrido local completo: build.sh sin warnings, build_harnesses.sh limpio,
