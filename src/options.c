@@ -7,6 +7,7 @@
 #include "rlgl.h"
 #include "audio_sys.h"
 #include "sfx_game.h"
+#include "portrait.h"
 
 typedef struct {
     int width;
@@ -37,6 +38,7 @@ typedef enum {
     OPT_BRILLO,
     OPT_DRAW_DIST,
     OPT_DECORQ,
+    OPT_VRM_SIM,
     OPT_SAVE_SLOT,
     OPT_MAP_ACCEL,
     OPT_MAP_BRAKE,
@@ -63,6 +65,11 @@ static int selectedDrawDistIdx = 1;
 static const char *kDecorQNames[] = { "BAJA", "MEDIA", "ALTA" };
 #define DECORQ_N 3
 static int selectedDecorQIdx = 2;
+
+/* A6 (#14): personajes 3D simultaneos en carrera (presupuesto VRM). */
+#define VRM_SIM_N 4
+static const char *kVrmSimNames[] = { "0 (OFF)", "1", "2", "3" };
+static int selectedVrmSimIdx = 2;
 
 static const float kVolumeLevels[] = { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f };
 static const char *kVolumeNames[] = { "0%", "25%", "50%", "75%", "100%" };
@@ -152,6 +159,9 @@ void OptionsApplyPersisted(void) {
     if (fov >= 0 && fov < FOV_N) selectedFovIdx = fov;
     int dq = SaveGetOptionInt("decorq", 2);
     if (dq >= 0 && dq < DECORQ_N) selectedDecorQIdx = dq;
+    int vsim = SaveGetOptionInt("vrm_sim", 2);
+    if (vsim >= 0 && vsim < VRM_SIM_N) selectedVrmSimIdx = vsim;
+    PortraitsSetBudget(selectedVrmSimIdx);
     int br = SaveGetOptionInt("brillo", 2);
     if (br >= 0 && br < BRILLO_N) selectedBrilloIdx = br;
     ApplyVolume();
@@ -338,6 +348,21 @@ void UpdateOptionsMenu(GameState *state) {
             }
             break;
 
+        case OPT_VRM_SIM:
+            if (IsMenuRightPressed()) {
+                selectedVrmSimIdx = (selectedVrmSimIdx + 1) % VRM_SIM_N;
+                PortraitsSetBudget(selectedVrmSimIdx);
+                SaveSetOptionInt("vrm_sim", selectedVrmSimIdx);
+                AudioSysUiNavigate();
+            }
+            if (IsMenuLeftPressed()) {
+                selectedVrmSimIdx = (selectedVrmSimIdx - 1 + VRM_SIM_N) % VRM_SIM_N;
+                PortraitsSetBudget(selectedVrmSimIdx);
+                SaveSetOptionInt("vrm_sim", selectedVrmSimIdx);
+                AudioSysUiNavigate();
+            }
+            break;
+
         case OPT_SAVE_SLOT:
             if (IsMenuRightPressed()) {
                 int ns = SaveGetSlot() + 1;
@@ -408,6 +433,7 @@ void DrawOptionsMenu(void) {
         "Brillo:",
         "Distancia de dibujo:",
         "Calidad de decorado:",
+        "Personajes en carrera:",
         "Partida (slot):",
         "Acelerar:",
         "Frenar / Reversa:",
@@ -426,7 +452,7 @@ void DrawOptionsMenu(void) {
     UIDrawPanel(panel);
 
     int startY = (int)(92 * s);
-    int spacing = (int)(17 * s);   /* 22 filas caben en el panel de 400 */
+    int spacing = (int)(17 * s);   /* 23 filas caben en el panel de 400 */
 
     for (int i = 0; i < OPT_TOTAL_COUNT; i++) {
         Color textColor = (i == currentLine) ? GOLD : LIGHTGRAY;
@@ -489,6 +515,10 @@ void DrawOptionsMenu(void) {
             case OPT_DECORQ:
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
                                             kDecorQNames[selectedDecorQIdx]));
+                break;
+            case OPT_VRM_SIM:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kVrmSimNames[selectedVrmSimIdx]));
                 break;
             case OPT_SAVE_SLOT:
                 TextCopy(buffer, TextFormat("%s  < %d / %d >", labels[i],

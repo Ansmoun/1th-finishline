@@ -22,6 +22,7 @@ typedef struct {
     ModelAnimation anim;
     bool animValid;
     float clock;
+    double lastUse;
 } PortraitEntry;
 
 static PortraitEntry s_cache[PORTRAIT_CACHE_MAX];
@@ -37,6 +38,78 @@ static bool s_extraLoaded = false;
 static char s_extraName[32] = "";
 static bool s_animated = false;
 static bool s_talking = false;
+/* A6 (#14): presupuesto de personajes 3D simultaneos en carrera. */
+static int s_budget = -1;   /* -1 = sin limite (menus/dialogos) */
+
+static void PortraitFreeEntry(PortraitEntry *e)
+{
+    if (e->valid) UnloadRenderTexture(e->tex);
+    if (e->animValid) {
+        VrmModelAnimUnload(&e->anim);
+        e->animValid = false;
+    }
+    if (e->modelValid) UnloadModel(e->model);
+    memset(e, 0, sizeof(*e));
+    if (s_count > 0) s_count--;
+}
+
+void PortraitsSetBudget(int maxConcurrent)
+{
+    s_budget = maxConcurrent;
+    if (s_budget < 0) return;
+    /* desaloja por LRU hasta caber en el presupuesto */
+    while (s_count > s_budget) {
+        int victim = -1;
+        double oldest = 1e30;
+        for (int i = 0; i < s_count; i++) {
+            if (s_cache[i].valid && s_cache[i].lastUse < oldest) {
+                oldest = s_cache[i].lastUse;
+                victim = i;
+            }
+        }
+        if (victim < 0) break;
+        TraceLog(LOG_INFO, "Portrait: desalojo LRU de %s (presupuesto %d)",
+                 s_cache[victim].vrmName, s_budget);
+        PortraitFreeEntry(&s_cache[victim]);
+        /* compacta la cache */
+        for (int i = victim; i < PORTRAIT_CACHE_MAX - 1; i++)
+            s_cache[i] = s_cache[i + 1];
+        memset(&s_cache[PORTRAIT_CACHE_MAX - 1], 0, sizeof(PortraitEntry));
+    }
+}
+
+int PortraitsBudgetMax(void)
+{
+    return s_budget;
+}
+
+void PortraitsMetrics(int *outCount, int *outMax, int *outTris, int *outDrawCalls)
+{
+    int tris = 0, draws = 0;
+    for (int i = 0; i < s_count; i++) {
+        PortraitEntry *e = &s_cache[i];
+        if (!e->modelValid) continue;
+        for (int mi = 0; mi < e->model.meshCount; mi++)
+            tris += e->model.meshes[mi].triangleCount;
+        draws += e->model.meshCount;
+    }
+    if (outCount) *outCount = s_count;
+    if (outMax) *outMax = s_budget;
+    if (outTris) *outTris = tris;
+    if (outDrawCalls) *outDrawCalls = draws;
+}
+
+const char *PortraitsMetricsLine(void)
+{
+    static char line[96];
+    int c, mx, tr, dc;
+    PortraitsMetrics(&c, &mx, &tr, &dc);
+    if (mx < 0)
+        snprintf(line, sizeof(line), "VRM: %d (sin tope)  tris %d  draws %d", c, tr, dc);
+    else
+        snprintf(line, sizeof(line), "VRM: %d/%d  tris %d  draws %d", c, mx, tr, dc);
+    return line;
+}
 
 static bool PortraitLoadClip(const char *rel, const char *fallback, VrmClip *out,
                              bool *tried, bool *loaded)
@@ -134,11 +207,15 @@ bool LoadPortraitVrm(const char *vrmName, RenderTexture *out)
                                         &s_talk, &s_talkTried, &s_talkLoaded);
     PortraitEntry *e = PortraitFind(vrmName);
     if (e != NULL) {
+        e->lastUse = GetTime();
         if (s_animated) PortraitTryAnimate(e);
         *out = e->tex;
         return e->valid;
     }
-    if (s_count >= PORTRAIT_CACHE_MAX) return false;
+    /* A6: presupuesto de simultaneos: desaloja LRU si hay tope */
+    if (s_budget >= 0 && s_count >= s_budget) PortraitsSetBudget(s_budget);
+    if (s_count >= PORTRAIT_CACHE_MAX || (s_budget >= 0 && s_count >= s_budget))
+        return false;
     e = &s_cache[s_count++];
     memset(e, 0, sizeof(*e));
     snprintf(e->vrmName, sizeof(e->vrmName), "%s", vrmName);
@@ -159,6 +236,7 @@ bool LoadPortraitVrm(const char *vrmName, RenderTexture *out)
     }
     e->modelValid = true;
     e->bb = GetModelBoundingBox(e->model);
+    e->lastUse = GetTime();
     PortraitRender(e);
     if (s_animated) PortraitTryAnimate(e);
     e->valid = true;
