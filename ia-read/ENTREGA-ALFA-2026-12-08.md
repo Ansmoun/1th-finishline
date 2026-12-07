@@ -171,6 +171,11 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
    expuestos por los getters puros, vsync forzado a 0 en software
    (options.c:113-118), AudioSysSetVolumes tolera audio no iniciado. Con
    InitWindow por SetWindowSize/rlGetVersion; en CI.
+25. **CI ampliada a 19 tests**: liga_test, codigos_test y capitulos_test
+   existían pero NO estaban en el loop de CI (solo se corrían a mano);
+   save_q2_test además no estaba ni en build_harnesses.sh. Los 4 pasan en
+   local (exit 0) y entran al loop (al final, tras options_test, para no
+   alterar el save que esperan los previos — save_q2_test limpia slots).
 
 ## 5. PROPUESTAS pendientes de veredicto del admin
 

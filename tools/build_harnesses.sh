@@ -89,3 +89,4 @@ build eventos_test tools/eventos_test.c
 build duelo_test tools/duelo_test.c
 build dialog_test tools/dialog_test.c
 build options_test tools/options_test.c
+build save_q2_test tools/save_q2_test.c
