@@ -85,18 +85,41 @@ static void MinimapPoisDraw(float x, float y, float dst)
     }
 }
 
+static void MinimapFurnitureDraw(float x, float y, float dst)
+{
+    int n = JaponFurnitureCount();
+    for (int i = 0; i < n; i++) {
+        int kind = -1;
+        Vector3 p = JaponFurniturePos(i, &kind);
+        Color c;
+        float r;
+        if (kind == 1) {
+            c = ORANGE;
+            r = 2.5f;
+        } else if (kind == 5) {
+            c = VIOLET;
+            r = 2.0f;
+        } else {
+            continue;
+        }
+        Vector2 mp = WorldToMap(p, dst);
+        DrawCircleV((Vector2) { x + mp.x, y + mp.y }, r, c);
+    }
+}
+
 void JaponDebugMinimapDraw(Vector3 player)
 {
     if (!MapReady()) return;
     float x = (float)GetScreenWidth() - JPN_DEBUG_MAP_PX - 12.0f;
     float legendY = 12.0f + JPN_DEBUG_MAP_PX + 4.0f;
     DrawRectangle((int)x - 2, 10, (int)JPN_DEBUG_MAP_PX + 4,
-                  (int)(legendY + 12.0f) - 10, Fade(BLACK, 0.65f));
+                  (int)(legendY + 22.0f) - 10, Fade(BLACK, 0.65f));
     DrawTexturePro(s_map,
                    (Rectangle) { 0.0f, 0.0f, (float)s_map.width, (float)s_map.height },
                    (Rectangle) { x, 12.0f, JPN_DEBUG_MAP_PX, JPN_DEBUG_MAP_PX },
                    (Vector2) { 0.0f, 0.0f }, 0.0f, WHITE);
     MinimapRouteDraw(x, 12.0f, JPN_DEBUG_MAP_PX);
+    MinimapFurnitureDraw(x, 12.0f, JPN_DEBUG_MAP_PX);
     MinimapPoisDraw(x, 12.0f, JPN_DEBUG_MAP_PX);
     Vector2 mp = WorldToMap(player, JPN_DEBUG_MAP_PX);
     DrawCircleV((Vector2) { x + mp.x, 12.0f + mp.y }, 4.0f, YELLOW);
@@ -105,6 +128,8 @@ void JaponDebugMinimapDraw(Vector3 player)
     DrawText("reunion", (int)x + 52, (int)legendY, 10, SKYBLUE);
     DrawText("salida", (int)x + 104, (int)legendY, 10, LIME);
     DrawText("ruta", (int)x + 148, (int)legendY, 10, Fade(RAYWHITE, 0.7f));
+    DrawText("tienda", (int)x + 6, (int)legendY + 11, 10, ORANGE);
+    DrawText("semaforo", (int)x + 52, (int)legendY + 11, 10, VIOLET);
 }
 
 void JaponDebugBugMark(Vector3 player)
