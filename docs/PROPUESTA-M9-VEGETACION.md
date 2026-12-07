@@ -61,11 +61,13 @@ vía (filas 190-389, cols 144-767). Solo visual (sin colisión): está fuera
 del lecho a half+3 m. **El estilo/look necesita veredicto visual del admin
 (panel ×5.6 puede estirar textura).**
 
-### b) Campos grandes en el valle rural
-`Grass.glb` actual funciona como mata individual; un "campo" legible exige
-manchas densas (rejilla 2-3 m) en spans rurales de la propuesta M4
-(s=43409-51236). Coste: más instancias; conviene decidir densidad viendo
-capturas.
+### b) Campos grandes en el valle rural (IMPLEMENTADOS esta sesión)
+Manchas de `Grass.glb` con campo de ruido propio (`GNoise2 0.0060 offset
+7.7/-23.1 > 0.58`), rejilla de 8 m con jitter, densidad 65%, solo región
+rural, nunca sobre el lecho ni pendiente > 0.30, tope 36/chunk, cull 120 m
+(`BuildFields3D`, src/japon.c ~4700, API `JaponField3DCount`). Verificado:
+63 matas residentes en el valle (11197,10692); A/B captura 0.13% px>30 en la
+banda de suelo cercano. La densidad/escala espera veredicto visual.
 
 ### c) Densidad otoñal
 Hoy los parches otoñales cubren au>0.60 (moderado). Si el admin quiere más
