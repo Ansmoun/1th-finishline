@@ -5518,8 +5518,11 @@ static bool SecWallHit(float x, float z, Vector2 *normal, float *pen)
     float absLat = fabsf(bLat);
     if (absLat < limit) return false;
     unsigned char bit = (bLat > 0.0f) ? 2 : 1;
-    bool wallNext = bi + 1 < s_secRoadStart[road + 1] && (s_secMask[bi + 1] & bit);
-    if (!(s_secMask[bi] & bit) && !wallNext) return false;
+    /* M2: mismo criterio que la visual (bit en bi y bi+1, ver SecRailChunk):
+     * sin esto hay muro fantasma de medio segmento al acabar la valla */
+    if (!(s_secMask[bi] & bit) ||
+        !(bi + 1 < s_secRoadStart[road + 1] && (s_secMask[bi + 1] & bit)))
+        return false;
     float ax = s_secP[bi].x, az = s_secP[bi].y;
     float bx = s_secP[bi + 1].x, bz = s_secP[bi + 1].y;
     float tx = bx - ax, tz = bz - az;
@@ -5561,8 +5564,11 @@ bool JaponWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
         float wallHalf = hit.lateral >= 0.0f ? RouteHalfIdx(i, 1)
                                              : RouteHalfIdx(i, -1);
         float limit = wallHalf + JPN_WALL_MARGIN;
-        if (((s_routeWall[i] & (unsigned char)side) ||
-             (i + 1 < s_routeN && (s_routeWall[i + 1] & (unsigned char)side))) &&
+        /* M2: la valla VISUAL exige bit en i e i+1 (BuildRibbonChunk);
+         * la colision con "o" dejaba medio segmento de MURO FANTASMA en el
+         * extremo de cada tramo de valla. Colision == visual: ambos bits. */
+        if ((s_routeWall[i] & (unsigned char)side) &&
+            (i + 1 < s_routeN && (s_routeWall[i + 1] & (unsigned char)side)) &&
             fabsf(hit.lateral) >= limit) {
             float ax = s_routeP[i].x, az = s_routeP[i].y;
             float bx = s_routeP[i + 1 < s_routeN ? i + 1 : i].x;

@@ -973,6 +973,88 @@ int main(void)
     }
     if (railsData) JaponDataUnload();
 
+    /* M2: sin muro fantasma en el EXTREMO de cada tramo de valla. La valla
+     * visual se dibuja solo si el bit esta en i e i+1; la colision exigia
+     * "o", dejando medio segmento que frena sin nada visible. Con la colision
+     * alineada a la visual, un punto lateral junto al segmento NO dibujado
+     * de un tramo que termina no debe impactar (se descartan sondas a <20 m
+     * de una valla de via secundaria, que si es muro legitimo). */
+    {
+        bool ok2 = JaponLoadData();
+        int runEnds = 0, phantoms = 0, skippedSec = 0;
+        if (ok2) {
+            FILE *sf = fopen("assets/mundo_japon/rails.bin", "rb");
+            float *secxy = NULL;
+            int secN = 0;
+            if (sf) {
+                unsigned int rc = 0;
+                if (fread(&rc, 4, 1, sf) == 1 && rc > 0 && rc <= 100000u) {
+                    int cap = 0;
+                    bool fmtOk = true;
+                    for (unsigned int r = 0; r < rc && fmtOk; r++) {
+                        unsigned int cnt = 0;
+                        float half = 0.0f;
+                        if (fread(&cnt, 4, 1, sf) != 1 ||
+                            fread(&half, 4, 1, sf) != 1 ||
+                            cnt < 2 || cnt > 100000u) { fmtOk = false; break; }
+                        if (secN + (int)cnt > cap) {
+                            cap = (secN + (int)cnt) * 2;
+                            secxy = (float *)realloc(secxy,
+                                                     sizeof(float) * (size_t)cap * 2);
+                        }
+                        for (unsigned int j = 0; j < cnt && fmtOk; j++) {
+                            float rec[3];
+                            unsigned char m;
+                            if (fread(rec, sizeof(float), 3, sf) != 3 ||
+                                fread(&m, 1, 1, sf) != 1) { fmtOk = false; break; }
+                            if (m && secxy) {
+                                secxy[2 * secN] = rec[0];
+                                secxy[2 * secN + 1] = rec[1];
+                                secN++;
+                            }
+                        }
+                    }
+                }
+                fclose(sf);
+            }
+            for (unsigned int i = 0; ok2 && i + 1 < n; i++) {
+                for (int sb = 0; sb < 2; sb++) {
+                    unsigned char bit = sb ? 2 : 1;
+                    if (!(rs[i].wall & bit) || (rs[i + 1].wall & bit)) continue;
+                    float sgn = sb ? 1.0f : -1.0f;
+                    float gnx, gnz;
+                    TestSideNormal(rs, n, (int)i, &gnx, &gnz);
+                    float half = sb ? rs[i].halfR : rs[i].halfL;
+                    float off = half + JPN_WALL_MARGIN + 1.0f;
+                    float mx = 0.5f * (rs[i].x + rs[i + 1].x);
+                    float mz = 0.5f * (rs[i].z + rs[i + 1].z);
+                    float qx = mx + gnx * off * sgn;
+                    float qz = mz + gnz * off * sgn;
+                    bool nearSec = false;
+                    for (int k = 0; k < secN; k++) {
+                        float dx = qx - secxy[2 * k], dz = qz - secxy[2 * k + 1];
+                        if (dx * dx + dz * dz < 400.0f) { nearSec = true; break; }
+                    }
+                    if (nearSec) { skippedSec++; continue; }
+                    runEnds++;
+                    Vector2 wn;
+                    float wpen = 0.0f;
+                    if (JaponWallHit((Vector3) { qx, 0.0f, qz }, 0.4f, &wn, &wpen) &&
+                        wpen > 0.0f) {
+                        phantoms++;
+                    }
+                }
+            }
+            free(secxy);
+            JaponDataUnload();
+        }
+        snprintf(buf, sizeof(buf),
+                 "%d extremos sondeados (%d descartados por via secundaria), %d fantasmas",
+                 runEnds, skippedSec, phantoms);
+        Check("sin muro fantasma en extremos de valla (M2)",
+              ok2 && runEnds > 100 && phantoms == 0, buf);
+    }
+
     {
         FILE *gt = fopen("assets/mundo_japon/ground_town.png", "rb");
         unsigned char hdr[8] = { 0 };
