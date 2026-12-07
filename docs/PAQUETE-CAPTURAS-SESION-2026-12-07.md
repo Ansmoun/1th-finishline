@@ -47,6 +47,11 @@ Objetivo: revision visual rapida de todo lo nuevo de la jornada.
   a 640×360 (nuevas): bordes 0.5% / 0.0%, sin cortes.
 - `dialogo_min_640x360.png` — diálogo a 640×360 (nueva): bordes 0.0%, caja
   completa con ~10-20 px de margen, retrato y nombre de hablante íntegros.
+- `menu_min_640x360.png` / `menu_960x540.png` — menú principal (nuevas, con
+  el harness `uisnap_menu` <w> <h> <prefix>, registrado en build_harnesses):
+  bordes 14.4%/20.1% PERO idénticos proporcionalmente entre ambas escalas —
+  el banner superior full-width, el footer y la pista inferior son por
+  diseño; sin cortes.
 - `docs/capturas/minimapa_akagi.png` — minimapa de Japon enriquecido (A9):
   ruta, POIs (taller dorado/reunion celeste/salida verde), tiendas (naranja),
   semaforos (violeta), leyenda y jugador.
