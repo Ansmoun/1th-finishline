@@ -45,17 +45,21 @@ veredicto visual del admin.
 
 ## 2. Candidatos pendientes de veredicto (requieren ojo humano)
 
-### a) Vallas rurales (NO implementadas a ciegas — decisión de proceso)
-`assets/decor/street/construction-fence.glb` (Kenney CC0) es un panel
-miniatura (0.18×0.08×0.38 m, 136 tris): necesita escala ×5-6 y colocación en
-**tramos contiguos a lo largo de la ruta** (paneles cada ~2.5 m con huecos
-aleatorios), no en la rejilla con jitter de los arbustos (leería como paneles
-sueltos). Sin presupuesto de verificación visual en el sandbox de esta sesión
-(límite de análisis de imagen agotado) NO se implementó a ciegas para no
-riesgo de regresión visual indetectable. Diseño propuesto para la próxima
-sesión: recorrido de puntos de ruta con `JaponRegionAt==2` (rural), lateral
-fijo half+3 m, yaw alineado a la tangente (`RoadHit.idx`), sin valla donde el
-bit de muro esté activo, runs de 20-80 paneles con descansos.
+### a) Vallas rurales (IMPLEMENTADAS esta sesión — veredicto visual pendiente)
+`assets/decor/street/construction-fence.glb` (Kenney CC0), panel miniatura
+(0.18×0.08×0.38 m, 136 tris) a escala ×5.6 (altura objetivo 1.0 m). Colocación
+a lo largo de la ruta, NO en rejilla (`BuildFences3D`, src/japon.c ~4660):
+tramos de 90 m con hash determinista (55% con valla, lado L/R por hash),
+paneles cada ~2.6 m interpolando entre puntos de ruta, lateral fijo
+half+3 m, yaw alineado a la tangente, solo región rural (`JaponRegionAt==2`),
+sin valla donde hay guardarrail (bit de muro) ni pendiente > 0.35, cull
+120 m, `JPN_FENCE3D_PER_CHUNK` 64, API `JaponFence3DCount`. Verificación
+numérica: 12 paneles residentes en el tramo rural s=42120-42390 (11197,10692);
+el tramo s=42030-42120 queda sin valla (hash 0.61 y guardarrail) como debe;
+A/B en captura: 0.55% px>30 concentrados en la banda junto al borde de la
+vía (filas 190-389, cols 144-767). Solo visual (sin colisión): está fuera
+del lecho a half+3 m. **El estilo/look necesita veredicto visual del admin
+(panel ×5.6 puede estirar textura).**
 
 ### b) Campos grandes en el valle rural
 `Grass.glb` actual funciona como mata individual; un "campo" legible exige

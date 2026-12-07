@@ -251,6 +251,16 @@ static bool s_bush3dLoaded = false;
 static Tree3DInst s_bushes3d[JPN_SLOT_N][JPN_BUSH3D_PER_CHUNK];
 static unsigned char s_bush3dN[JPN_SLOT_N];
 static int s_bush3dTotal = 0;
+/* M9: vallas rurales (panel Kenney CC0 a lo largo de la ruta en region
+ * rural, tramos contiguos con descansos; solo visual, fuera del lecho) */
+#define JPN_FENCE3D_PER_CHUNK 64
+static Model s_fence3d;
+static Color s_fence3dBase;
+static float s_fence3dScale;
+static bool s_fence3dLoaded = false;
+static Tree3DInst s_fences3d[JPN_SLOT_N][JPN_FENCE3D_PER_CHUNK];
+static unsigned char s_fence3dN[JPN_SLOT_N];
+static int s_fence3dTotal = 0;
 static bool s_chunkBuilt[JPN_SLOT_N];
 static bool s_chunkMidBuilt[JPN_SLOT_N];
 static bool s_chunkFarBuilt[JPN_SLOT_N];
@@ -4553,9 +4563,13 @@ void Trees3DUnloadSlot(int slot)
     s_tree3dN[slot] = 0;
     s_bush3dTotal -= s_bush3dN[slot];
     s_bush3dN[slot] = 0;
+    s_fence3dTotal -= s_fence3dN[slot];
+    s_fence3dN[slot] = 0;
 }
 
 int JaponBush3DCount(void) { return s_bush3dTotal; }
+
+int JaponFence3DCount(void) { return s_fence3dTotal; }
 
 /* M9: candidato de arbusto/roca en (x,z). Reglas: borde de bosque
  * (cluster en transicion), laderas rocosas (pendiente alta) y mata a pie
@@ -4632,6 +4646,65 @@ static void BuildBushes3D(int slot, float ox, float oz)
             if (!Bush3DCandidate(cx, cz, &inst)) continue;
             s_bushes3d[slot][s_bush3dN[slot]++] = inst;
             s_bush3dTotal++;
+        }
+    }
+}
+
+/* M9: vallas rurales. Colocacion a lo largo de la ruta (no en rejilla):
+ * tramos de 90 m con hash determinista (existencia y lado), paneles cada
+ * ~2.6 m interpolando entre puntos de ruta (que distan ~8 m), lateral fijo
+ * a half+3 m, yaw alineado a la tangente. Solo region rural (criterio M4),
+ * sin valla donde haya muro/guardarrail y en pendiente suave. */
+static void BuildFences3D(int slot, float ox, float oz)
+{
+    s_fence3dTotal -= s_fence3dN[slot];
+    s_fence3dN[slot] = 0;
+    if (!s_fence3dLoaded) return;
+    float x1 = ox + JPN_CHUNK_SIZE, z1 = oz + JPN_CHUNK_SIZE;
+    for (int i = 0; i < s_routeN - 1; i++) {
+        float ax = s_routeP[i].x, az = s_routeP[i].y;
+        float bx = s_routeP[i + 1].x, bz = s_routeP[i + 1].y;
+        bool inside =
+            (ax >= ox - 6.0f && ax < x1 + 6.0f && az >= oz - 6.0f && az < z1 + 6.0f) ||
+            (bx >= ox - 6.0f && bx < x1 + 6.0f && bz >= oz - 6.0f && bz < z1 + 6.0f);
+        if (!inside) continue;
+        float sA = s_routeS[i];
+        int run = (int)(sA / 90.0f);
+        unsigned int h = (unsigned int)run * 2654435761u;
+        h ^= h >> 13; h *= 1274126177u; h ^= h >> 16;
+        if ((float)(h & 0xFF) / 255.0f > 0.55f) continue;   /* 45% de tramos sin valla */
+        int side = ((h >> 8) & 1) ? 1 : -1;
+        if (s_routeWall[i] || s_routeWall[i + 1]) continue; /* guardarrail: sin valla */
+        float tx = bx - ax, tz = bz - az;
+        float tl = sqrtf(tx * tx + tz * tz);
+        if (tl < 1e-3f) continue;
+        float yaw = atan2f(tx / tl, tz / tl);
+        float slA = JapHeightRaw(bx + 4.0f, bz) - JapHeightRaw(bx - 4.0f, bz);
+        float slB = JapHeightRaw(bx, bz + 4.0f) - JapHeightRaw(bx, bz - 4.0f);
+        if (sqrtf(slA * slA + slB * slB) / 8.0f > 0.35f) continue;
+        float nx, nz;
+        SideNormal(i, &nx, &nz);
+        float half = (side < 0 ? s_routeHalfL[i] : s_routeHalfR[i]);
+        float off = half + 3.0f;
+        for (int p = 0; p < 3; p++) {
+            if (s_fence3dN[slot] >= JPN_FENCE3D_PER_CHUNK) return;
+            float t = (float)p / 3.0f;
+            float px = ax + tx * t + nx * (float)side * off;
+            float pz = az + tz * t + nz * (float)side * off;
+            if (px < ox || px >= x1 || pz < oz || pz >= z1) continue;
+            if (JaponRegionAt(px, pz) != 2) continue;
+            unsigned int hp = (unsigned int)(px * 37.0f) * 668265263u ^
+                              (unsigned int)(pz * 37.0f) * 374761393u;
+            hp ^= hp >> 13; hp *= 1274126177u; hp ^= hp >> 16;
+            Tree3DInst *fi = &s_fences3d[slot][s_fence3dN[slot]];
+            fi->x = px;
+            fi->y = JapHeightRaw(px, pz);
+            fi->z = pz;
+            fi->scale = 0.90f + (float)(hp & 0xFF) / 255.0f * 0.25f;
+            fi->yaw = yaw;
+            fi->model = 0;
+            s_fence3dN[slot]++;
+            s_fence3dTotal++;
         }
     }
 }
@@ -4811,6 +4884,7 @@ static bool BuildChunk(int ci, int cj, int lod)
 
     BuildTrees3D(slot, ox, oz);
     BuildBushes3D(slot, ox, oz);
+    BuildFences3D(slot, ox, oz);
 
     MeshBuilder mb;
     MB_Init(&mb);
@@ -5136,6 +5210,19 @@ bool JaponBuild(void)
                      JPN_BUSH3D_MODELS);
         }
     }
+    if (!s_fence3dLoaded) {
+        if (ModelTryLoadRel("assets/decor/street/construction-fence.glb",
+                            &s_fence3d)) {
+            BoundingBox bb = GetModelBoundingBox(s_fence3d);
+            float nat = bb.max.y - bb.min.y;
+            if (nat < 0.01f) nat = 1.0f;
+            s_fence3dScale = 1.0f / nat;
+            s_fence3dBase = s_fence3d.materials[0].maps[MATERIAL_MAP_DIFFUSE].color;
+            s_fence3dLoaded = true;
+            TraceLog(LOG_INFO, "japon: vallas rurales cargadas (escala %.1f)",
+                     s_fence3dScale);
+        }
+    }
     if (!s_bldShaderLoaded) {
         if (getenv("JPN_NO_CUTOUT") == NULL) {
             s_bldShader = LoadShaderFromMemory(NULL, JPN_BLD_FS);
@@ -5315,6 +5402,31 @@ void JaponDraw(void)
                                     (Vector3) { bi3->scale * s_bush3dScale[bi3->model],
                                                 bi3->scale * s_bush3dScale[bi3->model],
                                                 bi3->scale * s_bush3dScale[bi3->model] },
+                                    WHITE);
+                    }
+                }
+                if (lod == 0 && s_fence3dN[slot] > 0) {
+                    /* M9: vallas rurales, mismo cull 120 m que los arbustos */
+                    for (int fi = 0; fi < s_fence3dN[slot]; fi++) {
+                        Tree3DInst *fn3 = &s_fences3d[slot][fi];
+                        float fdx = fn3->x - s_listener.x;
+                        float fdz = fn3->z - s_listener.z;
+                        if (fdx * fdx + fdz * fdz > 120.0f * 120.0f) continue;
+                        Color base = s_fence3dBase;
+                        Color tint = {
+                            (unsigned char)(base.r * amb.r / 255),
+                            (unsigned char)(base.g * amb.g / 255),
+                            (unsigned char)(base.b * amb.b / 255),
+                            255
+                        };
+                        s_fence3d.materials[0].maps[MATERIAL_MAP_DIFFUSE].color = tint;
+                        DrawModelEx(s_fence3d,
+                                    (Vector3) { fn3->x, fn3->y, fn3->z },
+                                    (Vector3) { 0.0f, 1.0f, 0.0f },
+                                    fn3->yaw * RAD2DEG,
+                                    (Vector3) { fn3->scale * s_fence3dScale,
+                                                fn3->scale * s_fence3dScale,
+                                                fn3->scale * s_fence3dScale },
                                     WHITE);
                     }
                 }

@@ -73,6 +73,7 @@ int     JaponFurnitureCount(void);
 /* B2/#21: arboles 3D near-field colocados en chunks residentes (QA/test) */
 int     JaponTree3DCount(void);
 int     JaponBush3DCount(void);
+int     JaponFence3DCount(void);
 /* B5/#28: obra de tierra y chevrones horneados en chunks residentes (QA) */
 int     JaponEarthworksCount(void);
 int     JaponChevronCount(void);
