@@ -340,8 +340,12 @@ void DrawResultsHud(const ResultsInfo *info)
        anade una linea */
     bool dueloPerdido = info->rivalName[0] != '\0' && !info->beatRival
                         && !info->sprint;
+    /* J1: sectores en resultados (hook de track.h), solo carreras con sectores */
+    bool hasSect = !info->sprint && TrackSectorCount() > 0
+                   && TrackSectorLast(0) > 0.0f;
     int h = (int)((info->rivalName[0] != '\0' ? 266.0f : 196.0f) * s)
-          + (dueloPerdido ? (int)(24 * s) : 0);
+          + (dueloPerdido ? (int)(24 * s) : 0)
+          + (hasSect ? (int)(18 * s) : 0);
     int x, y;
     UIAnchor(1.0f, 0.0f, -14 - w, 96, &x, &y);
     Rectangle p = { (float)x, (float)y, (float)w, (float)h };
@@ -400,6 +404,29 @@ void DrawResultsHud(const ResultsInfo *info)
         UIText(TextFormat("LIMPIA %d  DERRAPE %d", pay->clean, pay->drift),
                x + pad, yy, (int)(13 * s), LIGHTGRAY);
         yy += (int)(20 * s);
+        if (hasSect) {
+            int fsS = (int)(12 * s);
+            int cellW = (w - 2 * pad) / 3;
+            for (int k = 0; k < 3; k++) {
+                float d = TrackSectorDelta(k);
+                float bestS = TrackSectorBest(k);
+                const char *txt;
+                Color col = GRAY;
+                if (TrackSectorLast(k) <= 0.0f)
+                    txt = TextFormat("S%d --", k + 1);
+                else if (bestS <= 0.0f) {
+                    char sb[16];
+                    FmtTime(sb, sizeof(sb), TrackSectorLast(k));
+                    txt = TextFormat("S%d %s", k + 1, sb);
+                    col = LIGHTGRAY;
+                } else {
+                    txt = TextFormat("S%d %+.2f", k + 1, d);
+                    col = d <= -0.005f ? LIME : (d >= 0.005f ? ORANGE : RAYWHITE);
+                }
+                UIText(txt, x + pad + k * cellW, yy, fsS, col);
+            }
+            yy += (int)(18 * s);
+        }
         UIText(TextFormat("+ $ %d", pay->total), x + pad, yy, (int)(20 * s), GOLD);
     }
 
