@@ -34,15 +34,28 @@ static RoutePt *LoadRoute(int *nOut)
         fclose(f);
         return NULL;
     }
+    unsigned int version = 0;
+    if (fread(&version, 4, 1, f) != 1) {
+        fclose(f);
+        return NULL;
+    }
+    (void)version;
     RoutePt *pts = (RoutePt *)malloc(sizeof(RoutePt) * (size_t)cnt);
     if (!pts) {
         fclose(f);
         return NULL;
     }
     for (unsigned int i = 0; i < cnt; i++) {
+        /* formato real de roads.bin: u32 n + u32 version + por punto
+         * 4 floats (x,z,y,s) + 2 bytes (wall,flags) + 2 floats (halfL,
+         * halfR). El parser viejo leia 17 bytes/pt y descincronizaba: la
+         * ruta media -0.0 m y el bench no simulaba ni un frame. */
         float rec[4];
-        unsigned char wall;
-        if (fread(rec, sizeof(float), 4, f) != 4 || fread(&wall, 1, 1, f) != 1) {
+        unsigned char meta[2];
+        float halves[2];
+        if (fread(rec, sizeof(float), 4, f) != 4 ||
+            fread(meta, 1, 2, f) != 2 ||
+            fread(halves, sizeof(float), 2, f) != 2) {
             free(pts);
             fclose(f);
             return NULL;
