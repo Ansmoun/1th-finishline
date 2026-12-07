@@ -74,6 +74,8 @@ build uisnap_multires tools/uisnap_multires.c
 build uisnap_hud tools/uisnap_hud.c
 build uisnap_dialogo tools/uisnap_dialogo.c
 build uisnap_extras tools/uisnap_extras.c
+build uisnap_garage tools/uisnap_garage.c
+build uisnap_select tools/uisnap_select.c
 build portrait_debug tools/portrait_debug.c
 build codigos_test tools/codigos_test.c
 build liga_test tools/liga_test.c
