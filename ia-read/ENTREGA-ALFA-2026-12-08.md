@@ -237,6 +237,12 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
     hud.c. Banderas de diálogo: por diseño por sesión (no persisten),
     cubiertas por dialog_test; tope de drift 5000 pts ya testado en
     economy_test y drift_test.
+35. **input_test (10 checks, en CI)**: mapping de acciones de input.c
+    (U10): defaults WASD/SPACE/SHIFT, remapeo en runtime con restauracion,
+    guardas de rango (GetActionKey=0, SetActionKey no-op). La persistencia
+    del remapeo en save ya la cubria save_test:49-68. input.c no tiene
+    dueño asignado en PLAN-PRODUCTO §2 (ni ALFA ni BRAVO); el test solo
+    ejercita su API publica, sin tocar el archivo.
 
 ## 4b. Tareas a medias (requieren a BRAVO o al admin)
 
@@ -292,9 +298,9 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
 
 - `RAYLIB_BASE=<ruta> RAYLIB_PLATFORM=PLATFORM_MEMORY bash build.sh`: sin
   warnings en todos los builds (12+ builds de la jornada).
-- Smoke headless: 25 s (varias veces) y 60 s → exit 124, 0 errores en el log.
-- Tests lógicos 22/22 en el loop de CI (save, economy, world, tutorial,
-  modos, vinyl, paint, garage, ui, drift, minimap_align, sectors,
+- Smoke headless: 25 s (varias veces), 60 s y 300 s → exit 124, 0 errores en el log.
+- Tests lógicos 23/23 en el loop de CI (save, economy, world, tutorial,
+  modos, vinyl, paint, garage, ui, input, drift, minimap_align, sectors,
   sprint_meta, eventos, duelo, dialog, options, liga, codigos, capitulos,
   data_check, save_q2). CI PASS tras el fix de vsync (runs 47752669076 y siguientes);
   los únicos fallos intermedios (47751600447, 47752509860) fueron el check
