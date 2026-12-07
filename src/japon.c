@@ -261,6 +261,12 @@ static bool s_fence3dLoaded = false;
 static Tree3DInst s_fences3d[JPN_SLOT_N][JPN_FENCE3D_PER_CHUNK];
 static unsigned char s_fence3dN[JPN_SLOT_N];
 static int s_fence3dTotal = 0;
+/* M9: campos de hierba en el valle rural (manchas con campo de ruido
+ * propio, rejilla de 8 m; usa el modelo Grass del pipeline de arbustos) */
+#define JPN_FIELD3D_PER_CHUNK 36
+static Tree3DInst s_fields3d[JPN_SLOT_N][JPN_FIELD3D_PER_CHUNK];
+static unsigned char s_field3dN[JPN_SLOT_N];
+static int s_field3dTotal = 0;
 static bool s_chunkBuilt[JPN_SLOT_N];
 static bool s_chunkMidBuilt[JPN_SLOT_N];
 static bool s_chunkFarBuilt[JPN_SLOT_N];
@@ -4565,11 +4571,15 @@ void Trees3DUnloadSlot(int slot)
     s_bush3dN[slot] = 0;
     s_fence3dTotal -= s_fence3dN[slot];
     s_fence3dN[slot] = 0;
+    s_field3dTotal -= s_field3dN[slot];
+    s_field3dN[slot] = 0;
 }
 
 int JaponBush3DCount(void) { return s_bush3dTotal; }
 
 int JaponFence3DCount(void) { return s_fence3dTotal; }
+
+int JaponField3DCount(void) { return s_field3dTotal; }
 
 /* M9: candidato de arbusto/roca en (x,z). Reglas: borde de bosque
  * (cluster en transicion), laderas rocosas (pendiente alta) y mata a pie
@@ -4705,6 +4715,53 @@ static void BuildFences3D(int slot, float ox, float oz)
             fi->model = 0;
             s_fence3dN[slot]++;
             s_fence3dTotal++;
+        }
+    }
+}
+
+/* M9: campos de hierba. Manchas del campo de ruido (offset propio) dentro
+ * de la region rural, rejilla de 8 m con jitter, nunca sobre el lecho ni en
+ * pendiente; usa el Grass del pipeline de arbustos (indice 5) */
+static void BuildFields3D(int slot, float ox, float oz)
+{
+    s_field3dTotal -= s_field3dN[slot];
+    s_field3dN[slot] = 0;
+    if (!s_bush3dLoaded) return;
+    const float cell = 8.0f;
+    int cells = (int)(JPN_CHUNK_SIZE / cell);
+    for (int j = 0; j < cells; j++) {
+        for (int i = 0; i < cells; i++) {
+            if (s_field3dN[slot] >= JPN_FIELD3D_PER_CHUNK) return;
+            float bx = ox + (float)i * cell;
+            float bz = oz + (float)j * cell;
+            unsigned int hc = (unsigned int)((bx + bz) * 0.5f) * 2654435761u;
+            hc ^= hc >> 13; hc *= 1274126177u; hc ^= hc >> 16;
+            float jx = ((float)(hc & 0xFF) / 255.0f - 0.5f) * 5.0f;
+            float jz = ((float)((hc >> 8) & 0xFF) / 255.0f - 0.5f) * 5.0f;
+            float cx = bx + cell * 0.5f + jx;
+            float cz = bz + cell * 0.5f + jz;
+            if (JaponRegionAt(cx, cz) != 2) continue;
+            float fld = GNoise2(cx * 0.0060f + 7.7f, cz * 0.0060f - 23.1f);
+            if (fld < 0.58f) continue;
+            unsigned int h = (unsigned int)(cx * 73.0f) * 374761393u ^
+                             (unsigned int)(cz * 73.0f) * 668265263u;
+            h ^= h >> 13; h *= 1274126177u; h ^= h >> 16;
+            if ((float)(h & 0xFF) / 255.0f > 0.65f) continue;
+            RoadHit hit;
+            RoadQuery(cx, cz, &hit);
+            if (hit.idx >= 0 && hit.dist < 9.0f) continue;
+            float sA = JapHeightRaw(cx + 4.0f, cz) - JapHeightRaw(cx - 4.0f, cz);
+            float sB = JapHeightRaw(cx, cz + 4.0f) - JapHeightRaw(cx, cz - 4.0f);
+            if (sqrtf(sA * sA + sB * sB) / 8.0f > 0.30f) continue;
+            Tree3DInst *fi = &s_fields3d[slot][s_field3dN[slot]];
+            fi->x = cx;
+            fi->y = JapHeightRaw(cx, cz);
+            fi->z = cz;
+            fi->scale = 0.90f + (float)((h >> 8) & 0xFF) / 255.0f * 0.70f;
+            fi->yaw = (float)((h >> 16) & 0xFF) / 255.0f * 6.2831f;
+            fi->model = 5;
+            s_field3dN[slot]++;
+            s_field3dTotal++;
         }
     }
 }
@@ -4885,6 +4942,7 @@ static bool BuildChunk(int ci, int cj, int lod)
     BuildTrees3D(slot, ox, oz);
     BuildBushes3D(slot, ox, oz);
     BuildFences3D(slot, ox, oz);
+    BuildFields3D(slot, ox, oz);
 
     MeshBuilder mb;
     MB_Init(&mb);
@@ -5402,6 +5460,31 @@ void JaponDraw(void)
                                     (Vector3) { bi3->scale * s_bush3dScale[bi3->model],
                                                 bi3->scale * s_bush3dScale[bi3->model],
                                                 bi3->scale * s_bush3dScale[bi3->model] },
+                                    WHITE);
+                    }
+                }
+                if (lod == 0 && s_field3dN[slot] > 0) {
+                    /* M9: campos de hierba, cull 120 m igual que arbustos */
+                    for (int fi = 0; fi < s_field3dN[slot]; fi++) {
+                        Tree3DInst *fd3 = &s_fields3d[slot][fi];
+                        float fdx = fd3->x - s_listener.x;
+                        float fdz = fd3->z - s_listener.z;
+                        if (fdx * fdx + fdz * fdz > 120.0f * 120.0f) continue;
+                        Model *fm = &s_bush3d[fd3->model];
+                        Color base = s_bush3dBase[fd3->model];
+                        Color tint = {
+                            (unsigned char)(base.r * amb.r / 255),
+                            (unsigned char)(base.g * amb.g / 255),
+                            (unsigned char)(base.b * amb.b / 255),
+                            255
+                        };
+                        fm->materials[0].maps[MATERIAL_MAP_DIFFUSE].color = tint;
+                        DrawModelEx(*fm, (Vector3) { fd3->x, fd3->y, fd3->z },
+                                    (Vector3) { 0.0f, 1.0f, 0.0f },
+                                    fd3->yaw * RAD2DEG,
+                                    (Vector3) { fd3->scale * s_bush3dScale[fd3->model],
+                                                fd3->scale * s_bush3dScale[fd3->model],
+                                                fd3->scale * s_bush3dScale[fd3->model] },
                                     WHITE);
                     }
                 }
