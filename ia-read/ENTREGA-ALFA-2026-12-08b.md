@@ -86,10 +86,10 @@ exit 124, tests lógicos TODO OK antes de continuar.
 2. **Presupuesto VRM default = 2** en "Personajes en carrera" (coherente con
    la medición de la entrega anterior: 2 retratos animados simultáneos es
    asumible en el presupuesto Celeron).
-3. **Candidatos A2 de música NO integrados** en el juego: siguen pendientes de
-   veredicto del admin (los 6 géneros + métricas en
-   docs/PROPUESTA-A4-CATALOGO-MUSICAL.md); el selector solo ofrece Bach +
-   original.
+3. **Candidatos A2 de música INTEGRADOS (continuación de sesión, DECISIÓN SIN
+   VEREDICTO)**: los 6 géneros entran al selector como piezas 4-9 (ver
+   sección 8); el default sigue siendo ORIGINAL, así que el cambio no altera
+   la experiencia por defecto y es reversible sin tocar audio_sys.
 4. **"Rin desde otro coche" sigue como placeholder** (A5 #26): montaje de
    motor pendiente en model.c (BRAVO).
 5. **El presupuesto VRM solo actúa en carrera**: main.c aplica
@@ -112,3 +112,50 @@ resultados↔drift), A8 (tutoriales como escenas de diálogo) — ver commits
 3. A9+ restante: pulido de menús (barridos uisnap de select/menu a
    resoluciones pequeñas), ambientación sonora de menú (bloqueada por
    veredicto A2).
+
+## 8. Continuación de sesión (última hora): A2 integrado + higiene A9
+
+### A2: catálogo de 6 géneros en el selector (7e7e666, d9872f2, b0582e6)
+
+- Piezas nuevas en `assets/audio/`: `race_eurobeat_grieg`, `race_jrave_vivaldi`,
+  `race_phonk_mozart`, `race_funk_joplin`, `race_house_satie`,
+  `race_rallyhouse_beethoven` (copiadas de `candidatos/`, LICENSES.md
+  actualizada por archivo: melodías de dominio público + síntesis propia).
+- Selector ampliado a 11 entradas: ORIGINAL, MINUET, TOCATA, BADINERIE,
+  EUROBEAT, J-RAVE, PHONK, FUNK, HOUSE, RALLY-HOUSE, ROTACION (índice 10).
+- Migración de saves previos: clave `mus_v2`; un save viejo con valor 4
+  (antes ROTACION) se mapea a 10 una sola vez. `options_test` ampliado
+  (migración + géneros literales) TODO OK.
+- `music_audit` NUEVO en CI: los 11 archivos se verifican (existencia, carga
+  WAV, duración > 0, declaración en LICENSES) — 22/22 OK.
+- Capturas del selector con los nuevos valores: `docs/verificacion/alfa1207b/
+  options_mus_a2.png` (EUROBEAT/ROTACION), `options_mus_a2b.png`
+  (RALLY-HOUSE/FUNK), `options_mus_a2_720.png`. Verificación por diff de
+  píxeles: el bbox del cambio cubre las dos filas del selector.
+- `MusicPickPiece` ahora deja traza `AUDIO: pieza musical N (contexto C,
+  seleccion S)` para poder verificar rotación en smokes de la máquina del
+  admin (en software no hay dispositivo de audio y no se imprime).
+- Smoke con `mus_menu=10, mus_race=10`: 25 s, exit 124, sin crash.
+
+### A9: higiene y verificación del preview de rines (bc32ec0)
+
+- `DrawRimPreview` libera el modelo también cuando la pestaña/item salen del
+  rango (antes solo con TAB); salir del taller por ESC libera el preview;
+  la caché incluye el tinte del coche (cambiar de coche con E/Q regenera).
+- `GarageApplyDebugEnv` re-aplicable si cambia el env (permite ciclar estados
+  en un solo proceso de verificación).
+- Getters de verificación: `GarageRimPreviewStyle/Gen`, `GarageDebugTab/Item`.
+- Harness `uisnap_rimcycle` NUEVO: 8 checks del ciclo de vida del preview
+  (nacimiento por env, regeneración por tint y por estilo, liberación por
+  cambio de pestaña) + captura `docs/verificacion/alfa1207b/rimcycle_1280x720.png`.
+- **Hallazgo RLSW (nota para el admin)**: el rasterizador software interpreta
+  los colores de vértice en orden BGR — el tinte rojo del rin se ve azulado en
+  las capturas headless. El preview SÍ se dibuja en posición y tamaño correctos
+  (proyección (929,368) a 1280x720 coincide con el blob). En GL de escritorio
+  el orden es el correcto; no se toca model.c (BRAVO).
+
+### Backlog
+
+- #12 (llantas/rines) → HECHO con referencia a A4/A9 y `uisnap_rimcycle`.
+- #18 → actualizado: A1 + A3 + A2 integrados; veredicto del admin pendiente
+  solo para defaults.

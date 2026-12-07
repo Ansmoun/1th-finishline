@@ -106,6 +106,8 @@ static void MusicPickPiece(int which)
     } else {
         s_musicPiece = sel % MUSIC_PIECES;
     }
+    TRACELOG(LOG_INFO, "AUDIO: pieza musical %d (contexto %d, seleccion %d)",
+             s_musicPiece, which, sel);
 }
 
 static void MusicUpdate(GameState state, float dt)
