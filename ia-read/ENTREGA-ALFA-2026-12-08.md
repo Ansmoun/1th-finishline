@@ -114,6 +114,16 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
    con thumbs/ficha/dificultad (select.c), U10 rebinding (options.c:152,428),
    U11 volúmenes separados (options.c:80-85,339-342), U12 minimapa en carrera
    (main.c:851).
+19. **eventos_test (J5/A2, 19 checks)**: red de seguridad de la lógica de
+   eventos, que no tenía test propio (solo sprint_meta_test). Fija: continuidad
+   por pista (los Notify* ignoran pista equivocada — eventos.c:116,140,196),
+   guard lapTime<=0, objetivo no cumplido no paga, pago de UNA sola vez
+   (eventos.c:125-127), entrega exige vuelta limpia H2 (eventos.c:122-124),
+   duelo solo paga con victoria (eventos.c:135), sprint exitoso paga+desarma,
+   sprint fallido desarma sin pagar (eventos.c:203-210), sprint ya hecho no se
+   re-arma (eventos.c:166-170), armado de id desconocido desarma. Sin GL ni
+   persistencia en disco; último del loop de CI para no alterar el save que
+   esperan los tests previos.
 
 ## 5. PROPUESTAS pendientes de veredicto del admin
 

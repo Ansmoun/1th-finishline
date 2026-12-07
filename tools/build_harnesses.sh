@@ -85,3 +85,4 @@ build minimap_snap tools/minimap_snap.c
 build minimap_align tools/minimap_align.c
 build sectors_test tools/sectors_test.c
 build sprint_meta_test tools/sprint_meta_test.c
+build eventos_test tools/eventos_test.c
