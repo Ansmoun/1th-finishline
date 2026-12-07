@@ -34,6 +34,15 @@ bool        VinylScan(void);
 int         VinylCount(void);
 const char *VinylNameOf(int i);
 const char *VinylDir(void);
+
+/* A4 (#31): tienda del catalogo integrado (assets/vinilos). Los PNG del
+   jugador siguen siendo gratis; los del catalogo se compran en el garage
+   (venta persistida en el save) y solo los comprados se pueden aplicar. */
+bool        VinylEsTienda(int i);
+int         VinylPrecio(int i);
+const char *VinylCatOf(int i);   /* categoria = prefijo del nombre */
+bool        VinylComprado(int i);
+bool        VinylComprar(int i); /* false = dinero insuficiente */
 bool        VinylEnsureBase(VinylState *v, Model *m);
 void        VinylBake(VinylState *v, Model *m);
 void        VinylCycle(VinylState *v, Model *m);
