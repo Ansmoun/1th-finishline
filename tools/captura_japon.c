@@ -1,3 +1,4 @@
+#define _POSIX_C_SOURCE 200809L
 /* Captura de QA visual del mundo japon (headless, RLSW).
  * Uso: ./captura_japon <nombre_base> <hora 0-24> [lluvia 0-1]
  * Genera build/<nombre_base>_town.png, _town2.png y _touge.png.
@@ -7,12 +8,33 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+
+#include "../include/car.h"
+
+/* B8/#30: coche proxy del jugador para el modo faros (frenando) */
+static Car s_proxyCar;
+static bool s_proxyOn = false;
+
+static void ExtraDraw(void)
+{
+    if (!s_proxyOn) return;
+    CarDraw(&s_proxyCar);
+    float nightF = 0.0f;
+    JaponSkyPalette(JaponGetTimeOfDay(), NULL, NULL, &nightF);
+    CarLightsDraw(&s_proxyCar, nightF);
+}
 
 static void Shot(const char *base, const char *suf, Camera3D cam, Vector3 lis)
 {
     JaponSetListener(lis);
     /* el horneado de chunks es progresivo: calentar antes de capturar */
-    for (int w = 0; w < 90; w++) {
+    int warm = 90;
+    {
+        const char *we = getenv("JPN_WARM");
+        if (we) warm = atoi(we);
+    }
+    for (int w = 0; w < warm; w++) {
         BeginDrawing();
         ClearBackground(JaponGetSkyColor());
         BeginMode3D(cam);
@@ -24,6 +46,7 @@ static void Shot(const char *base, const char *suf, Camera3D cam, Vector3 lis)
     ClearBackground(JaponGetSkyColor());
     BeginMode3D(cam);
     JaponDraw();
+    ExtraDraw();
     EndMode3D();
     EndDrawing();
     char path[256];
@@ -64,7 +87,8 @@ int main(int argc, char **argv)
         CloseWindow();
         return 1;
     }
-    JaponSetDrawDistance(1400.0f);
+    float dd = (argc > 6) ? (float)atof(argv[6]) : 1400.0f;
+    JaponSetDrawDistance(dd);
     JaponSetTimeOfDay(hours);
     if (rain >= 0.0f) JaponSetRain(rain);
     int n = JaponRouteCount();
@@ -76,16 +100,17 @@ int main(int argc, char **argv)
         CloseWindow();
         return 1;
     }
-    if (argc > 5) {
-        Vector3 p = JaponRespawnNearest((float)atof(argv[4]),
-                                        (float)atof(argv[5]), NULL);
+    if (argc > 4 && strcmp(argv[4], "punto") == 0) {
+        float px = (float)atof(argv[5]);
+        float pz = (argc > 6) ? (float)atof(argv[6]) : px;
+        Vector3 p = JaponRespawnNearest(px, pz, NULL);
         Vector3 q = JaponRespawnNearest(p.x + 16.0f, p.z + 16.0f, NULL);
         Camera3D c2 = { 0 };
         c2.fovy = 62.0f;
         c2.projection = CAMERA_PERSPECTIVE;
         c2.up = (Vector3) { 0, 1, 0 };
         CamAt(&c2, p, q);
-        Shot(base, "punto", c2, p);
+        Shot(base, (argc > 7) ? argv[7] : "punto", c2, p);
         JaponUnload();
         CloseWindow();
         printf("captura_japon OK\n");
@@ -96,6 +121,165 @@ int main(int argc, char **argv)
     cam.fovy = 62.0f;
     cam.projection = CAMERA_PERSPECTIVE;
     cam.up = (Vector3) { 0, 1, 0 };
+    /* modo farola: captura a pie de una farola real (QA charcos de luz) */
+    if (argc > 4 && strcmp(argv[4], "lampara") == 0) {
+        int li = -1;
+        for (int i = 0; i < JaponFurnitureCount(); i++) {
+            int k = 0;
+            JaponFurniturePos(i, &k);
+            if (k != 0) continue;
+            li = i;
+            break;
+        }
+        if (li < 0) {
+            printf("FAIL: sin farolas\n");
+            JaponUnload();
+            CloseWindow();
+            return 1;
+        }
+        int kd = 0;
+        Vector3 lp = JaponFurniturePos(li, &kd);
+        Vector3 q2 = JaponRespawnNearest(lp.x + 30.0f, lp.z + 30.0f, NULL);
+        Camera3D c3 = { 0 };
+        c3.fovy = 62.0f;
+        c3.projection = CAMERA_PERSPECTIVE;
+        c3.up = (Vector3) { 0, 1, 0 };
+        CamAt(&c3, lp, q2);
+        Shot(base, "lampara", c3, lp);
+        JaponUnload();
+        CloseWindow();
+        printf("captura_japon OK\n");
+        return 0;
+    }
+    /* modo horquilla: captura en la curva de radio minimo (chevrones B5) */
+    if (argc > 4 && strcmp(argv[4], "horquilla") == 0) {
+        int hi = -1;
+        float bestR = 1e9f;
+        for (int i = 2; i + 2 < n; i++) {
+            Vector3 a = JaponRoutePoint(i - 2);
+            Vector3 b = JaponRoutePoint(i + 2);
+            Vector3 m = JaponRoutePoint(i);
+            float chL = sqrtf((b.x - a.x) * (b.x - a.x) + (b.z - a.z) * (b.z - a.z));
+            float Dl = sqrtf((b.x - 2.0f * m.x + a.x) * (b.x - 2.0f * m.x + a.x) +
+                             (b.z - 2.0f * m.z + a.z) * (b.z - 2.0f * m.z + a.z));
+            if (chL < 1e-4f || Dl < 1e-5f) continue;
+            float r = chL * chL / (8.0f * Dl);
+            if (r < bestR) { bestR = r; hi = i; }
+        }
+        if (hi < 0) {
+            printf("FAIL: sin curvas\n");
+            JaponUnload();
+            CloseWindow();
+            return 1;
+        }
+        printf("horquilla: r=%.1f m | corte=%.2f m\n", bestR, JaponCutDepth(hi));
+        Vector3 p = JaponRoutePoint(hi);
+        Vector3 q = JaponRoutePoint((hi + 3 < n) ? hi + 3 : hi);
+        Camera3D c4 = { 0 };
+        c4.fovy = 62.0f;
+        c4.projection = CAMERA_PERSPECTIVE;
+        c4.up = (Vector3) { 0, 1, 0 };
+        CamAt(&c4, p, q);
+        Shot(base, (argc > 7) ? argv[7] : "horquilla", c4, p);
+        printf("horquilla: muros=%d chevrones=%d\n",
+               JaponEarthworksCount(), JaponChevronCount());
+        JaponUnload();
+        CloseWindow();
+        printf("captura_japon OK\n");
+        return 0;
+    }
+    /* modo muro: camara sobre la via mirando de lado al corte (QA B5) */
+    if (argc > 4 && strcmp(argv[4], "muro") == 0) {
+        int xi = 0;
+        float xd = -1.0f;
+        for (int i = 0; i < n; i++) {
+            float d = JaponCutDepth(i);
+            if (d > xd) { xd = d; xi = i; }
+        }
+        Vector3 p = JaponRoutePoint(xi);
+        Vector3 p2 = JaponRoutePoint((xi + 1 < n) ? xi + 1 : xi);
+        float tx = p2.x - p.x, tz = p2.z - p.z;
+        float ln = sqrtf(tx * tx + tz * tz);
+        tx /= ln; tz /= ln;
+        for (int side = -1; side <= 1; side += 2) {
+            float rx = -tz * (float)side, rz = tx * (float)side;
+            Camera3D c6 = { 0 };
+            c6.fovy = 62.0f;
+            c6.projection = CAMERA_PERSPECTIVE;
+            c6.up = (Vector3) { 0, 1, 0 };
+            c6.position = (Vector3) { p.x - rx * 2.0f, p.y + 2.4f, p.z - rz * 2.0f };
+            c6.target = (Vector3) { p.x + rx * 24.0f, p.y + 1.2f, p.z + rz * 24.0f };
+            Shot(base, (side < 0) ? "muroA" : "muroB", c6, p);
+        }
+        printf("muro: corte %.2f m en i=%d | muros=%d chevrones=%d\n",
+               xd, xi, JaponEarthworksCount(), JaponChevronCount());
+        JaponUnload();
+        CloseWindow();
+        printf("captura_japon OK\n");
+        return 0;
+    }
+    /* modo chev: camara 28 m antes de la horquilla mirando al chevron (QA B5) */
+    if (argc > 4 && strcmp(argv[4], "chev") == 0) {
+        int hi = -1;
+        float bestR = 1e9f;
+        for (int i = 2; i + 2 < n; i++) {
+            Vector3 a = JaponRoutePoint(i - 2);
+            Vector3 b = JaponRoutePoint(i + 2);
+            Vector3 m = JaponRoutePoint(i);
+            float chL = sqrtf((b.x - a.x) * (b.x - a.x) + (b.z - a.z) * (b.z - a.z));
+            float Dl = sqrtf((b.x - 2.0f * m.x + a.x) * (b.x - 2.0f * m.x + a.x) +
+                             (b.z - 2.0f * m.z + a.z) * (b.z - 2.0f * m.z + a.z));
+            if (chL < 1e-4f || Dl < 1e-5f) continue;
+            float r = chL * chL / (8.0f * Dl);
+            if (r < bestR) { bestR = r; hi = i; }
+        }
+        Vector3 p = JaponRoutePoint(hi);
+        Vector3 p2 = JaponRoutePoint((hi + 1 < n) ? hi + 1 : hi);
+        float tx = p2.x - p.x, tz = p2.z - p.z;
+        float ln = sqrtf(tx * tx + tz * tz);
+        tx /= ln; tz /= ln;
+        for (int side = -1; side <= 1; side += 2) {
+            float rx = -tz * (float)side, rz = tx * (float)side;
+            Camera3D c7 = { 0 };
+            c7.fovy = 62.0f;
+            c7.projection = CAMERA_PERSPECTIVE;
+            c7.up = (Vector3) { 0, 1, 0 };
+            c7.position = (Vector3) { p.x - tx * 12.0f - rx * 1.0f,
+                                      p.y + 2.2f, p.z - tz * 12.0f - rz * 1.0f };
+            c7.target = (Vector3) { p.x + rx * 8.0f, p.y + 1.3f, p.z + rz * 8.0f };
+            Shot(base, (side < 0) ? "chevA" : "chevB", c7, p);
+        }
+        printf("chev: r=%.1f m en i=%d | muros=%d chevrones=%d\n",
+               bestR, hi, JaponEarthworksCount(), JaponChevronCount());
+        JaponUnload();
+        CloseWindow();
+        printf("captura_japon OK\n");
+        return 0;
+    }
+    /* modo corte: captura donde el terreno mas corta la via (muros B5) */
+    if (argc > 4 && strcmp(argv[4], "corte") == 0) {
+        int xi = 0;
+        float xd = -1.0f;
+        for (int i = 0; i < n; i++) {
+            float d = JaponCutDepth(i);
+            if (d > xd) { xd = d; xi = i; }
+        }
+        printf("corte: %.2f m en i=%d\n", xd, xi);
+        Vector3 p = JaponRoutePoint(xi);
+        Vector3 q = JaponRoutePoint((xi + 3 < n) ? xi + 3 : xi);
+        Camera3D c5 = { 0 };
+        c5.fovy = 62.0f;
+        c5.projection = CAMERA_PERSPECTIVE;
+        c5.up = (Vector3) { 0, 1, 0 };
+        CamAt(&c5, p, q);
+        Shot(base, (argc > 7) ? argv[7] : "corte", c5, p);
+        printf("corte: muros=%d chevrones=%d\n",
+               JaponEarthworksCount(), JaponChevronCount());
+        JaponUnload();
+        CloseWindow();
+        printf("captura_japon OK\n");
+        return 0;
+    }
     const float twc[2][2] = { { 4901.67f, 9626.65f }, { 479.09f, 20714.73f } };
     const char *suf[2] = { "town", "town2" };
     for (int t = 0; t < 2; t++) {
@@ -127,6 +311,120 @@ int main(int argc, char **argv)
     printf("touge: %.1f %.1f alt %.1f m\n", p.x, p.z, p.y);
     Shot(base, "touge", cam, p);
 
+    /* modo faros: captura nocturna con el proxy del jugador frenando y un
+     * rival delante (charcos de luz + emisivos, QA B8/#30) */
+    if (argc > 4 && strcmp(argv[4], "faros") == 0) {
+        if (JaponRivalCount() < 1) {
+            printf("FAIL: sin rivales\n");
+        } else {
+            Vector3 rp = JaponRivalPos(0);
+            Vector3 behind = { rp.x + sinf(JaponRivalYaw(0)) * 10.0f,
+                               rp.y,
+                               rp.z + cosf(JaponRivalYaw(0)) * 10.0f };
+            Vector3 q = JaponRespawnNearest(behind.x, behind.z, NULL);
+            CarInit(&s_proxyCar);
+            s_proxyCar.position = q;
+            float yaw = atan2f(rp.x - q.x, rp.z - q.z);
+            s_proxyCar.yaw = yaw;
+            CarTestSetInputs(&s_proxyCar, 0.0f, 0.0f, 1.0f, 0.0f);
+            s_proxyOn = true;
+            Camera3D c8 = { 0 };
+            c8.fovy = 62.0f;
+            c8.projection = CAMERA_PERSPECTIVE;
+            c8.up = (Vector3) { 0, 1, 0 };
+            CamAt(&c8, q, rp);
+            Shot(base, (argc > 7) ? argv[7] : "faros", c8, q);
+            s_proxyOn = false;
+            printf("faros: proxy en %.1f %.1f, rival en %.1f %.1f\n",
+                   q.x, q.z, rp.x, rp.z);
+        }
+        JaponUnload();
+        CloseWindow();
+        printf("captura_japon OK\n");
+        return 0;
+    }
+
+    /* modo carrera: 60 s de simulacion (rivales con fisica + trafico) con
+     * camara persecucion tras el rival 0; 3 capturas (QA B9 #15/#23) */
+    if (argc > 4 && strcmp(argv[4], "carrera") == 0) {
+        if (JaponRivalCount() < 1) {
+            printf("FAIL: sin rivales\n");
+        } else {
+            Camera3D c9 = { 0 };
+            c9.fovy = 62.0f;
+            c9.projection = CAMERA_PERSPECTIVE;
+            c9.up = (Vector3) { 0, 1, 0 };
+            float dt = 1.0f / 60.0f;
+            int shotIdx = 0;
+            int brakeF = 0;
+            bool brakeShot = false;
+            for (int f = 0; f < 10800; f++) {
+                JaponTrafficTick(dt);
+                /* B9: al llegar a la horquilla de la ruta (pt 2168, R~15 m,
+                 * s~17260 m), el rival frena ANTES de la curva: la 2ª captura
+                 * salta al primer frenado fuerte y la 3ª pilla el centro */
+                if (f == 700 && shotIdx == 1) {
+                    JaponRivalTeleport(0, 17260.0f - 150.0f);
+                    printf("teleport rival 0 a s=%.0f (horquilla en 17260)\n",
+                           17260.0f - 150.0f);
+                    /* pre-hornear chunks alrededor de la horquilla ANTES de
+                     * la frenada (los warm frames de Shot tican la sim y
+                     * desfasarian la captura) */
+                    Vector3 cp = JaponRoutePoint(2168);
+                    Camera3D cb = c9;
+                    Vector3 prev = { cp.x + sinf(JaponRivalYaw(0)) * 30.0f,
+                                     cp.y, cp.z + cosf(JaponRivalYaw(0)) * 30.0f };
+                    CamAt(&cb, prev, cp);
+                    JaponSetListener(cp);
+                    setenv("JPN_WARM", "0", 1);
+                    for (int w = 0; w < 90; w++) {
+                        JaponTrafficTick(dt);
+                        BeginDrawing();
+                        ClearBackground(JaponGetSkyColor());
+                        BeginMode3D(cb);
+                        JaponDraw();
+                        ExtraDraw();
+                        EndMode3D();
+                        EndDrawing();
+                    }
+                    setenv("JPN_WARM", "8", 1);
+                }
+                if (shotIdx == 1 && !brakeShot) {
+                    if (JaponRivalBrake(0) > 0.4f
+                        && JaponRivalProgress(0) > 17150.0f) brakeShot = true;
+                    else continue;
+                }
+                bool doShot = (shotIdx == 0 && f == 600)
+                              || (shotIdx == 1 && brakeShot)
+                              || (shotIdx == 2 && brakeShot
+                                  && f == brakeF + 60);
+                if (doShot) {
+                    Vector3 rp = JaponRivalPos(0);
+                    float chase = (shotIdx == 0) ? 30.0f : 12.0f;
+                    Vector3 prev = { rp.x + sinf(JaponRivalYaw(0)) * chase,
+                                     rp.y,
+                                     rp.z + cosf(JaponRivalYaw(0)) * chase };
+                    CamAt(&c9, prev, rp);
+                    char suf[32];
+                    snprintf(suf, sizeof(suf), "carrera%d", shotIdx);
+                    Shot(base, suf, c9, rp);
+                    if (shotIdx == 1) brakeF = f;
+                    printf("carrera%d: t=%.0f s rival en %.1f %.1f v=%.1f freno=%.1f prog=%.0f\n",
+                           shotIdx, f / 60.0f, rp.x, rp.z,
+                           JaponRivalSpeed(0), JaponRivalBrake(0),
+                           JaponRivalProgress(0));
+                    shotIdx++;
+                    if (shotIdx >= 3) break;
+                }
+            }
+        }
+        JaponUnload();
+        CloseWindow();
+        printf("captura_japon OK\n");
+        return 0;
+    }
+
+    printf("arboles3d=%d\n", JaponTree3DCount());
     JaponUnload();
     CloseWindow();
     printf("captura_japon OK\n");

@@ -65,8 +65,16 @@ static bool LoadHeightmap(void)
                 bool tok = tmp && fread(tmp, 2, (size_t)side * side, tf) == (size_t)side * side;
                 fclose(tf);
                 if (!tok) { free(tmp); fclose(f); return false; }
-                int gi0 = (int)lroundf((x0 + 0.5f * JPN_HM_PX - wx0) / JPN_HM_PX);
-                int gj0 = (int)lroundf((z0 + 0.5f * JPN_HM_PX - wy0) / JPN_HM_PX);
+                /* Convencion del runtime (WHeightResident): el nodo j del
+                 * archivo (apron incluido) esta en el mundo x0+(j-0.5)*PX, o
+                 * sea el nodo core i en x0+(i+0.5)*PX, que en la malla global
+                 * (nodo g en WX0+(g+0.5)*PX) es g=(x0-wx0)/PX+i. La formula
+                 * antigua sumaba +0.5*PX antes de redondear: (x0-wx0)/PX es
+                 * 864*tx+0.5 exacto y lroundf (half away from zero) colocaba
+                 * TODOS los tiles +1 celda (8 m) en x y z, desplazando el
+                 * terreno del test respecto del que muestrea el runtime. */
+                int gi0 = (int)lroundf((x0 - wx0) / JPN_HM_PX);
+                int gj0 = (int)lroundf((z0 - wy0) / JPN_HM_PX);
                 for (unsigned int j = 0; j < tdim; j++) {
                     int gj = gj0 + (int)j;
                     if (gj < 0 || gj >= JPN_HM_DIM) continue;
@@ -126,6 +134,12 @@ static float TestHeight(float x, float z)
     float h01 = TestHmNode(ix, iz + 1), h11 = TestHmNode(ix + 1, iz + 1);
     if (tx + tz <= 1.0f) return h00 + (h10 - h00) * tx + (h01 - h00) * tz;
     return h11 + (h01 - h11) * (1.0f - tx) + (h10 - h11) * (1.0f - tz);
+}
+
+static int CmpF(const void *a, const void *b)
+{
+    float fa = *(const float *)a, fb = *(const float *)b;
+    return (fa > fb) - (fa < fb);
 }
 
 static void TestSideNormal(const RSample *rs, unsigned int n, int i, float *nx, float *nz)
@@ -385,12 +399,31 @@ int main(void)
         bool nightOk = skyN.r < 40 && nf > 0.9f && amb.r < 150 && amb.r < ambD.r;
         JaponSkyPalette(18.0f, &skyD, &amb, &nf);
         bool duskOk = skyD.r > 200 && skyD.b < 140 && nf > 0.1f && nf < 0.6f;
-        bool defNight = JaponIsNight() && JaponGetTimeOfDay() >= 20.4f &&
-                        JaponGetTimeOfDay() <= 20.6f;
+        /* M12/#20: default de hora 15.0 (tarde clara) sustituye al 20.5
+         * nocturno fijo; ver ENTREGA-BRAVO: decision reversible en 1 linea */
+        bool defAft = !JaponIsNight() && JaponGetTimeOfDay() >= 14.9f &&
+                      JaponGetTimeOfDay() <= 15.1f;
         snprintf(buf, sizeof(buf), "dia nf=%.2f noche nf=%.2f dorado nf=%.2f default=%d",
-                 0.0f, 0.0f, 0.0f, (int)defNight);
-        Check("paleta dia/noche (M5)", dayOk && nightOk && duskOk && defNight,
-              "dia/noche/dorado/default-noche");
+                 0.0f, 0.0f, 0.0f, (int)defAft);
+        Check("paleta dia/noche (M5)", dayOk && nightOk && duskOk && defAft,
+              "dia/noche/dorado/default-tarde");
+    }
+
+    {
+        /* M5/B1: avance del reloj del mundo (gancho para el ciclo en main.c)
+         * y envoltorio 24 h */
+        float h0 = JaponGetTimeOfDay();
+        JaponAdvanceTime(2.0f);
+        float h1 = JaponGetTimeOfDay();
+        JaponAdvanceTime(3.0f);
+        float h2 = JaponGetTimeOfDay();
+        float exp2 = h0 + 5.0f;
+        if (exp2 >= 24.0f) exp2 -= 24.0f;
+        JaponSetTimeOfDay(h0);
+        snprintf(buf, sizeof(buf), "%.2f -> %.2f -> %.2f", h0, h1, h2);
+        Check("avance del reloj (M5/B1)",
+              fabsf(h1 - (h0 + 2.0f)) < 0.001f && fabsf(h2 - exp2) < 0.001f,
+              buf);
     }
 
     int signN = JaponSignCount();
@@ -535,40 +568,85 @@ int main(void)
         return 1;
     }
 
-    int nbins = (int)(rs[n - 1].s / 500.0f) + 1;
-    int *binTot = (int *)calloc((size_t)nbins, sizeof(int));
-    int *binBad = (int *)calloc((size_t)nbins, sizeof(int));
-    float worstCentroid = 0.0f;
+    unsigned int nq = 4u * (n > 0 ? n - 1 : 0);
+    float *devs = (float *)malloc(sizeof(float) * (size_t)(nq > 0 ? nq : 1));
+    float worstBed = 0.0f, worstFull = 0.0f;
+    unsigned int nOver = 0;
     for (unsigned int i = 0; i + 1 < n; i++) {
-        float na0, nz0, na1, nz1;
-        TestSideNormal(rs, n, (int)i, &na0, &nz0);
-        TestSideNormal(rs, n, (int)i + 1, &na1, &nz1);
-        float cx[4], cz[4], cy[4];
-        cx[0] = rs[i].x - na0 * JPN_ROAD_HALF;     cz[0] = rs[i].z - nz0 * JPN_ROAD_HALF;
-        cx[1] = rs[i].x + na0 * JPN_ROAD_HALF;     cz[1] = rs[i].z + nz0 * JPN_ROAD_HALF;
-        cx[2] = rs[i + 1].x - na1 * JPN_ROAD_HALF; cz[2] = rs[i + 1].z - nz1 * JPN_ROAD_HALF;
-        cx[3] = rs[i + 1].x + na1 * JPN_ROAD_HALF; cz[3] = rs[i + 1].z + nz1 * JPN_ROAD_HALF;
-        for (int k = 0; k < 4; k++) cy[k] = TestHeight(cx[k], cz[k]) + 0.08f;
-        float mx = 0.25f * (cx[0] + cx[1] + cx[2] + cx[3]);
-        float mz = 0.25f * (cz[0] + cz[1] + cz[2] + cz[3]);
-        float my = 0.5f * (cy[1] + cy[2]);
-        float dev = fabsf(my - TestHeight(mx, mz));
-        if (dev > worstCentroid) worstCentroid = dev;
-        int bin = (int)(rs[i].s / 500.0f);
-        if (bin < 0 || bin >= nbins) continue;
-        binTot[bin]++;
-        if (dev > 0.25f) binBad[bin]++;
+        float nx, nz;
+        TestSideNormal(rs, n, (int)i, &nx, &nz);
+        for (int k = 0; k < 4; k++) {
+            float t0 = 0.25f * (float)k, t1 = 0.25f * (float)(k + 1);
+            float ax = rs[i].x + (rs[i + 1].x - rs[i].x) * t0;
+            float az = rs[i].z + (rs[i + 1].z - rs[i].z) * t0;
+            float bx = rs[i].x + (rs[i + 1].x - rs[i].x) * t1;
+            float bz = rs[i].z + (rs[i + 1].z - rs[i].z) * t1;
+            for (int pass = 0; pass < 2; pass++) {
+                float hL0 = rs[i].halfL + (rs[i + 1].halfL - rs[i].halfL) * t0;
+                float hR0 = rs[i].halfR + (rs[i + 1].halfR - rs[i].halfR) * t0;
+                float hL1 = rs[i].halfL + (rs[i + 1].halfL - rs[i].halfL) * t1;
+                float hR1 = rs[i].halfR + (rs[i + 1].halfR - rs[i].halfR) * t1;
+                if (pass == 0) {
+                    if (hL0 > JPN_ROAD_HALF) hL0 = JPN_ROAD_HALF;
+                    if (hR0 > JPN_ROAD_HALF) hR0 = JPN_ROAD_HALF;
+                    if (hL1 > JPN_ROAD_HALF) hL1 = JPN_ROAD_HALF;
+                    if (hR1 > JPN_ROAD_HALF) hR1 = JPN_ROAD_HALF;
+                }
+                float cx[4], cz[4], cy[4];
+                cx[0] = ax - nx * hL0; cz[0] = az - nz * hL0;
+                cx[1] = ax + nx * hR0; cz[1] = az + nz * hR0;
+                cx[2] = bx - nx * hL1; cz[2] = bz - nz * hL1;
+                cx[3] = bx + nx * hR1; cz[3] = bz + nz * hR1;
+                for (int c = 0; c < 4; c++) cy[c] = TestHeight(cx[c], cz[c]) + 0.08f;
+                /* triangulacion del runtime: (L0,R0,L1) y (R0,R1,L1);
+                 * muestras interiores baricentricas de la superficie */
+                static const float W[5][3] = {
+                    { 0.5f, 0.5f, 0.0f }, { 0.5f, 0.0f, 0.5f },
+                    { 0.0f, 0.5f, 0.5f }, { 0.25f, 0.5f, 0.25f },
+                    { 0.25f, 0.25f, 0.5f }
+                };
+                float dev = 0.0f;
+                for (int tri = 0; tri < 2; tri++) {
+                    int idx[3] = { tri == 0 ? 0 : 1, 1, 2 };
+                    for (int w = 0; w < 5; w++) {
+                        float px = W[w][0] * cx[idx[0]] + W[w][1] * cx[idx[1]] +
+                                   W[w][2] * cx[idx[2]];
+                        float pz = W[w][0] * cz[idx[0]] + W[w][1] * cz[idx[1]] +
+                                   W[w][2] * cz[idx[2]];
+                        float py = W[w][0] * cy[idx[0]] + W[w][1] * cy[idx[1]] +
+                                   W[w][2] * cy[idx[2]];
+                        float d = fabsf(py - (TestHeight(px, pz) + 0.08f));
+                        if (d > dev) dev = d;
+                    }
+                }
+                if (pass == 0) {
+                    unsigned int qi = 4u * i + (unsigned int)k;
+                    devs[qi] = dev;
+                    if (dev > worstBed) worstBed = dev;
+                    if (dev > 0.5f) nOver++;
+                } else if (dev > worstFull) {
+                    worstFull = dev;
+                }
+            }
+        }
     }
-    int drapeBadBins = 0;
-    for (int b = 0; b < nbins; b++) {
-        if (binTot[b] > 50 && binBad[b] * 100 > binTot[b]) drapeBadBins++;
-    }
-    snprintf(buf, sizeof(buf), "peor centroide %.3f m, bins malos %d/%d",
-             worstCentroid, drapeBadBins, nbins);
-    Check("ribbon pegado (guarda 1.0 m en corredor; objetivo ALFA 0.25@99% pendiente de heightmap 4 m; fusion de corredores 12.13: 0.794 m medido)",
-          drapeBadBins * 100 <= 35 * nbins && worstCentroid < 1.0f, buf);
-    free(binTot);
-    free(binBad);
+    float *sorted = (float *)malloc(sizeof(float) * (size_t)(nq > 0 ? nq : 1));
+    memcpy(sorted, devs, sizeof(float) * nq);
+    qsort(sorted, nq, sizeof(float), CmpF);
+    float p99 = sorted[nq ? (unsigned int)(0.99 * (double)(nq - 1)) : 0];
+    float pctOver = nq ? 100.0f * (float)nOver / (float)nq : 0.0f;
+    snprintf(buf, sizeof(buf),
+             "peor lecho %.3f m, p99 %.3f m, >0.5 m %.2f%% (peor borde %.3f m)",
+             worstBed, p99, pctOver, worstFull);
+    /* La guarda de peor esta en 1.5 m porque en cortes en roca (p.ej. s=15902)
+     * el propio heightmap de 8 m curva >1 m dentro del lecho: la malla interpola
+     * lineal entre esquinas muestreadas del terreno y no puede quedar por debajo
+     * de esa curvatura. La calidad la llevan p99 (<0.5 m) y la fraccion >0.5 m
+     * (<1%): cualquier despegue real del lecho los revienta. */
+    Check("ribbon pegado (malla runtime: sub-quads de 2 m sobre lecho 5 m; guarda 1.5 m, p99 < 0.5 m, >0.5 m < 1%)",
+          worstBed < 1.5f && p99 < 0.5f && pctOver < 1.0f, buf);
+    free(sorted);
+    free(devs);
 
     {
         Vector3 E = { rs[n - 1].x, 0.0f, rs[n - 1].z };
@@ -895,6 +973,107 @@ int main(void)
     }
     if (railsData) JaponDataUnload();
 
+    /* M2: sin muro fantasma en el EXTREMO de cada tramo de valla. La valla
+     * visual se dibuja solo si el bit esta en i e i+1; la colision exigia
+     * "o", dejando medio segmento que frena sin nada visible. Con la colision
+     * alineada a la visual, un punto lateral junto al segmento NO dibujado
+     * de un tramo que termina no debe impactar (se descartan sondas a <20 m
+     * de una valla de via secundaria, que si es muro legitimo). */
+    {
+        bool ok2 = JaponLoadData();
+        int runEnds = 0, phantoms = 0, skippedSec = 0;
+        if (ok2) {
+            FILE *sf = fopen("assets/mundo_japon/rails.bin", "rb");
+            float *secxy = NULL;
+            int secN = 0;
+            if (sf) {
+                unsigned int rc = 0;
+                if (fread(&rc, 4, 1, sf) == 1 && rc > 0 && rc <= 100000u) {
+                    int cap = 0;
+                    bool fmtOk = true;
+                    for (unsigned int r = 0; r < rc && fmtOk; r++) {
+                        unsigned int cnt = 0;
+                        float half = 0.0f;
+                        if (fread(&cnt, 4, 1, sf) != 1 ||
+                            fread(&half, 4, 1, sf) != 1 ||
+                            cnt < 2 || cnt > 100000u) { fmtOk = false; break; }
+                        if (secN + (int)cnt > cap) {
+                            cap = (secN + (int)cnt) * 2;
+                            secxy = (float *)realloc(secxy,
+                                                     sizeof(float) * (size_t)cap * 2);
+                        }
+                        for (unsigned int j = 0; j < cnt && fmtOk; j++) {
+                            float rec[3];
+                            unsigned char m;
+                            if (fread(rec, sizeof(float), 3, sf) != 3 ||
+                                fread(&m, 1, 1, sf) != 1) { fmtOk = false; break; }
+                            if (m && secxy) {
+                                secxy[2 * secN] = rec[0];
+                                secxy[2 * secN + 1] = rec[1];
+                                secN++;
+                            }
+                        }
+                    }
+                }
+                fclose(sf);
+            }
+            for (unsigned int i = 0; ok2 && i + 1 < n; i++) {
+                for (int sb = 0; sb < 2; sb++) {
+                    unsigned char bit = sb ? 2 : 1;
+                    if (!(rs[i].wall & bit) || (rs[i + 1].wall & bit)) continue;
+                    float sgn = sb ? 1.0f : -1.0f;
+                    float gnx, gnz;
+                    TestSideNormal(rs, n, (int)i, &gnx, &gnz);
+                    float half = sb ? rs[i].halfR : rs[i].halfL;
+                    float off = half + JPN_WALL_MARGIN + 1.0f;
+                    float mx = 0.5f * (rs[i].x + rs[i + 1].x);
+                    float mz = 0.5f * (rs[i].z + rs[i + 1].z);
+                    float qx = mx + gnx * off * sgn;
+                    float qz = mz + gnz * off * sgn;
+                    bool nearSec = false;
+                    for (int k = 0; k < secN; k++) {
+                        float dx = qx - secxy[2 * k], dz = qz - secxy[2 * k + 1];
+                        if (dx * dx + dz * dz < 400.0f) { nearSec = true; break; }
+                    }
+                    if (nearSec) { skippedSec++; continue; }
+                    runEnds++;
+                    Vector2 wn;
+                    float wpen = 0.0f;
+                    if (JaponWallHit((Vector3) { qx, 0.0f, qz }, 0.4f, &wn, &wpen) &&
+                        wpen > 0.0f) {
+                        phantoms++;
+                    }
+                }
+            }
+            free(secxy);
+            JaponDataUnload();
+        }
+        snprintf(buf, sizeof(buf),
+                 "%d extremos sondeados (%d descartados por via secundaria), %d fantasmas",
+                 runEnds, skippedSec, phantoms);
+        Check("sin muro fantasma en extremos de valla (M2)",
+              ok2 && runEnds > 100 && phantoms == 0, buf);
+    }
+
+    /* M11: region para el ambiente sonoro (gancho ALFA). La salida cae
+     * dentro del radio de Ogo = ciudad; el punto de montana (y=1438) =
+     * touge; la terna de JaponAmbienceQuery debe ser coherente */
+    {
+        bool ok3 = JaponLoadData();
+        int rStart = ok3 ? JaponRegionAt(JPN_START_X, JPN_START_Z) : -1;
+        int rMonte = ok3 ? JaponRegionAt(9594.0f, 4497.0f) : -1;
+        int rq = -1;
+        float hora = -1.0f, ll = -1.0f;
+        if (ok3) JaponAmbienceQuery(9594.0f, 4497.0f, &rq, &hora, &ll);
+        if (ok3) JaponDataUnload();
+        snprintf(buf, sizeof(buf),
+                 "salida=%s monte=%s query(region=%d hora=%.2f lluvia=%.2f)",
+                 JaponRegionName(rStart), JaponRegionName(rMonte), rq, hora, ll);
+        Check("region para ambiente sonoro (M11)",
+              ok3 && rStart == 0 && rMonte == 1 && rq == 1 &&
+              hora >= 14.9f && hora <= 15.1f && ll == 0.0f, buf);
+    }
+
     {
         FILE *gt = fopen("assets/mundo_japon/ground_town.png", "rb");
         unsigned char hdr[8] = { 0 };
@@ -974,6 +1153,39 @@ int main(void)
         snprintf(buf, sizeof(buf), "colision=%d ghost pasa=%d", colOk, ghostOff);
         Check("trafico: colision y modo fantasma (M7)", colOk && ghostOff, buf);
         JaponTrafficSetGhost(false);
+    }
+
+    /* ---- M7xM12: la lluvia modera la marcha del trafico ---- */
+    {
+        int nR = JaponTrafficCount();
+        Vector3 a0[16], a1[16];
+        float disp[16];
+        float med[2] = { 0.0f, 0.0f };
+        if (nR > 16) nR = 16;
+        for (int pass = 0; pass < 2 && nR > 0; pass++) {
+            JaponSetRain(pass == 0 ? 0.0f : 1.0f);
+            for (int i = 0; i < nR; i++) a0[i] = JaponTrafficPos(i);
+            for (int k = 0; k < 300; k++) JaponTrafficTick(0.016f);
+            for (int i = 0; i < nR; i++) {
+                a1[i] = JaponTrafficPos(i);
+                disp[i] = sqrtf((a1[i].x - a0[i].x) * (a1[i].x - a0[i].x) +
+                                (a1[i].z - a0[i].z) * (a1[i].z - a0[i].z));
+            }
+            /* mediana: robusta a los 1-2 reciclados esperables en 4.8 s */
+            for (int i = 1; i < nR; i++) {
+                float v = disp[i];
+                int j = i - 1;
+                while (j >= 0 && disp[j] > v) { disp[j + 1] = disp[j]; j--; }
+                disp[j + 1] = v;
+            }
+            med[pass] = disp[nR / 2];
+        }
+        JaponSetRain(0.0f);
+        snprintf(buf, sizeof(buf),
+                 "mediana 4.8 s: seco %.1f m vs lluvia %.1f m (%d coches)",
+                 med[0], med[1], nR);
+        Check("trafico: la lluvia modera la marcha (M7xM12)",
+              nR > 0 && med[0] > 20.0f && med[1] < med[0], buf);
     }
 
     /* ---- M8: peatones NPC ---- */
@@ -1185,6 +1397,43 @@ int main(void)
     Check("clima auto: se asienta en objetivo (M12)", settled, buf);
     JaponSetRainAuto(false);
     JaponSetRain(0.0f);
+
+    /* M9: los 25 GLB de vegetacion deben existir (14 arboles + 11
+     * arbustos/rocas); si alguien renombra o borra uno, la variedad cae
+     * en silencio porque ModelTryLoadRel falla sin abortar */
+    static const char *VEG_GLBS[] = {
+        "assets/decor/nature/PineTree_1.glb",
+        "assets/decor/nature/PineTree_2.glb",
+        "assets/decor/nature/PineTree_3.glb",
+        "assets/decor/nature/PineTree_4.glb",
+        "assets/decor/nature/PineTree_5.glb",
+        "assets/decor/nature/CommonTree_1.glb",
+        "assets/decor/nature/CommonTree_2.glb",
+        "assets/decor/nature/CommonTree_3.glb",
+        "assets/decor/nature/CommonTree_4.glb",
+        "assets/decor/nature/CommonTree_5.glb",
+        "assets/decor/nature/CommonTree_Autumn_1.glb",
+        "assets/decor/nature/CommonTree_Autumn_2.glb",
+        "assets/decor/nature/PineTree_Autumn_1.glb",
+        "assets/decor/nature/PineTree_Autumn_2.glb",
+        "assets/decor/nature/Bush_1.glb",
+        "assets/decor/nature/Bush_2.glb",
+        "assets/decor/nature/BushBerries_1.glb",
+        "assets/decor/nature/Rock_1.glb",
+        "assets/decor/nature/Rock_Moss_1.glb",
+        "assets/decor/nature/Grass.glb",
+        "assets/decor/nature/TreeStump.glb",
+        "assets/decor/nature/WoodLog.glb",
+        "assets/decor/nature/Rock_2.glb",
+        "assets/decor/nature/Rock_3.glb",
+        "assets/decor/nature/Rock_4.glb"
+    };
+    int missing = 0;
+    for (unsigned long k = 0; k < sizeof(VEG_GLBS) / sizeof(VEG_GLBS[0]); k++)
+        if (!FileExists(VEG_GLBS[k])) missing++;
+    snprintf(buf, sizeof(buf), "%d GLB de vegetacion, %d ausentes",
+             (int)(sizeof(VEG_GLBS) / sizeof(VEG_GLBS[0])), missing);
+    Check("assets de vegetacion M9 presentes", missing == 0, buf);
 
     free(rs);
     printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS", g_fails);

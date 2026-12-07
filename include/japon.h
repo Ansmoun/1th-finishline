@@ -39,6 +39,9 @@ void    JaponSetDrawDistance(float d);
  * juego). JaponGetSkyColor es para que main.c lo use en ClearBackground;
  * JaponSetTimeOfDay invalida chunks si cambia la franja de niebla */
 void    JaponSetTimeOfDay(float hours);
+/* avance del reloj del mundo (M5): llamar desde main.c cada frame con
+ * dt*escala (p. ej. dt/60 = 1 min de juego por s real); GANCHO ALFA */
+void    JaponAdvanceTime(float hoursDelta);
 float   JaponGetTimeOfDay(void);
 void    JaponSkyPalette(float hours, Color *sky, Color *ambient, float *night);
 Color   JaponGetSkyColor(void);
@@ -67,6 +70,26 @@ int     JaponSkidCount(void);
 /* mobiliario urbano (M10): farolas y tiendas de los dos pueblos; las farolas
  * brillan de noche (LampGlowDraw) y las ventanas via shader (alpha 254) */
 int     JaponFurnitureCount(void);
+/* B2/#21: arboles 3D near-field colocados en chunks residentes (QA/test) */
+int     JaponTree3DCount(void);
+int     JaponBush3DCount(void);
+int     JaponFence3DCount(void);
+int     JaponField3DCount(void);
+/* B5/#28: obra de tierra y chevrones horneados en chunks residentes (QA) */
+int     JaponEarthworksCount(void);
+int     JaponChevronCount(void);
+/* M11: ambiente por region (gancho ALFA: seleccion del loop de audio
+ * ambiental). Region: 0 = ciudad, 1 = touge, 2 = rural (criterios de la
+ * propuesta M4: ciudad por radio de pueblo, touge por cota >= base+55 m).
+ * JaponAmbienceQuery da la terna completa (region, hora 0-24, lluvia 0-1)
+ * en una llamada por frame para mezclar el loop. */
+int     JaponRegionAt(float x, float z);
+const char *JaponRegionName(int region);
+void    JaponAmbienceQuery(float x, float z, int *region, float *hora,
+                           float *lluvia);
+/* B5/#28: profundidad de corte del terreno junto a la via en el punto i
+ * (max de ambos lados, m; 0 = terreno a ras) — QA de muros/cunetas */
+float   JaponCutDepth(int i);
 /* acceso de lectura al mobiliario (gancho ALFA: minimapa/HUD); kind:
  * 0 farola, 1 tienda, 2 basura, 3 aviso, 4 marquesina, 5 semaforo, 6 cebra */
 Vector3 JaponFurniturePos(int i, int *kindOut);
@@ -86,6 +109,11 @@ int     JaponSignalPhase(float t, int dir);
  * rubber-banding +-250 m; colision coche-coche via JaponWallHit (C4) */
 int     JaponRivalCount(void);
 Vector3 JaponRivalPos(int i);
+float   JaponRivalYaw(int i);   /* B8/#30: rumbo del rival (QA faros) */
+float   JaponRivalBrake(int i); /* B9/#15: freno 0-1 del rival (luz trasera) */
+float   JaponRivalSpeed(int i); /* B9/#15: velocidad del rival (HUD/capturas) */
+void    JaponRivalTeleport(int i, float s); /* B9: QA/dev, coloca al rival en
+                                             * el metro s de la ruta */
 float   JaponRivalProgress(int i);
 /* J2: posiciones de carrera. Gancho ALFA: en el fin de vuelta de main.c,
  * llamar Economy_OnLapComplete(lapTime, JaponRaceRank(pos.x, pos.z)) */
@@ -109,6 +137,10 @@ float   JaponSprintProgress(float x, float z);
 /* J5: puntuacion de drift. Gancho ALFA: cada frame en main.c llamar
  * JaponDriftSample(car->driftAmount, dt) y pintar JaponDriftScore() */
 void    JaponDriftSample(float driftAmount, float dt);
+/* B7/#29: variante con recompensa angulo x velocidad (recomendada:
+ * JaponDriftSampleEx(car->driftAmount, car->absVel, dt)); la vieja
+ * sigue valida (tasa base sin velocidad). Gancho ALFA (HUD drift J5). */
+void    JaponDriftSampleEx(float driftAmount, float speed, float dt);
 float   JaponDriftScore(void);
 float   JaponDriftCurrent(void);
 void    JaponDriftReset(void);

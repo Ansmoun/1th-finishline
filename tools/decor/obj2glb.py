@@ -128,20 +128,18 @@ def main():
                "type": "VEC3"}
     acc_uvs = {"bufferView": 2, "componentType": 5126, "count": len(out_t),
                "type": "VEC2"}
-    index_data = b""
+    index_chunks = []
     acc_idx = []
-    bv = 3
     for mi, m in enumerate(meshes):
         base = m["primitives"][0].pop("_base")
         # los vertices se emitieron por grupo en orden; el index es secuencial
         idx_list = list(range(base, offsets[mi + 1]))
         idx_bytes = b"".join(struct.pack("<I", i) for i in idx_list)
-        if len(idx_bytes) % 4:
-            idx_bytes += b"\0\0\0"[:4 - len(idx_bytes) % 4]
-        acc_idx.append({"bufferView": bv, "componentType": 5125,
+        # un bufferView propio por mesh: cgltf no permite dos accessors con
+        # byteOffset 0 sobre la misma vista ni vistas inexistentes
+        acc_idx.append({"bufferView": 3 + mi, "componentType": 5125,
                         "count": len(idx_list), "type": "SCALAR"})
-        index_data += idx_bytes
-        bv += 1
+        index_chunks.append(idx_bytes)
         m["primitives"][0]["indices"] = 3 + mi
 
     bin_pos = b"".join(struct.pack("<fff", *v) for v in out_v)
@@ -157,7 +155,7 @@ def main():
         views.append({"buffer": 0, "byteOffset": len(blob),
                       "byteLength": len(data), "target": 34962})
         blob += pad(data)
-    for data in (index_data,):
+    for data in index_chunks:
         views.append({"buffer": 0, "byteOffset": len(blob),
                       "byteLength": len(data), "target": 34963})
         blob += pad(data)

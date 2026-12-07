@@ -109,6 +109,11 @@ void    CarUpdate(Car *c, float dt);
 void    CarSetTerrain(Car *c, float groundY, float slopeFwd, float slopeRight,
                       float terrainPitch, float terrainRoll, bool onRoad);
 void    CarDraw(const Car *c);
+/* B8/#30: emisivos freno/reversa + cono de luz de los faros de noche.
+ * WORLD-SPACE (no llama con matriz del modelo activa): ALFA debe llamarlo
+ * desde DrawCarSlot DESPUES de rlPopMatrix, con nightF de JaponSkyPalette
+ * (0 = dia, 1 = noche). Presupuesto Celeron: 2-4 cubos + 1 quad por coche. */
+void    CarLightsDraw(const Car *c, float nightF);
 /* ganchos del harness de fisica (C9): inyectar inputs y integrar sin input
  * de teclado (headless) */
 void    CarTestSetInputs(Car *c, float steer, float throttle, float brake,

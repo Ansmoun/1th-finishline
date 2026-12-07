@@ -553,6 +553,42 @@ plan<16 m y fundiendolos por media directa + clamp_grade. Replay offline valido
   en metrica). Backlog: el fix apex de PERFIL es correcto y se queda (k1);
   el defecto del HEIGHTMAP en apices sigue abierto.
 
+### 9c.5 Sesion 5 (2026-12-07): ribbon FAIL RESUELTO - era un bug del TEST, no del mundo
+
+Replay offline (numpy sobre roads.bin + tiles, sin builds) cerro las dos
+hipotesis de 9c.4 y encontro la causa raiz:
+
+- Hipotesis (b) stamping IDW insuficiente: MUERTA. El lecho estampado
+  coincide con el perfil a 0.000 m en los 6618 puntos del eje (mediana,
+  p95 y peor exactamente 0).
+- Causa raiz real: tools/japon_test.c LoadHeightmap colocaba cada tile con
+  `lroundf((x0 + 0.5*JPN_HM_PX - wx0) / JPN_HM_PX)`. Como (x0-wx0)/PX es
+  864*tx+0.5 EXACTO, lroundf (half away from zero) daba 864*tx+1: los 16
+  tiles desplazados +8 m en x y +8 m en z. El runtime (WHeightResident)
+  muestrea por tile con origen propio (nodo core i en x0+(i+0.5)*PX, o sea
+  g=(x0-wx0)/PX+i) y es correcto y autoconsistente con el escritor de
+  build_japon.py. El test media el ribbon contra un terreno corrido 8 m:
+  de ahi el FAIL eterno (y el empeoramiento tras el fix apex: la fusion
+  apilaba mesetas cuya diferencia se magnificaba con el corrimiento).
+- Fix (commit a1f9bbf): colocacion de tiles corregida + check del ribbon
+  reescrito fiel a la malla runtime (sub-quads de 2 m de BuildRibbonChunk,
+  normal del punto i en todas las sub-filas, halfs interpolados,
+  triangulacion (L0,R0,L1)/(R0,R1,L1) con muestras baricentricas). Metrica:
+  desviacion interior de la superficie vs terreno en el lecho (halfs
+  recortados a 5 m): guarda peor < 1.5 m + p99 < 0.5 m + fraccion >0.5 m
+  < 1%. Medido: peor 1.017 m (solo en corte en roca s=15902, donde el
+  propio heightmap de 8 m curva >1 m dentro del lecho), p99 0.255 m,
+  >0.5 m 0.14%. El umbral antiguo (0.25 m en >65% de cada bin de 500 m)
+  media curvatura del terreno en quads de 8 m y era inalcanzable.
+- Pendiente visual (PROPUESTA, no hecho): en cortes en roca el BORDE del
+  ribbon se deja caer por la ladera (peor 6.0 m con half real en s=15902,
+  terreno -8 m a 8 m del eje); el eje y el lecho util estan perfectos y el
+  parapeto lo tapa. Arreglarlo exige ensanchar el stamping en cortes
+  (regen completa con datos crudos OSM/DEM, que NO estan en el sandbox:
+  /workspace/akagi-cache desaparecido; el fetch publico SI funciona).
+- Estado japon_test: 67 OK / 0 fallos (primera vez verde desde la
+  migracion multi-tile T3).
+
 ## 10. Cosas que NO debes hacer
 
 - No rompas los invariantes de §5 (auto-distancia y tautología): son la razón

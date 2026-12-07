@@ -3,6 +3,7 @@
 #include "parts.h"
 #include "rlgl.h"
 #include "raymath.h"
+#include "model.h"
 #include "../assets/mundo_japon/japon_meta.h"
 #include <math.h>
 #include <stdio.h>
@@ -221,6 +222,51 @@ static Model s_chunks[JPN_SLOT_N];
 static Model s_chunksMid[JPN_SLOT_N];
 static Model s_chunksFar[JPN_SLOT_N];
 static Model s_decor[JPN_SLOT_N];
+/* B2/#21: arboles 3D low-poly (Quaternius CC0, assets/decor/nature) en el
+ * campo cercano; el far sigue siendo billboard. Posicion DATA-DRIVEN:
+ * altitud + pendiente + distancia a via + clusters de ruido (bosques). */
+#define JPN_TREE3D_MODELS 14
+#define JPN_TREE3D_PER_CHUNK 6
+typedef struct {
+    float x, y, z;
+    float scale;
+    float yaw;
+    unsigned char model;
+} Tree3DInst;
+static Model s_tree3d[JPN_TREE3D_MODELS];
+static Color s_tree3dBase[JPN_TREE3D_MODELS];
+static float s_tree3dScale[JPN_TREE3D_MODELS];
+static bool s_tree3dLoaded = false;
+static Tree3DInst s_trees3d[JPN_SLOT_N][JPN_TREE3D_PER_CHUNK];
+static unsigned char s_tree3dN[JPN_SLOT_N];
+static int s_tree3dTotal = 0;
+/* M9: arbustos y rocas near-field (mismo pipeline que los arboles B2);
+ * modelos con licencia ya en assets/decor/nature */
+#define JPN_BUSH3D_MODELS 11
+#define JPN_BUSH3D_PER_CHUNK 10
+static Model s_bush3d[JPN_BUSH3D_MODELS];
+static Color s_bush3dBase[JPN_BUSH3D_MODELS];
+static float s_bush3dScale[JPN_BUSH3D_MODELS];
+static bool s_bush3dLoaded = false;
+static Tree3DInst s_bushes3d[JPN_SLOT_N][JPN_BUSH3D_PER_CHUNK];
+static unsigned char s_bush3dN[JPN_SLOT_N];
+static int s_bush3dTotal = 0;
+/* M9: vallas rurales (panel Kenney CC0 a lo largo de la ruta en region
+ * rural, tramos contiguos con descansos; solo visual, fuera del lecho) */
+#define JPN_FENCE3D_PER_CHUNK 64
+static Model s_fence3d;
+static Color s_fence3dBase;
+static float s_fence3dScale;
+static bool s_fence3dLoaded = false;
+static Tree3DInst s_fences3d[JPN_SLOT_N][JPN_FENCE3D_PER_CHUNK];
+static unsigned char s_fence3dN[JPN_SLOT_N];
+static int s_fence3dTotal = 0;
+/* M9: campos de hierba en el valle rural (manchas con campo de ruido
+ * propio, rejilla de 8 m; usa el modelo Grass del pipeline de arbustos) */
+#define JPN_FIELD3D_PER_CHUNK 36
+static Tree3DInst s_fields3d[JPN_SLOT_N][JPN_FIELD3D_PER_CHUNK];
+static unsigned char s_field3dN[JPN_SLOT_N];
+static int s_field3dTotal = 0;
 static bool s_chunkBuilt[JPN_SLOT_N];
 static bool s_chunkMidBuilt[JPN_SLOT_N];
 static bool s_chunkFarBuilt[JPN_SLOT_N];
@@ -231,6 +277,8 @@ static Model s_secRailsC[JPN_SLOT_N];
 static Model s_bldsC[JPN_SLOT_N];
 static Model s_curbsC[JPN_SLOT_N];
 static Model s_signsC[JPN_SLOT_N];
+static Model s_earthC[JPN_SLOT_N];
+static Model s_chevC[JPN_SLOT_N];
 static float s_chunkMinY[JPN_SLOT_N];
 static float s_chunkMaxY[JPN_SLOT_N];
 static float s_chunkBakeX[JPN_SLOT_N];
@@ -266,7 +314,12 @@ static int s_bldNightLoc = -1;
  * horneada en vertex color con el cielo del momento, asi que un cambio de
  * hora bumpa s_envVersion y los chunks se rebakean con el presupuesto de 2
  * por frame (mismo camino que el rebake por movimiento del listener). */
-static float s_timeOfDay = 20.5f;
+/* 20.5h = anochecer casi cerrado (nightF ~0.9): con la hora fija el juego
+ * entero leia como noche perpetua con LOD nocturno — veredicto del admin
+ * "mundo muerto / no hay niebla / la iluminacion no se percibe" (#20).
+ * Por defecto tarde clara (15h): paleta dia, fogDist completo y la
+ * transicion a tarde/noche queda como progresion, no como base. */
+static float s_timeOfDay = 15.0f;
 static unsigned int s_envVersion = 1u;
 static unsigned int s_chunkEnvVer[JPN_SLOT_N];
 
@@ -293,6 +346,7 @@ static float HmNode(int ix, int iz)
 
 static float JapHeightRaw(float x, float z);
 static float JapHeightBase(float x, float z);
+static float JapRoadDelta(float x, float z);
 static float JapFineDelta(float x, float z);
 static float JapHeightMulti(float x, float z);
 static float WOverviewHeight(float x, float z);
@@ -301,6 +355,7 @@ static float JapHeightRaw(float x, float z)
 {
     float h = JapHeightBase(x, z);
     if (s_fineOn) h += JapFineDelta(x, z);
+    h += JapRoadDelta(x, z);
     return h;
 }
 
@@ -754,6 +809,121 @@ static void RoadQuery(float x, float z, RoadHit *out)
     out->dist = sqrtf(bestSegD2);
 }
 
+/* ---- B4/#27: peralte transversal variable + imperfecciones del lecho.
+ * Ambos son terminos deterministas calculados desde roads.bin en carga
+ * (sin regenerar el asset): el peralte es antisimetrico en el lateral y las
+ * imperfecciones arrancan a 1.2 m del eje, asi que el lecho (t=0) conserva
+ * la tautologia bit a bit. Replay offline numpy: k1<=0.22 y |delta borde|
+ * <= 0.88 m (gate ribbon 1.0 m con margen). ---- */
+static float *s_bank = NULL;
+
+static float GNoise2(float x, float z);
+
+static void BankBuild(void)
+{
+    free(s_bank);
+    s_bank = NULL;
+    int n = s_routeN;
+    if (!s_dataLoaded || n < 8) return;
+    float *hd = (float *)malloc(sizeof(float) * (size_t)n);
+    float *kk = (float *)malloc(sizeof(float) * (size_t)n);
+    float *e = (float *)malloc(sizeof(float) * (size_t)n);
+    s_bank = (float *)malloc(sizeof(float) * (size_t)n);
+    if (!hd || !kk || !e || !s_bank) {
+        free(hd); free(kk); free(e);
+        free(s_bank); s_bank = NULL;
+        return;
+    }
+    for (int i = 0; i < n; i++) {
+        int a = i > 0 ? i - 1 : 0;
+        int b = i < n - 1 ? i + 1 : i;
+        hd[i] = atan2f(s_routeP[b].x - s_routeP[a].x,
+                       s_routeP[b].y - s_routeP[a].y);
+    }
+    for (int i = 0; i < n; i++) {
+        int a = i > 1 ? i - 2 : 0;
+        int b = i < n - 2 ? i + 2 : i;
+        float dh = hd[b] - hd[a];
+        while (dh > 3.14159f) dh -= 6.28318f;
+        while (dh < -3.14159f) dh += 6.28318f;
+        float ds = s_routeS[b] - s_routeS[a];
+        kk[i] = dh / (ds > 1e-6f ? ds : 1e-6f);
+    }
+    /* ventanas de suavizado equivalentes al replay numpy (3 y 31 pts) */
+    for (int i = 0; i < n; i++) {
+        float acc = 0.0f;
+        int w = 0;
+        for (int j = i - 1; j <= i + 1; j++) {
+            if (j < 0 || j >= n) continue;
+            acc += kk[j];
+            w++;
+        }
+        e[i] = acc / (float)w;
+    }
+    for (int i = 0; i < n; i++) {
+        float v = sqrtf(3.4f / (fabsf(e[i]) > 1e-6f ? fabsf(e[i]) : 1e-6f));
+        if (v < 8.0f) v = 8.0f;
+        if (v > 33.0f) v = 33.0f;
+        e[i] = v * v * e[i] / 9.81f;
+        if (e[i] > 0.22f) e[i] = 0.22f;
+        if (e[i] < -0.22f) e[i] = -0.22f;
+    }
+    for (int i = 0; i < n; i++) {
+        float acc = 0.0f;
+        int w = 0;
+        for (int j = i - 15; j <= i + 15; j++) {
+            if (j < 0 || j >= n) continue;
+            acc += e[j];
+            w++;
+        }
+        e[i] = acc / (float)w;
+        if (e[i] > 0.22f) e[i] = 0.22f;
+        if (e[i] < -0.22f) e[i] = -0.22f;
+        float lat = s_routeHalfL[i] > s_routeHalfR[i] ? s_routeHalfL[i]
+                                                      : s_routeHalfR[i];
+        float cap = 0.88f / (lat > 1.0f ? lat : 1.0f);
+        if (e[i] > cap) e[i] = cap;
+        if (e[i] < -cap) e[i] = -cap;
+    }
+    free(hd);
+    free(kk);
+    free(e);
+}
+
+static float JapRoadDelta(float x, float z)
+{
+    if (!s_bank) return 0.0f;
+    RoadHit hit;
+    RoadQuery(x, z, &hit);
+    if (hit.idx < 0) return 0.0f;
+    float hl = s_routeHalfL[hit.idx];
+    float hr = s_routeHalfR[hit.idx];
+    float t = hit.lateral;
+    float at = fabsf(t);
+    /* peralte: lineal dentro de la calzada, rampa a 0 en 8 m fuera */
+    float tc = t;
+    float ramp = 1.0f;
+    float half = t > 0.0f ? hr : hl;
+    if (at > half) {
+        tc = (t > 0.0f) ? half : -half;
+        ramp = 1.0f - (at - half) / 8.0f;
+        if (ramp < 0.0f) ramp = 0.0f;
+    }
+    float d = s_bank[hit.idx] * tc * ramp;
+    /* imperfecciones cm-dm: dos octavas de valor noise en (s, t) */
+    float in = (at - 1.2f) / 2.5f;
+    if (in < 0.0f) in = 0.0f;
+    if (in > 1.0f) in = 1.0f;
+    float outF = 1.0f - (at - half - 2.0f) / 6.0f;
+    if (outF < 0.0f) outF = 0.0f;
+    if (outF > 1.0f) outF = 1.0f;
+    if (in <= 0.0f || outF <= 0.0f) return d;
+    float n1 = GNoise2(hit.along * (1.0f / 3.0f), t * (1.0f / 1.6f));
+    float n2 = GNoise2(hit.along * 0.96f + 17.0f, t * 1.7f - 9.0f);
+    d += ((n1 - 0.5f) * 0.07f + (n2 - 0.5f) * 0.024f) * in * outF;
+    return d;
+}
+
 static float JapFineDelta(float x, float z)
 {
     if (!s_fine || x < s_fineMinX || x > s_fineMaxX ||
@@ -1163,6 +1333,8 @@ void JaponTrafficTick(float dt)
             float ang = acosf(dot);
             target = tc->base * (1.0f - 0.6f * (ang / 0.55f < 1.0f ? ang / 0.55f : 1.0f));
         }
+        /* M7xM12: con lluvia el trafico modera la marcha (prudencia NPC) */
+        target *= 1.0f - 0.22f * JaponRainLevel();
         /* mantener hueco con el coche de delante en el mismo sentido */
         for (int k = 0; k < JPN_TRAFFIC_N; k++) {
             if (k == i || s_traffic[k].rev != tc->rev) continue;
@@ -1526,6 +1698,7 @@ static Car s_rivalCar[JPN_RIVAL_N];
 static float s_rivalS[JPN_RIVAL_N];
 static float s_rivalSkill[JPN_RIVAL_N];
 static float s_rivalStuckT[JPN_RIVAL_N];
+static float s_rivalBrake[JPN_RIVAL_N];   /* B8/#30: freno percibido */
 static Model s_rivalModel[JPN_RIVAL_N];
 static bool s_rivalMeshMade = false;
 
@@ -1618,7 +1791,7 @@ static void RivalInit(void)
 static void RivalRespawn(int i)
 {
     Vector3 p;
-    TrafficSample(s_rivalS[i], 0, 0.0f, &p, &s_rivalCar[i].yaw);
+    TrafficSample(s_rivalS[i], 0, 1.6f, &p, &s_rivalCar[i].yaw);
     p.y = JapHeightRaw(p.x, p.z) + 0.5f;
     s_rivalCar[i].position = p;
     s_rivalCar[i].velocity = (Vector3) { 0.0f, 0.0f, 0.0f };
@@ -1643,29 +1816,19 @@ static void RivalTick(float dt)
             RivalRespawn(i);
             continue;
         }
-        /* objetivo: pure pursuit sobre la ruta */
+        /* B9/#15: sondas de curvatura PRIMERO (alimentan trazada y freno).
+         * La sonda 0 (posicion actual) pesa entera; las futuras definen la
+         * velocidad de paso en curva y, con v^2 = vCorner^2 + 2*a*d, el
+         * punto de frenada: el rival enciende las luces de freno ANTES de
+         * la curva (frenada anticipada PERCIBIBLE). */
         float spd = c->absVel;
-        float look = 10.0f + 0.9f * spd;
-        if (look > 45.0f) look = 45.0f;
-        Vector3 tp;
-        TrafficSample(WrapS(s_rivalS[i] + look), 0, 0.0f, &tp, NULL);
-        float dx = tp.x - c->position.x;
-        float dz = tp.z - c->position.z;
-        float sy = sinf(c->yaw), cyw = cosf(c->yaw);
-        float lf = -dx * sy - dz * cyw;
-        float lr = dx * cyw - dz * sy;
-        float ang = atan2f(lr, fmaxf(lf, 0.05f));
-        float steer = -1.4f * ang;
-        if (steer > 1.0f) steer = 1.0f;
-        if (steer < -1.0f) steer = -1.0f;
-        /* velocidad objetivo por curvatura + skill + rubber-banding.
-         * Sondas de curvatura anticipadas: la de la posicion pesa entera y
-         * las que estan mas adelante pesan menos (frena ANTES de la curva
-         * en vez de dentro) */
-        float vTarget = 19.0f * s_rivalSkill[i];
+        float vBase = 19.0f * s_rivalSkill[i];
         float curveMax = 0.0f;
+        float angPos = 0.02f;
+        float apexBias = 0.0f;
+        float vAllow = 1e9f;
         const float probeOff[4] = { -18.0f, 18.0f, 42.0f, 66.0f };
-        const float probeW[4] = { 1.00f, 0.80f, 0.62f, 0.45f };
+        const float probeW[4] = { 1.00f, 1.00f, 1.00f, 1.00f };
         for (int pr = 0; pr < 4; pr++) {
             Vector3 qa, qb, qc;
             TrafficSample(WrapS(s_rivalS[i] + probeOff[pr] - 18.0f), 0, 0.0f, &qa, NULL);
@@ -1675,17 +1838,77 @@ static void RivalTick(float dt)
             float vbx = qc.x - qb.x, vbz = qc.z - qb.z;
             float la = sqrtf(vax * vax + vaz * vaz);
             float lb = sqrtf(vbx * vbx + vbz * vbz);
-            if (la > 1e-4f && lb > 1e-4f) {
-                float dot = (vax / la) * (vbx / lb) + (vaz / la) * (vbz / lb);
-                if (dot < -1.0f) dot = -1.0f;
-                if (dot > 1.0f) dot = 1.0f;
-                float curve = acosf(dot) / 36.0f;
-                if (curve > 1.0f) curve = 1.0f;
-                curve *= probeW[pr];
-                if (curve > curveMax) curveMax = curve;
+            if (la <= 1e-4f || lb <= 1e-4f) continue;
+            float dot = (vax / la) * (vbx / lb) + (vaz / la) * (vbz / lb);
+            if (dot < -1.0f) dot = -1.0f;
+            if (dot > 1.0f) dot = 1.0f;
+            float curve = acosf(dot) / 36.0f;
+            if (curve > 1.0f) curve = 1.0f;
+            curve *= probeW[pr];
+            if (curve > curveMax) curveMax = curve;
+            if (pr == 0) {
+                /* B9/#15: signo del giro -> recorte de apex (trazada
+                 * legible: se pega al interior de la curva). cross>0 =
+                 * giro a la derecha = apex al lane positivo (derecha de
+                 * la ruta, misma convencion que el lateral de la via) */
+                float cross = vax * vbz - vaz * vbx;
+                float mag = acosf(dot) / 0.55f;
+                if (mag > 1.0f) mag = 1.0f;
+                apexBias = cross * 3.2f * mag;
+                if (apexBias > 1.4f) apexBias = 1.4f;
+                if (apexBias < -1.4f) apexBias = -1.4f;
+                angPos = acosf(dot);
+            } else {
+                /* B9/#15: velocidad de paso por RADIO REAL de la sonda
+                 * (R = 36 m / angulo): la metrica antigua ang/36 daba
+                 * vCorner ~16 m/s hasta en una horquilla. vCorner =
+                 * sqrt(lat*R) con lat ~6.5*skill; la frenada anticipada
+                 * usa v^2 = vCorner^2 + 2*a*d (a = 5.5 m/s^2). */
+                float angP = acosf(dot);
+                float vCorner = sqrtf(6.5f * s_rivalSkill[i] * 36.0f
+                                      / fmaxf(angP, 0.02f));
+                if (vCorner > vBase) vCorner = vBase;
+                /* distancia conservadora: la esquina puede estar hasta 24 m
+                 * antes del centro de la sonda (ventana +-18 + margen) */
+                float d = probeOff[pr] - 24.0f;
+                if (d < 0.0f) d = 0.0f;
+                float allowed = sqrtf(vCorner * vCorner + 2.0f * 5.5f * d);
+                if (allowed < vAllow) vAllow = allowed;
             }
         }
-        vTarget *= 1.0f - 0.75f * curveMax;
+        /* objetivo: pure pursuit con carril izquierdo (mano japonesa, el
+         * trafico circula a lane +1.9) + sesgo al apex de la curva */
+        float look = 10.0f + 0.9f * spd;
+        if (look > 45.0f) look = 45.0f;
+        float laneT = 1.6f + apexBias;
+        Vector3 tp;
+        TrafficSample(WrapS(s_rivalS[i] + look), 0, laneT, &tp, NULL);
+        float dx = tp.x - c->position.x;
+        float dz = tp.z - c->position.z;
+        float sy = sinf(c->yaw), cyw = cosf(c->yaw);
+        float lf = -dx * sy - dz * cyw;
+        float lr = dx * cyw - dz * sy;
+        float ang = atan2f(lr, fmaxf(lf, 0.05f));
+        /* B9/#15: BUG RAIZ del "medio rotos": la ganancia fija iba con
+         * signo INVERTIDO (steer=-1.4*ang giraba ALEJANDOSE del objetivo:
+         * oscilacion saturada +-1, trompos y respawn en bucle). Ahora
+         * pure pursuit geometrico: yrDes = 2*v*sin(ang)/look, delta =
+         * L*yrDes/v, input = delta/banda(v) (la misma banda que car.c). */
+        float bandv = atanf(c->spec.wheelBase * 9.8f * c->spec.tireD
+                            / fmaxf(spd * spd, 4.0f));
+        if (bandv < 0.13f) bandv = 0.13f;
+        if (bandv > c->spec.maxSteer) bandv = c->spec.maxSteer;
+        float yrDes = 2.0f * spd * sinf(ang) / fmaxf(look, 6.0f);
+        float delta = c->spec.wheelBase * yrDes / fmaxf(spd, 2.0f);
+        float steer = delta / bandv;
+        if (steer > 1.0f) steer = 1.0f;
+        if (steer < -1.0f) steer = -1.0f;
+        /* velocidad objetivo: radio real de la curva actual + frenada
+         * anticipada de las sondas futuras + rubber-banding */
+        float vCornerPos = sqrtf(6.5f * s_rivalSkill[i] * 36.0f
+                                 / fmaxf(angPos, 0.02f));
+        float vTarget = (vCornerPos < vBase) ? vCornerPos : vBase;
+        if (vAllow < vTarget) vTarget = vAllow;
         float ds = s_rivalS[i] - playerS;
         float half = s_routeLen * 0.5f;
         if (ds > half) ds -= s_routeLen;
@@ -1711,6 +1934,7 @@ static void RivalTick(float dt)
         if (steer < -1.0f) steer = -1.0f;
         if (spd < vTarget) th = 1.0f;
         else if (spd > vTarget + 2.5f) br = 1.0f;
+        s_rivalBrake[i] = br;
         CarTestSetInputs(c, steer, th, br, 0.0f);
         CarTestStep(c, dt);
         /* terreno */
@@ -1752,6 +1976,31 @@ Vector3 JaponRivalPos(int i)
     return s_rivalCar[i].position;
 }
 
+float JaponRivalYaw(int i)
+{
+    if (!s_rivalOn || !s_dataLoaded || i < 0 || i >= JPN_RIVAL_N) return 0.0f;
+    return s_rivalCar[i].yaw;
+}
+
+float JaponRivalBrake(int i)
+{
+    if (!s_rivalOn || !s_dataLoaded || i < 0 || i >= JPN_RIVAL_N) return 0.0f;
+    return s_rivalBrake[i];
+}
+
+float JaponRivalSpeed(int i)
+{
+    if (!s_rivalOn || !s_dataLoaded || i < 0 || i >= JPN_RIVAL_N) return 0.0f;
+    return s_rivalCar[i].absVel;
+}
+
+void JaponRivalTeleport(int i, float s)
+{
+    if (!s_rivalOn || !s_dataLoaded || i < 0 || i >= JPN_RIVAL_N) return;
+    s_rivalS[i] = WrapS(s);
+    RivalRespawn(i);
+}
+
 float JaponRivalProgress(int i)
 {
     if (!s_rivalOn || !s_dataLoaded || i < 0 || i >= JPN_RIVAL_N) return 0.0f;
@@ -1779,7 +2028,7 @@ static int RivalCollide(float x, float z, float radius, Vector2 *normal,
 
 
 /* ---- M12: lluvia ligera (particulas alrededor del oyente) ---- */
-#define JPN_RAIN_N 260
+#define JPN_RAIN_N 560
 typedef struct {
     float x, y, z, spd;
 } RainDrop;
@@ -1802,6 +2051,16 @@ void JaponSetRain(float level)
 {
     if (level < 0.0f) level = 0.0f;
     if (level > 1.0f) level = 1.0f;
+    /* la niebla va horneada: un cambio de cubo de lluvia DEBE invalidar los
+     * chunks. Antes solo el ciclo auto invalidaba: con lluvia fija (capturas,
+     * JaponSetRain del juego) el horneado quedaba seco para siempre. */
+    static int lastRainBucket = -1;
+    int bucket = (int)(level * 4.0f);
+    if (lastRainBucket < 0) lastRainBucket = (int)(s_rainLevel * 4.0f);
+    if (bucket != lastRainBucket) {
+        s_envVersion++;
+        lastRainBucket = bucket;
+    }
     s_rainLevel = level;
 }
 
@@ -1824,18 +2083,16 @@ static void RainTick(float dt)
             s_rainAutoTarget = (pick == 0) ? 0.0f : (pick == 1) ? 0.35f : 0.7f;
         }
         if (s_rainLevel < s_rainAutoTarget) {
-            s_rainLevel += 0.04f * dt;
-            if (s_rainLevel > s_rainAutoTarget) s_rainLevel = s_rainAutoTarget;
+            JaponSetRain(s_rainLevel + 0.04f * dt);
         } else if (s_rainLevel > s_rainAutoTarget) {
-            s_rainLevel -= 0.04f * dt;
-            if (s_rainLevel < s_rainAutoTarget) s_rainLevel = s_rainAutoTarget;
+            JaponSetRain(s_rainLevel - 0.04f * dt);
         }
     }
     if (s_rainLevel <= 0.01f || !s_dataLoaded) return;
     if (!s_rainSeeded) {
         for (int i = 0; i < JPN_RAIN_N; i++) {
             float a = (float)(i * 47) * 0.61f;
-            float r = 6.0f + (float)(i % 36);
+            float r = 5.0f + (float)(i % 26);
             s_rain[i].x = s_listener.x + cosf(a) * r;
             s_rain[i].z = s_listener.z + sinf(a) * r;
             s_rain[i].y = JapHeightRaw(s_rain[i].x, s_rain[i].z) + 3.0f +
@@ -1852,7 +2109,7 @@ static void RainTick(float dt)
         if (d->y < g) {
             float a = (float)((i * 131 + (int)(d->x)) & 0x7F) / 127.0f *
                       2.0f * PI;
-            float r = 6.0f + (float)((i * 29 + (int)(d->z)) & 0x3F);
+            float r = 5.0f + (float)((i * 29 + (int)(d->z)) & 0x17);
             d->x = s_listener.x + cosf(a) * r;
             d->z = s_listener.z + sinf(a) * r;
             d->y = g + 16.0f + 8.0f * (float)((i * 17) & 0xF) / 15.0f;
@@ -1863,14 +2120,17 @@ static void RainTick(float dt)
 static void RainDraw(void)
 {
     if (s_rainLevel <= 0.01f || !s_dataLoaded || !s_rainSeeded) return;
-    unsigned char al = (unsigned char)(s_rainLevel * 84.0f);
-    Color rain = { 178, 198, 226, al };
+    unsigned char al = (unsigned char)(s_rainLevel * 110.0f);
+    Color rain = { 188, 205, 230, al };
     for (int i = 0; i < JPN_RAIN_N; i++) {
         RainDrop *d = &s_rain[i];
         float dx = d->x - s_listener.x;
         float dz = d->z - s_listener.z;
-        if (dx * dx + dz * dz > 48.0f * 48.0f) continue;
-        DrawCube((Vector3) { d->x, d->y, d->z }, 0.025f, 0.85f, 0.025f, rain);
+        if (dx * dx + dz * dz > 34.0f * 34.0f) continue;
+        /* M12 pulido: cubos de 2.5 cm a 48 m eran subpixel (A/B de capturas:
+         * 0.08% de pixeles a lluvia 0.9); mas gruesos, mas largos, mas cerca
+         * y mas opacos para que la lluvia se lea a velocidad */
+        DrawCube((Vector3) { d->x, d->y, d->z }, 0.045f, 1.3f, 0.045f, rain);
     }
 }
 
@@ -2137,11 +2397,15 @@ static float s_driftCur = 0.0f;
 static float s_driftTotal = 0.0f;
 static float s_driftChainT = 0.0f;
 
-void JaponDriftSample(float driftAmount, float dt)
+/* B7/#29: recompensa angulo x velocidad. vN normaliza la velocidad a 30
+ * m/s; sin velocidad (llamada vieja) la tasa cae a la mitad, nunca a 0. */
+void JaponDriftSampleEx(float driftAmount, float speed, float dt)
 {
     if (dt <= 0.0f) return;
     if (driftAmount > 0.25f) {
-        s_driftCur += driftAmount * 12.0f * dt;
+        float vN = (speed <= 0.0f) ? 0.0f
+                 : (speed > 30.0f ? 1.0f : speed / 30.0f);
+        s_driftCur += driftAmount * (6.0f + 18.0f * vN) * dt;
         s_driftChainT += dt;
     } else if (s_driftCur > 0.0f) {
         float combo = 1.0f + 0.15f * (s_driftChainT > 10.0f ? 10.0f
@@ -2150,6 +2414,11 @@ void JaponDriftSample(float driftAmount, float dt)
         s_driftCur = 0.0f;
         s_driftChainT = 0.0f;
     }
+}
+
+void JaponDriftSample(float driftAmount, float dt)
+{
+    JaponDriftSampleEx(driftAmount, 0.0f, dt);
 }
 
 float JaponDriftScore(void)
@@ -2282,7 +2551,7 @@ void JaponSkyPalette(float hours, Color *sky, Color *ambient, float *night)
     static const unsigned char SKY_DAY[3] = { 135, 206, 235 };
     static const unsigned char SKY_GOLD[3] = { 252, 164, 84 };
     static const unsigned char SKY_DUSK[3] = { 86, 58, 92 };
-    static const unsigned char AMB_NIGHT[3] = { 88, 98, 146 };
+    static const unsigned char AMB_NIGHT[3] = { 70, 78, 118 };
     static const unsigned char AMB_DAWN[3] = { 214, 176, 152 };
     static const unsigned char AMB_DAY[3] = { 255, 255, 255 };
     static const unsigned char AMB_GOLD[3] = { 244, 198, 148 };
@@ -2311,15 +2580,23 @@ void JaponSkyPalette(float hours, Color *sky, Color *ambient, float *night)
     Lerp3(AMBS[seg], AMBS[seg2], t, am);
     float nf = NIGHTS[seg] + (NIGHTS[seg2] - NIGHTS[seg]) * t;
     if (sky) {
-        sky->r = sk[0];
-        sky->g = sk[1];
-        sky->b = sk[2];
+        /* M12 pulido: con lluvia el cielo se tapa (gris cubierto); va en
+         * ClearBackground y en el objetivo de la bruma horneada, visible
+         * tambien en el renderer software del sandbox */
+        float rl = s_rainLevel * 0.65f;
+        sky->r = (unsigned char)(sk[0] + (152.0f - sk[0]) * rl);
+        sky->g = (unsigned char)(sk[1] + (158.0f - sk[1]) * rl);
+        sky->b = (unsigned char)(sk[2] + (168.0f - sk[2]) * rl);
         sky->a = 255;
     }
     if (ambient) {
-        ambient->r = am[0];
-        ambient->g = am[1];
-        ambient->b = am[2];
+        /* M12 pulido: con lluvia el ambiente se apaga y enfria un poco
+         * (el sol no atraviesa el frente); sin esto el mundo sigue leyendo
+         * "dia soleado" con lluvia a 0.7 y la transicion no se percibe */
+        float wet = 1.0f - 0.25f * s_rainLevel;
+        ambient->r = (unsigned char)(am[0] * wet);
+        ambient->g = (unsigned char)(am[1] * (wet * 0.99f + 0.01f));
+        ambient->b = (unsigned char)(am[2] * (wet * 0.96f + 0.04f));
         ambient->a = 255;
     }
     if (night) *night = nf;
@@ -2332,21 +2609,29 @@ float JaponGetTimeOfDay(void)
 
 void JaponSetTimeOfDay(float hours)
 {
+    /* la niebla esta horneada: cambiar de franja (cuanto de 15 min) invalida.
+     * El guard anterior (-999) trataba la PRIMERA llamada como sin cambio y
+     * el primer horneado quedaba pegado a la hora del default aunque se
+     * pidiera otra: comparar contra el cubo del valor previo (el default en
+     * la primera llamada, que es lo que hornea JaponBuild). */
+    static int lastBucket = -2000000000;
+    if (lastBucket == -2000000000) lastBucket = (int)(s_timeOfDay * 4.0f);
     while (hours < 0.0f) hours += 24.0f;
     while (hours >= 24.0f) hours -= 24.0f;
-    s_timeOfDay = hours;
-    /* la niebla esta horneada: cambiar de franja (cuanto de 15 min) invalida */
-    static int lastBucket = -999;
     int bucket = (int)(hours * 4.0f);
-    if (lastBucket != -999 && bucket != lastBucket) s_envVersion++;
+    if (bucket != lastBucket) s_envVersion++;
     lastBucket = bucket;
+    s_timeOfDay = hours;
     if (s_bldShaderLoaded && s_bldNightLoc >= 0) {
         float nf = 0.0f;
         JaponSkyPalette(s_timeOfDay, NULL, NULL, &nf);
-        BeginShaderMode(s_bldShader);
         SetShaderValue(s_bldShader, s_bldNightLoc, &nf, SHADER_UNIFORM_FLOAT);
-        EndShaderMode();
     }
+}
+
+void JaponAdvanceTime(float hoursDelta)
+{
+    JaponSetTimeOfDay(s_timeOfDay + hoursDelta);
 }
 
 Color JaponGetSkyColor(void)
@@ -2373,14 +2658,32 @@ static Color FogColor(float x, float z)
     float dx = x - s_listener.x;
     float dz = z - s_listener.z;
     float d = sqrtf(dx * dx + dz * dz);
-    float t = (d - 90.0f) / (s_fogDist - 90.0f);
+    float t = (d - 60.0f) / (s_fogDist - 60.0f);
+    /* niebla perceptible: densidad extra en montaña alta y lluvia; la altura
+     * es la del VERTICE (no del oyente) para que el horneado por franjas sea
+     * consistente mientras se conduce */
+    if (JapHeightRaw(x, z) > 650.0f) t *= 1.25f;
+    /* M12 pulido: 0.45 no se percibia dentro de la distancia de dibujado
+     * (A/B de capturas: 0.08% de pixeles con lluvia 0.9); con 0.95 la
+     * distancia se cierra de forma visible al llover */
+    t *= 1.0f + 0.95f * s_rainLevel;
     if (t < 0.0f) t = 0.0f;
     if (t > 1.0f) t = 1.0f;
     Color sky = JaponGetSkyColor();
+    /* el fundido a cielo puro de noche es negro y no se lee como niebla:
+     * el objetivo es una BRUMA CLARA (la multiplica el tinte nocturno del
+     * material y queda como velo azul mas claro que el terreno apagado) */
+    Color bruma = { 196, 204, 224, 255 };
+    Color objetivo = {
+        (unsigned char)(sky.r * 0.15f + bruma.r * 0.85f),
+        (unsigned char)(sky.g * 0.15f + bruma.g * 0.85f),
+        (unsigned char)(sky.b * 0.15f + bruma.b * 0.85f),
+        255
+    };
     Color ground = { 255, 255, 255, 255 };
-    ground.r = (unsigned char)(ground.r + (sky.r - ground.r) * t);
-    ground.g = (unsigned char)(ground.g + (sky.g - ground.g) * t);
-    ground.b = (unsigned char)(ground.b + (sky.b - ground.b) * t);
+    ground.r = (unsigned char)(ground.r + (objetivo.r - ground.r) * t);
+    ground.g = (unsigned char)(ground.g + (objetivo.g - ground.g) * t);
+    ground.b = (unsigned char)(ground.b + (objetivo.b - ground.b) * t);
     return ground;
 }
 
@@ -2704,7 +3007,14 @@ static void LampGlowDraw(void)
         float dz = s_furn[i].z - s_listener.z;
         if (dx * dx + dz * dz > 300.0f * 300.0f) continue;
         DrawCube((Vector3) { s_furn[i].x, s_furn[i].y + 4.72f, s_furn[i].z },
-                 0.30f, 0.14f, 0.30f, (Color) { 255, 240, 190, 255 });
+                 0.52f, 0.22f, 0.52f, (Color) { 255, 240, 190, 255 });
+        /* charco de luz en el suelo: quad horizontal calido, la pieza que
+         * hace la farola PERCEPTIBLE de noche (budget: 1 quad por lampara
+         * en 300 m, sin shaders ni passes extra) */
+        Color pool = { 255, 208, 128,
+                       (unsigned char)(88.0f * nightF + 24.0f) };
+        DrawPlane((Vector3) { s_furn[i].x, s_furn[i].y + 0.10f, s_furn[i].z },
+                  (Vector2) { 15.0f, 15.0f }, pool);
     }
 }
 
@@ -2994,6 +3304,7 @@ bool JaponLoadData(void)
     fclose(f);
     s_routeLen = s_routeS[s_routeN - 1];
     BuildHash();
+    BankBuild();
     JaponFineLoad();
 
     snprintf(path, sizeof(path), JPN_ASSET_DIR "rails.bin");
@@ -3182,6 +3493,8 @@ void JaponDataUnload(void)
     if (!s_dataLoaded) return;
     s_trafficOn = false;
     JaponWorldUnload();
+    free(s_bank);
+    s_bank = NULL;
     free(s_hm);
     s_hm = NULL;
     free(s_routeP);
@@ -3353,8 +3666,16 @@ static void RibbonRow(MeshBuilder *mb, int i, float t, int *v0, int *v1)
     float y1 = JapHeightRaw(vx1, vz1) + JPN_RIBBON_LIFT;
     Color c0 = RibbonTint(vx0, vz0, s);
     Color c1 = RibbonTint(vx1, vz1, s);
-    *v0 = MB_VertUV(mb, vx0, y0, vz0, 0.0f, vv, c0);
-    *v1 = MB_VertUV(mb, vx1, y1, vz1, 1.0f, vv, c1);
+    /* B3/#19: u = lateral real en metros anclada al eje (tile 10 m = 2 x
+     * JPN_ROAD_HALF, el diseno de road.png). Antes u era 0..1 normalizado:
+     * la textura se estiraba con el ancho variable (10-18.5 m) y en curvas
+     * de radio pequeno la densidad interior/exterior hacia nadar el tile.
+     * Con metros, el patron dobla con la via sin cizalla y las marcas
+     * viales quedan pegadas a su posicion metrica respecto del eje */
+    float u0 = 0.5f - halfL / (2.0f * JPN_ROAD_HALF);
+    float u1 = 0.5f + halfR / (2.0f * JPN_ROAD_HALF);
+    *v0 = MB_VertUV(mb, vx0, y0, vz0, u0, vv, c0);
+    *v1 = MB_VertUV(mb, vx1, y1, vz1, u1, vv, c1);
 }
 
 static bool BuildRibbonChunk(int ci, int cj, Model *out)
@@ -3368,11 +3689,17 @@ static bool BuildRibbonChunk(int ci, int cj, Model *out)
         float mz = 0.5f * (s_routeP[i].y + s_routeP[i + 1].y);
         if (mx < x0 || mx >= x0 + JPN_CHUNK_SIZE ||
             mz < z0 || mz >= z0 + JPN_CHUNK_SIZE) continue;
-        int a0, a1, b0, b1;
-        RibbonRow(&mb, i, 0.0f, &a0, &a1);
-        RibbonRow(&mb, i, 0.5f, &b0, &b1);
-        MB_Tri(&mb, a0, a1, b0);
-        MB_Tri(&mb, a1, b1, b0);
+        /* B3/#19: 4 sub-quads por segmento: en horquillas la cuerda de un
+         * quad largo corta la curva y el tile se ve facetado/cizallado */
+        int a0, a1, b0 = -1, b1 = -1;
+        for (int k = 0; k < 4; k++) {
+            a0 = b0; a1 = b1;
+            RibbonRow(&mb, i, 0.25f * (float)k, &b0, &b1);
+            if (k > 0) {
+                MB_Tri(&mb, a0, a1, b0);
+                MB_Tri(&mb, a1, b1, b0);
+            }
+        }
         RibbonRow(&mb, i, 1.0f, &b0, &b1);
         MB_Tri(&mb, a0, a1, b0);
         MB_Tri(&mb, a1, b1, b0);
@@ -3690,6 +4017,141 @@ static void EmitBuilding(MeshBuilder *mb, int b)
     free(ring);
 }
 
+/* B5/#28: obra de tierra en cortes — muro de hormigon donde el terreno corta
+ * la via y cuneta sombreada pegada al borde en el mismo lado */
+static bool BuildEarthworksChunk(int ci, int cj, Model *out)
+{
+    float x0 = JPN_WIN_X0 + (float)ci * JPN_CHUNK_SIZE;
+    float z0 = JPN_WIN_Z0 + (float)cj * JPN_CHUNK_SIZE;
+    MeshBuilder mb;
+    MB_Init(&mb);
+    Color ditch = { 58, 55, 50, 255 };
+    for (int i = 0; i < s_routeN - 1; i++) {
+        float mx = 0.5f * (s_routeP[i].x + s_routeP[i + 1].x);
+        float mz = 0.5f * (s_routeP[i].y + s_routeP[i + 1].y);
+        if (mx < x0 || mx >= x0 + JPN_CHUNK_SIZE ||
+            mz < z0 || mz >= z0 + JPN_CHUNK_SIZE) continue;
+        for (int side = -1; side <= 1; side += 2) {
+            float h = RouteHalfIdx(i, side);
+            float nx, nz;
+            SideNormal(i, &nx, &nz);
+            float t2x = s_routeP[i].x + nx * (h + 2.2f) * side;
+            float t2z = s_routeP[i].y + nz * (h + 2.2f) * side;
+            float ry = s_routeY[i];
+            float ty = JapHeightRaw(t2x, t2z);
+            if (ty - ry < 0.55f) continue;
+            float wh = ty - ry + 0.25f;
+            if (wh > 2.6f) wh = 2.6f;
+            float wx0 = s_routeP[i].x + nx * (h + 0.30f) * side;
+            float wz0 = s_routeP[i].y + nz * (h + 0.30f) * side;
+            float nx2, nz2;
+            SideNormal(i + 1, &nx2, &nz2);
+            float h1 = RouteHalfIdx(i + 1, side);
+            float wx1 = s_routeP[i + 1].x + nx2 * (h1 + 0.30f) * side;
+            float wz1 = s_routeP[i + 1].y + nz2 * (h1 + 0.30f) * side;
+            float ry1 = s_routeY[i + 1];
+            float p0 = s_routeS[i] * 0.35f;
+            float p1 = s_routeS[i + 1] * 0.35f;
+            float v1 = wh / 1.4f;
+            int w0 = MB_VertUV(&mb, wx0, ry + 0.05f, wz0, p0, 0.0f, WHITE);
+            int w1 = MB_VertUV(&mb, wx1, ry1 + 0.05f, wz1, p1, 0.0f, WHITE);
+            int w2 = MB_VertUV(&mb, wx1, ry1 + 0.05f + wh, wz1, p1, v1, WHITE);
+            int w3 = MB_VertUV(&mb, wx0, ry + 0.05f + wh, wz0, p0, v1, WHITE);
+            if (side < 0) {
+                MB_Tri(&mb, w0, w1, w2);
+                MB_Tri(&mb, w0, w2, w3);
+            } else {
+                MB_Tri(&mb, w1, w0, w3);
+                MB_Tri(&mb, w1, w3, w2);
+            }
+            float d0x = s_routeP[i].x + nx * (h + 0.05f) * side;
+            float d0z = s_routeP[i].y + nz * (h + 0.05f) * side;
+            float d1x = s_routeP[i].x + nx * (h + 0.80f) * side;
+            float d1z = s_routeP[i].y + nz * (h + 0.80f) * side;
+            float d2x = s_routeP[i + 1].x + nx2 * (h1 + 0.80f) * side;
+            float d2z = s_routeP[i + 1].y + nz2 * (h1 + 0.80f) * side;
+            float d3x = s_routeP[i + 1].x + nx2 * (h1 + 0.05f) * side;
+            float d3z = s_routeP[i + 1].y + nz2 * (h1 + 0.05f) * side;
+            int c0 = MB_Vert(&mb, d0x, ry + 0.03f, d0z, ditch);
+            int c1 = MB_Vert(&mb, d3x, ry1 + 0.03f, d3z, ditch);
+            int c2 = MB_Vert(&mb, d2x, JapHeightRaw(d2x, d2z) + 0.06f, d2z, ditch);
+            int c3 = MB_Vert(&mb, d1x, JapHeightRaw(d1x, d1z) + 0.06f, d1z, ditch);
+            if (side < 0) {
+                MB_Tri(&mb, c0, c1, c2);
+                MB_Tri(&mb, c0, c2, c3);
+            } else {
+                MB_Tri(&mb, c1, c0, c3);
+                MB_Tri(&mb, c1, c3, c2);
+            }
+        }
+    }
+    if (MB_Build(&mb, out)) {
+        out->materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = s_wallTex;
+        return true;
+    }
+    return false;
+}
+
+/* B5/#28: chevron amarillo/negro en horquillas (r < 30 m), cara mirando al
+ * conductor que llega: normal de placa = -tangente */
+static void EmitChevron(MeshBuilder *mb, float x, float z, float gy, float yaw)
+{
+    Color yel = { 244, 196, 48, 255 };
+    Color blk = { 26, 24, 22, 255 };
+    Color bak = { 96, 94, 90, 255 };
+    MB_AddBox(mb, x, gy + 0.65f, z, 0.05f, 0.65f, 0.05f, 0.0f, 0.0f, blk);
+    float rx = cosf(yaw), rz = -sinf(yaw);
+    float y0 = gy + 1.10f, y1 = gy + 1.86f;
+    for (int k = 0; k < 3; k++) {
+        float off = 0.40f * (float)(k - 1);
+        MB_AddFace(mb, x + rx * off, z + rz * off, y0, y1, yaw, 0.20f,
+                   0.0f, 0.0f, 0.0f, 0.0f, (k == 1) ? blk : yel);
+    }
+    MB_AddFace(mb, x - rx * 0.02f, z - rz * 0.02f, y0, y1, yaw + 3.14159f,
+               0.60f, 0.0f, 0.0f, 0.0f, 0.0f, bak);
+}
+
+static bool BuildChevronsChunk(int ci, int cj, Model *out)
+{
+    float x0 = JPN_WIN_X0 + (float)ci * JPN_CHUNK_SIZE;
+    float z0 = JPN_WIN_Z0 + (float)cj * JPN_CHUNK_SIZE;
+    MeshBuilder mb;
+    MB_Init(&mb);
+    for (int i = 2; i + 2 < s_routeN; i++) {
+        float mx = 0.5f * (s_routeP[i].x + s_routeP[i + 1].x);
+        float mz = 0.5f * (s_routeP[i].y + s_routeP[i + 1].y);
+        if (mx < x0 || mx >= x0 + JPN_CHUNK_SIZE ||
+            mz < z0 || mz >= z0 + JPN_CHUNK_SIZE) continue;
+        if ((i & 1) != 0) continue;
+        float ax = s_routeP[i - 2].x, az = s_routeP[i - 2].y;
+        float bx = s_routeP[i + 2].x, bz = s_routeP[i + 2].y;
+        float chL = sqrtf((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+        if (chL < 1e-4f) continue;
+        float Dx = s_routeP[i + 2].x - 2.0f * s_routeP[i].x + ax;
+        float Dz = s_routeP[i + 2].y - 2.0f * s_routeP[i].y + az;
+        float Dl = sqrtf(Dx * Dx + Dz * Dz);
+        if (Dl < 1e-5f) continue;
+        float r = chL * chL / (8.0f * Dl);
+        if (r > 30.0f) continue;
+        float nx, nz;
+        SideNormal(i, &nx, &nz);
+        float dn = (Dx * nx + Dz * nz) / Dl;
+        int side = (dn > 0.0f) ? -1 : 1;
+        float h = RouteHalfIdx(i, side);
+        float px = s_routeP[i].x + nx * (h + 1.4f) * side;
+        float pz = s_routeP[i].y + nz * (h + 1.4f) * side;
+        float gy = JapHeightRaw(px, pz);
+        float tx = s_routeP[i + 1].x - s_routeP[i].x;
+        float tz = s_routeP[i + 1].y - s_routeP[i].y;
+        float ln = sqrtf(tx * tx + tz * tz);
+        if (ln < 1e-6f) continue;
+        tx /= ln;
+        tz /= ln;
+        EmitChevron(&mb, px, pz, gy, atan2f(-tx, -tz));
+    }
+    return MB_Build(&mb, out);
+}
+
 static bool BuildBuildingsChunk(int ci, int cj, Model *out)
 {
     int slot = cj * JPN_CHUNK_N + ci;
@@ -3920,6 +4382,12 @@ static void BuildChunkExtras(int slot)
     if (!BuildFurnitureChunk(ci, cj, &s_furnC[slot])) {
         s_furnC[slot] = (Model) { 0 };
     }
+    if (!BuildEarthworksChunk(ci, cj, &s_earthC[slot])) {
+        s_earthC[slot] = (Model) { 0 };
+    }
+    if (!BuildChevronsChunk(ci, cj, &s_chevC[slot])) {
+        s_chevC[slot] = (Model) { 0 };
+    }
     s_extrasBuilt[slot] = true;
 }
 
@@ -4000,6 +4468,17 @@ static Color GroundColorH(float x, float z, float h, float slope)
     cb += rk * (0.30f * tr + 0.65f * t2);
     cr += (n2 - 0.5f) * 9.0f * (1.0f - tr) * (1.0f - t2);
     cg += (n2 - 0.5f) * 13.0f * (1.0f - tr) * (1.0f - t2);
+    /* M9 pulido "páramo": los chunks lod1/lod2 son terreno pelado (sin
+     * decor ni arboles 3D) y las montañas de media/larga distancia leian
+     * como pradera vacia. Tener el terreno con el MISMO ruido de bosque
+     * que usa Tree3DCandidate (cluster > 0.56 lleno) da siluetas de bosque
+     * coherentes a cualquier distancia y empalman con los arboles 3D. */
+    float forest = GNoise2(x * 0.0045f + 91.7f, z * 0.0045f - 44.2f);
+    float fk = GClamp01((forest - 0.50f) / 0.14f) *
+               (1.0f - t2) * (1.0f - 0.5f * tr) * (1.0f - 0.7f * dtw);
+    cr += (56.0f - cr) * fk;
+    cg += (92.0f - cg) * fk;
+    cb += (48.0f - cb) * fk;
     Color f = FogColor(x, z);
     Color outc;
     outc.r = (unsigned char)(cr * f.r / 255.0f);
@@ -4007,6 +4486,348 @@ static Color GroundColorH(float x, float z, float h, float slope)
     outc.b = (unsigned char)(cb * f.b / 255.0f);
     outc.a = 255;
     return outc;
+}
+
+/* B2/#21: candidato de arbol 3D en (x,z); todo data-driven del heightmap */
+static bool Tree3DCandidate(float x, float z, Tree3DInst *out)
+{
+    float y = JapHeightRaw(x, z);
+    if (y < 560.0f || y > 1520.0f) return false;
+    /* manchas de bosque: ruido de baja frecuencia (clusters con sentido) */
+    float cluster = GNoise2(x * 0.0045f + 91.7f, z * 0.0045f - 44.2f);
+    if (cluster < 0.56f) return false;
+    float dxT = x - JPN_TOWN_X, dzT = z - JPN_TOWN_Z;
+    if (dxT * dxT + dzT * dzT < JPN_TOWN_R * JPN_TOWN_R * 1.44f) return false;
+    float dxT2 = x - JPN_TOWN2_X, dzT2 = z - JPN_TOWN2_Z;
+    if (dxT2 * dxT2 + dzT2 * dzT2 < JPN_TOWN2_R * JPN_TOWN2_R * 0.36f) return false;
+    RoadHit hit;
+    RoadQuery(x, z, &hit);
+    if (hit.idx >= 0) {
+        if (hit.dist < 11.0f) return false;   /* nunca sobre el lecho */
+        if (hit.dist > 80.0f) return false;   /* el bosque acompana la via */
+    }
+    float sA = JapHeightRaw(x + 4.0f, z) - JapHeightRaw(x - 4.0f, z);
+    float sB = JapHeightRaw(x, z + 4.0f) - JapHeightRaw(x, z - 4.0f);
+    float slope = sqrtf(sA * sA + sB * sB) / 8.0f;
+    if (slope > 0.50f) return false;
+
+    unsigned int h = (unsigned int)(x * 73.0f) * 374761393u ^
+                     (unsigned int)(z * 73.0f) * 668265263u;
+    h ^= h >> 13; h *= 1274126177u; h ^= h >> 16;
+    float r0 = (float)(h & 0xFF) / 255.0f;
+    float r1 = (float)((h >> 8) & 0xFF) / 255.0f;
+    /* especie por altitud: sugi (pino) en alto, frondoso en el pie;
+     * M9: parches otonales con su propio campo de ruido (bosque mixto) */
+    float autumn = GNoise2(x * 0.0045f + 17.3f, z * 0.0045f + 62.9f);
+    int mi;
+    if (autumn > 0.60f) {
+        mi = (y > 950.0f) ? 12 + (int)(r0 * 2.0f) % 2
+                          : 10 + (int)(r0 * 2.0f) % 2;
+    } else if (y > 950.0f) mi = (int)(r0 * 5.0f) % 5;
+    else if (y > 700.0f) mi = (r0 < 0.40f) ? (int)(r0 * 5.0f) % 5
+                                           : 5 + (int)(r0 * 3.0f) % 3;
+    else mi = 5 + (int)(r0 * 5.0f) % 5;
+    if (mi >= JPN_TREE3D_MODELS) mi = JPN_TREE3D_MODELS - 1;
+    out->x = x;
+    out->y = y;
+    out->z = z;
+    out->scale = 0.85f + r1 * 0.5f;
+    out->yaw = r0 * 6.2831f;
+    out->model = (unsigned char)mi;
+    return true;
+}
+
+/* coloca los arboles 3D de un chunk lod0 en rejilla de 32 m con jitter
+ * determinista por celda mundial (estable entre horneados) */
+static void BuildTrees3D(int slot, float ox, float oz)
+{
+    s_tree3dTotal -= s_tree3dN[slot];
+    s_tree3dN[slot] = 0;
+    if (!s_tree3dLoaded) return;
+    const float cell = 32.0f;
+    int cells = (int)(JPN_CHUNK_SIZE / cell);
+    for (int j = 0; j < cells; j++) {
+        for (int i = 0; i < cells; i++) {
+            if (s_tree3dN[slot] >= JPN_TREE3D_PER_CHUNK) return;
+            float bx = ox + (float)i * cell;
+            float bz = oz + (float)j * cell;
+            unsigned int hc = (unsigned int)((bx + bz) * 0.25f) * 2654435761u;
+            hc ^= hc >> 13; hc *= 1274126177u; hc ^= hc >> 16;
+            float jx = ((float)(hc & 0xFF) / 255.0f - 0.5f) * 20.0f;
+            float jz = ((float)((hc >> 8) & 0xFF) / 255.0f - 0.5f) * 20.0f;
+            float cx = bx + cell * 0.5f + jx;
+            float cz = bz + cell * 0.5f + jz;
+            Tree3DInst inst;
+            if (!Tree3DCandidate(cx, cz, &inst)) continue;
+            s_trees3d[slot][s_tree3dN[slot]++] = inst;
+            s_tree3dTotal++;
+        }
+    }
+}
+
+void Trees3DUnloadSlot(int slot)
+{
+    s_tree3dTotal -= s_tree3dN[slot];
+    s_tree3dN[slot] = 0;
+    s_bush3dTotal -= s_bush3dN[slot];
+    s_bush3dN[slot] = 0;
+    s_fence3dTotal -= s_fence3dN[slot];
+    s_fence3dN[slot] = 0;
+    s_field3dTotal -= s_field3dN[slot];
+    s_field3dN[slot] = 0;
+}
+
+int JaponBush3DCount(void) { return s_bush3dTotal; }
+
+int JaponFence3DCount(void) { return s_fence3dTotal; }
+
+int JaponField3DCount(void) { return s_field3dTotal; }
+
+/* M9: candidato de arbusto/roca en (x,z). Reglas: borde de bosque
+ * (cluster en transicion), laderas rocosas (pendiente alta) y mata a pie
+ * de via (margen 8.5-20 m, escaso); nunca en nucleo urbano ni lecho */
+static bool Bush3DCandidate(float x, float z, Tree3DInst *out)
+{
+    float y = JapHeightRaw(x, z);
+    if (y < 360.0f || y > 1450.0f) return false;
+    float dxT = x - JPN_TOWN_X, dzT = z - JPN_TOWN_Z;
+    if (dxT * dxT + dzT * dzT < JPN_TOWN_R * JPN_TOWN_R * 1.2f) return false;
+    float dxT2 = x - JPN_TOWN2_X, dzT2 = z - JPN_TOWN2_Z;
+    if (dxT2 * dxT2 + dzT2 * dzT2 < JPN_TOWN2_R * JPN_TOWN2_R * 0.30f)
+        return false;
+    RoadHit hit;
+    RoadQuery(x, z, &hit);
+    float rd = -1.0f;
+    if (hit.idx >= 0) {
+        if (hit.dist < 8.5f) return false;
+        rd = hit.dist;
+    }
+    float sA = JapHeightRaw(x + 4.0f, z) - JapHeightRaw(x - 4.0f, z);
+    float sB = JapHeightRaw(x, z + 4.0f) - JapHeightRaw(x, z - 4.0f);
+    float slope = sqrtf(sA * sA + sB * sB) / 8.0f;
+    if (slope > 0.85f) return false;
+    float cluster = GNoise2(x * 0.0045f + 91.7f, z * 0.0045f - 44.2f);
+    bool edge = cluster > 0.40f && cluster < 0.60f;
+    bool rocky = slope > 0.42f;
+    unsigned int h = (unsigned int)(x * 73.0f) * 374761393u ^
+                     (unsigned int)(z * 73.0f) * 668265263u;
+    h ^= h >> 13; h *= 1274126177u; h ^= h >> 16;
+    float r0 = (float)(h & 0xFF) / 255.0f;
+    float r1 = (float)((h >> 8) & 0xFF) / 255.0f;
+    float r2 = (float)((h >> 16) & 0xFF) / 255.0f;
+    bool verge = (rd >= 0.0f && rd < 20.0f && r2 < 0.30f);
+    if (!edge && !rocky && !verge) return false;
+    int mi;
+    if (rocky && r0 < 0.55f) {
+        static const unsigned char ROCKS[5] = { 3, 4, 8, 9, 10 };
+        mi = ROCKS[(int)(r1 * 5.0f) % 5];
+    } else if (verge && y < 620.0f && r0 < 0.40f) mi = 5;
+    else if (edge && r0 > 0.85f) mi = 6 + (int)(r0 * 2.0f) % 2;
+    else if (y < 700.0f && r0 < 0.30f) mi = 2;
+    else mi = (int)(r0 * 2.0f) % 2;
+    if (mi >= JPN_BUSH3D_MODELS) mi = JPN_BUSH3D_MODELS - 1;
+    out->x = x;
+    out->y = y;
+    out->z = z;
+    out->scale = 0.80f + r1 * 0.60f;
+    out->yaw = r2 * 6.2831f;
+    out->model = (unsigned char)mi;
+    return true;
+}
+
+/* rejilla de 16 m con jitter determinista; tope por chunk */
+static void BuildBushes3D(int slot, float ox, float oz)
+{
+    s_bush3dTotal -= s_bush3dN[slot];
+    s_bush3dN[slot] = 0;
+    if (!s_bush3dLoaded) return;
+    const float cell = 16.0f;
+    int cells = (int)(JPN_CHUNK_SIZE / cell);
+    for (int j = 0; j < cells; j++) {
+        for (int i = 0; i < cells; i++) {
+            if (s_bush3dN[slot] >= JPN_BUSH3D_PER_CHUNK) return;
+            float bx = ox + (float)i * cell;
+            float bz = oz + (float)j * cell;
+            unsigned int hc = (unsigned int)((bx + bz) * 0.5f) * 2654435761u;
+            hc ^= hc >> 13; hc *= 1274126177u; hc ^= hc >> 16;
+            float jx = ((float)(hc & 0xFF) / 255.0f - 0.5f) * 11.0f;
+            float jz = ((float)((hc >> 8) & 0xFF) / 255.0f - 0.5f) * 11.0f;
+            float cx = bx + cell * 0.5f + jx;
+            float cz = bz + cell * 0.5f + jz;
+            Tree3DInst inst;
+            if (!Bush3DCandidate(cx, cz, &inst)) continue;
+            s_bushes3d[slot][s_bush3dN[slot]++] = inst;
+            s_bush3dTotal++;
+        }
+    }
+}
+
+/* M9: vallas rurales. Colocacion a lo largo de la ruta (no en rejilla):
+ * tramos de 90 m con hash determinista (existencia y lado), paneles cada
+ * ~2.6 m interpolando entre puntos de ruta (que distan ~8 m), lateral fijo
+ * a half+3 m, yaw alineado a la tangente. Solo region rural (criterio M4),
+ * sin valla donde haya muro/guardarrail y en pendiente suave. */
+static void BuildFences3D(int slot, float ox, float oz)
+{
+    s_fence3dTotal -= s_fence3dN[slot];
+    s_fence3dN[slot] = 0;
+    if (!s_fence3dLoaded) return;
+    float x1 = ox + JPN_CHUNK_SIZE, z1 = oz + JPN_CHUNK_SIZE;
+    for (int i = 0; i < s_routeN - 1; i++) {
+        float ax = s_routeP[i].x, az = s_routeP[i].y;
+        float bx = s_routeP[i + 1].x, bz = s_routeP[i + 1].y;
+        bool inside =
+            (ax >= ox - 6.0f && ax < x1 + 6.0f && az >= oz - 6.0f && az < z1 + 6.0f) ||
+            (bx >= ox - 6.0f && bx < x1 + 6.0f && bz >= oz - 6.0f && bz < z1 + 6.0f);
+        if (!inside) continue;
+        float sA = s_routeS[i];
+        int run = (int)(sA / 90.0f);
+        unsigned int h = (unsigned int)run * 2654435761u;
+        h ^= h >> 13; h *= 1274126177u; h ^= h >> 16;
+        if ((float)(h & 0xFF) / 255.0f > 0.55f) continue;   /* 45% de tramos sin valla */
+        int side = ((h >> 8) & 1) ? 1 : -1;
+        if (s_routeWall[i] || s_routeWall[i + 1]) continue; /* guardarrail: sin valla */
+        float tx = bx - ax, tz = bz - az;
+        float tl = sqrtf(tx * tx + tz * tz);
+        if (tl < 1e-3f) continue;
+        float yaw = atan2f(tx / tl, tz / tl);
+        float slA = JapHeightRaw(bx + 4.0f, bz) - JapHeightRaw(bx - 4.0f, bz);
+        float slB = JapHeightRaw(bx, bz + 4.0f) - JapHeightRaw(bx, bz - 4.0f);
+        if (sqrtf(slA * slA + slB * slB) / 8.0f > 0.35f) continue;
+        float nx, nz;
+        SideNormal(i, &nx, &nz);
+        float half = (side < 0 ? s_routeHalfL[i] : s_routeHalfR[i]);
+        float off = half + 3.0f;
+        for (int p = 0; p < 3; p++) {
+            if (s_fence3dN[slot] >= JPN_FENCE3D_PER_CHUNK) return;
+            float t = (float)p / 3.0f;
+            float px = ax + tx * t + nx * (float)side * off;
+            float pz = az + tz * t + nz * (float)side * off;
+            if (px < ox || px >= x1 || pz < oz || pz >= z1) continue;
+            if (JaponRegionAt(px, pz) != 2) continue;
+            unsigned int hp = (unsigned int)(px * 37.0f) * 668265263u ^
+                              (unsigned int)(pz * 37.0f) * 374761393u;
+            hp ^= hp >> 13; hp *= 1274126177u; hp ^= hp >> 16;
+            Tree3DInst *fi = &s_fences3d[slot][s_fence3dN[slot]];
+            fi->x = px;
+            fi->y = JapHeightRaw(px, pz);
+            fi->z = pz;
+            fi->scale = 0.90f + (float)(hp & 0xFF) / 255.0f * 0.25f;
+            fi->yaw = yaw;
+            fi->model = 0;
+            s_fence3dN[slot]++;
+            s_fence3dTotal++;
+        }
+    }
+}
+
+/* M9: campos de hierba. Manchas del campo de ruido (offset propio) dentro
+ * de la region rural, rejilla de 8 m con jitter, nunca sobre el lecho ni en
+ * pendiente; usa el Grass del pipeline de arbustos (indice 5) */
+static void BuildFields3D(int slot, float ox, float oz)
+{
+    s_field3dTotal -= s_field3dN[slot];
+    s_field3dN[slot] = 0;
+    if (!s_bush3dLoaded) return;
+    const float cell = 8.0f;
+    int cells = (int)(JPN_CHUNK_SIZE / cell);
+    for (int j = 0; j < cells; j++) {
+        for (int i = 0; i < cells; i++) {
+            if (s_field3dN[slot] >= JPN_FIELD3D_PER_CHUNK) return;
+            float bx = ox + (float)i * cell;
+            float bz = oz + (float)j * cell;
+            unsigned int hc = (unsigned int)((bx + bz) * 0.5f) * 2654435761u;
+            hc ^= hc >> 13; hc *= 1274126177u; hc ^= hc >> 16;
+            float jx = ((float)(hc & 0xFF) / 255.0f - 0.5f) * 5.0f;
+            float jz = ((float)((hc >> 8) & 0xFF) / 255.0f - 0.5f) * 5.0f;
+            float cx = bx + cell * 0.5f + jx;
+            float cz = bz + cell * 0.5f + jz;
+            if (JaponRegionAt(cx, cz) != 2) continue;
+            float fld = GNoise2(cx * 0.0060f + 7.7f, cz * 0.0060f - 23.1f);
+            if (fld < 0.58f) continue;
+            unsigned int h = (unsigned int)(cx * 73.0f) * 374761393u ^
+                             (unsigned int)(cz * 73.0f) * 668265263u;
+            h ^= h >> 13; h *= 1274126177u; h ^= h >> 16;
+            if ((float)(h & 0xFF) / 255.0f > 0.65f) continue;
+            RoadHit hit;
+            RoadQuery(cx, cz, &hit);
+            if (hit.idx >= 0 && hit.dist < 9.0f) continue;
+            float sA = JapHeightRaw(cx + 4.0f, cz) - JapHeightRaw(cx - 4.0f, cz);
+            float sB = JapHeightRaw(cx, cz + 4.0f) - JapHeightRaw(cx, cz - 4.0f);
+            if (sqrtf(sA * sA + sB * sB) / 8.0f > 0.30f) continue;
+            Tree3DInst *fi = &s_fields3d[slot][s_field3dN[slot]];
+            fi->x = cx;
+            fi->y = JapHeightRaw(cx, cz);
+            fi->z = cz;
+            fi->scale = 0.90f + (float)((h >> 8) & 0xFF) / 255.0f * 0.70f;
+            fi->yaw = (float)((h >> 16) & 0xFF) / 255.0f * 6.2831f;
+            fi->model = 5;
+            s_field3dN[slot]++;
+            s_field3dTotal++;
+        }
+    }
+}
+
+int JaponTree3DCount(void) { return s_tree3dTotal; }
+
+/* M11: region para el ambiente sonoro (criterios de la propuesta M4 en su
+ * forma C, sin leer el JSON de build: ciudad por radio de pueblo, touge por
+ * cota >= base+55 m con base = percentil 12 de la ruta = 505 m) */
+int JaponRegionAt(float x, float z)
+{
+    if (!s_dataLoaded) return 2;
+    float dxT = x - JPN_TOWN_X, dzT = z - JPN_TOWN_Z;
+    if (dxT * dxT + dzT * dzT < JPN_TOWN_R * JPN_TOWN_R) return 0;
+    float dx2 = x - JPN_TOWN2_X, dz2 = z - JPN_TOWN2_Z;
+    if (dx2 * dx2 + dz2 * dz2 < JPN_TOWN2_R * JPN_TOWN2_R) return 0;
+    if (JapHeightRaw(x, z) >= 560.0f) return 1;
+    return 2;
+}
+
+const char *JaponRegionName(int region)
+{
+    switch (region) {
+    case 0: return "ciudad";
+    case 1: return "touge";
+    default: return "rural";
+    }
+}
+
+void JaponAmbienceQuery(float x, float z, int *region, float *hora,
+                        float *lluvia)
+{
+    if (region) *region = JaponRegionAt(x, z);
+    if (hora) *hora = s_timeOfDay;
+    if (lluvia) *lluvia = s_rainLevel;
+}
+
+static int ExtrasModelCount(const Model *m)
+{
+    int n = 0;
+    for (int slot = 0; slot < JPN_SLOT_N; slot++) {
+        if (m[slot].meshCount > 0) n++;
+    }
+    return n;
+}
+
+int JaponEarthworksCount(void) { return ExtrasModelCount(s_earthC); }
+
+int JaponChevronCount(void) { return ExtrasModelCount(s_chevC); }
+
+float JaponCutDepth(int i)
+{
+    if (i < 0 || i >= s_routeN) return 0.0f;
+    float best = 0.0f;
+    for (int side = -1; side <= 1; side += 2) {
+        float h = RouteHalfIdx(i, side);
+        float nx, nz;
+        SideNormal(i, &nx, &nz);
+        float tx = s_routeP[i].x + nx * (h + 2.2f) * side;
+        float tz = s_routeP[i].y + nz * (h + 2.2f) * side;
+        float d = JapHeightRaw(tx, tz) - s_routeY[i];
+        if (d > best) best = d;
+    }
+    return best;
 }
 
 static bool BuildChunk(int ci, int cj, int lod)
@@ -4055,6 +4876,9 @@ static bool BuildChunk(int ci, int cj, int lod)
                 float sB = HmNode(gx, gz + 2) - HmNode(gx, gz - 2);
                 slope = sqrtf(sA * sA + sB * sB) / 16.0f;
             }
+            /* B4/#27: el terreno de lod1/lod2 acompana el peralte para que
+             * la costura de lod junto a la via no muestre un escalon */
+            if (lod != 0) y += JapRoadDelta(x, z);
             if (y < mnY) mnY = y;
             if (y > mxY) mxY = y;
             mesh.vertices[v * 3 + 0] = x;
@@ -4117,10 +4941,16 @@ static bool BuildChunk(int ci, int cj, int lod)
 
     if (lod != 0) return true;
 
+    BuildTrees3D(slot, ox, oz);
+    BuildBushes3D(slot, ox, oz);
+    BuildFences3D(slot, ox, oz);
+    BuildFields3D(slot, ox, oz);
+
     MeshBuilder mb;
     MB_Init(&mb);
     unsigned seed = (unsigned)(slot * 2654435761u + 12345u);
     for (int t = 0; t < 120; t++) {
+        bool densSkip = false;
         seed = seed * 1664525u + 1013904223u;
         float r0 = (float)((seed >> 8) & 0xFFFF) / 65535.0f;
         seed = seed * 1664525u + 1013904223u;
@@ -4131,6 +4961,12 @@ static bool BuildChunk(int ci, int cj, int lod)
         float r3 = (float)((seed >> 8) & 0xFFFF) / 65535.0f;
         float x = ox + r0 * JPN_CHUNK_SIZE;
         float z = oz + r1 * JPN_CHUNK_SIZE;
+        for (int ti = 0; ti < s_tree3dN[slot]; ti++) {
+            float tdx = s_trees3d[slot][ti].x - x;
+            float tdz = s_trees3d[slot][ti].z - z;
+            if (tdx * tdx + tdz * tdz < 64.0f) { densSkip = true; break; }
+        }
+        if (densSkip) continue;
         float y = JapHeightRaw(x, z);
         float dens = 0.0f;
         if (y < 620.0f) dens = 0.22f;
@@ -4232,6 +5068,7 @@ static void UnloadChunk(int slot)
     }
     if (s_decor[slot].meshCount > 0) UnloadModel(s_decor[slot]);
     s_decor[slot] = (Model) { 0 };
+    Trees3DUnloadSlot(slot);
     if (s_extrasBuilt[slot]) {
         if (s_ribbonC[slot].meshCount > 0) UnloadModel(s_ribbonC[slot]);
         if (s_railsC[slot].meshCount > 0) UnloadModel(s_railsC[slot]);
@@ -4240,7 +5077,11 @@ static void UnloadChunk(int slot)
         if (s_curbsC[slot].meshCount > 0) UnloadModel(s_curbsC[slot]);
         if (s_signsC[slot].meshCount > 0) UnloadModel(s_signsC[slot]);
         if (s_furnC[slot].meshCount > 0) UnloadModel(s_furnC[slot]);
+        if (s_earthC[slot].meshCount > 0) UnloadModel(s_earthC[slot]);
+        if (s_chevC[slot].meshCount > 0) UnloadModel(s_chevC[slot]);
         s_furnC[slot] = (Model) { 0 };
+        s_earthC[slot] = (Model) { 0 };
+        s_chevC[slot] = (Model) { 0 };
         s_ribbonC[slot] = (Model) { 0 };
         s_railsC[slot] = (Model) { 0 };
         s_secRailsC[slot] = (Model) { 0 };
@@ -4323,10 +5164,11 @@ bool JaponBuild(void)
         if (rf) {
             fclose(rf);
             s_roadTex = LoadTexture(JPN_ASSET_DIR "road.png");
+            GenTextureMipmaps(&s_roadTex);
         } else {
             s_roadTex = MakeRoadTexture();
         }
-        SetTextureFilter(s_roadTex, TEXTURE_FILTER_BILINEAR);
+        SetTextureFilter(s_roadTex, TEXTURE_FILTER_TRILINEAR);
         s_roadTexLoaded = true;
     }
     if (!s_wallTexLoaded) {
@@ -4354,6 +5196,92 @@ bool JaponBuild(void)
             s_cutout = LoadShaderFromMemory(NULL, JPN_CUTOUT_FS);
         }
         if (s_cutout.id != 0) s_cutoutLoaded = true;
+    }
+    if (!s_tree3dLoaded) {
+        static const char *TREE_GLBS[JPN_TREE3D_MODELS] = {
+            "assets/decor/nature/PineTree_1.glb",
+            "assets/decor/nature/PineTree_2.glb",
+            "assets/decor/nature/PineTree_3.glb",
+            "assets/decor/nature/PineTree_4.glb",
+            "assets/decor/nature/PineTree_5.glb",
+            "assets/decor/nature/CommonTree_1.glb",
+            "assets/decor/nature/CommonTree_2.glb",
+            "assets/decor/nature/CommonTree_3.glb",
+            "assets/decor/nature/CommonTree_4.glb",
+            "assets/decor/nature/CommonTree_5.glb",
+            "assets/decor/nature/CommonTree_Autumn_1.glb",
+            "assets/decor/nature/CommonTree_Autumn_2.glb",
+            "assets/decor/nature/PineTree_Autumn_1.glb",
+            "assets/decor/nature/PineTree_Autumn_2.glb"
+        };
+        static const float TREE_H[JPN_TREE3D_MODELS] = {
+            9.0f, 10.0f, 8.5f, 10.5f, 9.0f,
+            8.0f, 9.0f, 8.0f, 8.5f, 9.0f,
+            8.5f, 9.0f, 9.0f, 10.0f
+        };
+        int okN = 0;
+        for (int i = 0; i < JPN_TREE3D_MODELS; i++) {
+            if (!ModelTryLoadRel(TREE_GLBS[i], &s_tree3d[i])) continue;
+            BoundingBox bb = GetModelBoundingBox(s_tree3d[i]);
+            float nat = bb.max.y - bb.min.y;
+            if (nat < 0.01f) nat = 1.0f;
+            /* altura objetivo: escala precalculada por modelo */
+            s_tree3dScale[i] = TREE_H[i] / nat;
+            s_tree3dBase[i] = s_tree3d[i].materials[0].maps[MATERIAL_MAP_DIFFUSE].color;
+            okN++;
+        }
+        if (okN > 0) {
+            s_tree3dLoaded = true;
+            TraceLog(LOG_INFO, "japon: arboles 3D cargados (%d/%d)", okN,
+                     JPN_TREE3D_MODELS);
+        }
+    }
+    if (!s_bush3dLoaded) {
+        static const char *BUSH_GLBS[JPN_BUSH3D_MODELS] = {
+            "assets/decor/nature/Bush_1.glb",
+            "assets/decor/nature/Bush_2.glb",
+            "assets/decor/nature/BushBerries_1.glb",
+            "assets/decor/nature/Rock_1.glb",
+            "assets/decor/nature/Rock_Moss_1.glb",
+            "assets/decor/nature/Grass.glb",
+            "assets/decor/nature/TreeStump.glb",
+            "assets/decor/nature/WoodLog.glb",
+            "assets/decor/nature/Rock_2.glb",
+            "assets/decor/nature/Rock_3.glb",
+            "assets/decor/nature/Rock_4.glb"
+        };
+        static const float BUSH_H[JPN_BUSH3D_MODELS] = {
+            1.30f, 1.10f, 1.20f, 1.00f, 1.20f,
+            0.70f, 0.90f, 1.00f, 1.00f, 1.10f, 1.30f
+        };
+        int okB = 0;
+        for (int i = 0; i < JPN_BUSH3D_MODELS; i++) {
+            if (!ModelTryLoadRel(BUSH_GLBS[i], &s_bush3d[i])) continue;
+            BoundingBox bb = GetModelBoundingBox(s_bush3d[i]);
+            float nat = bb.max.y - bb.min.y;
+            if (nat < 0.01f) nat = 1.0f;
+            s_bush3dScale[i] = BUSH_H[i] / nat;
+            s_bush3dBase[i] = s_bush3d[i].materials[0].maps[MATERIAL_MAP_DIFFUSE].color;
+            okB++;
+        }
+        if (okB > 0) {
+            s_bush3dLoaded = true;
+            TraceLog(LOG_INFO, "japon: arbustos 3D cargados (%d/%d)", okB,
+                     JPN_BUSH3D_MODELS);
+        }
+    }
+    if (!s_fence3dLoaded) {
+        if (ModelTryLoadRel("assets/decor/street/construction-fence.glb",
+                            &s_fence3d)) {
+            BoundingBox bb = GetModelBoundingBox(s_fence3d);
+            float nat = bb.max.y - bb.min.y;
+            if (nat < 0.01f) nat = 1.0f;
+            s_fence3dScale = 1.0f / nat;
+            s_fence3dBase = s_fence3d.materials[0].maps[MATERIAL_MAP_DIFFUSE].color;
+            s_fence3dLoaded = true;
+            TraceLog(LOG_INFO, "japon: vallas rurales cargadas (escala %.1f)",
+                     s_fence3dScale);
+        }
     }
     if (!s_bldShaderLoaded) {
         if (getenv("JPN_NO_CUTOUT") == NULL) {
@@ -4486,6 +5414,107 @@ void JaponDraw(void)
                     s_decor[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                     DrawModel(s_decor[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                 }
+                if (lod == 0 && s_tree3dN[slot] > 0) {
+                    /* B2/#21: arboles 3D near-field; cull por chunk (lod0) y
+                     * radio 180 m; tinte = color base del GLB x ambiente */
+                    for (int ti = 0; ti < s_tree3dN[slot]; ti++) {
+                        Tree3DInst *ti3 = &s_trees3d[slot][ti];
+                        float tdx = ti3->x - s_listener.x;
+                        float tdz = ti3->z - s_listener.z;
+                        if (tdx * tdx + tdz * tdz > 180.0f * 180.0f) continue;
+                        Model *tm = &s_tree3d[ti3->model];
+                        Color base = s_tree3dBase[ti3->model];
+                        Color tint = {
+                            (unsigned char)(base.r * amb.r / 255),
+                            (unsigned char)(base.g * amb.g / 255),
+                            (unsigned char)(base.b * amb.b / 255),
+                            255
+                        };
+                        tm->materials[0].maps[MATERIAL_MAP_DIFFUSE].color = tint;
+                        DrawModelEx(*tm, (Vector3) { ti3->x, ti3->y, ti3->z },
+                                    (Vector3) { 0.0f, 1.0f, 0.0f },
+                                    ti3->yaw * RAD2DEG,
+                                    (Vector3) { ti3->scale * s_tree3dScale[ti3->model],
+                                                ti3->scale * s_tree3dScale[ti3->model],
+                                                ti3->scale * s_tree3dScale[ti3->model] },
+                                    WHITE);
+                    }
+                }
+                if (lod == 0 && s_bush3dN[slot] > 0) {
+                    /* M9: arbustos/rocas near-field, cull 120 m (son pequenos) */
+                    for (int bi = 0; bi < s_bush3dN[slot]; bi++) {
+                        Tree3DInst *bi3 = &s_bushes3d[slot][bi];
+                        float bdx = bi3->x - s_listener.x;
+                        float bdz = bi3->z - s_listener.z;
+                        if (bdx * bdx + bdz * bdz > 120.0f * 120.0f) continue;
+                        Model *bm = &s_bush3d[bi3->model];
+                        Color base = s_bush3dBase[bi3->model];
+                        Color tint = {
+                            (unsigned char)(base.r * amb.r / 255),
+                            (unsigned char)(base.g * amb.g / 255),
+                            (unsigned char)(base.b * amb.b / 255),
+                            255
+                        };
+                        bm->materials[0].maps[MATERIAL_MAP_DIFFUSE].color = tint;
+                        DrawModelEx(*bm, (Vector3) { bi3->x, bi3->y, bi3->z },
+                                    (Vector3) { 0.0f, 1.0f, 0.0f },
+                                    bi3->yaw * RAD2DEG,
+                                    (Vector3) { bi3->scale * s_bush3dScale[bi3->model],
+                                                bi3->scale * s_bush3dScale[bi3->model],
+                                                bi3->scale * s_bush3dScale[bi3->model] },
+                                    WHITE);
+                    }
+                }
+                if (lod == 0 && s_field3dN[slot] > 0) {
+                    /* M9: campos de hierba, cull 120 m igual que arbustos */
+                    for (int fi = 0; fi < s_field3dN[slot]; fi++) {
+                        Tree3DInst *fd3 = &s_fields3d[slot][fi];
+                        float fdx = fd3->x - s_listener.x;
+                        float fdz = fd3->z - s_listener.z;
+                        if (fdx * fdx + fdz * fdz > 120.0f * 120.0f) continue;
+                        Model *fm = &s_bush3d[fd3->model];
+                        Color base = s_bush3dBase[fd3->model];
+                        Color tint = {
+                            (unsigned char)(base.r * amb.r / 255),
+                            (unsigned char)(base.g * amb.g / 255),
+                            (unsigned char)(base.b * amb.b / 255),
+                            255
+                        };
+                        fm->materials[0].maps[MATERIAL_MAP_DIFFUSE].color = tint;
+                        DrawModelEx(*fm, (Vector3) { fd3->x, fd3->y, fd3->z },
+                                    (Vector3) { 0.0f, 1.0f, 0.0f },
+                                    fd3->yaw * RAD2DEG,
+                                    (Vector3) { fd3->scale * s_bush3dScale[fd3->model],
+                                                fd3->scale * s_bush3dScale[fd3->model],
+                                                fd3->scale * s_bush3dScale[fd3->model] },
+                                    WHITE);
+                    }
+                }
+                if (lod == 0 && s_fence3dN[slot] > 0) {
+                    /* M9: vallas rurales, mismo cull 120 m que los arbustos */
+                    for (int fi = 0; fi < s_fence3dN[slot]; fi++) {
+                        Tree3DInst *fn3 = &s_fences3d[slot][fi];
+                        float fdx = fn3->x - s_listener.x;
+                        float fdz = fn3->z - s_listener.z;
+                        if (fdx * fdx + fdz * fdz > 120.0f * 120.0f) continue;
+                        Color base = s_fence3dBase;
+                        Color tint = {
+                            (unsigned char)(base.r * amb.r / 255),
+                            (unsigned char)(base.g * amb.g / 255),
+                            (unsigned char)(base.b * amb.b / 255),
+                            255
+                        };
+                        s_fence3d.materials[0].maps[MATERIAL_MAP_DIFFUSE].color = tint;
+                        DrawModelEx(s_fence3d,
+                                    (Vector3) { fn3->x, fn3->y, fn3->z },
+                                    (Vector3) { 0.0f, 1.0f, 0.0f },
+                                    fn3->yaw * RAD2DEG,
+                                    (Vector3) { fn3->scale * s_fence3dScale,
+                                                fn3->scale * s_fence3dScale,
+                                                fn3->scale * s_fence3dScale },
+                                    WHITE);
+                    }
+                }
                 if (s_extrasBuilt[slot]) {
                     if (s_ribbonC[slot].meshCount > 0) {
                         /* M12: asfalto mojado con lluvia (mas oscuro y
@@ -4522,6 +5551,18 @@ void JaponDraw(void)
                         s_furnC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
                         DrawModel(s_furnC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
+                    if (s_earthC[slot].meshCount > 0) {
+                        s_earthC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
+                        DrawModel(s_earthC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+                    }
+                    if (s_chevC[slot].meshCount > 0) {
+                        Color cv = amb;
+                        if (cv.r < 130) cv.r = 130;
+                        if (cv.g < 130) cv.g = 130;
+                        if (cv.b < 130) cv.b = 130;
+                        s_chevC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = cv;
+                        DrawModel(s_chevC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+                    }
                 }
             }
         }
@@ -4557,6 +5598,7 @@ void JaponDraw(void)
      * blanca calida); la trasera siempre visible como luz de posicion tenue */
     if (s_trafficOn) {
         bool nightLights = nightF > 0.35f;
+        int pools = 0;
         if (nightLights) {
             for (int i = 0; i < JPN_TRAFFIC_N; i++) {
                 float dx = s_traffic[i].pos.x - s_listener.x;
@@ -4586,6 +5628,22 @@ void JaponDraw(void)
                 DrawCube((Vector3) { -0.58f, 0.0f, 0.0f }, 0.13f, 0.07f, 0.03f,
                          (Color) { 255, 244, 200, 255 });
                 rlPopMatrix();
+                /* B8/#30: cono de luz solo para el trafico CERCANO, tope 4
+                 * quads por frame (presupuesto Celeron) */
+                float tdx = s_traffic[i].pos.x - s_listener.x;
+                float tdz = s_traffic[i].pos.z - s_listener.z;
+                if (tdx * tdx + tdz * tdz < 70.0f * 70.0f && pools < 4) {
+                    pools++;
+                    rlPushMatrix();
+                    rlTranslatef(s_traffic[i].pos.x, s_traffic[i].pos.y,
+                                 s_traffic[i].pos.z);
+                    rlRotatef(s_traffic[i].yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+                    DrawPlane((Vector3) { 0.0f, -0.42f, -8.5f },
+                              (Vector2) { 5.2f, 13.0f },
+                              (Color) { 255, 232, 176,
+                                        (unsigned char)(74.0f * nightF + 18.0f) });
+                    rlPopMatrix();
+                }
             }
         }
     }
@@ -4629,13 +5687,21 @@ void JaponDraw(void)
                 Vector3 pf = { s_rivalCar[i].position.x - rx,
                                s_rivalCar[i].position.y + 0.10f,
                                s_rivalCar[i].position.z - rz };
+                /* B8/#30: freno percibido (rojo vivo al frenar, blanco en
+                 * reversa, rojo de posicion el resto de la noche) */
+                bool rb = s_rivalBrake[i] > 0.2f;
+                float rtS = rb ? 1.35f : 1.0f;
                 rlPushMatrix();
                 rlTranslatef(pr.x, pr.y, pr.z);
                 rlRotatef(s_rivalCar[i].yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
-                DrawCube((Vector3) { 0.60f, 0.0f, 0.0f }, 0.14f, 0.08f, 0.03f,
-                         (Color) { 255, 34, 26, 255 });
-                DrawCube((Vector3) { -0.60f, 0.0f, 0.0f }, 0.14f, 0.08f, 0.03f,
-                         (Color) { 255, 34, 26, 255 });
+                Color rt = s_rivalCar[i].reversing
+                           ? (Color) { 255, 250, 235, 255 }
+                           : (rb ? (Color) { 255, 64, 44, 255 }
+                                 : (Color) { 255, 34, 26, 255 });
+                DrawCube((Vector3) { 0.60f, 0.0f, 0.0f }, 0.14f * rtS,
+                         0.08f * rtS, 0.03f, rt);
+                DrawCube((Vector3) { -0.60f, 0.0f, 0.0f }, 0.14f * rtS,
+                         0.08f * rtS, 0.03f, rt);
                 rlPopMatrix();
                 rlPushMatrix();
                 rlTranslatef(pf.x, pf.y, pf.z);
@@ -4645,6 +5711,22 @@ void JaponDraw(void)
                 DrawCube((Vector3) { -0.58f, 0.0f, 0.0f }, 0.13f, 0.07f, 0.03f,
                          (Color) { 255, 244, 200, 255 });
                 rlPopMatrix();
+                /* B8/#30: cono de luz del faro del rival (1 quad, solo
+                 * de noche y a menos de 90 m del oyente) */
+                float rdx = s_rivalCar[i].position.x - s_listener.x;
+                float rdz = s_rivalCar[i].position.z - s_listener.z;
+                if (rdx * rdx + rdz * rdz < 90.0f * 90.0f) {
+                    rlPushMatrix();
+                    rlTranslatef(s_rivalCar[i].position.x,
+                                 s_rivalCar[i].position.y,
+                                 s_rivalCar[i].position.z);
+                    rlRotatef(s_rivalCar[i].yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+                    DrawPlane((Vector3) { 0.0f, -0.42f, -8.5f },
+                              (Vector2) { 5.2f, 13.0f },
+                              (Color) { 255, 232, 176,
+                                        (unsigned char)(74.0f * nightF + 18.0f) });
+                    rlPopMatrix();
+                }
             }
         }
     }
@@ -4698,6 +5780,12 @@ void JaponUnload(void)
         }
         s_rivalMeshMade = false;
         s_rivalOn = false;
+    }
+    if (s_tree3dLoaded) {
+        for (int i = 0; i < JPN_TREE3D_MODELS; i++) UnloadModel(s_tree3d[i]);
+        s_tree3dLoaded = false;
+        s_tree3dTotal = 0;
+        memset(s_tree3dN, 0, sizeof(s_tree3dN));
     }
     free(s_urban);
     s_urban = NULL;
@@ -4839,8 +5927,11 @@ static bool SecWallHit(float x, float z, Vector2 *normal, float *pen)
     float absLat = fabsf(bLat);
     if (absLat < limit) return false;
     unsigned char bit = (bLat > 0.0f) ? 2 : 1;
-    bool wallNext = bi + 1 < s_secRoadStart[road + 1] && (s_secMask[bi + 1] & bit);
-    if (!(s_secMask[bi] & bit) && !wallNext) return false;
+    /* M2: mismo criterio que la visual (bit en bi y bi+1, ver SecRailChunk):
+     * sin esto hay muro fantasma de medio segmento al acabar la valla */
+    if (!(s_secMask[bi] & bit) ||
+        !(bi + 1 < s_secRoadStart[road + 1] && (s_secMask[bi + 1] & bit)))
+        return false;
     float ax = s_secP[bi].x, az = s_secP[bi].y;
     float bx = s_secP[bi + 1].x, bz = s_secP[bi + 1].y;
     float tx = bx - ax, tz = bz - az;
@@ -4882,8 +5973,11 @@ bool JaponWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
         float wallHalf = hit.lateral >= 0.0f ? RouteHalfIdx(i, 1)
                                              : RouteHalfIdx(i, -1);
         float limit = wallHalf + JPN_WALL_MARGIN;
-        if (((s_routeWall[i] & (unsigned char)side) ||
-             (i + 1 < s_routeN && (s_routeWall[i + 1] & (unsigned char)side))) &&
+        /* M2: la valla VISUAL exige bit en i e i+1 (BuildRibbonChunk);
+         * la colision con "o" dejaba medio segmento de MURO FANTASMA en el
+         * extremo de cada tramo de valla. Colision == visual: ambos bits. */
+        if ((s_routeWall[i] & (unsigned char)side) &&
+            (i + 1 < s_routeN && (s_routeWall[i + 1] & (unsigned char)side)) &&
             fabsf(hit.lateral) >= limit) {
             float ax = s_routeP[i].x, az = s_routeP[i].y;
             float bx = s_routeP[i + 1 < s_routeN ? i + 1 : i].x;
@@ -5018,9 +6112,10 @@ int JaponTriangleCount(void)
             }
         }
         if (s_extrasBuilt[slot]) {
-            Model *ex[6] = { &s_ribbonC[slot], &s_railsC[slot], &s_secRailsC[slot],
-                             &s_bldsC[slot], &s_curbsC[slot], &s_signsC[slot] };
-            for (int k = 0; k < 6; k++) {
+            Model *ex[8] = { &s_ribbonC[slot], &s_railsC[slot], &s_secRailsC[slot],
+                             &s_bldsC[slot], &s_curbsC[slot], &s_signsC[slot],
+                             &s_earthC[slot], &s_chevC[slot] };
+            for (int k = 0; k < 8; k++) {
                 for (int m = 0; m < ex[k]->meshCount; m++) {
                     tris += ex[k]->meshes[m].triangleCount;
                 }

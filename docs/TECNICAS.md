@@ -1066,3 +1066,23 @@ invierte el sentido solo; el calculo de rpm usa wheelOmega aparte).
 
 build.sh OK; smoke headless 25 s exit 124. La sensacion se itera con
 pruebas in-game (los 4 parametros son independientes y ajustables).
+
+## 13. RLSW del sandbox ignora colDiffuse y vertex colors en mallas texturizadas (2026-12-07)
+
+Hallazgo de B1 (#20 iluminacion): en `PLATFORM_MEMORY` (renderer software
+RLSW), las mallas construidas con `MeshBuilder` se rasterizan mostrando
+SOLO la textura: ni el color de material (`material.maps[MATERIAL_MAP_DIFFUSE].color`)
+ni los vertex colors (`mesh.colors`) alteran el pixel final.
+
+Evidencia: con el tinte del terreno forzado a magenta, la captura day town
+salio IDENTICA byte a bytes en la media (97.8 115.8 87.8) y con 0 pixels
+magenta; con lluvia 0.8 (asfalto mojado mas oscuro + fog x1.36) la captura
+nocturna tambien salio identica. Solo cambia el cielo (ClearColor).
+
+Consecuencia operativa: NINGUN trabajo de color/niebla/iluminacion horneada
+(ambiente por hora, fog, mojado, tintes de region) es verificable por
+captura en sandbox. Solo es verificable en GL de escritorio (maquina del
+admin, donde el shader estandar de raylib multiplica texel*colDiffuse*fragColor).
+En sandbox: validar con aserciones de datos (japon_test) y geometria.
+Las cubetas/planos SIN textura (DrawCube/DrawPlane de LampGlowDraw, luces
+de trafico) SI respetan su color en RLSW.
