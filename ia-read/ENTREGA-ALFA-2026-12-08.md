@@ -176,6 +176,20 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
    save_q2_test además no estaba ni en build_harnesses.sh. Los 4 pasan en
    local (exit 0) y entran al loop (al final, tras options_test, para no
    alterar el save que esperan los previos — save_q2_test limpia slots).
+26. **FIX CI: check de vsync de options_test plataforma-independiente**:
+   el primer intento (`3e34f2d`) rompió CI — el check `vsync == 0` solo vale
+   en RLSW; en CI (PLATFORM_DESKTOP + Xvfb + GL real) `OptionsApplyPersisted`
+   (options.c:111-118) respeta el valor persistido. Ahora el test obtiene el
+   modo con `rlGetVersion()` y espera 0 en RLSW / 1 en GL real
+   (tools/options_test.c:56-64). Falla en local RLSW ✓ y en CI ✓.
+27. **Cobertura de capturas a 640×360 completada** (escala mínima): pestañas
+   del garaje `garage_tab{1,2,3}_min_640x360.png`, `options_min_640x360.png`
+   (el harness `uisnap_options` ahora acepta `<out> [W H]`; default 1180x560)
+   y `select_{fichas,coche}_min_640x360.png`. Todas verificadas por scan de
+   píxeles de bordes (contenido en banda exterior ≤1.6% y identificado como
+   título/pestañas/panel/footer con margen propio — el HUD da 44% porque sus
+   paneles SE anclan a bordes): SIN CORTES. Metodo en
+   `docs/PAQUETE-CAPTURAS-SESION-2026-12-07.md`.
 
 ## 5. PROPUESTAS pendientes de veredicto del admin
 
@@ -192,6 +206,14 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
 5. **Variante VRM por defecto lo16000** (A6): calidad vs coste de carga; cambiar
    a lo6000 ahorra otro ~60% en retratos del HUD si el veredicto visual lo
    permite a 72-256 px.
+6. **Solape resultados↔drift en duelo**: el panel de resultados (hud.c:350,
+   266 px desde y=96·s) tapa la fila superior del panel de drift mientras
+   dura (~5 s); ocurre también a resolución base desde antes del FIX
+   UIAnchor. Opciones: ocultar resultados al derrapar o acortar hold.
+   Documentado en `docs/VERIFICACION-FIX-UIANCHOR-HUD.md`.
+7. **DialogAdvance dispara opciones ocultas por cond** (dialog.c:174-179):
+   latente (ningún diálogo real usa cond en opciones); propuesta: saltar a
+   la primera opción visible. Cambia semántica del motor.
 
 ## 6. Decisiones sin veredicto (tomadas por la regla §0)
 
@@ -207,8 +229,12 @@ se tomaron con `docs/PLAN-PRODUCTO.md` como criterio y quedan marcadas.
 - `RAYLIB_BASE=<ruta> RAYLIB_PLATFORM=PLATFORM_MEMORY bash build.sh`: sin
   warnings en todos los builds (12+ builds de la jornada).
 - Smoke headless: 25 s (varias veces) y 60 s → exit 124, 0 errores en el log.
-- Tests lógicos 8/8 en verde: save, economy, world, tutorial, modos, vinyl,
-  paint (nuevo), drift (nuevo). CI `build-test` PASS tras el fix de vinilos.
+- Tests lógicos 19/19 en el loop de CI (save, economy, world, tutorial,
+  modos, vinyl, paint, drift, minimap_align, sectors, sprint_meta, eventos,
+  duelo, dialog, options, liga, codigos, capitulos, save_q2). CI PASS tras
+  el fix de vsync (runs 47751479613 y siguientes); el único fallo
+  intermedio (47751600447) fue el check de vsync, corregido en el
+  objetivo 26.
 - Capturas headless verificadas visualmente (sin cortes/solapes): garage
   (pestañas y 3 resoluciones A4 + a5_*), hud_v2 (3 resoluciones),
   veredicto15 (60).
