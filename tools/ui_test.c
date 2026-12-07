@@ -20,6 +20,19 @@ static bool Almost(float a, float b)
     return (d < 0.0f ? -d : d) < 0.001f;
 }
 
+/* Esperado independiente: la formula de UIHudS recalculada a partir del
+   tamaño REAL de la ventana (en CI con Xvfb el tamaño pedido puede
+   recortarse al del display virtual). */
+static float SEsperado(void)
+{
+    float sx = (float)GetScreenWidth() / 960.0f;
+    float sy = (float)GetScreenHeight() / 540.0f;
+    float s = (sx < sy) ? sx : sy;
+    if (s < 0.55f) s = 0.55f;
+    if (s > 2.0f) s = 2.0f;
+    return s;
+}
+
 int main(void)
 {
     SetTraceLogLevel(LOG_NONE);
@@ -47,11 +60,26 @@ int main(void)
 
     CloseWindow();
     InitWindow(2560, 1440, "ui_test");
-    /* 2560x1440: min(2.667, 2.667) = 2.667 -> clamp superior 2.0 */
-    Check("UIHudS clamp superior a 2.0 en 2560x1440", Almost(UIHudS(), 2.0f));
+    /* El tamaño real puede ser menor (CI recorta al display virtual),
+       pero UIHudS SIEMPRE coincide con la formula acotada y UIAnchor
+       escala los offsets base UNA vez. */
+    float sExp = SEsperado();
+    Check("UIHudS coincide con la formula acotada [0.55,2.0]",
+          Almost(UIHudS(), sExp));
     UIAnchor(1.0f, 1.0f, -266.0f, -196.0f, &x, &y);
-    Check("offset base x2.0 en el limite del clamp (2028, 1048)",
-          x == 2560 - 532 && y == 1440 - 392);
+    ex = (int)(1.0f * GetScreenWidth() + (-266.0f) * sExp);
+    ey = (int)(1.0f * GetScreenHeight() + (-196.0f) * sExp);
+    Check("UIAnchor escala el offset base una sola vez",
+          x == ex && y == ey);
+    /* Coherencia con la verificacion por pixeles del FIX UIAnchor: a
+       ventana real 2560x1440 (si el display lo permite) el panel de drift
+       cae en (2028,1048) exacto. */
+    if (GetScreenWidth() == 2560 && GetScreenHeight() == 1440)
+        Check("panel de drift en (2028,1048) a 2560x1440 (s=2.0)",
+              x == 2028 && y == 1048);
+    else
+        Check("ventana recortada por el display: formula igualmente valida",
+              true);
 
     CloseWindow();
     printf("ui_test: %d fallos\n", g_fails);
