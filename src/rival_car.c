@@ -21,9 +21,9 @@ static float     s_prevU = 0.0f;
 static bool      s_lineCrossed = false;   /* el primer cruce de linea ARRANCA la vuelta 1, no la completa */
 
 #define RIVAL_LOOKAHEAD 16.0f
-#define RIVAL_VMAX      27.0f   /* m/s base; se escala con el "ritmo" del rivales.txt */
-#define RIVAL_A_LAT     6.5f    /* aceleracion lateral asumida del rival (m/s^2) */
-#define RIVAL_BRAKE_A   7.5f    /* frenada maxima del rival (m/s^2) */
+#define RIVAL_VMAX      32.0f   /* m/s base; se escala con el "ritmo" del rivales.txt */
+#define RIVAL_A_LAT     9.0f    /* aceleracion lateral asumida del rival (m/s^2) */
+#define RIVAL_BRAKE_A   9.0f    /* frenada maxima del rival (m/s^2) */
 #define RIVAL_ACCEL_A   5.0f    /* aceleracion maxima del rival (m/s^2) */
 #define RIVAL_SCAN_M    64.0f   /* alcance de la sonda de curvatura adelante (m) */
 #define RIVAL_APEX_OFF  0.9f    /* recorte maximo hacia el interior de la curva (m) */
