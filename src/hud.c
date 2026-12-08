@@ -503,8 +503,7 @@ void DrawCarHUD(const Car *car)
        (prototipo) misma barra sin secciones (API World, etiqueta %).
        Abajo-izquierda, sobre el footer (CONTRATO-UI §4: sin solape con
        cluster/drift). */
-    bool mundoTrack =
-        strncmp(TrackName(TrackCurrent()), "Mundo", 5) == 0;
+    bool mundoTrack = TrackIsWorldTrack();
     if (TrackIsJaponTrack() || mundoTrack) {
         float dist = 0.0f;
         float prog = TrackIsJaponTrack()
