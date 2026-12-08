@@ -41,11 +41,13 @@
 #define CAR_DRIFT_THRESH   0.15f
 #define CAR_DRIFT_MIN_VX   4.0f
 /* B7/#29: drift como mecanica */
-#define CAR_DRIFT_HOLD_GRIP 0.30f  /* soltura del eje trasero con potencia */
+#define CAR_DRIFT_HOLD_GRIP 0.27f  /* soltura del eje trasero con potencia */
 #define CAR_DRIFT_SLIP_CAP  0.55f  /* techo de slip trasero bajo potencia */
+#define CAR_DRIFT_TH_KNEE   0.30f  /* gas por debajo = no sostiene nada */
 #define CAR_DRIFT_CS_EXT    0.55f  /* banda extra de contra-volante en drift */
 #define CAR_DRIFT_ASSIST_W  0.9f   /* escala simetrica de banda en drift */
-#define CAR_DRIFT_TH_MIN    0.5f   /* acelerador que sostiene el drift al 100% */
+#define CAR_DRIFT_TH_MIN    0.75f  /* acelerador que sostiene el drift al 100% */
+#define CAR_DRIFT_CS_FEED   0.80f  /* contra-volante des-sostiene el drift */
 #define CAR_DRIFT_TRAIL_BR  0.45f  /* A2: freno parcial que suelta trasero (trail) */
 #define CAR_SPIN_BETA       1.05f  /* ~60 deg: umbral de trompo */
 #define CAR_SPIN_GAIN       1.1f   /* par de alineacion del salvavidas */
@@ -400,7 +402,13 @@ static void CarPhysicsStep(Car *c, float dt) {
      * A4: el soltado escala con el reparto de traccion (1-driveBias):
      * RWD suelta entero (power-over), AWD a medias, FWD nada (alli el
      * subviraje de potencia sale del circulo de friccion delantero). */
-    float thFactor   = clampf(th / CAR_DRIFT_TH_MIN, 0.0f, 1.0f);
+    /* QUEJA ADMIN 2026-12-10: con th/TH_MIN lineal, un gas parcial de 0.35
+       alcanzaba thFactor=0.7 y sostenia derrapes de 67 deg (derrapa por
+       todo). Curva con rodilla: bajo CAR_DRIFT_TH_MIN*0.55 no sostiene
+       nada; a fondo sigue sosteniendo al 100%. */
+    float thFactor   = clampf((th - CAR_DRIFT_TH_KNEE)
+                            / (CAR_DRIFT_TH_MIN - CAR_DRIFT_TH_KNEE), 0.0f, 1.0f);
+    thFactor *= thFactor;
     float trailFactor = clampf(br / CAR_DRIFT_TRAIL_BR, 0.0f, 1.0f);
     float vxFactor   = clampf((fabsf(vx) - CAR_DRIFT_MIN_VX) / 3.0f, 0.0f, 1.0f);
     float betaIn     = clampf((fabsf(betaDrift) - 0.08f) / 0.10f, 0.0f, 1.0f);
@@ -411,8 +419,18 @@ static void CarPhysicsStep(Car *c, float dt) {
                               0.0f, 1.0f);
     float powerIn    = fmaxf(thFactor, trailFactor);
     float driveSide  = 1.0f - sp->driveBias;
+    /* Contra-volante activo des-sostiene el derrape: con el volante en el
+       sentido del derrape (mismo signo que betaDrift: girar a derecha deja
+       beta<0 y el contra-volante es steerEff<0) el power-over se disipa;
+       con el volante del lado del giro no afecta (power-over intacto).
+       Con puerta por |beta|: en oscilaciones cerca de 0 el signo de beta
+       flipea y mataria el power-over de un drift recien asentado. */
+    float csGate = clampf((fabsf(betaDrift) - 0.15f) / 0.10f, 0.0f, 1.0f);
+    float csFeedback = clampf(steerEff * copysignf(1.0f, betaDrift) * 3.0f,
+                              0.0f, 1.0f) * csGate;
     float driftHold  = powerIn * vxFactor * betaIn * betaOut * slipIn * slipOut
-                     * driveSide * clampf(1.0f - hb * 4.0f, 0.0f, 1.0f);
+                     * driveSide * clampf(1.0f - hb * 4.0f, 0.0f, 1.0f)
+                     * (1.0f - CAR_DRIFT_CS_FEED * csFeedback);
     if (vx > CAR_STEER_ASSIST_V) {
         float velAligned = atan2f(vy + a * c->yawRate, absVx);
         /* Banda escalada con v: el slip que exige el agarre maximo cae con
@@ -425,12 +443,16 @@ static void CarPhysicsStep(Car *c, float dt) {
                                     / (vx * vx)));
         /* B7/#29: en drift el conductor necesita CONTRA-VOLANTE (girar
          * hacia fuera de la deriva) para modular el angulo: la banda se
-         * extiende en esa direccion en vez de escalar simetricamente */
-        float band = assistR * (1.0f + CAR_DRIFT_ASSIST_W * driftHold);
+         * extiende en esa direccion en vez de escalar simetricamente.
+         * La banda vive con el DERRAPE establecido (csGate), no con el
+         * hold: el contra-volante reduce el hold y se estrangularia a si
+         * mismo si la banda dependiera de el. */
+        float slideAmt = fmaxf(driftHold, csGate);
+        float band = assistR * (1.0f + CAR_DRIFT_ASSIST_W * slideAmt);
         float csLo = velAligned - band;
         float csHi = velAligned + band;
-        if (driftHold > 0.0f) {
-            float ext = CAR_DRIFT_CS_EXT * driftHold;
+        if (slideAmt > 0.0f) {
+            float ext = CAR_DRIFT_CS_EXT * slideAmt;
             if (betaDrift > 0.0f) csLo -= ext;
             else csHi += ext;
         }
@@ -519,7 +541,7 @@ static void CarPhysicsStep(Car *c, float dt) {
      * pie el torque completo vuelve y el coche se alinea solo. */
     if (hb <= 0.0f && fabsf(beta) > CAR_ALIGN_BETA_MIN && fabsf(vx) > CAR_ALIGN_VX_MIN)
         yawTorque += CAR_ALIGN_GAIN * beta * sp->inertia
-                     * (1.0f - 0.5f * driftHold);
+                     * (1.0f - 0.40f * driftHold);
     /* B7/#29: salvavidas de trompo. Pasado ~60 deg de deriva con velocidad,
      * par de alineacion fuerte + techo de yawRate: el trompo SIEMPRE vuelve
      * controlable sin input perfecto (soltar volante y esperar recupera). */
