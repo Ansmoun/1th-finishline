@@ -77,8 +77,10 @@ def rgba_tex_append(j, d, bin_off, bin_len, rgba):
 def fix(path):
     j, d, bin_off, bin_len = load(path)
     nodes = j.get('nodes', [])
+    # E1: sr_N1/sr_S1 nombran su cristal *_window (mismo tratamiento)
     glass_nodes = [i for i, n in enumerate(nodes)
-                   if (n.get('name') or '').lower().endswith('glass')]
+                   if (lambda s: s.endswith('glass') or s.endswith('window'))
+                   ((n.get('name') or '').lower())]
     if not glass_nodes:
         return 'sin nodo glass'
 

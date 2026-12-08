@@ -86,6 +86,9 @@ with open(os.path.join(d, "CHECKLIST-COCHES.md"), "w") as f:
         gc = c["glassCol"]
         if c["checks"]["cristal"] and max(gc[:3]) > 0 and not c["glassTex"]:
             notas.append(f"cristal color {gc}")
+        if c["magenta"] > 0:
+            q = " (quirk RLSW 15.1)" if c["magenta"] <= 200 else ""
+            notas.append(f"magenta={c['magenta']} px{q}")
         f.write(f"| {c['idx']} | {name} | {marks[0]} | {marks[1]} | "
                 f"{marks[2]} | {marks[3]} | {marks[4]} | "
                 f"{'; '.join(notas) if notas else '-'} |\n")

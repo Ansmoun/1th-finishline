@@ -153,14 +153,16 @@ static void ClassifyRegions(ModelSlot *slot, const char *glbPath)
             if (slot->wheelMask[i]) slot->meshRegion[i] = MODEL_REGION_WHEELS;
     }
 
-    char names[16][32];
+    /* E1: sr_N1/sr_S1 traen 22 materiales; con 16 el mapping de nombres
+     * fallaba entero y su cristal ("*_window") quedaba como BODY. */
+    char names[32][32];
     int nm = 0;
     /* raylib agrega 1 material default tras los del JSON (aqui mats=7 con 6
      * nombres): aceptamos nm == materialCount o nm+1 == materialCount y
      * mapeamos por orden; el sobrante queda como BODY. */
-    if (GlbMaterialNames(glbPath, names, 16, &nm)
+    if (GlbMaterialNames(glbPath, names, 32, &nm)
         && (nm == m->materialCount || nm + 1 == m->materialCount)) {
-        int mreg[16];
+        int mreg[32];
         for (int j = 0; j < nm; j++) mreg[j] = RegionOfName(names[j]);
         /* raylib hornea el material default en el indice 0 y corre los del
          * JSON un puesto (rmodels.c: meshMaterial = matJSON + 1) */
