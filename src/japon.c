@@ -6203,7 +6203,13 @@ static bool BuildChunk(int ci, int cj, int lod)
                          - JapHeightBase(x, z - 2.0f * JPN_HM_PX);
                 slope = sqrtf(sA * sA + sB * sB) / 16.0f;
             } else {
-                y = HmNode(gx, gz);
+                /* criterio (b) C3: la malla no-fina debe usar la MISMA
+                 * convencion que raw/ribbon/fisica (nodo = centro de celda,
+                 * JapHeightBase bilinear). HmNode(gx,gz) en el vertice
+                 * X0+gx*8 muestreaba el nodo desplazado 4 m (convencion de
+                 * esquina) y cizallaba lod0/1/2 medio nodo en pendientes:
+                 * el terreno atravesaba la calzada de vias secundarias */
+                y = JapHeightBase(x, z);
                 float sA = HmNode(gx + 2, gz) - HmNode(gx - 2, gz);
                 float sB = HmNode(gx, gz + 2) - HmNode(gx, gz - 2);
                 slope = sqrtf(sA * sA + sB * sB) / 16.0f;
@@ -7532,4 +7538,225 @@ int JaponTriangleCount(void)
         }
     }
     return tris;
+}
+
+/* ---- QA criterio (b) C3/C1: walktest terreno-vs-calzada ---- */
+
+/* Altura Y de la malla de terreno RENDERIZADA en (x,z) para un paso de
+ * rejilla dado, replicando la triangulacion de BuildChunk (diagonal
+ * v1-v2: triangulos (v0,v2,v1) y (v1,v2,v3)). raw=true replica el
+ * lod0-fine (vertices cada 4 m con JapHeightRaw); si no, los vertices
+ * son HmNode (o JapHeightBase en modo multi) cada 'step' metros, y
+ * delta=true suma JapRoadDelta por vertice (lod1/lod2). */
+static float WalkCornerY(float px, float pz, bool raw, bool delta)
+{
+    if (raw) return JapHeightRaw(px, pz);
+    float y = JapHeightBase(px, pz);
+    if (delta) y += JapRoadDelta(px, pz);
+    return y;
+}
+
+static float WalkTerrainHeight(float x, float z, float step, bool raw, bool delta)
+{
+    float u = (x - JPN_WIN_X0) / step;
+    float w = (z - JPN_WIN_Z0) / step;
+    int ix = (int)floorf(u), iz = (int)floorf(w);
+    float tx = u - (float)ix, tz = w - (float)iz;
+    float x0 = JPN_WIN_X0 + (float)ix * step, z0 = JPN_WIN_Z0 + (float)iz * step;
+    float x1 = x0 + step, z1 = z0 + step;
+    float y00 = WalkCornerY(x0, z0, raw, delta);
+    float y10 = WalkCornerY(x1, z0, raw, delta);
+    float y01 = WalkCornerY(x0, z1, raw, delta);
+    float y11 = WalkCornerY(x1, z1, raw, delta);
+    if (tx + tz <= 1.0f)
+        return y00 + (y10 - y00) * tx + (y01 - y00) * tz;
+    return y11 + (y01 - y11) * (1.0f - tx) + (y10 - y11) * (1.0f - tz);
+}
+
+static int s_walkFailsByLod[4];
+static float s_walkWorstByLod[4];
+static bool s_walkDbg;
+/* histograma de violaciones por distancia al borde de la calzada
+ * (diagnostico: <0.75 = franja del guardarraya, >3 = interior) */
+static int s_walkEdgeBucket[4][4];
+/* histograma de magnitudes de penetracion (m): <1cm, 1-5cm, 5-20cm, >20cm */
+static int s_walkMagBucket[4][4];
+
+/* desglose del peor caso por lod (diagnostico JPN_WALKTEST_DEBUG) */
+typedef struct WalkWorstInfo {
+    float x, z, t, clear, base, fine, road, meshY, roadY;
+    int idx, lod;
+    bool sec;
+} WalkWorstInfo;
+static WalkWorstInfo s_walkWorstInfo[4];
+
+static int WalkSweep(float px, float pz, float nx, float nz, float half,
+                     int idx, bool sec, int *fails, float *worst, int *worstLod)
+{
+    int local = 0;
+    for (float t = -half; t <= half; t += 0.25f) {
+        float sx = px + nx * t;
+        float sz = pz + nz * t;
+        float roadY = JapHeightRaw(sx, sz) + JPN_RIBBON_LIFT;
+        /* li 0 = lod0-fine (4 m, raw); 1 = lod0 normal (8 m, nodos);
+         * 2 = lod1 (16 m, +delta); 3 = lod2 (32 m, +delta). worstLod:
+         * -1 = fine, 0 = lod0 normal, 1/2 = lod1/lod2 */
+        static const float steps[4] = { 4.0f, 8.0f, 16.0f, 32.0f };
+        static const bool raws[4] = { true, false, false, false };
+        static const bool deltas[4] = { false, false, true, true };
+        for (int li = 0; li < 4; li++) {
+            float ty = WalkTerrainHeight(sx, sz, steps[li], raws[li], deltas[li]);
+            float clear = roadY - ty;
+            if (clear < *worst) {
+                *worst = clear;
+                *worstLod = (li == 0) ? -1 : (li - 1);
+            }
+            if (clear < s_walkWorstByLod[li]) {
+                s_walkWorstByLod[li] = clear;
+                if (s_walkDbg) {
+                    WalkWorstInfo *w = &s_walkWorstInfo[li];
+                    w->x = sx; w->z = sz; w->t = t; w->clear = clear;
+                    w->base = JapHeightBase(sx, sz);
+                    w->fine = JapFineDelta(sx, sz);
+                    w->road = JapRoadDelta(sx, sz);
+                    w->meshY = ty; w->roadY = roadY;
+                    w->idx = idx; w->lod = (li == 0) ? -1 : (li - 1);
+                    w->sec = sec;
+                }
+            }
+            if (clear < 0.0f) {
+                local++;
+                (*fails)++;
+                s_walkFailsByLod[li]++;
+                float dEdge = half - fabsf(t);
+                int bk = (dEdge < 0.75f) ? 0 : (dEdge < 1.5f) ? 1
+                       : (dEdge < 3.0f) ? 2 : 3;
+                s_walkEdgeBucket[li][bk]++;
+                float pen = -clear;
+                int mk = (pen < 0.01f) ? 0 : (pen < 0.05f) ? 1
+                       : (pen < 0.20f) ? 2 : 3;
+                s_walkMagBucket[li][mk]++;
+            }
+        }
+    }
+    return local;
+}
+
+/* Criterio (b) de C3 (orden BRAVO 2026-12-09): cero mallas de terreno
+ * atravesando la calzada en TODAS las trazadas. Recorre la ruta principal
+ * y todas las vias secundarias, muestreando a cada lateral la altura de
+ * la calzada (JapHeightRaw + JPN_RIBBON_LIFT, la superficie del ribbon)
+ * contra la malla de terreno renderizada (lod0 normal 8 m, lod0-fine 4 m,
+ * lod1 16 m, lod2 32 m, con la triangulacion exacta de BuildChunk).
+ * Devuelve el numero de muestras con holgura < 0 (tolerancia 0);
+ * worstOut = peor holgura en m (negativa = penetracion), worstLodOut =
+ * lod del peor caso (-1 = lod0-fine). */
+int JaponWalktestCalzada(float *worstOut, int *worstLodOut)
+{
+    if (worstOut) *worstOut = 1e9f;
+    if (worstLodOut) *worstLodOut = -1;
+    if (!s_dataLoaded) return 0;
+    int fails = 0;
+    float worst = 1e9f;
+    int worstLod = -1;
+    s_walkDbg = getenv("JPN_WALKTEST_DEBUG") != NULL;
+    memset(s_walkFailsByLod, 0, sizeof(s_walkFailsByLod));
+    memset(s_walkWorstInfo, 0, sizeof(s_walkWorstInfo));
+    for (int li = 0; li < 4; li++) {
+        s_walkWorstByLod[li] = 1e9f;
+        s_walkFailsByLod[li] = 0;
+        for (int bk = 0; bk < 4; bk++) {
+            s_walkEdgeBucket[li][bk] = 0;
+            s_walkMagBucket[li][bk] = 0;
+        }
+    }
+
+    for (int i = 0; i < s_routeN; i++) {
+        float nx, nz;
+        SideNormal(i, &nx, &nz);
+        float hl = RouteHalfIdx(i, -1), hr = RouteHalfIdx(i, 1);
+        WalkSweep(s_routeP[i].x, s_routeP[i].y, nx, nz, fminf(hl, hr),
+                  i, false, &fails, &worst, &worstLod);
+    }
+    for (int r = 0; r < s_secRoadN; r++) {
+        int s0 = s_secRoadStart[r], s1 = s_secRoadStart[r + 1];
+        for (int i = s0; i < s1; i++) {
+            float nx, nz;
+            SecNormal(i, s0, s1, &nx, &nz);
+            WalkSweep(s_secP[i].x, s_secP[i].y, nx, nz, s_secHalf[r],
+                      i, true, &fails, &worst, &worstLod);
+        }
+    }
+    if (worstOut) *worstOut = worst;
+    if (worstLodOut) *worstLodOut = worstLod;
+    if (getenv("JPN_WALKTEST_DEBUG")) {
+        static const char *lodName[4] = {
+            "lod0-fine (4 m)", "lod0 (8 m)", "lod1 (16 m)", "lod2 (32 m)"
+        };
+        if (getenv("JPN_WALKTEST_DEBUG") &&
+            strcmp(getenv("JPN_WALKTEST_DEBUG"), "2") == 0) {
+            const WalkWorstInfo *w8 = &s_walkWorstInfo[1];
+            fprintf(stderr, "[esquinas] punto (%.2f, %.2f) base=%.3f mesh8=%.3f\n",
+                    w8->x, w8->z, JapHeightBase(w8->x, w8->z), w8->meshY);
+            for (int cz = 0; cz < 2; cz++) {
+                for (int cx = 0; cx < 2; cx++) {
+                    float cxw = JPN_WIN_X0 +
+                        (floorf((w8->x - JPN_WIN_X0) / 8.0f) + (float)cx) * 8.0f;
+                    float czw = JPN_WIN_Z0 +
+                        (floorf((w8->z - JPN_WIN_Z0) / 8.0f) + (float)cz) * 8.0f;
+                    int gxn = (int)floorf((cxw - JPN_WIN_X0) / 8.0f + 0.5f);
+                    int gzn = (int)floorf((czw - JPN_WIN_Z0) / 8.0f + 0.5f);
+                    fprintf(stderr, "[esquinas] corner (%.1f, %.1f) base=%.3f idx=(%d,%d)\n",
+                            cxw, czw, JapHeightBase(cxw, czw), gxn, gzn);
+                    fprintf(stderr, "[esquinas] HmNode(%d,%d)=%.3f nodo@corner=%d\n",
+                            gxn, gzn, HmNode(gxn, gzn),
+                            (int)floorf((cxw - JPN_WIN_X0) / 8.0f));
+                }
+            }
+            const WalkWorstInfo *w = &s_walkWorstInfo[0];
+            float px = w->sec ? s_secP[w->idx].x : s_routeP[w->idx].x;
+            float pz = w->sec ? s_secP[w->idx].y : s_routeP[w->idx].y;
+            float nx, nz;
+            if (w->sec) {
+                int r = 0;
+                while (r < s_secRoadN && !(w->idx >= s_secRoadStart[r] &&
+                       w->idx < s_secRoadStart[r + 1])) r++;
+                SecNormal(w->idx, s_secRoadStart[r], s_secRoadStart[r + 1], &nx, &nz);
+            } else {
+                SideNormal(w->idx, &nx, &nz);
+            }
+            fprintf(stderr, "[perfil] idx=%d t=%c%.2f\n", w->idx,
+                    (w->t >= 0) ? '+' : '-', fabsf(w->t));
+            for (float tt = -12.0f; tt <= 12.0f; tt += 0.5f) {
+                float qx = px + nx * tt, qz = pz + nz * tt;
+                float m4 = WalkTerrainHeight(qx, qz, 4.0f, true, false);
+                fprintf(stderr,
+                        "[perfil] t=%+.1f raw=%.3f base=%.3f fine=%+.3f road=%+.3f mesh4=%.3f dev=%+.3f\n",
+                        tt, JapHeightRaw(qx, qz), JapHeightBase(qx, qz),
+                        JapFineDelta(qx, qz), JapRoadDelta(qx, qz),
+                        m4, m4 - JapHeightRaw(qx, qz));
+            }
+        }
+        for (int li = 0; li < 4; li++) {
+            fprintf(stderr,
+                    "[walktest-bordes] lod=%d: <0.75m=%d 0.75-1.5=%d "
+                    "1.5-3=%d >3=%d | magnitud: <1cm=%d 1-5cm=%d "
+                    "5-20cm=%d >20cm=%d\n",
+                    li - 1, s_walkEdgeBucket[li][0], s_walkEdgeBucket[li][1],
+                    s_walkEdgeBucket[li][2], s_walkEdgeBucket[li][3],
+                    s_walkMagBucket[li][0], s_walkMagBucket[li][1],
+                    s_walkMagBucket[li][2], s_walkMagBucket[li][3]);
+        }
+        for (int li = 0; li < 4; li++) {
+            const WalkWorstInfo *w = &s_walkWorstInfo[li];
+            fprintf(stderr,
+                    "[walktest] %s: violaciones=%d peor=%.3f m | %s idx=%d "
+                    "(x=%.1f z=%.1f t=%.2f) base=%.2f fine=%.2f road=%.2f "
+                    "meshY=%.2f roadY=%.2f\n",
+                    lodName[li], s_walkFailsByLod[li], s_walkWorstByLod[li],
+                    w->sec ? "sec" : "ruta", w->idx, w->x, w->z, w->t,
+                    w->base, w->fine, w->road, w->meshY, w->roadY);
+        }
+    }
+    return fails;
 }
