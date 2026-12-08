@@ -100,7 +100,7 @@ void UIDrawLogo(const char *mainTitle, const char *subtitle, int cx, int y,
     int bandY = (int)(y + titleSize * 1.02f);
     int bandH = (int)(titleSize * 0.10f);
     DrawRectangle(x, bandY, tw, bandH, UI_ACCENT);
-    DrawRectangle(x + tw - bandH * 3, bandY, bandH * 3, bandH, UI_DANGER);
+    DrawRectangle(x + tw - bandH * 3, bandY, bandH * 3, bandH, UI_ACCENT_HI);
     DrawTriangle((Vector2){ (float)x + tw + bandH * 2.0f, (float)bandY },
                  (Vector2){ (float)x + tw + bandH * 2.0f, (float)(bandY + bandH) },
                  (Vector2){ (float)x + tw, (float)(bandY + bandH) }, UI_ACCENT);
