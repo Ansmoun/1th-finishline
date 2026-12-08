@@ -959,6 +959,8 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                     float steerN = angN;
                     if (fabsf(angN) < 0.4f)
                         steerN = bias ? 0.8f : -0.8f;
+                    else if (bias)
+                        steerN = -angN;
                     InputVirtualSet(INPUT_ACCELERATE, false);
                     InputVirtualSet(INPUT_BRAKE, true);
                     InputVirtualSet(INPUT_LEFT, steerN > db);
