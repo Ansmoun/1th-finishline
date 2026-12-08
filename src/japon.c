@@ -6210,9 +6210,13 @@ static void ComposeC4Build(void)
         s_crestN++;
     }
     /* hitos: horquillas mas cerradas (curvatura con la misma base en
-     * metros que BuildSigns), una por pico, separadas >= 400 m; el arbol
+     * metros que BuildSigns), una por pico, separadas >= 200 m; el arbol
      * va al LADO EXTERIOR (2*P[i]-P[i-1]-P[i+1] apunta al centro, el
-     * hito en la direccion contraria) a hl+14 m del eje */
+     * hito en la direccion contraria) a hl+14 m del eje; se verifica
+     * con Tree3DCandidate (altitud/ciudades) y RoadQuery (dist 12-30 m)
+     * antes de aceptarlo, y no se coloca a < 60 m de una cresta (el
+     * bypass de hito en Tree3DCandidate rompería el silencio: sonda a
+     * 45 m + 9 m de bypass < 60 m) */
     s_lmN = 0;
     int wH = (int)(8.0f / stepS + 0.5f);
     int wC = (int)(16.0f / stepS + 0.5f);
@@ -6237,13 +6241,17 @@ static void ComposeC4Build(void)
         kk[i] = ang / ds;
     }
     float lastLmS = -1e9f;
+    int rejTree = 0, rejDist = 0, rejCrest = 0, apexN = 0;
     for (int i = wC + wH; i + wC + wH < n; i++) {
         float at = fabsf(kk[i]);
-        /* horquilla: r < 55 m y maximo local de la curvatura (la horquilla
-         * mas cerrada real de la ruta es r ~ 37 m) */
-        if (at < 1.0f / 55.0f) continue;
-        if (at < fabsf(kk[i - wH]) || at < fabsf(kk[i + wH])) continue;
-        if (s_routeS[i] - lastLmS < 400.0f) continue;
+        /* horquilla: r < 70 m y maximo local de la curvatura (la horquilla
+         * mas cerrada real de la ruta es r ~ 37 m); comparacion no
+         * estricta: la curvatura suavizada forma mesetas planas */
+        if (at < 1.0f / 70.0f) continue;
+        if (at + 1e-6f < fabsf(kk[i - wC]) ||
+            at + 1e-6f < fabsf(kk[i + wC])) continue;
+        apexN++;
+        if (s_routeS[i] - lastLmS < 200.0f) continue;
         float ox = 2.0f * s_routeP[i].x - s_routeP[i - wH].x -
                    s_routeP[i + wH].x;
         float oz = 2.0f * s_routeP[i].y - s_routeP[i - wH].y -
@@ -6266,6 +6274,20 @@ static void ComposeC4Build(void)
             RoadQuery(lx, lz, &hit);
             if (hit.idx >= 0 && hit.dist < 12.0f) continue;
         }
+        /* verificacion: el hito debe ser colocable (altitud/ciudades),
+         * visible desde la via (12-30 m) y lejos de crestas */
+        Tree3DInst probe;
+        if (!Tree3DCandidate(lx, lz, &probe)) { rejTree++; continue; }
+        if (hit.idx < 0 || hit.dist > 30.0f) { rejDist++; continue; }
+        bool nearCrest = false;
+        for (int c = 0; c < s_crestN; c++) {
+            float dxc = lx - s_crests[c].x, dzc = lz - s_crests[c].y;
+            if (dxc * dxc + dzc * dzc < 60.0f * 60.0f) {
+                nearCrest = true;
+                break;
+            }
+        }
+        if (nearCrest) { rejCrest++; continue; }
         lastLmS = s_routeS[i];
         if (s_lmN >= JPN_LM_MAX) break;
         s_landmarks[s_lmN].x = lx;
@@ -6274,8 +6296,9 @@ static void ComposeC4Build(void)
     }
     free(kk);
     printf("japon: composicion C4: %d crestas (silencio %.0f m), %d hitos "
-           "(arbol solitario en horquilla)\n", s_crestN, JPN_CREST_R,
-           s_lmN);
+           "(arbol solitario en horquilla) [apex=%d rejTree=%d rejDist=%d "
+           "rejCrest=%d]\n", s_crestN, JPN_CREST_R, s_lmN, apexN, rejTree,
+           rejDist, rejCrest);
 }
 
 int JaponLandmarkCount(void)
