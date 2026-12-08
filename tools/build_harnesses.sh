@@ -49,6 +49,7 @@ build economy_test tools/economy_test.c
 build world_test tools/world_test.c
 build world_rail_qa tools/world_rail_qa.c
 build world_compo_qa tools/world_compo_qa.c
+build world_walktest tools/world_walktest.c
 build tutorial_test tools/tutorial_test.c
 build modos_test tools/modos_test.c
 build select_setup_test tools/select_setup_test.c
