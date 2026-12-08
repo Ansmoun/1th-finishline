@@ -25,8 +25,19 @@ if [ "$LOCAL" != "$REMOTE" ]; then
         git stash push -u -m "install.sh auto-stash"
         STASHED=1
     fi
-    echo "Actualizando ..."
-    git pull --ff-only origin "$BRANCH"
+    if git merge-base --is-ancestor "$LOCAL" "$REMOTE"; then
+        echo "Actualizando (fast-forward) ..."
+        git merge --ff-only "origin/$BRANCH"
+    else
+        echo "Tu rama local tiene commits propios no pusheados; haciendo rebase sobre origin/$BRANCH ..."
+        if ! git rebase "origin/$BRANCH"; then
+            echo "El rebase tuvo conflictos. Resuelvelos a mano:" >&2
+            echo "  git rebase --continue   (tras corregir los ficheros en conflicto)" >&2
+            echo "  o cancela con: git rebase --abort" >&2
+            exit 1
+        fi
+        echo "Rebase completado: tus commits locales quedan encima de origin/$BRANCH"
+    fi
     if [ -n "${STASHED:-}" ]; then
         git stash pop
         echo "Cambios locales restaurados"
