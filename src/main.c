@@ -534,7 +534,9 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
     /* A8: ganchos de BRAVO conectados. Ghost por coche elegido (id>0 =
        record separado por coche, ver track.h) y ciclo de clima automatico. */
     TrackSetGhostCar(curSlot + 1);
-    JaponSetRainAuto(true);
+    /* F2: hora/clima del setup de carrera rapida (antes solo
+       JaponSetRainAuto(true) fijo; ahora respeta hora_sel/clima_sel). */
+    SelectApplyRaceAmbience();
     bool sprint = EventosSprintActivo(TrackName(TrackCurrent()));
     RivalCarStart((crono || sprint) ? NULL : RivalForTrack(TrackName(TrackCurrent())));
     RivalCarReset();
