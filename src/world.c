@@ -974,6 +974,17 @@ static bool BuildRailsMesh(void)
     return ok;
 }
 
+/* C4: true si (x,z) cae a menos de r metros de alguna cresta */
+static bool IsNearCrest(float x, float z, const Vector2 *crests, int n, float r)
+{
+    float r2 = r * r;
+    for (int i = 0; i < n; i++) {
+        float dx = x - crests[i].x, dz = z - crests[i].y;
+        if (dx * dx + dz * dz < r2) return true;
+    }
+    return false;
+}
+
 static bool BuildDecorMesh(void)
 {
     MeshBuilder mb;
@@ -1009,6 +1020,168 @@ static bool BuildDecorMesh(void)
                 float s = 0.5f + r1 * 1.2f;
                 MB_AddBox(&mb, x, y + s * 0.4f, z, s, s * 0.4f, s * 0.8f,
                           (Color) { 110, 108, 104, 255 });
+            }
+        }
+    }
+    /* C4/Mundo: composicion por vista (FEEDBACK admin C4 "Mundo vacio"):
+     * 1) POI fotografico en la horquilla de maxima curvatura (arboles
+     *    grandes + valla de madera en el exterior),
+     * 2) densidad creciente cerca de la via (banda 15-30 m),
+     * 3) silencio visual en crestas (sin props a <20 m de los maximos
+     *    locales de altura, aplicado a TODAS las pasadas). */
+    {
+        int nR = s_route.count;
+        /* crestas: maximos locales de altura en la ruta, top 8 */
+        Vector2 crestP[8];
+        float crestY[8];
+        int nCrests = 0;
+        for (int i = 6; i + 6 < nR; i++) {
+            float y = RoadYAtS(s_route.s[i]);
+            bool isMax = true;
+            for (int k = 1; k <= 6 && isMax; k++) {
+                if (RoadYAtS(s_route.s[i - k]) > y) isMax = false;
+                if (RoadYAtS(s_route.s[i + k]) > y) isMax = false;
+            }
+            if (!isMax) continue;
+            if (nCrests < 8) {
+                crestP[nCrests].x = s_route.p[i].x;
+                crestP[nCrests].y = s_route.p[i].y;
+                crestY[nCrests] = y;
+                nCrests++;
+            } else {
+                int m = 0;
+                for (int k = 1; k < 8; k++) if (crestY[k] < crestY[m]) m = k;
+                if (y > crestY[m]) {
+                    crestP[m].x = s_route.p[i].x;
+                    crestP[m].y = s_route.p[i].y;
+                    crestY[m] = y;
+                }
+            }
+        }
+        /* comprobacion de crestas por prop candidato */
+        #define WLD_PROP_ALLOWED(px, pz) (!IsNearCrest((px), (pz), crestP, nCrests, 20.0f))
+
+        /* POI: apex de maxima curvatura */
+        int apexI = -1;
+        float bestTurn = 0.0f;
+        for (int i = 8; i + 8 < nR; i++) {
+            Vector3 a = WorldRoutePoint(i - 6);
+            Vector3 b = WorldRoutePoint(i);
+            Vector3 c = WorldRoutePoint(i + 6);
+            float h1 = atan2f(b.x - a.x, b.z - a.z);
+            float h2 = atan2f(c.x - b.x, c.z - b.z);
+            float d = fabsf(h2 - h1);
+            if (d > PI) d = 2.0f * PI - d;
+            if (d > bestTurn) { bestTurn = d; apexI = i; }
+        }
+        if (apexI > 0) {
+            int ia = apexI > 3 ? apexI - 3 : 0;
+            int ib = apexI + 3 < nR ? apexI + 3 : nR - 1;
+            float tvx = s_route.p[ib].x - s_route.p[ia].x;
+            float tvz = s_route.p[ib].y - s_route.p[ia].y;
+            float tvl = sqrtf(tvx * tvx + tvz * tvz);
+            if (tvl > 1e-4f) {
+                tvx /= tvl; tvz /= tvl;
+                float nvx = -tvz, nvz = tvx;
+                /* lado exterior: girando a izquierdas el exterior es -n */
+                Vector3 a6 = WorldRoutePoint(apexI - 6);
+                Vector3 b6 = WorldRoutePoint(apexI);
+                Vector3 c6 = WorldRoutePoint(apexI + 6);
+                float h1 = atan2f(b6.x - a6.x, b6.z - a6.z);
+                float h2 = atan2f(c6.x - b6.x, c6.z - b6.z);
+                float dlt = h2 - h1;
+                if (dlt > PI) dlt -= 2.0f * PI;
+                if (dlt < -PI) dlt += 2.0f * PI;
+                float osd = (dlt > 0.0f) ? -1.0f : 1.0f;
+                float ox = nvx * osd, oz = nvz * osd;
+                /* valla de madera en el exterior a 7 m, s -15..+15 */
+                int i0 = apexI - 3 > 0 ? apexI - 3 : 0;
+                int i1 = apexI + 3 < nR ? apexI + 3 : nR - 1;
+                (void)i0; (void)i1;
+                for (int k = -5; k <= 5; k++) {
+                    int ii = apexI + k;
+                    if (ii < 0 || ii + 1 >= nR) continue;
+                    float px = s_route.p[ii].x + ox * 7.0f;
+                    float pz = s_route.p[ii].y + oz * 7.0f;
+                    if (!WLD_PROP_ALLOWED(px, pz)) continue;
+                    float py = WorldSurfaceY(px, pz);
+                    MB_AddBox(&mb, px, py + 0.55f, pz, 0.09f, 0.55f, 0.09f,
+                              (Color) { 122, 92, 60, 255 });
+                    if (k < 5 && ii + 2 < nR) {
+                        int ij = ii + 1;
+                        float qx = s_route.p[ij].x + ox * 7.0f;
+                        float qz = s_route.p[ij].y + oz * 7.0f;
+                        float qy = WorldSurfaceY(qx, qz);
+                        float mx = (px + qx) * 0.5f, mz = (pz + qz) * 0.5f;
+                        float my = (py + qy) * 0.5f + 0.92f;
+                        float dx2 = qx - px, dz2 = qz - pz;
+                        float dl = sqrtf(dx2 * dx2 + dz2 * dz2);
+                        if (dl > 0.5f) {
+                            float ux = dx2 / dl, uz = dz2 / dl;
+                            float hxu = ux * dl * 0.5f, hzu = uz * dl * 0.5f;
+                            float hpar = fabsf(ux) * dl * 0.5f + 0.03f;
+                            float hperp = fabsf(uz) * dl * 0.5f + 0.03f;
+                            (void)hxu; (void)hzu;
+                            MB_AddBox(&mb, mx, my, mz, hpar, 0.035f, hperp,
+                                      (Color) { 134, 102, 66, 255 });
+                            MB_AddBox(&mb, mx, my - 0.45f, mz, hpar, 0.035f, hperp,
+                                      (Color) { 128, 97, 63, 255 });
+                        }
+                    }
+                }
+                /* 3 arboles grandes en el exterior a 13-18 m */
+                float bigOff[3] = { -8.0f, 0.0f, 9.0f };
+                float bigLat[3] = { 14.0f, 17.5f, 13.5f };
+                for (int t = 0; t < 3; t++) {
+                    int ii = apexI + (int)(bigOff[t] / 4.5f);
+                    if (ii < 0 || ii >= nR) continue;
+                    float px = s_route.p[ii].x + ox * bigLat[t];
+                    float pz = s_route.p[ii].y + oz * bigLat[t];
+                    if (!WLD_PROP_ALLOWED(px, pz)) continue;
+                    float py = WorldSurfaceY(px, pz);
+                    float th = 3.2f + (float)(t % 2) * 0.8f;
+                    MB_AddBox(&mb, px, py + th * 0.5f, pz, 0.28f, th * 0.5f, 0.28f,
+                              (Color) { 88, 68, 48, 255 });
+                    MB_AddPyramid(&mb, px, py + th, pz, 2.2f + (float)t * 0.25f, 4.6f + (float)t * 0.5f,
+                                  (Color) { 40, 84, 48, 255 });
+                }
+            }
+        }
+
+        /* banda densa 15-30 m a ambos lados de la via */
+        unsigned bseed = 777u;
+        for (int i = 0; i + 1 < nR; i += 2) {
+            int ia = i > 0 ? i - 1 : 0;
+            int ib = i < nR - 1 ? i + 1 : nR - 1;
+            float tvx = s_route.p[ib].x - s_route.p[ia].x;
+            float tvz = s_route.p[ib].y - s_route.p[ia].y;
+            float tvl = sqrtf(tvx * tvx + tvz * tvz);
+            if (tvl < 1e-4f) continue;
+            tvx /= tvl; tvz /= tvl;
+            float nvx = -tvz, nvz = tvx;
+            for (int side = -1; side <= 1; side += 2) {
+                bseed = bseed * 1664525u + 1013904223u;
+                float r0 = (float)((bseed >> 8) & 0xFFFF) / 65535.0f;
+                bseed = bseed * 1664525u + 1013904223u;
+                float r1 = (float)((bseed >> 8) & 0xFFFF) / 65535.0f;
+                bseed = bseed * 1664525u + 1013904223u;
+                float r2 = (float)((bseed >> 8) & 0xFFFF) / 65535.0f;
+                if (r0 > 0.38f) continue;
+                float lat = 15.0f + r1 * 15.0f;
+                float px = s_route.p[i].x + nvx * lat * side + tvx * (r2 - 0.5f) * 6.0f;
+                float pz = s_route.p[i].y + nvz * lat * side + tvz * (r2 - 0.5f) * 6.0f;
+                if (!WLD_PROP_ALLOWED(px, pz)) continue;
+                float py = WorldSurfaceY(px, pz);
+                if (py < 55.0f || py > 345.0f) continue;
+                float sA = WorldSurfaceY(px + 3.0f, pz) - WorldSurfaceY(px - 3.0f, pz);
+                float sB = WorldSurfaceY(px, pz + 3.0f) - WorldSurfaceY(px, pz - 3.0f);
+                float slope = sqrtf(sA * sA + sB * sB) / 6.0f;
+                if (slope > 0.6f) continue;
+                float th = 2.0f + r1 * 1.8f;
+                MB_AddBox(&mb, px, py + th * 0.5f, pz, 0.2f, th * 0.5f, 0.2f,
+                          (Color) { 94, 74, 52, 255 });
+                MB_AddPyramid(&mb, px, py + th, pz, 1.5f + r2 * 0.9f, 3.8f + r2 * 2.4f,
+                              (Color) { 46, 92, 54, 255 });
             }
         }
     }
@@ -1361,6 +1534,28 @@ int WorldLineVertsNear(float x, float z, float r, Vector3 *out, int maxOut)
     int cnt = 0;
     for (int m = 0; m < s_lines.meshCount && cnt < maxOut; m++) {
         const Mesh *mesh = &s_lines.meshes[m];
+        const float *vs = mesh->vertices;
+        for (int v = 0; v < mesh->vertexCount && cnt < maxOut; v++) {
+            float dx = vs[v * 3 + 0] - x;
+            float dz = vs[v * 3 + 2] - z;
+            if (dx * dx + dz * dz <= r2) {
+                out[cnt].x = vs[v * 3 + 0];
+                out[cnt].y = vs[v * 3 + 1];
+                out[cnt].z = vs[v * 3 + 2];
+                cnt++;
+            }
+        }
+    }
+    return cnt;
+}
+
+int WorldDecorVertsNear(float x, float z, float r, Vector3 *out, int maxOut)
+{
+    if (!s_decorLoaded || !out || maxOut <= 0) return 0;
+    float r2 = r * r;
+    int cnt = 0;
+    for (int m = 0; m < s_decor.meshCount && cnt < maxOut; m++) {
+        const Mesh *mesh = &s_decor.meshes[m];
         const float *vs = mesh->vertices;
         for (int v = 0; v < mesh->vertexCount && cnt < maxOut; v++) {
             float dx = vs[v * 3 + 0] - x;
