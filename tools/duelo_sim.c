@@ -6,6 +6,8 @@
 #include "raylib.h"
 #include "track.h"
 #include "world.h"
+#include "japon.h"
+#include "route.h"
 #include "rival.h"
 #include "rival_car.h"
 #include "car.h"
@@ -13,6 +15,31 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+
+static int RouteN(void)
+{
+    if (TrackIsJaponTrack()) return JaponRouteCount();
+    if (TrackIsModelTrack()) return RouteCount();
+    return WorldRouteCount();
+}
+
+static Vector3 RouteP(int i)
+{
+    int n = RouteN();
+    i %= n;
+    if (i < 0) i += n;
+    if (TrackIsJaponTrack()) return JaponRoutePoint(i);
+    if (TrackIsModelTrack()) return RoutePointAt(i);
+    return WorldRoutePoint(i);
+}
+
+static float ProgressAt2(float x, float z)
+{
+    float d = 0.0f;
+    if (TrackIsJaponTrack()) return JaponProgressAt(x, z, &d);
+    if (TrackIsModelTrack()) return RouteProgressAt(x, z, &d);
+    return WorldProgressAt(x, z, &d);
+}
 
 static float Wrap(float a)
 {
@@ -28,7 +55,7 @@ int main(int argc, char **argv)
     InitWindow(320, 180, "duelo_sim");
     if (pista >= 0 && pista < TrackCount()) TrackSelect(pista);
     TrackBuild();
-    int n = WorldRouteCount();
+    int n = RouteN();
     if (n < 8) { printf("FAIL: ruta\n"); return 1; }
     printf("ruta: n=%d len=%.1f m\n", n, 0.0f);
 
@@ -63,7 +90,7 @@ int main(int argc, char **argv)
             for (int k = -80; k <= 80; k++) {
                 int i = (lastNear + k) % n;
                 if (i < 0) i += n;
-                Vector3 p = WorldRoutePoint(i);
+                Vector3 p = RouteP(i);
                 float dx = car.position.x - p.x, dz = car.position.z - p.z;
                 float d2 = dx * dx + dz * dz;
                 if (d2 < dBest) { dBest = d2; iBest = i; }
@@ -71,16 +98,16 @@ int main(int argc, char **argv)
         }
         if (iBest < 0 || dBest > 900.0f) {
             for (int i = 0; i < n; i++) {
-                Vector3 p = WorldRoutePoint(i);
+                Vector3 p = RouteP(i);
                 float dx = car.position.x - p.x, dz = car.position.z - p.z;
                 float d2 = dx * dx + dz * dz;
                 if (d2 < dBest) { dBest = d2; iBest = i; }
             }
         }
         lastNear = iBest;
-        Vector3 a = WorldRoutePoint(iBest);
-        Vector3 b = WorldRoutePoint((iBest + 1) % n);
-        if (hypotf(b.x - a.x, b.z - a.z) > 40.0f) b = WorldRoutePoint(iBest);
+        Vector3 a = RouteP(iBest);
+        Vector3 b = RouteP((iBest + 1) % n);
+        if (hypotf(b.x - a.x, b.z - a.z) > 40.0f) b = RouteP(iBest);
         float ex = b.x - a.x, ez = b.z - a.z;
         float l = hypotf(ex, ez);
         if (l < 1e-4f) l = 1.0f;
@@ -97,15 +124,15 @@ int main(int argc, char **argv)
         int i2 = iBest;
         float vCornerMin = 1e9f;
         for (int q = 0; q < 96 && sAcc < 110.0f; q++) {
-            Vector3 p0 = WorldRoutePoint(i2);
-            Vector3 p1 = WorldRoutePoint((i2 + 1) % n);
+            Vector3 p0 = RouteP(i2);
+            Vector3 p1 = RouteP((i2 + 1) % n);
             float seg = hypotf(p1.x - p0.x, p1.z - p0.z);
             sAcc += seg;
             i2++;
             if (q & 1) continue;
-            Vector3 pa = WorldRoutePoint((i2 - 2 + n) % n);
-            Vector3 pb = WorldRoutePoint(i2 % n);
-            Vector3 pc = WorldRoutePoint((i2 + 2) % n);
+            Vector3 pa = RouteP((i2 - 2 + n) % n);
+            Vector3 pb = RouteP(i2 % n);
+            Vector3 pc = RouteP((i2 + 2) % n);
             float ax = pc.x - pa.x, az = pc.z - pa.z;
             float chL2 = ax * ax + az * az;
             float mx = 0.5f * (pa.x + pc.x) - pb.x;
@@ -137,7 +164,7 @@ int main(int argc, char **argv)
         framesP++;
         playerStageT += dt;
         if (fabsf(lat) < 15.0f) {
-            float u = WorldProgressAt(car.position.x, car.position.z, &(float){0});
+            float u = ProgressAt2(car.position.x, car.position.z);
             static float prevU = 0.0f;
             if (prevU > 0.9f && u < 0.1f && playerStageT > 30.0f) {
                 if (playerStages < 16) playerStageTimes[playerStages] = playerStageT;
