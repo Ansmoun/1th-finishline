@@ -258,3 +258,31 @@ garage_test 0 fallos.
    escritorio.
 3. Rotación/loop de catálogo de eventos: los 6 modos ya están; el admin
    puede querer programar temporadas (fuera de esta orden).
+
+## 10. Reanudacion 05:35 UTC — cierre del bug sr_xz (B1 pintura)
+
+El bug reportado ("sr_xz no restaura la pintura al recargar") NO existia
+en el juego: eran tres artefactos del harness `tools/cars/paint_snap.c`
+(diagnostico completo en `docs/TECNICAS.md` §15):
+
+1. **Doble carga del slot en la mitad reload**: `ModelLoadPreferred` +
+   carga forzada encima. `LoadSlotModel` NO es idempotente: la segunda
+   pasada ejecuta `ApplyTint(slot->tint)` y bakea el tinte en los albedo
+   de TODAS las mallas texturizadas (interior/cristal salian del color
+   de carroceria). Fix: array fresco + `ModelLoadSlot` (nuevo accessor
+   publico en model.c/model.h, carga por la ruta real del juego).
+2. **`ModelUnloadAll` + recarga en el mismo proceso** deja IDs de textura
+   estancos en RLSW: cristal magenta (quirk documentado, §15.1).
+3. **`build/save.ini` contaminado** por runs previos del propio harness:
+   `paintbody=1` persistido hacia que "original" ya saliera pintado
+   (diff 0 falso). Fix: `remove("build/save.ini")` al arranque.
+
+**Evidencia final** (numerica, PIL, capturas BGR-aware):
+- evo9: pintura orig-vs-body 39568 px; restauracion reload-vs-body
+  **0 px**; tintName=personalizado; regionTouched0=1; paintBody=1.
+- sr_xz: pintura 36058 px; reload-vs-body 94 px (0.04%, quirk RLSW del
+  primer modelo cargado, §15); interior pintable (9593 px, sr_xz si
+  tiene malla interior; evo9 no tiene y correctly 0 px).
+- Verificacion: `build.sh` 0 warnings; smoke 25 s exit 124; paint_test
+  10/10, garage_test 0 fallos, save_test TODO OK.
+- Commit: `c5a1a6d`.
