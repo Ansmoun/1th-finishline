@@ -273,7 +273,53 @@ perceptible/accesible · `[FALTANTE]` no existe · `[A-INVESTIGAR]`.
 Cada tanda con su criterio de aceptación y A/B numérico estándar del
 repo. El orden exacto y el alcance lo decide el admin.
 
-## H. Preguntas abiertas para el admin
+## I. VEREDICTOS DEL ADMIN — sesión 2026-12-08 (2ª ronda de feedback)
+
+Nueva ronda de prueba del admin (mismo build). Hallazgos verificados en
+código tras esta ronda:
+
+- **Llantas giran al revés**: `car.c:203` (`wheelSpin -= wheelOmega*dt`)
+  con convención `+x adelante` produce giro invertido; validar signo en
+  A/B y corregir (una línea, pero con verificación visual).
+- **Niebla/noche "no existen"**: existen pero los DEFAULTS las esconden
+  (`japon.c:326-327`: tarde clara 15h con fogDist completo). Patrón
+  repetido: sistemas implementados, defaults invisibles. Los defaults
+  deben cambiar junto con la carrera rápida (elección de hora/clima).
+- **Árboles al revés**: sospechoso = conversión Y-up/Z-up en la carga de
+  GLB de Kenney (`decor.c`). Localizar y corregir.
+- **Distribución de árboles**: mala (siembra uniforme); pasar a
+  composición por vista (C4).
+
+Decisiones tomadas por el admin (vínculo con las secciones anteriores):
+
+1. **C3 (carretera/barrera geometría real): MÁXIMA PRIORIDAD y alcance
+   "todas las trazadas de golpe".** Reescribir el generador de chunks:
+   barrera/guardarraya como perfil 3D extruido a lo largo de la curva
+   (W-beam + postes, siguiendo el peralte) y líneas de la calzada
+   pintadas en geometría, no en el PNG tileado. Fuera trucos de quads
+   con textura (`japon.c:5904+`).
+2. **Tráfico/habitantes: descartar los habitantes (peatones) ya;**
+   el tráfico se pule después con modelos CC0 nuevos conservando la
+   lógica de marcha M7xM12.
+3. **Assets OpenGameArt autorizados** (la petición convencional estaba
+   bloqueada): música CC-BY aceptada con atribución en LICENSES.md
+   (CI ya lo verifica; CC0 preferido cuando exista). Modelos 3D de OGA
+   en general NO; 2D sí es útil (menús/HUD/texturas).
+4. **Catálogo de modos a crear** (extiende F1/F2): Circuito, Sprint,
+   Contrarreloj, Checkpoint de velocidad, SP-VS (duelos tipo Canyon),
+   Drift. Y carrera rápida que componga modo + trazada + coche +
+   clima/hora + tráfico + rival.
+5. **Estética UI elegida: arcade años 2000** (era Initial-D dorada):
+   bordes duros, gradientes, itálicas agresivas, para menús, logo,
+   fuente, HUD y cluster. Coordinación BRAVO/ALFA pendiente de definir
+   (menu.c/hud.c son de ALFA).
+6. **Inclinación/peralte**: el admin no lo notó; Japón real sí lo tiene
+   (más alto fuera de la curva, más bajo dentro). Subir amplitud en
+   horquillas y validar con A/B + suspensión (A3/C6).
+
+El plan de tandas de la sección G se reordena: la tanda 1 pasa a ser
+el punto 1 de esta lista (geometría real de carretera/barrera en todas
+las trazadas) + fixes baratos de esta ronda (llantas, árboles).
 
 1. ¿Qué trazada(s) probaste? Para reproducir C1/C2/C6 en los mismos
    puntos (los nombres de sección en juego no describen el lugar — C7).
