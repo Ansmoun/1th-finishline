@@ -650,3 +650,45 @@ parametricas de `ModelDrawCarLights` (model.c:597, C5: faros + pilotos
 - paint_test/garage_test/vinyl_test/save_test/tuning_restore_test OK;
   build.sh 0 warnings; smoke 25 s exit 124.
 - Commits `57841b2` (rebased `e902b20`).
+
+## 23. E1 bajo: placa de chasis parametrica + verificacion A/B 16 coches (07:31 UTC)
+
+Defecto (auditoria de bajo, vista inferior): coches sin geometria de
+piso se veian "a traves" desde abajo - agujeros oscuros encerrados por
+la silueta (flood-fill desde bordes: 4 coches >4.9% del frame).
+
+Implementacion:
+- `include/bajo.h` + `src/bajo.c`: `BajoDrawPlate(const ModelSlot *)`,
+  placa de chasis oscura (24,24,26) anclada al bbox SOLO-carroceria.
+- `include/model.h`: `ModelSlot.bminBody/bmaxBody/dimsBodyValid`
+  (aditivo; NO toca `tuning.bmin/bmax`, semantica de BRAVO para el
+  spoiler).
+- `src/model.c` (coordinacion B6/E1, patron hook aditivo como
+  interior.c): bbox solo-carroceria calculado en `ModelLoadSlot` tras
+  `ModelSplitWheels` excluyendo mallas `wheelMask`; `BajoDrawPlate`
+  llamado en `ModelDrawBody` antes de `InteriorDrawMissing`.
+
+Dos defectos propios corregidos con medicion:
+1. Primera version usaba el bbox del modelo COMPLETO (incluye ruedas)
+   y la placa colgaba por debajo del cuerpo: diff frontal 13-18k px.
+   Con bbox solo-carroceria: diff frontal 5-8k, y el analisis mostro
+   que era la placa vista por el hueco bajo el coche (81-85% sobre
+   fondo, resto sombra gris saturacion 0; 0 px sobre pintura).
+2. La placa era de doble cara (4 tris, ambos windings AL MISMO plano):
+   z-fighting y las copias con normal hacia arriba renderizaban
+   BRILLANTES vistas desde abajo (231 en sr_hi = 255-24). Cara unica
+   con normal hacia abajo: diff frontal = 0 px en coches 1/5/7.
+
+Verificacion numerica (numpy, lote 16 coches pre/post, docs/verificacion/coches/):
+- Test magenta (placa 255,0,255): renderiza su color de vertice EXACTO
+  desde abajo (152889 px exactos en sr_hi) => en juego es oscura.
+- 13/16 coches: >=80% de los px de agujeros pre pasan a color placa
+  (~25). Resto (5, 8, 11): agujeros ENTRE ejes, fuera del bbox de
+  carroceria; siguen oscuros (15.2, sin ver el fondo) - informativo.
+- `coche_audit` argv[4] = vista inferior; `audit.txt` regenerado;
+  `CHECKLIST-COCHES.md` con seccion E1 bajo + tabla; 16 capturas
+  `<i>u.png` for-added.
+- Bateria completa CI local 29/29 OK (BATERIA_RC=0), smoke 25 s
+  exit 124, build.sh 0 warnings.
+- Commits `a6a0187` (fix bbox), `aa96202` (toasts %.96s, warning
+  -Wformat-truncation que la CI ve), `e32db86` (cierre + docs).
