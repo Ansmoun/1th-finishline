@@ -569,3 +569,29 @@ actualizado al comportamiento de encadenamiento (el mismo evento nunca
 se completa dos veces; la segunda vuelta completa legítimamente el
 siguiente eslabon). CI: run del fix de modos_test VERDE
 (48003513027); runs de la ampliaci\u00f3n en curso al escribir esto.
+
+## 20. F1 evidencia E2E en el binario real (06:58 UTC)
+
+**Que**: probar el guard de requisito fuera de los tests unitarios, en
+el ejecutable real con el harness autoplay (1TH_AUTOPLAY_EVENTO).
+
+**Metodo**: el autoplay ahora imprime si el evento quedo armado
+(`[NO ARMADO: bloqueado o no armable]` cuando `EventosArm` rechaza).
+El save se siembra con la API (harness `SaveSetOptionInt` +
+`SavePersist` sobre `build/save.ini`, con checksum valido), nunca a
+mano.
+
+**Resultados**:
+- Negativo: save limpio + `1TH_AUTOPLAY_EVENTO=sprint_mundo_pro` ->
+  `AUTOPLAY: evento armado sprint_mundo_pro (pista Mundo (prototipo))
+  [NO ARMADO: bloqueado o no armable]`.
+- Positivo: mismo run con `ev:sprint_mundo_mitad=1` sembrado ->
+  `AUTOPLAY: evento armado sprint_mundo_pro (pista Mundo (prototipo))`
+  (sin sufijo: armado).
+- El evento drift encadenado (`drift_mundo_pro`, 1800 pts) no llega a
+  completarse en 100 s de autoplay: los puntos de derrape dependen del
+  pilotaje automatico, no del guard (el gating de drift esta probado en
+  eventos_test). Limitacion documentada, no defecto.
+
+**CI**: runs 48004678673 y 48004728260 (F1 mecanismo + ampliaci\u00f3n)
+VERDES.
