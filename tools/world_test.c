@@ -168,6 +168,14 @@ int main(void)
     snprintf(buf, sizeof(buf), "%d triangulos totales", tris);
     Check("presupuesto < 600k tris en RAM", tris > 150000 && tris < 600000, buf);
 
+    /* C3/Mundo: guardarraya W-beam extruido en ambas partes (antes solo
+     * delineadores). La ruta tiene ~2 lados por segmento: viga 4 bandas x
+     * 2 tris x sub + postes 8 tris/4 m. Presupuesto 20k-400k tris. */
+    int railTris = WorldRailsTris();
+    snprintf(buf, sizeof(buf), "W-beam = %d tris", railTris);
+    Check("guardarraya W-beam presente (C3 Mundo)",
+          railTris > 20000 && railTris < 400000, buf);
+
     float cullOK = 0.0f;
     WorldSetListener((Vector3) { 0.0f, 100.0f, 0.0f });
     cullOK = 1.0f;
