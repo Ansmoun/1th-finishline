@@ -8,6 +8,7 @@
 #include "vinyl.h"
 #include "audio_sys.h"
 #include "rival.h"
+#include "japon.h"
 #include "eventos.h"
 #include "raylib.h"
 #include "rlgl.h"
@@ -110,6 +111,40 @@ static Color DiffColor(const char *diff)
 static int s_scroll = 0;
 #define SELECT_VISIBLE 7
 
+/* F2: hora de salida y clima de la carrera rapida. Consumen la API de
+ * BRAVO (JaponSetTimeOfDay/JaponSetClockAuto/JaponSetRain/
+ * JaponSetRainAuto, include/japon.h) sin tocar japon.c. AUTO usa los
+ * defaults disenados por BRAVO (salida 17.5h, ciclo de clima). */
+typedef struct { const char *nombre; float valor; } SetupOpt;
+static const SetupOpt kHoras[] = {
+    { "AUTO",   -1.0f }, { "MANANA", 8.0f }, { "TARDE", 17.5f }, { "NOCHE", 21.0f },
+};
+#define SELECT_HORA_N ((int)(sizeof(kHoras) / sizeof(kHoras[0])))
+static const SetupOpt kClimas[] = {
+    { "AUTO", -1.0f }, { "DESPEJADO", 0.0f }, { "LLUVIA", 0.7f },
+};
+#define SELECT_CLIMA_N ((int)(sizeof(kClimas) / sizeof(kClimas[0])))
+
+void SelectApplyRaceAmbience(void)
+{
+    int hi = SaveGetOptionInt("hora_sel", 0);
+    int ci = SaveGetOptionInt("clima_sel", 0);
+    if (hi > 0 && hi < SELECT_HORA_N) {
+        JaponSetClockAuto(false);
+        JaponSetTimeOfDay(kHoras[hi].valor);
+    } else {
+        JaponSetClockAuto(true);
+        JaponSetTimeOfDay(17.5f);
+    }
+    if (ci > 0 && ci < SELECT_CLIMA_N) {
+        JaponSetRainAuto(false);
+        JaponSetRain(kClimas[ci].valor);
+    } else {
+        JaponSetRainAuto(true);
+        JaponSetRain(0.0f);
+    }
+}
+
 static int s_sel = 0;
 static Texture2D s_thumbs[SELECT_TRACK_N] = { 0 };
 static bool s_thumbTried[SELECT_TRACK_N] = { false };
@@ -164,6 +199,17 @@ void UpdateTrackSelectState(GameState *state)
         SaveSetOptionInt("modo", SaveGetOptionInt("modo", 0) == 1 ? 0 : 1);
         AudioSysUiNavigate();
     }
+    /* F2: hora de salida y clima de la carrera rapida (persistidos). */
+    if (IsKeyPressed(KEY_Y)) {
+        int h = SaveGetOptionInt("hora_sel", 0);
+        SaveSetOptionInt("hora_sel", (h + 1) % SELECT_HORA_N);
+        AudioSysUiNavigate();
+    }
+    if (IsKeyPressed(KEY_C)) {
+        int c = SaveGetOptionInt("clima_sel", 0);
+        SaveSetOptionInt("clima_sel", (c + 1) % SELECT_CLIMA_N);
+        AudioSysUiNavigate();
+    }
     if (IsMenuConfirmPressed()) {
         AudioSysUiConfirm();
         /* El evento armado es de una sola carrera: si se elige otra pista,
@@ -171,6 +217,7 @@ void UpdateTrackSelectState(GameState *state)
         const EventoDef *aev = EventosArmada();
         if (aev != NULL && strcmp(aev->pista, TrackName(s_sel)) != 0)
             EventosDisarm();
+        SelectApplyRaceAmbience();
         TrackSelect(s_sel);
         *state = GAME_STATE_CAR_SELECT;
     }
@@ -183,7 +230,7 @@ void DrawTrackSelectState(void)
     UIDrawMenuBackground();
 
     UIText("SELECCION DE PISTA", sw/2 - UIMeasureText("SELECCION DE PISTA", (int)(40*s))/2,
-             (int)(28*s), (int)(40*s), RED);
+             (int)(28*s), (int)(40*s), UI_ACCENT);
     UIText("Carrera rapida", sw/2 - UIMeasureText("Carrera rapida", (int)(15*s))/2,
              (int)(78*s), (int)(15*s), LIGHTGRAY);
     /* J1: modo de carrera. A2 (#16): si el evento armado es un sprint de
@@ -195,14 +242,21 @@ void DrawTrackSelectState(void)
         UIText(mSprint, sw/2 - UIMeasureText(mSprint, (int)(16*s))/2,
                (int)(100*s), (int)(16*s), UI_ACCENT);
     } else {
-        UIText(TextFormat("MODO: %s  [T] cambiar", crono ? "CONTRARRELOJ" : "DUELO"),
-               sw/2 - UIMeasureText(TextFormat("MODO: %s  [T] cambiar",
+        UIText(TextFormat("MODO: %s [T]", crono ? "CONTRARRELOJ" : "DUELO"),
+               sw/2 - UIMeasureText(TextFormat("MODO: %s [T]",
                                      crono ? "CONTRARRELOJ" : "DUELO"), (int)(16*s))/2,
                (int)(100*s), (int)(16*s), crono ? SKYBLUE : UI_ACCENT);
     }
+    /* F2: setup de ambiente, centrado bajo MODO (sin solape: la lista
+       empieza en 142*s). Visible tambien con evento armado. */
+    const char *amb = TextFormat("HORA: %s [Y]  CLIMA: %s [C]",
+                                 kHoras[SaveGetOptionInt("hora_sel", 0)].nombre,
+                                 kClimas[SaveGetOptionInt("clima_sel", 0)].nombre);
+    UIText(amb, sw/2 - UIMeasureText(amb, (int)(13*s))/2,
+           (int)(118*s), (int)(13*s), UI_ACCENT_DIM);
 
     float pulse = UIGetPulse();
-    int listX = (int)(60*s), listY = (int)(130*s);
+    int listX = (int)(60*s), listY = (int)(142*s);
     int rowStep = (int)(48*s);
     int maxScroll = SELECT_TRACK_N - SELECT_VISIBLE;
     if (maxScroll < 0) maxScroll = 0;
@@ -215,9 +269,9 @@ void DrawTrackSelectState(void)
         bool sel = (i == s_sel);
         if (sel) {
             DrawRectangle(listX - (int)(10*s), y - (int)(8*s), (int)(360*s), (int)(40*s),
-                          Fade(RED, 0.25f + pulse * 0.15f));
+                          Fade(UI_ACCENT, 0.22f + pulse * 0.12f));
             DrawRectangleLinesEx((Rectangle){ (float)(listX - (int)(10*s)), (float)(y - (int)(8*s)),
-                                               (float)(int)(360*s), (float)(int)(40*s) }, 1.5f, RED);
+                                               (float)(int)(360*s), (float)(int)(40*s) }, 1.5f, UI_ACCENT);
             UIText(">>", listX - (int)(52*s) + (int)(sinf((float)GetTime()*6.0f)*3.0f*s),
                      y, (int)(22*s), UI_ACCENT);
         }
@@ -252,7 +306,7 @@ void DrawTrackSelectState(void)
     int panelH = (int)(SELECT_THUMB_H*s) + (int)(184*s);
     DrawRectangle(panelX - (int)(12*s), panelY - (int)(12*s), panelW, panelH, Fade(BLACK, 0.55f));
     DrawRectangleLinesEx((Rectangle){ (float)(panelX - (int)(12*s)), (float)(panelY - (int)(12*s)),
-                                      (float)panelW, (float)panelH }, 1.5f, RED);
+                                      (float)panelW, (float)panelH }, 1.5f, UI_ACCENT_DIM);
 
     const Texture2D *th = ThumbOf(s_sel);
     Rectangle dst = { (float)panelX, (float)panelY, SELECT_THUMB_W*s, SELECT_THUMB_H*s };
@@ -398,7 +452,7 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
     int sw = GetScreenWidth(), sh = GetScreenHeight();
 
     UIText("SELECCION DE COCHE", sw/2 - UIMeasureText("SELECCION DE COCHE", (int)(36*s))/2,
-             (int)(30*s), (int)(36*s), RED);
+             (int)(30*s), (int)(36*s), UI_ACCENT);
 
     /* Continuidad del bucle: recordar el evento armado (sprint) al entrar */
     const EventoDef *aev = EventosArmada();
@@ -511,12 +565,12 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
         int pw = (int)(390*s), ph = (int)(240*s);
         DrawRectangle(px, py, pw, ph, Fade(BLACK, 0.55f));
         DrawRectangleLinesEx((Rectangle){ (float)px, (float)py, (float)pw, (float)ph },
-                             1.5f, Fade(RED, 0.8f));
+                             1.5f, UI_ACCENT_DIM);
 
         const CarBuild *b = PartsBuildFor(curSlot);
         char line[128];
         int dy = py + (int)(18*s);
-        UIText("FICHA TECNICA", px + (int)(14*s), dy, (int)(17*s), RED);
+        UIText("FICHA TECNICA", px + (int)(14*s), dy, (int)(17*s), UI_ACCENT);
         dy += (int)(30*s);
 
         snprintf(line, sizeof(line), "Motor: %s", PartsEngineName(curSlot));
