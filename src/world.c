@@ -1902,6 +1902,84 @@ static bool BuildDecorMesh(void)
     }
     if (pieces > 0)
         printf("world: pueblo del pie %d casas\n", pieces);
+    /* M11: detalle menor urbano del pueblo (patron FurnitureBuild de
+     * japon.c:3554: pieza cada ~8 indices de arco, 45% basura / 35%
+     * aviso / 20% marquesina por hash, lat 5.9-7.2 m en la acera;
+     * dims de japon.c:5908-5992 interpretados como dimensiones
+     * completas apoyadas en el suelo) */
+    {
+        int ti2 = -1;
+        float ty2 = 1e9f;
+        for (int i = 4; i + 4 < s_route.count; i++) {
+            float y = RoadYAtS(s_route.s[i]);
+            if (y < ty2) { ty2 = y; ti2 = i; }
+        }
+        int extras = 0;
+        Color pole = { 92, 96, 104, 255 };
+        for (int k = 0; k < 8; k++) {
+            int i = ti2 + 4 + k * 8;
+            if (i + 2 >= s_route.count) break;
+            int ia2 = i - 1, ib2 = i + 1;
+            float tx2 = s_route.p[ib2].x - s_route.p[ia2].x;
+            float tz2 = s_route.p[ib2].y - s_route.p[ia2].y;
+            float ln2 = sqrtf(tx2 * tx2 + tz2 * tz2);
+            if (ln2 < 1e-5f) continue;
+            tx2 /= ln2; tz2 /= ln2;
+            float nx2 = -tz2, nz2 = tx2;
+            unsigned hsh = (unsigned)(s_route.s[i] * 7.91f);
+            float lat2 = 5.9f + (float)((hsh >> 6) & 0xF) / 15.0f * 1.3f;
+            float side2 = ((hsh >> 10) & 1) ? -1.0f : 1.0f;
+            float px2 = s_route.p[i].x + nx2 * lat2 * side2;
+            float pz2 = s_route.p[i].y + nz2 * lat2 * side2;
+            float py2 = WorldSurfaceY(px2, pz2);
+            unsigned hk = (hsh >> 18) & 0xFF;
+            if (hk < 115) {
+                /* basura: cubo metalico + tapa + 1-2 bolsas */
+                MB_AddBox(&mb, px2, py2 + 0.45f, pz2, 0.26f, 0.45f, 0.26f,
+                          (Color) { 74, 80, 88, 255 });
+                MB_AddBox(&mb, px2, py2 + 0.94f, pz2, 0.29f, 0.04f, 0.29f,
+                          (Color) { 62, 68, 76, 255 });
+                Color bag = ((hsh >> 2) & 1) ? (Color) { 58, 62, 54, 255 }
+                                             : (Color) { 70, 64, 56, 255 };
+                MB_AddBox(&mb, px2 + 0.55f, py2 + 0.22f, pz2 + 0.18f,
+                          0.22f, 0.22f, 0.22f, bag);
+                if ((hsh >> 2) & 2)
+                    MB_AddBox(&mb, px2 - 0.48f, py2 + 0.18f, pz2 - 0.30f,
+                              0.18f, 0.18f, 0.18f,
+                              (Color) { 64, 58, 62, 255 });
+            } else if (hk < 204) {
+                /* aviso: poste + panel pintado con marco */
+                MB_AddBox(&mb, px2, py2 + 0.90f, pz2, 0.05f, 0.90f, 0.05f,
+                          pole);
+                Color panel = ((hsh >> 4) & 1)
+                                  ? (Color) { 232, 228, 214, 255 }
+                                  : (Color) { 208, 224, 232, 255 };
+                Color marco = ((hsh >> 5) & 1)
+                                  ? (Color) { 150, 52, 44, 255 }
+                                  : (Color) { 44, 74, 118, 255 };
+                MB_AddBox(&mb, px2, py2 + 1.55f, pz2, 0.41f, 0.31f, 0.03f,
+                          marco);
+                MB_AddBox(&mb, px2, py2 + 1.55f, pz2 + 0.045f, 0.35f, 0.25f,
+                          0.01f, panel);
+            } else {
+                /* marquesina de bus: postes + techo + banco + panel */
+                MB_AddBox(&mb, px2 - 1.55f, py2 + 1.10f, pz2, 0.09f, 1.10f,
+                          0.09f, pole);
+                MB_AddBox(&mb, px2 + 1.55f, py2 + 1.10f, pz2, 0.09f, 1.10f,
+                          0.09f, pole);
+                MB_AddBox(&mb, px2, py2 + 2.30f, pz2, 1.85f, 0.04f, 0.725f,
+                          (Color) { 96, 104, 116, 255 });
+                MB_AddBox(&mb, px2, py2 + 0.28f, pz2 + 0.40f, 1.55f, 0.07f,
+                          0.21f, (Color) { 118, 96, 78, 255 });
+                MB_AddBox(&mb, px2 + 1.40f, py2 + 1.45f, pz2 + 0.62f,
+                          0.275f, 0.375f, 0.025f,
+                          (Color) { 40, 44, 52, 255 });
+            }
+            extras++;
+        }
+        if (extras > 0)
+            printf("world: detalle urbano del pueblo %d piezas\n", extras);
+    }
     bool ok = MB_Build(&mb, &s_decor);
     if (ok) s_decorLoaded = true;
     return ok;
