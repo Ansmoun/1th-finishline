@@ -61,23 +61,25 @@ static void SpFlashMsg(bool won)
     s_spMsgT = 3.5f;
     s_spMsgWon = won;
 }
-/* A1(b): catalogo cargado: pieza 0 = original (menu/carrera), 1..3 = Bach
-   (Minuet/Tocata/Badinerie), 4..9 = generos del catalogo A2 (eurobeat/j-rave/
-   phonk/funk/house/rally-house sobre melodias de dominio publico). Menu y
-   carrera pueden llevar piezas distintas (OptionsGetMusicMenu/
-   OptionsGetMusicRace); ROTACION (MUSIC_PIECES) avanza una pieza por
-   contexto: al entrar al menu y por cada carrera nueva. */
+/* A1(c) 2026-12-09: catalogo nuevo desde OpenGameArt (veredicto admin: la
+   musica generada fue rechazada). Pieza 0 = original (menu/carrera,
+   race_loop.wav), 1..9 = piezas OGA adaptadas a loop 90-120 s / 22050 Hz
+   mono (fever/climax eurobeat, europop 2000s, tecnodrive, nightdrive,
+   chillwave, arcade, hyperflight, funky-house). Menu y carrera pueden
+   llevar piezas distintas (OptionsGetMusicMenu/OptionsGetMusicRace);
+   ROTACION (MUSIC_PIECES) avanza una pieza por contexto. Fuentes y
+   licencias: assets/audio/LICENSES.md y docs/verificacion/musica/ */
 #define MUSIC_PIECES 10
 static const char *kMusicPieceFiles[MUSIC_PIECES - 1] = {
-    "assets/audio/race_minuet.wav",
-    "assets/audio/race_toccata.wav",
-    "assets/audio/race_badinerie.wav",
-    "assets/audio/race_eurobeat_grieg.wav",
-    "assets/audio/race_jrave_vivaldi.wav",
-    "assets/audio/race_phonk_mozart.wav",
-    "assets/audio/race_funk_joplin.wav",
-    "assets/audio/race_house_satie.wav",
-    "assets/audio/race_rallyhouse_beethoven.wav",
+    "assets/audio/race_eurobeat_fever.wav",
+    "assets/audio/race_eurobeat_climax.wav",
+    "assets/audio/race_europop_tecnomania.wav",
+    "assets/audio/race_techno_drive.wav",
+    "assets/audio/race_nightdrive.wav",
+    "assets/audio/race_chillwave_night.wav",
+    "assets/audio/race_arcade_tune.wav",
+    "assets/audio/race_hyperflight.wav",
+    "assets/audio/race_funky_house.wav",
 };
 static Music s_musicOrigMenu = { 0 };
 static Music s_musicOrigRace = { 0 };

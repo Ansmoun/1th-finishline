@@ -1,5 +1,5 @@
-/* music_audit: auditoria del catalogo musical (A1/A2).
- * Verifica que las 10 piezas referenciadas por main.c existen, cargan
+/* music_audit: auditoria del catalogo musical (A1/A2/A1c).
+ * Verifica que las 11 piezas del catalogo existen, cargan
  * (LoadMusicStream WAV) y tienen frames/sampleRate validos; ademas comprueba
  * que LICENSES.md menciona cada archivo integrado.
  * Uso: ./music_audit */
@@ -36,15 +36,15 @@ int main(void)
     const char *files[] = {
         "assets/audio/menu_loop.wav",
         "assets/audio/race_loop.wav",
-        "assets/audio/race_minuet.wav",
-        "assets/audio/race_toccata.wav",
-        "assets/audio/race_badinerie.wav",
-        "assets/audio/race_eurobeat_grieg.wav",
-        "assets/audio/race_jrave_vivaldi.wav",
-        "assets/audio/race_phonk_mozart.wav",
-        "assets/audio/race_funk_joplin.wav",
-        "assets/audio/race_house_satie.wav",
-        "assets/audio/race_rallyhouse_beethoven.wav",
+        "assets/audio/race_eurobeat_fever.wav",
+        "assets/audio/race_eurobeat_climax.wav",
+        "assets/audio/race_europop_tecnomania.wav",
+        "assets/audio/race_techno_drive.wav",
+        "assets/audio/race_nightdrive.wav",
+        "assets/audio/race_chillwave_night.wav",
+        "assets/audio/race_arcade_tune.wav",
+        "assets/audio/race_hyperflight.wav",
+        "assets/audio/race_funky_house.wav",
     };
     int n = (int)(sizeof(files) / sizeof(files[0]));
     for (int i = 0; i < n; i++) {
