@@ -714,15 +714,39 @@ static void MeshComputeNormalsFlat(Mesh *mesh)
 
 static Color FogColor(float x, float z)
 {
-    float d = sqrtf(x * x + z * z);
+    /* niebla relativa al OYENTE (patron japon: horneado por bake del chunk
+     * y rehornedo cuando el oyente se mueve >256 m); antes era radial desde
+     * el origen, lo que dejaba toda la mitad lejana de la etapa a color
+     * cielo plano */
+    float dx = x - s_listener.x, dz = z - s_listener.z;
+    float d = sqrtf(dx * dx + dz * dz);
     float t = (d - 90.0f) / (WORLD_FOG_DIST - 90.0f);
     if (t < 0.0f) t = 0.0f;
     if (t > 1.0f) t = 1.0f;
-    Color sky = { 135, 206, 235, 255 };
+    /* M12: la lluvia cierra la distancia (factor de japon.c) */
+    t *= 1.0f + 0.95f * JaponRainLevel();
+    if (t > 1.0f) t = 1.0f;
+    Color sky = JaponGetSkyColor();
+    /* bruma clara (patron japon.c): de noche el fundido a cielo puro no se
+     * lee como niebla; el tinte nocturno horneado la deja como velo azulado */
+    Color bruma = { 196, 204, 224, 255 };
+    Color objetivo = {
+        (unsigned char)(sky.r * 0.15f + bruma.r * 0.85f),
+        (unsigned char)(sky.g * 0.15f + bruma.g * 0.85f),
+        (unsigned char)(sky.b * 0.15f + bruma.b * 0.85f),
+        255
+    };
     Color ground = { 255, 255, 255, 255 };
-    ground.r = (unsigned char)(ground.r + (sky.r - ground.r) * t);
-    ground.g = (unsigned char)(ground.g + (sky.g - ground.g) * t);
-    ground.b = (unsigned char)(ground.b + (sky.b - ground.b) * t);
+    ground.r = (unsigned char)(ground.r + (objetivo.r - ground.r) * t);
+    ground.g = (unsigned char)(ground.g + (objetivo.g - ground.g) * t);
+    ground.b = (unsigned char)(ground.b + (objetivo.b - ground.b) * t);
+    /* M5: ambiente horneado (RLSW ignora colDiffuse; en GL real el tinte de
+     * material ya aplica, multiplicar aqui lo hace consistente en ambos) */
+    Color amb = { 255, 255, 255, 255 };
+    JaponSkyPalette(JaponGetTimeOfDay(), NULL, &amb, NULL);
+    ground.r = (unsigned char)(ground.r * amb.r / 255);
+    ground.g = (unsigned char)(ground.g * amb.g / 255);
+    ground.b = (unsigned char)(ground.b * amb.b / 255);
     return ground;
 }
 
@@ -1946,10 +1970,15 @@ static void WTrafficBuildMeshes(void)
         m.vertices = vt;
         m.normals = nt;
         m.colors = (unsigned char *)malloc((size_t)nv * 4);
+        Color amb = { 255, 255, 255, 255 };
+        JaponSkyPalette(JaponGetTimeOfDay(), NULL, &amb, NULL);
         for (int i = 0; i < nv; i++) {
-            m.colors[i * 4 + 0] = (unsigned char)(ct[i * 3 + 0] * 255.0f + 0.5f);
-            m.colors[i * 4 + 1] = (unsigned char)(ct[i * 3 + 1] * 255.0f + 0.5f);
-            m.colors[i * 4 + 2] = (unsigned char)(ct[i * 3 + 2] * 255.0f + 0.5f);
+            m.colors[i * 4 + 0] =
+                (unsigned char)(ct[i * 3 + 0] * 255.0f * amb.r / 255.0f + 0.5f);
+            m.colors[i * 4 + 1] =
+                (unsigned char)(ct[i * 3 + 1] * 255.0f * amb.g / 255.0f + 0.5f);
+            m.colors[i * 4 + 2] =
+                (unsigned char)(ct[i * 3 + 2] * 255.0f * amb.b / 255.0f + 0.5f);
             m.colors[i * 4 + 3] = 255;
         }
         m.indices = it;
@@ -1958,6 +1987,18 @@ static void WTrafficBuildMeshes(void)
         free(ct);
     }
     s_wtrafficMesh = true;
+}
+
+/* rehornedo de los coches NPC al cambiar el ambiente (unidad extra del
+ * presupuesto WRebakeEnv); las posiciones/marcha NO se tocan */
+static void WTrafficRebuild(void)
+{
+    if (s_wtrafficMesh) {
+        for (int v = 0; v < WORLD_TRAFFIC_VARIANTS; v++)
+            UnloadModel(s_wtrafficModel[v]);
+        s_wtrafficMesh = false;
+    }
+    WTrafficBuildMeshes();
 }
 
 /* posicion y rumbo en la via a arco s (convencion coche: right = (-dz, dx)) */
@@ -2119,9 +2160,104 @@ void WorldTrafficTick(float dt)
     }
 }
 
+/* M5/M12 en el Mundo: luz ambiental por hora+lluvia (patron JaponSkyPalette
+ * de japon.c) aplicada como tinte del material en el draw (colDiffuse x
+ * vertexColor), sin rehornear mallas */
+static Color WWorldAmbient(void)
+{
+    Color amb = { 255, 255, 255, 255 };
+    JaponSkyPalette(JaponGetTimeOfDay(), NULL, &amb, NULL);
+    return amb;
+}
+
+/* --- M5/M12/C5: rehornedo de ambiente por presupuesto (patron japon.c:
+ * s_envVersion + franja de 15 min + lluvia + movimiento >256 m del oyente;
+ * presupuesto de unidades por frame para no enganchar) --- */
+#define WORLD_ENV_ROAD_N 8
+#define WORLD_ENV_UNITS (WORLD_CHUNK_N * WORLD_CHUNK_N + WORLD_ENV_ROAD_N + 1)
+static unsigned int s_envVersion = 1u;
+static unsigned int s_unitEnvVer[WORLD_ENV_UNITS];
+static float s_envBakeX, s_envBakeZ;
+static int s_lastEnvKey = -1;
+
+static void WEnvBump(void)
+{
+    int bucket = (int)(JaponGetTimeOfDay() * 4.0f);
+    int rq = (int)(JaponRainLevel() * 8.0f + 0.5f);
+    int key = bucket * 16 + rq;
+    if (s_lastEnvKey != key) {
+        s_lastEnvKey = key;
+        s_envVersion++;
+        s_envBakeX = s_listener.x;
+        s_envBakeZ = s_listener.z;
+        return;
+    }
+    float dx = s_listener.x - s_envBakeX, dz = s_listener.z - s_envBakeZ;
+    if (dx * dx + dz * dz > 256.0f * 256.0f) {
+        s_envVersion++;
+        s_envBakeX = s_listener.x;
+        s_envBakeZ = s_listener.z;
+    }
+}
+
+static bool WRebakeUnit(int unit)
+{
+    if (unit < WORLD_CHUNK_N * WORLD_CHUNK_N) {
+        int slot = unit;
+        int ci = slot % WORLD_CHUNK_N, cj = slot / WORLD_CHUNK_N;
+        if (s_chunkLoaded[slot]) {
+            UnloadModel(s_chunks[slot]);
+            s_chunkLoaded[slot] = false;
+        }
+        return BuildTerrainChunk(ci, cj);
+    }
+    int road = unit - WORLD_CHUNK_N * WORLD_CHUNK_N;
+    switch (road) {
+        case 0:
+            if (s_asphaltLoaded) { UnloadModel(s_asphalt); s_asphaltLoaded = false; }
+            return BuildAsphaltMesh();
+        case 1:
+            if (s_linesLoaded) { UnloadModel(s_lines); s_linesLoaded = false; }
+            return BuildLinesMesh();
+        case 2:
+            if (s_postsLoaded) { UnloadModel(s_posts); s_postsLoaded = false; }
+            return BuildPostsMesh();
+        case 3:
+            if (s_railsLoaded) { UnloadModel(s_rails); s_railsLoaded = false; }
+            return BuildRailsMesh();
+        case 4:
+            if (s_chevLoaded) { UnloadModel(s_chev); s_chevLoaded = false; }
+            return BuildChevronsMesh();
+        case 5:
+            if (s_earthLoaded) { UnloadModel(s_earth); s_earthLoaded = false; }
+            return BuildEarthworksMesh();
+        case 6:
+            if (s_hairLoaded) { UnloadModel(s_hair); s_hairLoaded = false; }
+            return BuildHairpinMesh();
+        case 7:
+            if (s_decorLoaded) { UnloadModel(s_decor); s_decorLoaded = false; }
+            return BuildDecorMesh();
+        default:
+            WTrafficRebuild();
+            return true;
+    }
+}
+
+static void WRebakeEnv(int budget)
+{
+    WEnvBump();
+    for (int u = 0; u < WORLD_ENV_UNITS && budget > 0; u++) {
+        if (s_unitEnvVer[u] == s_envVersion) continue;
+        WRebakeUnit(u);
+        s_unitEnvVer[u] = s_envVersion;
+        budget--;
+    }
+}
+
 static void WTrafficDraw(void)
 {
     if (!s_wtrafficOn) return;
+    Color amb = WWorldAmbient();
     float cullD2 = (WORLD_FOG_DIST + 100.0f) * (WORLD_FOG_DIST + 100.0f);
     for (int i = 0; i < WORLD_TRAFFIC_N; i++) {
         float dx = s_wtraffic[i].pos.x - s_listener.x;
@@ -2130,7 +2266,7 @@ static void WTrafficDraw(void)
         rlPushMatrix();
         rlTranslatef(s_wtraffic[i].pos.x, s_wtraffic[i].pos.y, s_wtraffic[i].pos.z);
         rlRotatef(s_wtraffic[i].yaw * 57.2957795f, 0.0f, 1.0f, 0.0f);
-        DrawModel(s_wtrafficModel[s_wtraffic[i].variant], (Vector3) { 0, 0, 0 }, 1.0f, WHITE);
+        DrawModel(s_wtrafficModel[s_wtraffic[i].variant], (Vector3) { 0, 0, 0 }, 1.0f, amb);
         rlPopMatrix();
     }
 }
@@ -2206,6 +2342,19 @@ bool WorldBuild(void)
     RouteBuild();
     if (s_route.count < 2) return false;
 
+    float x0 = s_route.p[0].x, z0 = s_route.p[0].y;
+    int b = s_route.count > 4 ? 4 : s_route.count - 1;
+    float tx = s_route.p[b].x - x0, tz = s_route.p[b].y - z0;
+    /* convencion del coche (CarForward = -sin/-cos): igual que JaponStartYaw,
+       sin esto la salida mira 180 deg al reves que la marcha */
+    s_startYaw = atan2f(-tx, -tz);
+    s_start = (Vector3) { x0, WorldHeightAt(x0, z0) + 0.5f, z0 };
+    s_progressHint = 0.0f;
+    /* el oyente ANTES de hornear: la niebla es relativa al oyente */
+    s_listener = s_start;
+    s_envBakeX = s_start.x;
+    s_envBakeZ = s_start.z;
+
     if (!s_terrainTexLoaded) {
         s_terrainTex = MakeTerrainTexture();
         s_terrainTexLoaded = true;
@@ -2228,15 +2377,8 @@ bool WorldBuild(void)
     BuildHairpinMesh();
     BuildDecorMesh();
 
-    float x0 = s_route.p[0].x, z0 = s_route.p[0].y;
-    int b = s_route.count > 4 ? 4 : s_route.count - 1;
-    float tx = s_route.p[b].x - x0, tz = s_route.p[b].y - z0;
-    /* convencion del coche (CarForward = -sin/-cos): igual que JaponStartYaw,
-       sin esto la salida mira 180 deg al reves que la marcha */
-    s_startYaw = atan2f(-tx, -tz);
-    s_start = (Vector3) { x0, WorldHeightAt(x0, z0) + 0.5f, z0 };
-    s_progressHint = 0.0f;
-    s_listener = s_start;
+    WEnvBump();
+    for (int u = 0; u < WORLD_ENV_UNITS; u++) s_unitEnvVer[u] = s_envVersion;
     WTrafficInit();
     return true;
 }
@@ -2249,6 +2391,8 @@ void WorldSetListener(Vector3 pos)
 
 void WorldDraw(void)
 {
+    WRebakeEnv(3);
+    Color amb = WWorldAmbient();
     float cullD2 = (WORLD_FOG_DIST + 200.0f) * (WORLD_FOG_DIST + 200.0f);
     for (int cj = 0; cj < WORLD_CHUNK_N; cj++) {
         for (int ci = 0; ci < WORLD_CHUNK_N; ci++) {
@@ -2258,17 +2402,17 @@ void WorldDraw(void)
             float ccz = -WORLD_REGION_HALF + ((float)cj + 0.5f) * WORLD_CHUNK_SIZE;
             float dx = ccx - s_listener.x, dz = ccz - s_listener.z;
             if (dx * dx + dz * dz > cullD2) continue;
-            DrawModel(s_chunks[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+            DrawModel(s_chunks[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, amb);
         }
     }
-    if (s_asphaltLoaded) DrawModel(s_asphalt, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
-    if (s_linesLoaded) DrawModel(s_lines, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
-    if (s_postsLoaded) DrawModel(s_posts, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
-    if (s_railsLoaded) DrawModel(s_rails, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
-    if (s_chevLoaded) DrawModel(s_chev, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
-    if (s_earthLoaded) DrawModel(s_earth, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
-    if (s_hairLoaded) DrawModel(s_hair, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
-    if (s_decorLoaded) DrawModel(s_decor, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+    if (s_asphaltLoaded) DrawModel(s_asphalt, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, amb);
+    if (s_linesLoaded) DrawModel(s_lines, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, amb);
+    if (s_postsLoaded) DrawModel(s_posts, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, amb);
+    if (s_railsLoaded) DrawModel(s_rails, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, amb);
+    if (s_chevLoaded) DrawModel(s_chev, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, amb);
+    if (s_earthLoaded) DrawModel(s_earth, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, amb);
+    if (s_hairLoaded) DrawModel(s_hair, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, amb);
+    if (s_decorLoaded) DrawModel(s_decor, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, amb);
     WTrafficDraw();
 }
 
