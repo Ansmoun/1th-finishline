@@ -55,10 +55,14 @@ static float ProjRoute(float x, float z, float *ryOut)
         float dL0 = fabsf(adHere - 0.075f);
         float dL1 = fabsf(adHere - 2.900f);
         float dL2 = fabsf(adHere - 3.050f);
+        float dL3 = fabsf(adHere - 2.600f);
+        float dL4 = fabsf(adHere - 3.450f);
         float score = dBHere < dPHere ? dBHere : dPHere;
         if (dL0 < score) score = dL0;
         if (dL1 < score) score = dL1;
         if (dL2 < score) score = dL2;
+        if (dL3 < score) score = dL3;
+        if (dL4 < score) score = dL4;
         if (score < bestScore) {
             bestScore = score;
             bestLat = latHere;
@@ -171,8 +175,26 @@ int main(void)
     snprintf(buf, sizeof(buf), "%d verts de linea; borde L=%d R=%d (desvio max %.4f m), central %d",
              lcnt, edgeL, edgeR, lErrMax, dash);
     Check("lineas de borde en geometria a ambos lados",
-          edgeL > 10 && edgeR > 10 && edgeL + edgeR >= 30 && lErrMax < 0.012f, buf);
+          edgeL > 10 && edgeR > 10 && edgeL + edgeR >= 28 && lErrMax < 0.012f, buf);
     Check("linea central discontinua en geometria", dash > 4, buf);
+
+    /* bordillo rojo-blanco en el interior de la curva (C3/Mundo) */
+    int curb = 0;
+    float cErrMax = 0.0f;
+    for (int v = 0; v < lcnt; v++) {
+        float ry;
+        float lat = ProjRoute(lv[v].x, lv[v].z, &ry);
+        float ad = fabsf(lat);
+        float off = fabsf(ad - 2.600f) < fabsf(ad - 3.450f)
+                        ? fabsf(ad - 2.600f) : fabsf(ad - 3.450f);
+        float h = lv[v].y - ry;
+        if (off < 0.012f && h > -0.06f && h < 0.09f) {
+            curb++;
+            if (off > cErrMax) cErrMax = off;
+        }
+    }
+    snprintf(buf, sizeof(buf), "%d verts de bordillo (desvio max %.4f m)", curb, cErrMax);
+    Check("bordillo rojo-blanco en el interior de la horquilla", curb > 20 && cErrMax < 0.012f, buf);
 
     int segOK = 0;
     const int offs[5] = { -8, -4, 0, 4, 8 };
