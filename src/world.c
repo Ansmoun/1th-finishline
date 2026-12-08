@@ -1863,7 +1863,9 @@ bool WorldBuild(void)
     float x0 = s_route.p[0].x, z0 = s_route.p[0].y;
     int b = s_route.count > 4 ? 4 : s_route.count - 1;
     float tx = s_route.p[b].x - x0, tz = s_route.p[b].y - z0;
-    s_startYaw = atan2f(tx, tz);
+    /* convencion del coche (CarForward = -sin/-cos): igual que JaponStartYaw,
+       sin esto la salida mira 180 deg al reves que la marcha */
+    s_startYaw = atan2f(-tx, -tz);
     s_start = (Vector3) { x0, WorldHeightAt(x0, z0) + 0.5f, z0 };
     s_progressHint = 0.0f;
     s_listener = s_start;
