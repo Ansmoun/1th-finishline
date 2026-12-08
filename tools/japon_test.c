@@ -688,6 +688,47 @@ int main(void)
               wfails == 0, buf);
     }
 
+    /* criterio (a) C3: el W-beam no se facetan en horquillas. Se mide sobre
+     * la ruta VIVA (remuestreada C1 a paso <= 2 m, la misma que consume el
+     * extrusor del W-beam): para cada triple, el error de cuerda de cada
+     * sub-seccion que devuelve JaponRailSubdiv debe quedar bajo 5 cm
+     * (sagitta del arco de radio r circunscrito, misma formula que
+     * RailSubdiv), y en la horquilla mas cerrada la subdivision debe
+     * actuar (n >= 2). */
+    {
+        float worstSag = 0.0f;
+        float minR = 1e9f;
+        int nHairpin = 0;
+        int n = JaponRouteCount();
+        for (int i = 1; i + 1 < n; i++) {
+            Vector3 a = JaponRoutePoint(i - 1);
+            Vector3 b = JaponRoutePoint(i);
+            Vector3 c = JaponRoutePoint(i + 1);
+            float dx1 = b.x - a.x, dz1 = b.z - a.z;
+            float dx2 = c.x - b.x, dz2 = c.z - b.z;
+            float cross = dx1 * dz2 - dz1 * dx2;
+            float l1 = sqrtf(dx1 * dx1 + dz1 * dz1);
+            float l2 = sqrtf(dx2 * dx2 + dz2 * dz2);
+            if (l1 < 1e-4f || l2 < 1e-4f) continue;
+            float r = l1 * l2 * (l1 + l2) * 0.5f /
+                      (2.0f * fabsf(cross) + 1e-9f);
+            if (r < minR) minR = r;
+            int nsub = JaponRailSubdiv(a.x, a.z, b.x, b.z, c.x, c.z, 3.0f);
+            if (nsub < 1 || nsub > 8) { nHairpin = -99999; break; }
+            if (r <= 400.0f && nsub >= 2) nHairpin++;
+            float L = 0.5f * (l1 + l2);
+            float halfSub = L / (2.0f * (float)nsub);
+            float disc = r * r - halfSub * halfSub;
+            float sag = (disc > 0.0f) ? r - sqrtf(disc) : halfSub;
+            if (sag > worstSag) worstSag = sag;
+        }
+        snprintf(buf, sizeof(buf),
+                 "peor sagitta %.4f m (< 0.05), r min %.1f m, sub-tramos horquilla n>=2: %d",
+                 worstSag, minR, nHairpin);
+        Check("W-beam sin facetarse en horquillas (criterio a C3): cuerda < 5 cm por sub-seccion",
+              worstSag < 0.05f && nHairpin > 0, buf);
+    }
+
     {
         Vector3 E = { rs[n - 1].x, 0.0f, rs[n - 1].z };
         float gdx = rs[n - 1].x - rs[n - 9].x;
