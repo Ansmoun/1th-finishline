@@ -821,3 +821,25 @@ Verificacion numerica (numpy, lote 16 coches pre/post, docs/verificacion/coches/
 - CI: todos los pushes de la sesion verdes (trafico_test incluido en la
   bateria, run 48015629070 success).
 - Commit `4a0273d`.
+
+## 31. Rojo solo peligro: fix del menu + regresion E2E (08:13 UTC)
+
+- Auditoria numerica del menu (uisnap_menu 1280x720): 4188 px de
+  UI_DANGER de los que solo el marcador del footer (300 px, x[0,5]
+  y[670,719]) era uso documentado. Dos usos decorativos heredados del
+  propio H2, contradiciendo su message ("rojo #E10600 solo peligro"):
+  - cinta del menu (franja de 3 px bajo la marquesina ambar),
+    menu.c:110 -> UI_ACCENT_DIM (rol divisor, coherente con style-guide).
+  - muesca de la banda del logo (ui_core.c:103) -> UI_ACCENT_HI
+    (familia dorada; 1932 px verificados en captura).
+- Resultado: DANGER en menu 4188 -> 300 px (solo footer). Salir y el
+  dialogo de salida mantienen rojo (uso legitimo de peligro). ui_test
+  0 fallos; build 0 warnings.
+- Regresion E2E del binario real con autoplay (LOGO->MENU->pistas->
+  coche->GAMEPLAY en Japon): corrida completa sin crash y teardown
+  limpio (64 descargas de modelo), valida el camino F2
+  SelectApplyRaceAmbience al iniciar carrera.
+- Style-guide: anadida tabla "colores semanticos funcionales"
+  (SKYBLUE = nitro/frio/contrarreloj con texto o forma; UI_DANGER =
+  solo peligro) para cerrar la ambiguedad del maximo 2 acentos (S6).
+- Commits `b200b4b` y `d8ed9e9`.
