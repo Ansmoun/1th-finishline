@@ -206,10 +206,14 @@ static float RunLap(const RoutePt *pts, int n, float stepMeters, int maxSteps)
 
 int main(void)
 {
+    /* JaponBuild sube mallas a GL: en PLATFORM_DESKTOP hace falta contexto
+       antes (CI corre con Xvfb; en PLATFORM_MEMORY tambien funciona). */
+    InitWindow(320, 240, "ghost_test");
     char buf[256];
     int n = 0;
     RoutePt *pts = LoadRoute(&n);
     if (!pts || n < 100) {
+        CloseWindow();
         printf("FAIL: roads.bin no legible (%d pts)\n", n);
         return 1;
     }
@@ -217,6 +221,7 @@ int main(void)
     Check("ruta cargada del asset", n > 1000, buf);
 
     if (!JaponLoadData()) {
+        CloseWindow();
         printf("FAIL: no se pudieron cargar los datos japon\n");
         return 1;
     }
@@ -341,6 +346,7 @@ int main(void)
           outliers * 100 < g_dN, buf);
 
     free(pts);
+    CloseWindow();
     printf("\n%s (%d fallos)\n", g_fails == 0 ? "TODO OK" : "HAY FALLOS",
            g_fails);
     return g_fails == 0 ? 0 : 1;
