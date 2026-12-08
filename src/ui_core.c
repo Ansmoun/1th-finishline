@@ -1,0 +1,377 @@
+#include "ui_core.h"
+#include <math.h>
+#include <string.h>
+#include <stdlib.h>
+
+static float currentScale = 1.0f;
+
+static Font s_font;
+static bool s_fontTried = false;
+static bool s_fontOk = false;
+
+static void UIFontEnsure(void)
+{
+    if (s_fontTried) return;
+    s_fontTried = true;
+    static const int codepoints[] = {
+        0x00BF, 0x00A1, 0x00B0, 0x00A9,
+        0x00C1, 0x00C9, 0x00CD, 0x00D1, 0x00D3, 0x00DA, 0x00DC,
+        0x00E1, 0x00E9, 0x00ED, 0x00F1, 0x00F3, 0x00FA, 0x00FC,
+        0x2014,
+    };
+    int cps[128 + 19];
+    for (int i = 0; i < 95; i++) cps[i] = 32 + i;
+    for (int i = 0; i < 19; i++) cps[95 + i] = codepoints[i];
+    s_font = LoadFontEx("assets/fonts/Rajdhani-Bold.ttf", 64, cps, 95 + 19);
+    if (s_font.texture.id != 0) {
+        SetTextureFilter(s_font.texture, TEXTURE_FILTER_BILINEAR);
+        s_fontOk = true;
+    }
+}
+
+void UIText(const char *text, int x, int y, int fontSize, Color color)
+{
+    UIFontEnsure();
+    if (s_fontOk) {
+        DrawTextEx(s_font, text, (Vector2){ (float)x, (float)y }, (float)fontSize,
+                   (float)fontSize / 10.0f, color);
+    } else {
+        DrawText(text, x, y, fontSize, color);
+    }
+}
+
+int UIMeasureText(const char *text, int fontSize)
+{
+    UIFontEnsure();
+    if (s_fontOk) {
+        Vector2 v = MeasureTextEx(s_font, text, (float)fontSize, (float)fontSize / 10.0f);
+        return (int)v.x;
+    }
+    return MeasureText(text, fontSize);
+}
+
+void UI_SetScale(float scale) {
+    currentScale = scale;
+}
+
+float UIGetScale(void) {
+    return currentScale;
+}
+
+float UIHudS(void)
+{
+    float sx = (float)GetScreenWidth() / 960.0f;
+    float sy = (float)GetScreenHeight() / 540.0f;
+    float s = (sx < sy) ? sx : sy;
+    if (s < 0.55f) s = 0.55f;
+    if (s > 2.0f) s = 2.0f;
+    return s;
+}
+
+void UIAnchor(float ax, float ay, float dx, float dy, int *outX, int *outY)
+{
+    float s = UIHudS();
+    if (outX) *outX = (int)(ax * (float)GetScreenWidth() + dx * s);
+    if (outY) *outY = (int)(ay * (float)GetScreenHeight() + dy * s);
+}
+
+float UIGetPulse(void) {
+    float time = (float)GetTime();
+    return (sinf(time * 2.0f) + 1.0f) * 0.5f;
+}
+
+void UIDrawBackground(void) {
+    int bands = 20;
+    int bandHeight = GetScreenHeight() / bands;
+    for (int i = 0; i < bands; i++) {
+        float t = (float)i / (float)bands;
+        unsigned char r = (unsigned char)(15 + t * 25);
+        unsigned char g = (unsigned char)(5 + t * 10);
+        unsigned char b = (unsigned char)(35 + t * 45);
+        DrawRectangle(0, i * bandHeight, GetScreenWidth(), bandHeight + 1, (Color){r, g, b, 255});
+    }
+    for (int i = 0; i < 5; i++) {
+        int y = 100 + i * 90;
+        DrawLine(50, y, GetScreenWidth() - 50, y, Fade(RED, 0.15f));
+    }
+    DrawTriangle((Vector2){10, 10}, (Vector2){50, 10}, (Vector2){10, 50}, Fade(RED, 0.6f));
+    DrawTriangle((Vector2){GetScreenWidth() - 10, GetScreenHeight() - 60},
+                 (Vector2){GetScreenWidth() - 50, GetScreenHeight() - 60},
+                 (Vector2){GetScreenWidth() - 10, GetScreenHeight() - 100}, Fade(RED, 0.6f));
+}
+
+void UIDrawOptionsBackground(void) {
+    float time = (float)GetTime();
+    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), (Color){20, 20, 30, 255});
+    float scrollSpeed = 15.0f;
+    float offset = fmodf(time * scrollSpeed, 40.0f);
+    for (float x = -40.0f + offset; x < GetScreenWidth() + 40.0f; x += 40.0f)
+        DrawLineEx((Vector2){x, 0}, (Vector2){x, (float)GetScreenHeight()}, 1.0f, Fade(WHITE, 0.04f));
+    for (float y = -40.0f + offset; y < GetScreenHeight() + 40.0f; y += 40.0f)
+        DrawLineEx((Vector2){0, y}, (Vector2){(float)GetScreenWidth(), y}, 1.0f, Fade(WHITE, 0.04f));
+}
+
+static void UIDrawNightRoad(void);
+
+void UIDrawMenuBackground(void) {
+    UIDrawNightRoad();
+}
+
+static float PRand(int i) {
+    float x = sinf((float)i * 127.1f) * 43758.5453f;
+    return x - floorf(x);
+}
+
+/* U6: carretera nocturna en pseudo-3D por codigo (sin assets, barata:
+   ~120 rects/lineas por frame). */
+static void UIDrawNightRoad(void) {
+    int sw = GetScreenWidth(), sh = GetScreenHeight();
+    float time = (float)GetTime();
+    float s = UIHudS();
+    float hY = sh * 0.58f;
+    float vpX = sw * 0.16f;
+
+    for (int i = 0; i < 14; i++) {
+        float t = (float)i / 14.0f;
+        unsigned char r = (unsigned char)(6 + t * 34);
+        unsigned char g = (unsigned char)(5 + t * 12);
+        unsigned char b = (unsigned char)(18 + t * 34);
+        DrawRectangle(0, (int)(i * hY / 14), sw, (int)(hY / 14) + 1, (Color){r, g, b, 255});
+    }
+    for (int k = 0; k < 42; k++) {
+        float x = PRand(k) * (float)sw;
+        float y = PRand(k + 50) * hY * 0.85f;
+        float tw = 0.35f + 0.45f * PRand(k + 100)
+                 + 0.2f * sinf(time * (1.0f + PRand(k + 7)) + k);
+        if (tw < 0.05f) continue;
+        DrawPixel((int)x, (int)y, Fade(RAYWHITE, tw));
+    }
+    {
+        float mx = sw * 0.78f, my = hY * 0.28f, mr = 16.0f * s;
+        DrawCircle((int)mx, (int)my, mr * 2.4f, Fade((Color){200, 210, 255, 255}, 0.05f));
+        DrawCircle((int)mx, (int)my, mr * 1.6f, Fade((Color){200, 210, 255, 255}, 0.07f));
+        DrawCircle((int)mx, (int)my, mr, (Color){222, 228, 245, 255});
+        DrawCircle((int)(mx - mr * 0.35f), (int)(my - mr * 0.25f), mr * 0.22f, Fade((Color){160, 170, 200, 255}, 0.7f));
+        DrawCircle((int)(mx + mr * 0.3f), (int)(my + mr * 0.3f), mr * 0.16f, Fade((Color){160, 170, 200, 255}, 0.7f));
+    }
+    {
+        float bx = 0.0f;
+        int i = 0;
+        while (bx < (float)sw && i < 48) {
+            float w = (26.0f + PRand(i) * 64.0f) * s;
+            float hgt = (26.0f + PRand(i + 40) * 96.0f) * s;
+            DrawRectangle((int)bx, (int)(hY - hgt), (int)w + 1, (int)hgt + 1,
+                          (Color){11, 9, 22, 255});
+            if (PRand(i + 80) > 0.45f) {
+                int wins = 2 + (int)(PRand(i + 120) * 3.0f);
+                for (int wn = 0; wn < wins; wn++) {
+                    float wx = bx + 3.0f * s + PRand(i + 160 + wn) * (w - 8.0f * s);
+                    float wy = hY - hgt + 3.0f * s + PRand(i + 200 + wn) * (hgt - 10.0f * s);
+                    DrawRectangle((int)wx, (int)wy, (int)(3 * s), (int)(4 * s),
+                                  Fade((Color){255, 205, 90, 255}, 0.55f));
+                }
+            }
+            bx += w + 2.0f * s;
+            i++;
+        }
+    }
+    DrawRectangle(0, (int)hY, sw, sh - (int)hY, (Color){9, 9, 13, 255});
+    {
+        float botHalf = sw * 0.62f;
+        DrawTriangle((Vector2){vpX, hY},
+                     (Vector2){vpX - botHalf, (float)sh},
+                     (Vector2){vpX + botHalf, (float)sh},
+                     (Color){26, 26, 31, 255});
+        DrawLineEx((Vector2){vpX, hY}, (Vector2){vpX - botHalf, (float)sh}, 2.0f, Fade(WHITE, 0.35f));
+        DrawLineEx((Vector2){vpX, hY}, (Vector2){vpX + botHalf, (float)sh}, 2.0f, Fade(WHITE, 0.35f));
+        float frac = fmodf(time * 1.4f, 1.0f);
+        for (int k = 0; k < 13; k++) {
+            float z = (float)k + 1.0f - frac;
+            if (z < 0.14f) continue;
+            float y = hY + (float)(sh - (int)hY) / z;
+            if (y > (float)sh) continue;
+            float halfw = (sw * 0.018f) / z;
+            float dhh = ((float)sh - hY) * 0.14f / z;
+            if (dhh > sh * 0.2f) dhh = sh * 0.2f;
+            unsigned char a = (unsigned char)(200.0f / (1.0f + z * 0.25f));
+            DrawRectangle((int)(vpX - halfw), (int)(y - dhh), (int)(halfw * 2.0f) + 1,
+                          (int)dhh + 1, (Color){228, 226, 190, a});
+            float postH = ((float)sh - hY) * 0.07f / z;
+            if (postH > sh * 0.1f) postH = sh * 0.1f;
+            float ex = (sw * 0.42f) / z;
+            DrawRectangle((int)(vpX - ex), (int)(y - postH), (int)(3.0f / z) + 1,
+                          (int)postH + 1, (Color){70, 74, 84, 255});
+            DrawRectangle((int)(vpX + ex), (int)(y - postH), (int)(3.0f / z) + 1,
+                          (int)postH + 1, (Color){70, 74, 84, 255});
+        }
+    }
+    {
+        float bob = sinf(time * 9.0f) * 1.5f * s;
+        float cx = vpX;
+        float cy = sh * 0.87f + bob;
+        float bw = sw * 0.17f, bh = sw * 0.030f;
+        DrawTriangle((Vector2){cx - bw * 0.30f, cy - bh * 1.15f},
+                     (Vector2){cx + bw * 0.30f, cy - bh * 1.15f},
+                     (Vector2){cx + bw * 0.24f, cy}, Fade(BLACK, 0.85f));
+        DrawTriangle((Vector2){cx - bw * 0.30f, cy - bh * 1.15f},
+                     (Vector2){cx + bw * 0.24f, cy},
+                     (Vector2){cx - bw * 0.24f, cy}, Fade(BLACK, 0.85f));
+        DrawRectangle((int)(cx - bw / 2), (int)cy, (int)bw, (int)bh + 1,
+                      (Color){16, 14, 20, 255});
+        for (int d = 0; d < 2; d++) {
+            float lx = cx + (d == 0 ? -bw * 0.34f : bw * 0.34f);
+            DrawRectangle((int)(lx - 5 * s), (int)(cy + bh * 0.25f),
+                          (int)(10 * s), (int)(4 * s), (Color){255, 46, 46, 255});
+            DrawRectangle((int)(lx - 9 * s), (int)(cy + bh * 0.1f),
+                          (int)(18 * s), (int)(10 * s), Fade((Color){255, 40, 40, 255}, 0.16f));
+        }
+        DrawTriangle((Vector2){cx - bw * 0.18f, cy},
+                     (Vector2){cx + bw * 0.18f, cy},
+                     (Vector2){vpX + sw * 0.05f, hY + 6.0f * s},
+                     Fade((Color){255, 244, 200, 255}, 0.05f));
+        DrawTriangle((Vector2){cx - bw * 0.18f, cy},
+                     (Vector2){vpX + sw * 0.05f, hY + 6.0f * s},
+                     (Vector2){vpX + sw * 0.10f, hY + 6.0f * s},
+                     Fade((Color){255, 244, 200, 255}, 0.05f));
+    }
+}
+
+void UIDrawIcon(UIIcon kind, int x, int y, int size, Color c) {
+    float f = (float)size;
+    switch (kind) {
+    case UI_ICON_FLAG:
+        DrawRectangle(x, y, (int)(f * 0.10f), size, c);
+        DrawTriangle((Vector2){(float)x + f * 0.10f, (float)y},
+                     (Vector2){(float)x + f, (float)y + f * 0.18f},
+                     (Vector2){(float)x + f * 0.10f, (float)y + f * 0.42f}, c);
+        break;
+    case UI_ICON_WRENCH:
+        DrawLineEx((Vector2){(float)x + f * 0.2f, (float)y + f * 0.8f},
+                   (Vector2){(float)x + f * 0.7f, (float)y + f * 0.3f}, f * 0.18f, c);
+        DrawCircle((int)(x + f * 0.75f), (int)(y + f * 0.25f), f * 0.24f, c);
+        DrawCircle((int)(x + f * 0.75f), (int)(y + f * 0.25f), f * 0.10f, Fade(BLACK, 0.0f));
+        DrawCircleLines((int)(x + f * 0.75f), (int)(y + f * 0.25f), f * 0.11f, Fade(BLACK, 0.55f));
+        break;
+    case UI_ICON_CHART:
+        DrawRectangle(x, y + (int)(f * 0.55f), (int)(f * 0.22f), (int)(f * 0.45f), c);
+        DrawRectangle(x + (int)(f * 0.36f), y + (int)(f * 0.3f), (int)(f * 0.22f), (int)(f * 0.7f), c);
+        DrawRectangle(x + (int)(f * 0.72f), y, (int)(f * 0.22f), size, c);
+        break;
+    case UI_ICON_GEAR:
+        DrawCircle((int)(x + f / 2), (int)(y + f / 2), f * 0.30f, c);
+        for (int k = 0; k < 6; k++) {
+            float ang = (float)k * 60.0f * DEG2RAD;
+            float px = (float)x + f / 2 + cosf(ang) * f * 0.42f;
+            float py = (float)y + f / 2 + sinf(ang) * f * 0.42f;
+            DrawCircle((int)px, (int)py, f * 0.10f, c);
+        }
+        DrawCircle((int)(x + f / 2), (int)(y + f / 2), f * 0.12f, Fade(BLACK, 0.65f));
+        break;
+    case UI_ICON_EXIT:
+        DrawRectangleLinesEx((Rectangle){(float)x, (float)y, f * 0.6f, (float)size},
+                             f * 0.08f, c);
+        DrawLineEx((Vector2){(float)x + f * 0.25f, (float)y + f * 0.5f},
+                   (Vector2){(float)x + f * 0.95f, (float)y + f * 0.5f}, f * 0.10f, c);
+        DrawTriangle((Vector2){(float)x + f * 0.95f, (float)y + f * 0.5f},
+                     (Vector2){(float)x + f * 0.7f, (float)y + f * 0.32f},
+                     (Vector2){(float)x + f * 0.7f, (float)y + f * 0.68f}, c);
+        break;
+    case UI_ICON_CAR:
+        DrawRectangle(x, y + (int)(f * 0.45f), size, (int)(f * 0.3f), c);
+        DrawRectangle(x + (int)(f * 0.2f), y + (int)(f * 0.2f), (int)(f * 0.6f),
+                      (int)(f * 0.28f), c);
+        DrawCircle((int)(x + f * 0.25f), (int)(y + f * 0.8f), f * 0.13f, c);
+        DrawCircle((int)(x + f * 0.75f), (int)(y + f * 0.8f), f * 0.13f, c);
+        break;
+    case UI_ICON_PAINT:
+        DrawRectangle(x + (int)(f * 0.3f), y + (int)(f * 0.25f), (int)(f * 0.4f),
+                      (int)(f * 0.7f), c);
+        DrawRectangle(x + (int)(f * 0.4f), y + (int)(f * 0.05f), (int)(f * 0.2f),
+                      (int)(f * 0.2f), c);
+        DrawCircle((int)(x + f * 0.12f), (int)(y + f * 0.15f), f * 0.06f, c);
+        DrawCircle((int)(x + f * 0.08f), (int)(y + f * 0.4f), f * 0.05f, c);
+        DrawCircle((int)(x + f * 0.16f), (int)(y + f * 0.62f), f * 0.045f, c);
+        break;
+    default:
+        break;
+    }
+}
+
+static float s_trans = -1.0f;
+
+void UITransitionReset(void) {
+    s_trans = 0.0f;
+}
+
+void UITransitionDraw(void) {
+    if (s_trans < 0.0f) return;
+    s_trans += GetFrameTime();
+    float a = 1.0f - s_trans / 0.35f;
+    if (a <= 0.0f) { s_trans = -1.0f; return; }
+    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, a));
+}
+
+void UIDrawGarageBackground(void) {
+    float time = (float)GetTime();
+    int bands = 20, bandHeight = GetScreenHeight() / bands;
+    for (int i = 0; i < bands; i++) {
+        float t = (float)i / (float)bands;
+        DrawRectangle(0, i * bandHeight, GetScreenWidth(), bandHeight + 1,
+            (Color){(unsigned char)(25+t*15), (unsigned char)(5+t*5), (unsigned char)(45+t*25), 255});
+    }
+    for (int i = 0; i < 8; i++) DrawLine(40, 60+i*75, GetScreenWidth()-40, 60+i*75, Fade(RED, 0.08f));
+    int bannerY = 8, bannerH = 28;
+    DrawRectangle(0, bannerY, GetScreenWidth(), bannerH, RED);
+    const char *txt = ">>> GARAJE >>> ";
+    int textW = UIMeasureText(txt, 22);
+    float offset = fmodf(time * 100.0f, textW);
+    for (float x = -textW + offset; x < GetScreenWidth() + textW; x += textW)
+        UIText(txt, (int)x, bannerY + 4, 22, BLACK);
+}
+
+void UIDrawPanel(UIPanel panel) {
+    DrawRectangle(panel.bounds.x, panel.bounds.y, panel.bounds.width, panel.bounds.height, panel.fillColor);
+    DrawRectangleLines(panel.bounds.x, panel.bounds.y, panel.bounds.width, panel.bounds.height, panel.borderColor);
+    DrawRectangleLines(panel.bounds.x+2, panel.bounds.y+2, panel.bounds.width-4, panel.bounds.height-4, Fade(panel.borderColor, 0.3f));
+}
+
+void UIDrawTitle(const char *mainTitle, const char *subtitle, int titleFontSize, int subtitleFontSize) {
+    float s = UIGetScale();
+    float pulse = UIGetPulse();
+    UIText(mainTitle, 34, 24, (int)(titleFontSize*s), BLACK);
+    Color tc = {(unsigned char)(220+pulse*35), (unsigned char)(40+pulse*30), (unsigned char)(40+pulse*20), 255};
+    UIText(mainTitle, 30, 20, (int)(titleFontSize*s), tc);
+    if (subtitle && subtitleFontSize > 0)
+        UIText(subtitle, 30, 20 + (int)(titleFontSize*s) + 8, (int)(subtitleFontSize*s), LIGHTGRAY);
+}
+
+void UIDrawFooter(const char *helpText) {
+    float s = UIGetScale();
+    DrawRectangle(0, GetScreenHeight() - (int)(50*s), GetScreenWidth(), (int)(50*s), Fade(BLACK, 0.85f));
+    DrawLine(0, GetScreenHeight() - (int)(50*s), GetScreenWidth(), GetScreenHeight() - (int)(50*s), RED);
+    if (helpText)
+        UIText(helpText, 30, GetScreenHeight() - (int)(32*s), (int)(13*s), LIGHTGRAY);
+}
+
+void UIDrawOptionList(UIOption *options, int count, int selectedIndex, Rectangle area) {
+    float s = UIGetScale();
+    float pulse = UIGetPulse();
+    float time = (float)GetTime();
+    UIPanel panel = { area, Fade(BLACK, 0.60f), RED, 1.0f };
+    UIDrawPanel(panel);
+    int startY = area.y + (int)(30*s);
+    int spacing = (int)(55*s);
+    for (int i = 0; i < count; i++) {
+        int optY = startY + i * spacing;
+        if (i == selectedIndex) {
+            DrawRectangle(area.x + 10, optY - 5, area.width - 20, (int)(40*s), Fade(RED, 0.25f + pulse*0.15f));
+            DrawRectangleLines(area.x + 10, optY - 5, area.width - 20, (int)(40*s), RED);
+            int arrowOff = (int)(sinf(time * 6.0f) * 3.0f);
+            UIText(">>", area.x + 20 + arrowOff, optY, (int)(28*s), GOLD);
+        }
+        Color tc = (i == selectedIndex) ? RAYWHITE : LIGHTGRAY;
+        UIText(options[i].label, area.x + (int)(60*s), optY, (int)(24*s), tc);
+        if (options[i].description)
+            UIText(options[i].description, area.x + (int)(60*s), optY + (int)(22*s), (int)(11*s), Fade(GRAY, 0.7f));
+    }
+}

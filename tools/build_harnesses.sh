@@ -1,0 +1,103 @@
+#!/bin/sh
+# Compila los harnesses de verificacion (antes se hacian "a mano",
+# deuda #3 del reporte 2026-12-05). Uso: tools/build_harnesses.sh
+set -eu
+
+RAYLIB_BASE="${RAYLIB_BASE:-/home/ansmoun/Descargas/raylib}"
+if [ -f "$RAYLIB_BASE/src/raylib.h" ]; then
+    RAYLIB_DIR="$RAYLIB_BASE"
+else
+    FOUND=$(find "$RAYLIB_BASE" -maxdepth 3 -name raylib.h -path '*/src/*' 2>/dev/null | head -n1 || true)
+    if [ -z "$FOUND" ]; then
+        echo "Error: no se encontro raylib.h bajo $RAYLIB_BASE" >&2
+        exit 1
+    fi
+    RAYLIB_DIR=$(dirname "$(dirname "$FOUND")")
+fi
+
+SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
+LIB="$RAYLIB_DIR/src/libraylib.a"
+RAYLIB_PLATFORM="${RAYLIB_PLATFORM:-PLATFORM_DESKTOP}"
+if [ ! -f "$LIB" ]; then
+    echo "Compilando raylib en $RAYLIB_DIR/src ..."
+    ( cd "$RAYLIB_DIR/src" && make PLATFORM=$RAYLIB_PLATFORM -j"$(nproc)" )
+fi
+
+# PLATFORM_MEMORY (raylib software, sin ventana) no necesita GL ni X11.
+if [ "$RAYLIB_PLATFORM" = "PLATFORM_MEMORY" ]; then
+    SYS_LIBS="-lm -lpthread -ldl -lrt"
+else
+    SYS_LIBS="-lGL -lm -lpthread -ldl -lrt -lX11"
+fi
+
+mkdir -p build
+build() {
+    name=$1
+    src=$2
+    echo "== $name"
+    gcc -Wall -Wextra -std=c99 -O2 \
+        -I"$RAYLIB_DIR/src" -Iinclude -Itools/chars \
+        "$src" $SRCS "$LIB" \
+        -o "build/$name" \
+        $SYS_LIBS \
+        ${RAYLIB_EXTRA_LIBS:-}
+}
+
+# tests de logica (CI tambien los corre)
+build save_test tools/save_test.c
+build economy_test tools/economy_test.c
+build world_test tools/world_test.c
+build tutorial_test tools/tutorial_test.c
+build modos_test tools/modos_test.c
+build vinyl_test tools/vinyl_test.c
+build paint_test tools/paint_test.c
+build garage_test tools/garage_test.c
+build ui_test tools/ui_test.c
+build input_test tools/input_test.c
+build drift_test tools/drift_test.c
+build portrait_test tools/portrait_test.c
+
+# harnesses de render/verificacion
+build wheeltest tools/cars/wheeltest.c
+build vinyl_snap tools/cars/vinyl_snap.c
+build tuning_restore_test tools/cars/tuning_restore_test.c
+build car_audit tools/cars/car_audit.c
+build carsnap3 tools/cars/carsnap3.c
+build anim_debug tools/chars/anim_debug.c
+build vrm_metrics tools/chars/vrm_metrics.c
+build vrm_bench tools/chars/vrm_bench.c
+build uisnap_road tools/uisnap_road.c
+build fontsnap tools/fontsnap.c
+build rival_snap tools/rival_snap.c
+build dialog_check tools/dialogs/dialog_check.c
+build portraits_sheet tools/portraits_sheet.c
+
+echo "Harnesses en build/"
+build uisnap_options tools/uisnap_options.c
+build uisnap_menu tools/uisnap_menu.c
+build uisnap_multires tools/uisnap_multires.c
+build uisnap_hud tools/uisnap_hud.c
+build uisnap_dialogo tools/uisnap_dialogo.c
+build uisnap_extras tools/uisnap_extras.c
+build uisnap_garage tools/uisnap_garage.c
+build uisnap_rimcycle tools/uisnap_rimcycle.c
+build music_audit tools/music_audit.c
+build uisnap_select tools/uisnap_select.c
+build branding_snap tools/branding_snap.c
+build portrait_debug tools/portrait_debug.c
+build codigos_test tools/codigos_test.c
+build liga_test tools/liga_test.c
+build worldprog_test tools/worldprog_test.c
+build japon_test tools/japon_test.c
+build capitulos_test tools/capitulos_test.c
+build data_check tools/data_check.c
+build track_len_probe tools/track_len_probe.c
+build minimap_snap tools/minimap_snap.c
+build minimap_align tools/minimap_align.c
+build sectors_test tools/sectors_test.c
+build sprint_meta_test tools/sprint_meta_test.c
+build eventos_test tools/eventos_test.c
+build duelo_test tools/duelo_test.c
+build dialog_test tools/dialog_test.c
+build options_test tools/options_test.c
+build save_q2_test tools/save_q2_test.c

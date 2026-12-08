@@ -1,0 +1,23 @@
+#ifndef OPTIONS_H
+#define OPTIONS_H
+
+#include "common.h"
+
+void UpdateOptionsMenu(GameState *state);
+void DrawOptionsMenu(void);
+void OptionsApplyPersisted(void);
+/* U11: FOV de camara (grados) y correccion de brillo (-2..+2). */
+int  OptionsGetFov(void);
+int  OptionsGetBrillo(void);
+/* A1: volumen del bus de musica (0..1). */
+float OptionsGetMusicVolume(void);
+/* A1(b): pieza musical elegida. 0 original, 1..3 Bach, 4 rotacion por
+   carrera (cada carrera suena la siguiente pieza de la lista). Menu y
+   carrera llevan piezas independientes. */
+#define OPTIONS_MUSIC_N 5
+int  OptionsGetMusicMenu(void);
+int  OptionsGetMusicRace(void);
+/* A6: personajes 3D simultaneos en carrera (0..3, default 2). */
+int  OptionsGetVrmSim(void);
+
+#endif

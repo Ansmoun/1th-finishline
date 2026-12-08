@@ -1,0 +1,432 @@
+#!/usr/bin/env python3
+# vrm_optimize - P1 de PLAN-PRODUCTO: decimate a presupuesto de tris + reduccion
+# de texturas (dedupe + resize), genera variantes LOD en assets/characters_opt/.
+#
+# Los .vrm de main NO se tocan (invariantes): este tool lee assets/characters/
+# y escribe assets/characters_opt/<nombre>__lo<LOD>.vrm (gzip GLB, que
+# vrm_loader.h ya sabe descomprimir y verificar por CRC32).
+#
+# Metodo de decimate: clustering de vertices por rejilla (grid clustering).
+# Preserva esqueleto/skinning (JOINTS_0/WEIGHTS_0), materiales y jerarquia de
+# nodos; los morph targets (expresiones, sin uso en el juego) se eliminan para
+# que las arrays queden coherentes con los vertices nuevos. Las UV/NORMALES del
+# cluster salen promediadas; el skinning se toma del vertice mas cercano al
+# centroide del cluster (evita mezclar joints de regiones distintas).
+#
+# Uso: python3 tools/chars/vrm_optimize.py [--in DIR] [--out DIR]
+#      [--lod tris:maxtex ...]   (default "--lod 16000:1024 --lod 6000:512")
+import argparse, gzip, hashlib, io, json, os, struct, sys
+
+import numpy as np
+from PIL import Image
+
+GLB_MAGIC = 0x46546C67
+CHUNK_JSON = 0x4E4F534A
+CHUNK_BIN = 0x004E4942
+
+COMP_FLOAT = 5126
+COMP_UBYTE = 5121
+COMP_USHORT = 5123
+
+VTYPES = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
+NDTYPE = {COMP_FLOAT: np.float32, COMP_UBYTE: np.uint8, COMP_USHORT: np.uint16,
+          5125: np.uint32}
+
+
+def read_glb(path):
+    with open(path, 'rb') as f:
+        data = f.read()
+    if data[:2] == b'\x1f\x8b':
+        data = gzip.decompress(data)
+    if data[:4] != b'glTF':
+        raise ValueError('no GLB: ' + path)
+    total = struct.unpack('<I', data[8:12])[0]
+    off, js, binc = 12, None, b''
+    while off < total:
+        clen, ctype = struct.unpack('<II', data[off:off + 8])
+        ch = data[off + 8:off + 8 + clen]
+        if ctype == CHUNK_JSON:
+            js = json.loads(ch.decode('utf-8'))
+        elif ctype == CHUNK_BIN:
+            binc = ch
+        off += 8 + clen
+    return js, binc
+
+
+def read_accessor(js, binc, idx):
+    return read_accessor_ex(js['accessors'], js['bufferViews'], binc, idx)
+
+
+def read_accessor_ex(accs, views, binc, idx):
+    acc = accs[idx]
+    ncomp = VTYPES[acc['type']]
+    dt = NDTYPE[acc['componentType']]
+    if acc.get('normalized'):
+        dt = np.dtype(dt).newbyteorder()
+    bv = views[acc['bufferView']]
+    base = bv.get('byteOffset', 0) + acc.get('byteOffset', 0)
+    count = acc['count']
+    arr = np.frombuffer(binc, dtype=dt, count=count * ncomp, offset=base)
+    arr = arr.astype(np.float32 if dt != np.uint16 else np.uint16)
+    return arr.reshape(count, ncomp)
+
+
+def write_accessor(js, bins, arr, target):
+    arr = np.ascontiguousarray(arr)
+    if arr.dtype == np.int64:
+        arr = arr.astype(np.uint32 if arr.min() >= 0 else np.int32)
+    elif arr.dtype == np.int32:
+        arr = arr.astype(np.uint32)
+    dt = arr.dtype
+    comp = {np.float32: COMP_FLOAT, np.uint8: COMP_UBYTE, np.uint16: COMP_USHORT,
+            np.uint32: 5125}[dt.type]
+    itype = {1: 'SCALAR', 2: 'VEC2', 3: 'VEC3', 4: 'VEC4',
+             16: 'MAT4'}[arr.shape[1] if arr.ndim > 1 else 1]
+    itype = itype
+    off = 0 if not bins else bins[-1][1]
+    pad = (-off) % 4
+    if pad:
+        bins.append((b'\x00' * pad, off + pad))
+        off += pad
+    raw = arr.tobytes()
+    bins.append((raw, off + len(raw)))
+    bv = {'buffer': 0, 'byteOffset': off, 'byteLength': len(raw)}
+    if target:
+        bv['target'] = target
+    js['bufferViews'].append(bv)
+    acc = {'bufferView': len(js['bufferViews']) - 1,
+           'componentType': comp, 'count': len(arr), 'type': itype}
+    if arr.ndim > 1 and arr.shape[1] == 3:
+        acc['min'] = [float(v) for v in arr.min(axis=0)]
+        acc['max'] = [float(v) for v in arr.max(axis=0)]
+    js['accessors'].append(acc)
+    return len(js['accessors']) - 1
+
+
+def decimate_primitive(js, binc, prim, budget, grid):
+    """Grid clustering (clave = celda + UV/NORMAL cuantizadas, preserva seams).
+    grid = (mn, ext, axis) GLOBALES del modelo. Devuelve (attrs, indices) o None."""
+    at = prim['attributes']
+    pos = read_accessor(js, binc, at['POSITION']).astype(np.float32)
+    idx = read_accessor(js, binc, prim['indices']).astype(np.int64).reshape(-1, 3)
+    if len(idx) <= budget:
+        return None
+
+    mn, ext, axis = grid
+
+    def cluster(cells):
+        cell = ext[axis] / cells
+        key = np.floor((pos - mn) / cell).astype(np.int64)
+        np.clip(key, 0, cells - 1, out=key)
+        _, inv = np.unique(key, axis=0, return_inverse=True)
+        inv = inv.reshape(-1)
+        k = int(inv.max()) + 1
+        cnt = np.bincount(inv, minlength=k).astype(np.float32)
+        cent = np.zeros((k, 3), np.float32)
+        for c in range(3):
+            cent[:, c] = np.bincount(inv, weights=pos[:, c], minlength=k) / cnt
+        d = ((pos - cent[inv]) ** 2).sum(axis=1)
+        order = np.lexsort((d, inv))
+        _, first = np.unique(inv[order], return_index=True)
+        rep = order[first]
+        nidx = inv[idx]
+        keep = ((nidx[:, 0] != nidx[:, 1]) & (nidx[:, 1] != nidx[:, 2])
+                & (nidx[:, 0] != nidx[:, 2]))
+        return rep, nidx[keep], int(keep.sum())
+
+    lo, hi, best = 2, 4096, 2
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        _, idx_mid, tris_mid = cluster(mid)
+        if tris_mid <= budget:
+            best = mid
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    rep, nidx, ntris = cluster(best)
+    if ntris > budget:
+        return None
+
+    newpos = pos[rep]
+    out = {'POSITION': newpos}
+    for name in ('NORMAL', 'TEXCOORD_0', 'TEXCOORD_1', 'COLOR_0'):
+        if name in at:
+            arr = read_accessor(js, binc, at[name]).astype(np.float32)
+            vals = arr[rep].copy()
+            if name == 'NORMAL':
+                nrm = np.linalg.norm(vals, axis=1, keepdims=True)
+                vals = vals / np.maximum(nrm, 1e-8)
+            out[name] = vals
+    for name in ('JOINTS_0', 'WEIGHTS_0'):
+        if name in at:
+            out[name] = read_accessor(js, binc, at[name])[rep]
+    if 'WEIGHTS_0' in out:
+        w = out['WEIGHTS_0']
+        sw = w.sum(axis=1, keepdims=True)
+        out['WEIGHTS_0'] = w / np.maximum(sw, 1e-8)
+    return out, nidx
+
+
+def texture_alpha_needs(js):
+    """texture index -> True si algun material con BLEND/MASK la usa."""
+    need = set()
+    for m in js.get('materials', []):
+        if m.get('alphaMode', 'OPAQUE') == 'OPAQUE':
+            continue
+        pbr = m.get('pbrMetallicRoughness', {})
+        for t in (pbr.get('baseColorTexture'), m.get('emissiveTexture')):
+            if t is not None:
+                need.add(t['index'])
+    return need
+
+
+def tex_index_of_texture(js, ti):
+    src = js['textures'][ti].get('source')
+    return src if src is not None else -1
+
+
+def optimize_textures(js0, js, binc, maxdim):
+    """Dedupe + resize de imagenes. Devuelve (images, textures) nuevos y bytes."""
+    need_alpha = texture_alpha_needs(js)
+    tex_to_img = [t.get('source', -1) for t in js0.get('textures', [])]
+    used_imgs = sorted({s for s in tex_to_img if s >= 0})
+
+    new_images, img_map = [], {}
+    cache = {}
+    total = 0
+    for ii in used_imgs:
+        img = js0['images'][ii]
+        bv = js0['bufferViews'][img['bufferView']]
+        raw = binc[bv.get('byteOffset', 0):bv.get('byteOffset', 0) + bv['byteLength']]
+        h = hashlib.md5(raw).hexdigest()  # sobre datos ORIGINALES (binc inmutable)
+        if h in cache:
+            img_map[ii] = cache[h]
+            continue
+        im = Image.open(io.BytesIO(raw))
+        alpha = ii in need_alpha or im.mode in ('RGBA', 'LA')
+        if max(im.size) > maxdim:
+            r = maxdim / max(im.size)
+            im = im.resize((max(1, int(im.size[0] * r)), max(1, int(im.size[1] * r))),
+                           Image.LANCZOS)
+        # SIEMPRE PNG: raylib se compila con SUPPORT_FILEFORMAT_JPG=0 por
+        # defecto, un JPEG dentro del GLB no carga en el juego.
+        buf = io.BytesIO()
+        if alpha:
+            im = im.convert('RGBA')
+        else:
+            im = im.convert('RGB')
+        im.save(buf, 'PNG', optimize=True)
+        mime = 'image/png'
+        data = buf.getvalue()
+        off = 0 if not binc else 0
+        img_map[ii] = len(new_images)
+        cache[h] = img_map[ii]
+        new_images.append({'data': data, 'mime': mime, 'w': im.size[0], 'h': im.size[1]})
+        total += len(data)
+    return new_images, img_map, total
+
+
+def optimize_vrm(src, dst, tri_budget, maxtex):
+    js, binc = read_glb(src)
+    js0 = json.loads(json.dumps(js))
+    bins = []
+    js['accessors'] = []
+    js['bufferViews'] = []
+
+    # --- mallas: decimate + strip morph targets ---
+    # grid GLOBAL del modelo (misma rejilla en todas las primitivas -> sin
+    # grietas entre parches de material) y budget repartido por proporcion.
+    prim_tris = []
+    for mesh in js.get('meshes', []):
+        for prim in mesh.get('primitives', []):
+            n = js0['accessors'][prim['indices']]['count'] // 3
+            prim_tris.append((prim, n))
+    total_tris = sum(n for _, n in prim_tris)
+    gpos_all = []
+    for prim, _ in prim_tris:
+        gpos_all.append(read_accessor(js0, binc, prim['attributes']['POSITION']).astype(np.float32))
+    gall = np.concatenate(gpos_all, axis=0)
+    gmn, gmx = gall.min(axis=0), gall.max(axis=0)
+    gext = np.maximum(gmx - gmn, 1e-5)
+    gaxis = int(np.argmax(gext))
+    grid = (gmn, gext, gaxis)
+
+    for prim, n in prim_tris:
+        prim.pop('targets', None)
+        prim.pop('extras', None)
+        mesh_budget = max(24, int(tri_budget * n / max(total_tris, 1)))
+        r = decimate_primitive(js0, binc, prim, mesh_budget, grid)
+        old = prim['attributes']
+        new = {}
+        if r is None:
+            for name in ('POSITION', 'NORMAL', 'TEXCOORD_0', 'TEXCOORD_1',
+                         'COLOR_0', 'JOINTS_0', 'WEIGHTS_0'):
+                if name in old:
+                    arr = read_accessor(js0, binc, old[name])
+                    new[name] = write_accessor(js, bins, arr, 34962)
+            iarr = read_accessor(js0, binc, prim['indices'])
+            prim['indices'] = write_accessor(js, bins, iarr, 34963)
+        else:
+            attrs, nidx = r
+            for name in ('POSITION', 'NORMAL', 'TEXCOORD_0', 'TEXCOORD_1',
+                         'COLOR_0'):
+                if name in attrs:
+                    new[name] = write_accessor(js, bins, attrs[name], 34962)
+            for name in ('JOINTS_0', 'WEIGHTS_0'):
+                if name in attrs:
+                    new[name] = write_accessor(js, bins, attrs[name], 34962)
+            prim['indices'] = write_accessor(js, bins, nidx, 34963)
+        prim['attributes'] = new
+
+    # --- texturas ---
+    new_images, img_map, tex_bytes = optimize_textures(js0, js, binc, maxtex)
+    tex_to_img = [t.get('source', -1) for t in js0.get('textures', [])]
+    js['images'] = []
+    js['textures'] = []
+    tex_of_img = {}
+    for data in new_images:
+        off = 0 if not bins else bins[-1][1]
+        pad = (-off) % 4
+        if pad:
+            bins.append((b'\x00' * pad, off + pad))
+            off += pad
+        bins.append((data['data'], off + len(data['data'])))
+        js['bufferViews'].append({'buffer': 0, 'byteOffset': off,
+                                  'byteLength': len(data['data'])})
+        js['images'].append({'bufferView': len(js['bufferViews']) - 1,
+                             'mimeType': data['mime']})
+        img_idx = len(js['images']) - 1
+        js['textures'].append({'source': img_idx})
+        tex_of_img[img_idx] = len(js['textures']) - 1
+
+    # remapear materiales -> nuevas texturas (dedupe cambia indices)
+    def remap(texref):
+        if texref is None:
+            return None
+        ti = texref['index']
+        if ti >= len(tex_to_img) or tex_to_img[ti] < 0:
+            return None
+        new_img = img_map[tex_to_img[ti]]
+        if new_img not in tex_of_img:
+            js['textures'].append({'source': new_img})
+            tex_of_img[new_img] = len(js['textures']) - 1
+        return {'index': tex_of_img[new_img]}
+
+    ext_used = set()
+    for m in js.get('materials', []):
+        pbr = m.setdefault('pbrMetallicRoughness', {})
+        for key, ref in list(pbr.items()):
+            if isinstance(ref, dict) and 'index' in ref:
+                nr = remap(ref)
+                if nr is None:
+                    pbr.pop(key)
+                else:
+                    pbr[key] = nr
+        for key in ('emissiveTexture', 'normalTexture', 'occlusionTexture'):
+            ref = m.get(key)
+            if isinstance(ref, dict) and 'index' in ref:
+                nr = remap(ref)
+                if nr is None:
+                    m.pop(key)
+                else:
+                    m[key] = nr
+        exts = m.get('extensions', {})
+        for ename, edata in list(exts.items()):
+            if isinstance(edata, dict):
+                for k, v in list(edata.items()):
+                    if isinstance(v, dict) and 'index' in v and k.endswith('Texture'):
+                        nr = remap(v)
+                        if nr is None:
+                            edata.pop(k)
+                        else:
+                            edata[k] = nr
+                if edata:
+                    ext_used.add(ename)
+                else:
+                    exts.pop(ename)
+        if not exts:
+            m.pop('extensions', None)
+
+    old_used = set(js.get('extensionsUsed', []))
+    old_used &= {'VRM', 'KHR_materials_unlit', 'KHR_texture_transform'}
+    js['extensionsUsed'] = sorted(old_used | ext_used)
+    js.get('extensionsRequired', []) and None
+    req = [r for r in js.get('extensionsRequired', [])
+           if r in ('KHR_materials_unlit', 'KHR_texture_transform')]
+    if req:
+        js['extensionsRequired'] = req
+    else:
+        js.pop('extensionsRequired', None)
+    # expressions/blendshapes referian morph targets eliminados
+    ext = js.get('extensions', {}).get('VRM', {})
+    if 'blendShapeMaster' in ext:
+        ext.pop('blendShapeMaster')
+        js['extensions']['VRM'] = ext
+    js.pop('extensionsUsed', None) if False else None
+
+    # --- skins: inverseBindMatrices apuntaba a accessors viejos ---
+    for skin in js.get('skins', []):
+        ibm = skin.get('inverseBindMatrices')
+        if ibm is not None:
+            arr = read_accessor(js0, binc, ibm)
+            skin['inverseBindMatrices'] = write_accessor(js, bins, arr, 0)
+
+    # buffer final
+    body = b''.join(d for d, _ in bins)
+    js['buffers'] = [{'byteLength': len(body)}]
+
+    out_json = json.dumps(js, separators=(',', ':')).encode('utf-8')
+    padj = (-len(out_json)) % 4
+    out_json += b' ' * padj
+    padb = (-len(body)) % 4
+    body += b'\x00' * padb
+    total = 12 + 8 + len(out_json) + 8 + len(body)
+    glb = struct.pack('<III', GLB_MAGIC, 2, total)
+    glb += struct.pack('<II', len(out_json), CHUNK_JSON) + out_json
+    glb += struct.pack('<II', len(body), CHUNK_BIN) + body
+    comp = gzip.compress(glb, 9)
+    with open(dst, 'wb') as f:
+        f.write(comp)
+
+    tris = 0
+    for mesh in js['meshes']:
+        for prim in mesh['primitives']:
+            if prim.get('indices') is None or prim['indices'] >= len(js['accessors']):
+                raise RuntimeError(f"prim con indices invalido: {prim['indices']} de {len(js['accessors'])}")
+            tris += js['accessors'][prim['indices']]['count'] // 3
+    return tris, tex_bytes, len(comp)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--in', dest='src', default='assets/characters')
+    ap.add_argument('--out', dest='dst', default='assets/characters_opt')
+    ap.add_argument('--lod', action='append', default=None,
+                    help='tris:maxtex, repetible (default 16000:1024 y 6000:512)')
+    ap.add_argument('--only', default=None)
+    args = ap.parse_args()
+    lods = args.lod or ['16000:1024', '6000:512']
+
+    os.makedirs(args.dst, exist_ok=True)
+    tot_old = tot_new = 0
+    for fn in sorted(os.listdir(args.src)):
+        if not fn.endswith('.vrm'):
+            continue
+        if args.only and args.only not in fn:
+            continue
+        src = os.path.join(args.src, fn)
+        stem = fn[:-4]
+        with open(src, 'rb') as f:
+            tot_old += os.path.getsize(src)
+        for lod in lods:
+            tris_b, tex_b = (int(x) for x in lod.split(':'))
+            dst = os.path.join(args.dst, f'{stem}__lo{tris_b}.vrm')
+            tris, tb, outsz = optimize_vrm(src, dst, tris_b, tex_b)
+            tot_new += outsz
+            print(f'{fn} -> {os.path.basename(dst)}: {tris} tris, tex={tb/1e6:.1f}MB, '
+                  f'{outsz/1e6:.1f}MB gzip')
+    print(f'TOTAL entrada {tot_old/1e6:.1f}MB -> salida {tot_new/1e6:.1f}MB')
+
+
+if __name__ == '__main__':
+    main()

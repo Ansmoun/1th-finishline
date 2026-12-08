@@ -1,0 +1,38 @@
+# A8: tutorial de sistemas - EL TALLER (sin guion creativo, solo mecanica)
+[escena tut_garage]
+
+[retrato yuna]
+vrm = 1747537329115334711
+
+[retrato rio]
+vrm = 1017081504982463872
+
+[inicio]
+hablante = yuna
+texto = Bienvenido al taller. Aqui se gasta lo que se gana en la montana. Todo gira alrededor de cuatro pestanas: RENDIMIENTO, CARROCERIA, VINILOS y RINES.
+siguiente = rendimiento
+
+[rendimiento]
+hablante = yuna
+texto = En RENDIMIENTO mejoras motor, neumaticos y frenos por etapas. Cada etapa cuesta y siempre es mejor que la anterior: si el precio crece, la pieza crece.
+siguiente = estetica
+
+[estetica]
+hablante = yuna
+texto = En CARROCERIA pintas por regiones y en VINILOS aplicas calcomanias con escala. Lo visual no toca la fisica, pero define tu coche.
+siguiente = rines
+
+[rines]
+hablante = yuna
+texto = En RINES compras juegos de llantas o rines generados a la medida de tu rueda. Lo que montas se guarda por coche: vuelves y sigue puesto.
+siguiente = consejos
+
+[consejos]
+hablante = yuna
+texto = Consejo de mecanica: primero frenos y neumaticos, motor al final. El cronometro se gana en las horquilla, no en la recta.
+siguiente = cierre
+
+[cierre]
+hablante = rio
+texto = Claro. Corro, cobro, y vuelvo aqui. Bucle cerrado.
+siguiente =

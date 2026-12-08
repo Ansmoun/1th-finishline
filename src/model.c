@@ -1,0 +1,1226 @@
+#define _POSIX_C_SOURCE 200809L
+
+#include "model.h"
+#include "model_vd.h"
+#include "save.h"
+#include "raymath.h"
+#include "rlgl.h"
+#include "vrm_loader.h"
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
+
+static char g_status[160] = "sin modelo";
+
+const char *ModelStatus(void) { return g_status; }
+
+/* B6: registro del array de slots para el contrato por carId (ALFA llama
+ * con el indice; el array vive en main.c, aqui solo apuntamos). */
+static ModelSlot *g_slots = NULL;
+
+/* --- B6/#24/#25/#26: motor de mascaras por region ------------------------
+ * Clasificacion determinista en carga. Fuente primaria: nombres de
+ * material del JSON del GLB (los 14 coches usan body/carpaint, glass,
+ * interior, wheel/tire/brake). La posicion del material en el JSON
+ * coincide con el indice de raylib (LoadGLTF los recorre en orden); se
+ * exige conteo igual para no colar el mapa en cargas VD. Fallbacks:
+ * ruedas geometricas (ModelSplitWheels), alpha<200 = cristal, y el mesh
+ * mas grande es siempre carroceria (sr_hr nombra "interior" al cuerpo). */
+
+static int RegionOfName(const char *n)
+{
+    if (n == NULL || n[0] == '\0') return -1;
+    if (strstr(n, "glass") || strstr(n, "window") || strstr(n, "wind"))
+        return MODEL_REGION_GLASS;
+    if (strstr(n, "wheel") || strstr(n, "tire") || strstr(n, "brake"))
+        return MODEL_REGION_WHEELS;
+    if (strstr(n, "interior") || strstr(n, "seat") || strstr(n, "dash")
+        || strstr(n, "cabin"))
+        return MODEL_REGION_INTERIOR;
+    if (strstr(n, "body") || strstr(n, "carpaint") || strstr(n, "paint"))
+        return MODEL_REGION_BODY;
+    return -1;
+}
+
+/* Extrae los "name" de primer nivel del array "materials" del JSON del
+ * GLB. Devuelve false si el archivo no es GLB legible o hay > maxNames. */
+static bool GlbMaterialNames(const char *path, char names[][32], int maxNames,
+                             int *outCount)
+{
+    *outCount = 0;
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) return false;
+    unsigned char hdr[20];
+    if (fread(hdr, 1, 20, f) != 20 || hdr[0] != 'g' || hdr[1] != 'l'
+        || hdr[2] != 'T' || hdr[3] != 'F') {
+        fclose(f);
+        return false;
+    }
+    unsigned int jsonLen = (unsigned int)hdr[12]
+                         | ((unsigned int)hdr[13] << 8)
+                         | ((unsigned int)hdr[14] << 16)
+                         | ((unsigned int)hdr[15] << 24);
+    if (jsonLen == 0 || jsonLen > 8u * 1024u * 1024u) {
+        fclose(f);
+        return false;
+    }
+    char *js = (char *)malloc((size_t)jsonLen + 1);
+    if (js == NULL) {
+        fclose(f);
+        return false;
+    }
+    bool ok = fread(js, 1, jsonLen, f) == jsonLen;
+    fclose(f);
+    if (!ok) {
+        free(js);
+        return false;
+    }
+    js[jsonLen] = '\0';
+    const char *p = strstr(js, "\"materials\"");
+    if (p == NULL) {
+        free(js);
+        return false;
+    }
+    const char *arr = strchr(p, '[');
+    if (arr == NULL) {
+        free(js);
+        return false;
+    }
+    int count = 0;
+    const char *c = arr;
+    while (*c != '\0' && count <= maxNames) {
+        if (*c == ']') break;
+        if (*c != '{') {
+            c++;
+            continue;
+        }
+        const char *e = c + 1;
+        int d2 = 1;
+        while (*e != '\0' && d2 > 0) {
+            if (*e == '{') d2++;
+            else if (*e == '}') d2--;
+            e++;
+        }
+        const char *nm = NULL;
+        for (const char *s = c; s + 6 < e; s++) {
+            if (strncmp(s, "\"name\"", 6) == 0) {
+                nm = s + 6;
+                break;
+            }
+        }
+        if (nm != NULL) {
+            while (*nm && *nm != ':' && nm < e) nm++;
+            if (*nm == ':') nm++;
+            while (*nm && (*nm == ' ' || *nm == '\t') && nm < e) nm++;
+            if (*nm == '"' && count < maxNames) {
+                nm++;
+                int k = 0;
+                while (*nm && *nm != '"' && nm < e && k < 31)
+                    names[count][k++] = *nm++;
+                names[count][k] = '\0';
+                count++;
+            }
+        }
+        c = e;
+    }
+    free(js);
+    if (count > maxNames) return false;
+    *outCount = count;
+    return count > 0;
+}
+
+static void ClassifyRegions(ModelSlot *slot, const char *glbPath)
+{
+    Model *m = &slot->model;
+    if (slot->meshRegion != NULL) {
+        MemFree(slot->meshRegion);
+        slot->meshRegion = NULL;
+    }
+    slot->meshRegionCount = 0;
+    if (m->meshCount <= 0) return;
+    slot->meshRegion = (unsigned char *)MemAlloc((size_t)m->meshCount);
+    slot->meshRegionCount = m->meshCount;
+    for (int i = 0; i < m->meshCount; i++) slot->meshRegion[i] = MODEL_REGION_BODY;
+
+    if (slot->wheelMask != NULL) {
+        for (int i = 0; i < m->meshCount && i < slot->wheelMaskCount; i++)
+            if (slot->wheelMask[i]) slot->meshRegion[i] = MODEL_REGION_WHEELS;
+    }
+
+    char names[16][32];
+    int nm = 0;
+    /* raylib agrega 1 material default tras los del JSON (aqui mats=7 con 6
+     * nombres): aceptamos nm == materialCount o nm+1 == materialCount y
+     * mapeamos por orden; el sobrante queda como BODY. */
+    if (GlbMaterialNames(glbPath, names, 16, &nm)
+        && (nm == m->materialCount || nm + 1 == m->materialCount)) {
+        int mreg[16];
+        for (int j = 0; j < nm; j++) mreg[j] = RegionOfName(names[j]);
+        /* raylib hornea el material default en el indice 0 y corre los del
+         * JSON un puesto (rmodels.c: meshMaterial = matJSON + 1) */
+        int off = (nm + 1 == m->materialCount) ? 1 : 0;
+        for (int i = 0; i < m->meshCount; i++) {
+            if (slot->meshRegion[i] != MODEL_REGION_BODY) continue;
+            int mi = m->meshMaterial[i] - off;
+            if (mi >= 0 && mi < nm && mreg[mi] >= 0)
+                slot->meshRegion[i] = (unsigned char)mreg[mi];
+        }
+    }
+
+    for (int i = 0; i < m->meshCount; i++) {
+        if (slot->meshRegion[i] != MODEL_REGION_BODY) continue;
+        int mi = m->meshMaterial[i];
+        if (mi < 0 || mi >= m->materialCount || m->materials[mi].maps == NULL)
+            continue;
+        Color c = m->materials[mi].maps[MATERIAL_MAP_ALBEDO].color;
+        if (m->materials[mi].maps[MATERIAL_MAP_ALBEDO].texture.id != 0
+            && c.a < 200)
+            slot->meshRegion[i] = MODEL_REGION_GLASS;
+    }
+
+    int big = -1;
+    long bigTris = -1;
+    for (int i = 0; i < m->meshCount; i++) {
+        long tris = (long)m->meshes[i].triangleCount;
+        if (tris > bigTris) {
+            bigTris = tris;
+            big = i;
+        }
+    }
+    if (big >= 0 && slot->meshRegion[big] == MODEL_REGION_INTERIOR)
+        slot->meshRegion[big] = MODEL_REGION_BODY;
+
+    int hist[MODEL_REGION_COUNT] = { 0 };
+    for (int i = 0; i < m->meshCount; i++) hist[slot->meshRegion[i]]++;
+    TraceLog(LOG_INFO,
+             "Regiones %s: body=%d interior=%d glass=%d wheels=%d (%d meshes)",
+             GetFileName(glbPath), hist[MODEL_REGION_BODY],
+             hist[MODEL_REGION_INTERIOR], hist[MODEL_REGION_GLASS],
+             hist[MODEL_REGION_WHEELS], m->meshCount);
+}
+
+static const char kCarVS[] =
+    "#version 330                       \n"
+    "in vec3 vertexPosition;            \n"
+    "in vec3 vertexNormal;              \n"
+    "in vec2 vertexTexCoord;            \n"
+    "in vec4 vertexColor;               \n"
+    "out vec2 fragTexCoord;             \n"
+    "out vec4 fragColor;                \n"
+    "out vec3 vNormal;                  \n"
+    "uniform mat4 mvp;                  \n"
+    "uniform mat4 matModel;             \n"
+    "void main()                        \n"
+    "{                                  \n"
+    "    fragTexCoord = vertexTexCoord; \n"
+    "    fragColor = vertexColor;       \n"
+    "    vNormal = (matModel*vec4(vertexNormal, 0.0)).xyz; \n"
+    "    gl_Position = mvp*vec4(vertexPosition, 1.0); \n"
+    "}                                  \n";
+
+static const char kCarFS[] =
+    "#version 330       \n"
+    "in vec2 fragTexCoord;              \n"
+    "in vec4 fragColor;                 \n"
+    "in vec3 vNormal;                   \n"
+    "out vec4 finalColor;               \n"
+    "uniform sampler2D texture0;        \n"
+    "uniform vec4 colDiffuse;           \n"
+    "uniform float uvFlipV;             \n"
+    "void main()                        \n"
+    "{                                  \n"
+    "    vec2 uv = vec2(fragTexCoord.x, mix(fragTexCoord.y, 1.0 - fragTexCoord.y, uvFlipV)); \n"
+    "    vec4 texelColor = texture(texture0, uv);   \n"
+    "    float diff = max(dot(normalize(vNormal), normalize(vec3(0.3, 0.85, 0.42))), 0.0); \n"
+    "    float shade = 0.80 + 0.28*diff; \n"
+    "    finalColor = texelColor*colDiffuse*fragColor;        \n"
+    "    finalColor.rgb *= shade;         \n"
+    "}                                  \n";
+
+static Shader g_carShader = { 0 };
+static bool  g_carShaderReady = false;
+static int   g_uvFlipLoc = -1;
+static float g_uvFlipValue = 0.0f;
+static bool  g_uvFlipManual = false; /* F7 override activo hasta cambiar de coche */
+
+static bool CarShaderReady(void) {
+    if (g_carShaderReady) return true;
+    g_carShader = LoadShaderFromMemory(kCarVS, kCarFS);
+    if (g_carShader.id != 0) {
+        g_uvFlipLoc = GetShaderLocation(g_carShader, "uvFlipV");
+        SetShaderValue(g_carShader, g_uvFlipLoc, &g_uvFlipValue, SHADER_UNIFORM_FLOAT);
+        g_carShaderReady = true;
+        TraceLog(LOG_INFO, "Shader del coche listo (uvFlipV=%d)", (int)g_uvFlipValue);
+    }
+    return g_carShaderReady;
+}
+
+void ModelApplyCarShader(Model *m) {
+    if (!CarShaderReady()) return;
+    for (int i = 0; i < m->materialCount; i++) {
+        Material *mat = &m->materials[i];
+        if (mat->maps != NULL)
+            mat->shader = g_carShader;
+    }
+}
+
+bool ModelUvFlipActive(void) { return g_uvFlipValue > 0.5f; }
+
+void ModelToggleUvFlipV(void) {
+    if (!CarShaderReady()) return;
+    g_uvFlipManual = true;
+    g_uvFlipValue = (g_uvFlipValue > 0.5f) ? 0.0f : 1.0f;
+    SetShaderValue(g_carShader, g_uvFlipLoc, &g_uvFlipValue, SHADER_UNIFORM_FLOAT);
+    snprintf(g_status, sizeof(g_status), "uvFlipV = %d (F7)", (int)g_uvFlipValue);
+    TraceLog(LOG_WARNING, "uvFlipV del coche alternado a %d", (int)g_uvFlipValue);
+}
+
+/* --- uvflip.txt: flag de flip V por coche (decision admin 2026-12-05) ----
+   assets/cars/uvflip.txt, una linea "id=0|1" por coche (id = nombre del GLB
+   sin extension). Lineas con # o vacias se ignoran; coche ausente o archivo
+   ausente = 0 (sin flip, la convencion correcta segun TECNICAS 3). F7 sigue
+   funcionando como override manual de diagnostico: al cambiar de coche
+   vuelve el valor de la tabla. */
+static int UvFlipParseFile(const char *path, const char *carId)
+{
+    FILE *f = fopen(path, "r");
+    if (f == 0) return 0;
+    char line[128];
+    int flag = 0;
+    while (fgets(line, sizeof(line), f) != NULL) {
+        char *s = line;
+        while (*s == ' ' || *s == '\t') s++;
+        if (*s == '#' || *s == '\n' || *s == '\0') continue;
+        char *eq = strchr(s, '=');
+        if (eq == 0) continue; /* linea sin '=': ignorada */
+        *eq = '\0';
+        int v = 0;
+        if (sscanf(eq + 1, "%d", &v) != 1) continue; /* sin valor: ignorada */
+        char *end = eq;
+        while (end > s && (end[-1] == ' ' || end[-1] == '\t')) end--;
+        *end = '\0';
+        if (strncmp(s, carId, 64) == 0) {
+            flag = (v != 0) ? 1 : 0;
+            break;
+        }
+    }
+    fclose(f);
+    return flag;
+}
+
+static int UvFlipLookup(const char *glbPath)
+{
+    const char *base = GetFileName(glbPath);
+    char id[64] = { 0 };
+    snprintf(id, sizeof(id), "%s", base != 0 ? base : "");
+    char *dot = strrchr(id, '.');
+    if (dot != 0) *dot = '\0';
+    return UvFlipParseFile("assets/cars/uvflip.txt", id);
+}
+
+static void ApplyUvFlipForSlot(const ModelSlot *slot)
+{
+    if (!CarShaderReady()) return;
+    float v = g_uvFlipManual ? g_uvFlipValue
+                             : (float)(slot != 0 ? slot->uvFlip : 0);
+    if (v != g_uvFlipValue) {
+        g_uvFlipValue = v;
+        SetShaderValue(g_carShader, g_uvFlipLoc, &g_uvFlipValue,
+                       SHADER_UNIFORM_FLOAT);
+    }
+}
+
+static const char *g_modelPaths[MODEL_COUNT] = {
+    "assets/cars/evo9.glb",
+    "assets/cars/brz.glb",
+    "assets/cars/sr_xz.glb",
+    "assets/cars/sr_sz.glb",
+    "assets/cars/sr_s8.glb",
+    "assets/cars/sr_fn.glb",
+    "assets/cars/sr_lk4.glb",
+    "assets/cars/sr_hi.glb",
+    "assets/cars/sr_y7.glb",
+    "assets/cars/sr_360.glb",
+    "assets/cars/sr_3S.glb",
+    "assets/cars/sr_CT.glb",
+    "assets/cars/sr_FM.glb",
+    "assets/cars/sr_N1.glb",
+    "assets/cars/sr_S1.glb",
+    "assets/cars/sr_TC6.glb",
+};
+
+static const char *g_modelNames[MODEL_COUNT] = {
+    "Mitsubishi Lancer Evo 9",
+    "Subaru BRZ Varis",
+    "BMW M3 GT2",
+    "Suzuki Escudo Pikes Peak",
+    "Subaru Impreza WRX STi (2008)",
+    "Ford Focus WRC",
+    "BMW X3",
+    "Hyundai i20 Rally",
+    "Lamborghini Veneno",
+    "Ferrari 360 Modena",
+    "Mazda 3",
+    "Porsche 911 Turbo (993)",
+    "Ford Focus (2000)",
+    "Nissan Skyline GT-R R34",
+    "Subaru Impreza WRX STi (2004)",
+    "Toyota Celica GT-Four",
+};
+
+#define PREF_COUNT 2
+static const int g_prefs[PREF_COUNT] = { 0, 1 };
+
+static const Color kTints[] = {
+    { 255, 255, 255, 255 }, { 200, 30, 30, 255 },  { 230, 120, 20, 255 },
+    { 235, 200, 40, 255 },  { 40, 160, 60, 255 },  { 60, 140, 220, 255 },
+    { 90, 60, 200, 255 },   { 200, 60, 160, 255 }, { 40, 40, 48, 255 },
+};
+static const char *kTintNames[] = {
+    "original", "rojo", "naranja", "amarillo", "verde",
+    "azul", "violeta", "magenta", "negro",
+};
+#define TINT_COUNT ((int)(sizeof(kTints) / sizeof(kTints[0])))
+
+static void ApplyTint(ModelSlot *slot, Color tint, const char *name) {
+    for (int i = 0; i < slot->model.materialCount; i++) {
+        Material *mat = &slot->model.materials[i];
+        if (mat->maps != NULL && mat->maps[MATERIAL_MAP_ALBEDO].texture.id != 0)
+            mat->maps[MATERIAL_MAP_ALBEDO].color = tint;
+    }
+    slot->tint = tint;
+    snprintf(slot->tintName, sizeof(slot->tintName), "%s", name);
+    snprintf(g_status, sizeof(g_status), "Tinte de carroceria: %s", name);
+}
+
+static int ModelTotalVerts(const Model *m) {
+    int n = 0;
+    const Mesh *ms = (const Mesh *)m->meshes;
+    for (int i = 0; i < m->meshCount; i++) n += ms[i].vertexCount;
+    return n;
+}
+
+static float ModelMaxDim(const Model *m) {
+    BoundingBox bb = GetModelBoundingBox(*m);
+    float dx = bb.max.x - bb.min.x;
+    float dy = bb.max.y - bb.min.y;
+    float dz = bb.max.z - bb.min.z;
+    return fmaxf(dx, fmaxf(dy, dz));
+}
+
+static Model LoadModelAuto(const char *path);
+
+static bool TryOneRel(const char *rel, Model *out)
+{
+    char exeDir[PATH_MAX];
+    ssize_t n = readlink("/proc/self/exe", exeDir, sizeof(exeDir) - 1);
+    if (n > 0) {
+        exeDir[n] = '\0';
+        char *slash = strrchr(exeDir, '/');
+        if (slash) *slash = '\0';
+        char full[PATH_MAX + 64];
+        snprintf(full, sizeof(full), "%s/%s", exeDir, rel);
+        if (FileExists(full)) {
+            *out = LoadModelAuto(full);
+            if (out->meshCount > 0) {
+                TraceLog(LOG_WARNING, "Modelo cargado: %s", full);
+                return true;
+            }
+            TraceLog(LOG_WARNING, "Modelo ilegible (meshCount=0): %s", full);
+        } else {
+            TraceLog(LOG_WARNING, "Modelo no esta en: %s", full);
+        }
+        snprintf(full, sizeof(full), "%s/../%s", exeDir, rel);
+        if (FileExists(full)) {
+            *out = LoadModelAuto(full);
+            if (out->meshCount > 0) {
+                TraceLog(LOG_WARNING, "Modelo cargado: %s", full);
+                return true;
+            }
+            TraceLog(LOG_WARNING, "Modelo ilegible (meshCount=0): %s", full);
+        } else {
+            TraceLog(LOG_WARNING, "Modelo no esta en: %s", full);
+        }
+    }
+    if (FileExists(rel)) {
+        *out = LoadModelAuto(rel);
+        if (out->meshCount > 0) {
+            TraceLog(LOG_WARNING, "Modelo cargado: %s", rel);
+            return true;
+        }
+        TraceLog(LOG_WARNING, "Modelo ilegible (meshCount=0): %s", rel);
+    } else {
+        TraceLog(LOG_WARNING, "Modelo no esta en: %s (cwd)", rel);
+    }
+    return false;
+}
+
+static bool TryLoadModel(const char *rel, Model *out);
+
+/* Carga de modelos con deteccion gzip (punto 0 de ALFA-PENDIENTES).
+   La implementacion vive en tools/chars/vrm_loader.h (compartida con los
+   harness de personajes): inflador propio acotado + CRC32/ISIZE, porque
+   DecompressData() de raylib (sinfl) hace OOB ante streams truncados. */
+static Model LoadModelAuto(const char *path)
+{
+    /* Plan A (backlog B3): los coches con datos VDrift nativos empaquetados
+       en assets/cars/vd/<id>/ se cargan directo de los .joe (UV intactas,
+       wrap REPEAT); el resto sigue por GLB. */
+    Model m = { 0 };
+    if (ModelVdTryLoad(path, &m)) return m;
+    return VrmLoadModel(path);
+}
+
+bool ModelTryLoadRel(const char *rel, Model *out)
+{
+    return TryLoadModel(rel, out);
+}
+
+/* --- F0: ruedas independientes (giro + direccion visual) ----------------
+   Los GLB traen los meshes wheel_* / brake_* como nodos propios y este
+   raylib hornea la transformada del nodo en los vertices (no hay
+   transforms por mesh). Deteccion geometrica: caja pequena, pegada a un
+   costado y baja. Cada mesh de rueda se separa en un sub-Modelo de 1 mesh
+   (comparte buffers y materiales con el padre) que se dibuja girando
+   alrededor de su propio centro; en el cuerpo se saltan esos meshes.
+   Los sub-Modelos NUNCA se pasan por UnloadModel (duplicaria frees). */
+
+bool ModelSplitWheels(ModelSlot *slot)
+{
+    Model *m = &slot->model;
+    slot->hasWheels = false;
+    slot->wheelCount = 0;
+    if (m->meshCount < 5) return false;
+
+    BoundingBox bb = GetModelBoundingBox(*m);
+    Vector3 half = { 0.5f * (bb.max.x - bb.min.x),
+                     0.5f * (bb.max.y - bb.min.y),
+                     0.5f * (bb.max.z - bb.min.z) };
+    if (half.x <= 0.0f || half.y <= 0.0f || half.z <= 0.0f) return false;
+
+    slot->wheelMask = (bool *)MemAlloc(m->meshCount * sizeof(bool));
+    slot->wheelMaskCount = m->meshCount;
+    for (int i = 0; i < m->meshCount; i++) slot->wheelMask[i] = false;
+
+    for (int i = 0; i < m->meshCount; i++) {
+        if (slot->wheelCount >= CAR_MAX_WHEEL_MESHES) break;
+        BoundingBox wb = GetMeshBoundingBox(m->meshes[i]);
+        float ex = wb.max.x - wb.min.x, ey = wb.max.y - wb.min.y;
+        float ez = wb.max.z - wb.min.z;
+        float cx = 0.5f * (wb.min.x + wb.max.x);
+        float cy = 0.5f * (wb.min.y + wb.max.y);
+        float cz = 0.5f * (wb.min.z + wb.max.z);
+        if (ex > 0.65f * half.x || ez > 0.75f * half.z) continue;
+        if (ey > 1.20f * half.y) continue;
+        if (fabsf(cx) < 0.35f * half.x) continue;
+        if (cy > 0.10f * half.y) continue;
+
+        int k = slot->wheelCount++;
+        Model *w = &slot->wheelM[k];
+        memset(w, 0, sizeof(Model));
+        w->meshCount = 1;
+        w->meshes = (Mesh *)MemAlloc(sizeof(Mesh));
+        w->meshes[0] = m->meshes[i];
+        w->materialCount = m->materialCount;
+        w->materials = m->materials;
+        w->meshMaterial = (int *)MemAlloc(sizeof(int));
+        w->meshMaterial[0] = m->meshMaterial[i];
+        w->transform = MatrixIdentity();
+        slot->wheelCtr[k] = (Vector3){ cx, cy, cz };
+        slot->wheelFront[k] = (cz < 0.0f);
+        slot->wheelMask[i] = true;
+    }
+    slot->hasWheels = (slot->wheelCount > 0);
+    return slot->hasWheels;
+}
+
+void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint)
+{
+    if (slot == 0 || !slot->loaded) return;
+    ApplyUvFlipForSlot(slot);
+    const Model *m = &slot->model;
+    rlPushMatrix();
+    rlTranslatef(offset.x, offset.y, offset.z);
+    for (int i = 0; i < m->meshCount; i++) {
+        if (slot->wheelMask != NULL && i < slot->wheelMaskCount
+            && slot->wheelMask[i]) continue;
+        Material mat = m->materials[m->meshMaterial[i]];
+        Color colDiffuse = mat.maps[MATERIAL_MAP_DIFFUSE].color;
+        /* B6: color por region. BODY = tinte del slot (los llamadores pasan
+         * WHITE, el color real vive en slot->tint); regiones tocadas usan
+         * su color propio; el resto conserva el color original del material
+         * (cristal e interior ya NO heredan el tinte de la carroceria). */
+        Color use = colDiffuse;
+        int reg = MODEL_REGION_BODY;
+        if (slot->meshRegion != NULL && i < slot->meshRegionCount)
+            reg = slot->meshRegion[i];
+        if (reg == MODEL_REGION_BODY) {
+            /* WHITE = neutro: manda el color del slot (ModelSetPaintRegion/
+             * ModelCycleTint); un tinte explicito del llamador gana. */
+            use = (tint.r == 255 && tint.g == 255 && tint.b == 255
+                   && tint.a == 255) ? slot->tint : tint;
+        } else if (slot->regionTouched[reg]) {
+            use = slot->regionCol[reg];
+        }
+        mat.maps[MATERIAL_MAP_DIFFUSE].color = use;
+        DrawMesh(m->meshes[i], mat, m->transform);
+        mat.maps[MATERIAL_MAP_DIFFUSE].color = colDiffuse;
+    }
+    rlPopMatrix();
+}
+
+
+/* C5: luces emisivas del coche. Se llama DENTRO de la transformacion del
+ * coche (igual que ModelDrawBody) desde DrawCarSlot de main.c:
+ *   ModelDrawCarLights(s, car->brakeInput > 0.5f, car->reversing,
+ *                      JaponIsNight());
+ * Convencion: forward = -Z -> cola en +Z (bmax.z), faros en -Z (bmin.z). */
+void ModelDrawCarLights(const ModelSlot *slot, bool braking, bool reversing,
+                        bool headlights)
+{
+    if (slot == 0 || !slot->loaded || !slot->tuning.dimsValid) return;
+    const Vector3 bmin = slot->tuning.bmin;
+    const Vector3 bmax = slot->tuning.bmax;
+    float halfX = 0.5f * (bmax.x - bmin.x);
+    float hgt = bmax.y - bmin.y;
+    float zr = bmax.z + 0.01f;
+    float zf = bmin.z - 0.01f;
+    float lx = 0.52f * halfX;
+    float y = bmin.y + 0.70f * hgt;
+    Color tail = reversing ? (Color) { 250, 250, 240, 255 }
+                           : (braking ? (Color) { 255, 36, 26, 255 }
+                                      : (Color) { 130, 22, 18, 255 });
+    float lw = braking || reversing ? 0.30f : 0.26f;
+    DrawCube((Vector3) { lx, y, zr }, lw, 0.10f, 0.04f, tail);
+    DrawCube((Vector3) { -lx, y, zr }, lw, 0.10f, 0.04f, tail);
+    /* B4: halo emisivo barato de noche con freno/reversa (cubo mayor
+     * detras de la luz, sin shader) */
+    if (headlights && (braking || reversing)) {
+        Color halo = reversing ? (Color) { 148, 148, 138, 255 }
+                               : (Color) { 164, 40, 32, 255 };
+        DrawCube((Vector3) { lx, y, zr + 0.03f }, lw + 0.12f, 0.17f, 0.02f,
+                 halo);
+        DrawCube((Vector3) { -lx, y, zr + 0.03f }, lw + 0.12f, 0.17f, 0.02f,
+                 halo);
+    }
+    if (headlights) {
+        Color beam = { 255, 244, 200, 255 };
+        DrawCube((Vector3) { lx, y, zf }, 0.26f, 0.09f, 0.04f, beam);
+        DrawCube((Vector3) { -lx, y, zf }, 0.26f, 0.09f, 0.04f, beam);
+    }
+}
+
+void ModelDrawWheels(ModelSlot *slot, Vector3 offset, float steerAngle, float spinAngle)
+{
+    if (!slot->loaded || !slot->hasWheels) return;
+    ApplyUvFlipForSlot(slot);
+    Color colW = slot->regionTouched[MODEL_REGION_WHEELS]
+                     ? slot->regionCol[MODEL_REGION_WHEELS] : WHITE;
+    for (int k = 0; k < slot->wheelCount; k++) {
+        Model *w = &slot->wheelM[k];
+        Vector3 ctr = slot->wheelCtr[k];
+        /* convencion raylib: Multiply(A,B) aplica A primero, luego B.
+           Pivote en ctr: alejar del pivote -> girar -> volver. B6: las
+           ruedas prestadas conservan el pivote del src y se recolocan con
+           wheelOff (dstCtr - srcCtr) al final. */
+        Matrix t = MatrixTranslate(-ctr.x, -ctr.y, -ctr.z);
+        t = MatrixMultiply(t, MatrixRotateX(spinAngle));
+        if (slot->wheelFront[k] && fabsf(steerAngle) > 0.0001f)
+            t = MatrixMultiply(t, MatrixRotateY(steerAngle));
+        t = MatrixMultiply(t, MatrixTranslate(ctr.x, ctr.y, ctr.z));
+        Vector3 off = slot->wheelOff[k];
+        if (off.x != 0.0f || off.y != 0.0f || off.z != 0.0f)
+            t = MatrixMultiply(t, MatrixTranslate(off.x, off.y, off.z));
+        w->transform = t;
+        DrawModel(*w, offset, 1.0f, colW);
+    }
+}
+
+static bool TryLoadModel(const char *rel, Model *out)
+{
+    return TryOneRel(rel, out);
+}
+
+static bool LoadSlotModel(int i, ModelSlot *slot) {
+    slot->attempted = true;
+    slot->loaded = false;
+    if (TryLoadModel(g_modelPaths[i], &slot->model)) {
+        ModelApplyCarShader(&slot->model);
+        slot->uvFlip = UvFlipLookup(g_modelPaths[i]);
+        float dim = ModelMaxDim(&slot->model);
+        slot->scale = (dim > 0.001f) ? 4.4f / dim : 1.5f;
+        BoundingBox bb = GetModelBoundingBox(slot->model);
+        slot->ox = -0.5f * (bb.min.x + bb.max.x);
+        slot->oz = -0.5f * (bb.min.z + bb.max.z);
+        slot->oy = -bb.min.y - 0.5f / slot->scale;
+        snprintf(g_status, sizeof(g_status), "Modelo %d OK (%d mallas, %d verts, tam %.1fm, esc %.3f, uvFlipV=%d auto)",
+                 i, slot->model.meshCount, ModelTotalVerts(&slot->model), dim, slot->scale,
+                 slot->uvFlip);
+        slot->loaded = true;
+        if (slot->tint.r != 255 || slot->tint.g != 255 || slot->tint.b != 255)
+            ApplyTint(slot, slot->tint, slot->tintName);
+        else {
+            int ti = SaveGetCarColor(g_modelPaths[i]);
+            if (ti > 0 && ti < TINT_COUNT)
+                ApplyTint(slot, kTints[ti], kTintNames[ti]);
+        }
+        TuningResetWheels(slot);
+        ModelSplitWheels(slot);
+        ClassifyRegions(slot, g_modelPaths[i]);
+        TuningRestore(slot, g_modelPaths[i]);
+        VinylRestore(&slot->vinyl, &slot->model, g_modelPaths[i]);
+        return true;
+    }
+    snprintf(g_status, sizeof(g_status), "no encontrado: %s", g_modelPaths[i]);
+    TraceLog(LOG_WARNING, "NINGUNA ruta funciono para: %s", g_modelPaths[i]);
+    return false;
+}
+
+void ModelInitSlots(ModelSlot *slots) {
+    g_slots = slots;
+    for (int i = 0; i < MODEL_COUNT; i++) {
+        slots[i].scale     = 1.5f;
+        slots[i].uvFlip    = 0;
+        slots[i].yOffset   = 0.0f;
+        slots[i].yawOffset = 0.0f;
+        slots[i].tint      = WHITE;
+        snprintf(slots[i].tintName, sizeof(slots[i].tintName), "original");
+        slots[i].meshRegion = NULL;
+        slots[i].meshRegionCount = 0;
+        for (int r = 0; r < MODEL_REGION_COUNT; r++) {
+            slots[i].regionCol[r] = WHITE;
+            slots[i].regionTouched[r] = false;
+        }
+        for (int k = 0; k < CAR_MAX_WHEEL_MESHES; k++) {
+            slots[i].wheelOff[k] = (Vector3) { 0, 0, 0 };
+            slots[i].wheelShared[k] = false;
+        }
+        VinylInit(&slots[i].vinyl);
+        TuningInit(&slots[i].tuning);
+    }
+}
+
+bool ModelLoadPreferred(ModelSlot *slots, int *curSlot) {
+    for (int k = 0; k < PREF_COUNT; k++) {
+        int i = g_prefs[k];
+        if (LoadSlotModel(i, &slots[i])) {
+            *curSlot = i;
+            g_uvFlipManual = false;
+            return true;
+        }
+    }
+    return false;
+}
+
+void ModelCycle(ModelSlot *slots, int *curSlot) {
+    int next = *curSlot;
+    for (int k = 0; k <= MODEL_COUNT; k++) {
+        next = next + 1;
+        if (next >= MODEL_COUNT) next = -1;
+        if (next < 0) { *curSlot = -1; return; }
+        if (!slots[next].attempted)
+            slots[next].loaded = LoadSlotModel(next, &slots[next]);
+        if (slots[next].loaded) {
+            *curSlot = next;
+            g_uvFlipManual = false;
+            return;
+        }
+    }
+    *curSlot = -1;
+}
+
+void ModelCycleBack(ModelSlot *slots, int *curSlot) {
+    int next = *curSlot;
+    for (int k = 0; k <= MODEL_COUNT; k++) {
+        next = next - 1;
+        if (next < -1) next = MODEL_COUNT - 1;
+        if (next < 0) { *curSlot = -1; return; }
+        if (!slots[next].attempted)
+            slots[next].loaded = LoadSlotModel(next, &slots[next]);
+        if (slots[next].loaded) {
+            *curSlot = next;
+            g_uvFlipManual = false;
+            return;
+        }
+    }
+    *curSlot = -1;
+}
+
+const char *ModelPathOf(int i) {
+    if (i < 0 || i >= MODEL_COUNT) return NULL;
+    return g_modelPaths[i];
+}
+
+const char *ModelDisplayName(int i) {
+    if (i < 0 || i >= MODEL_COUNT) return NULL;
+    return g_modelNames[i];
+}
+
+void ModelCycleTint(ModelSlot *slots, int curSlot) {
+    if (curSlot < 0 || !slots[curSlot].loaded) return;
+    ModelSlot *s = &slots[curSlot];
+    int idx = 0;
+    for (int i = 0; i < TINT_COUNT; i++) {
+        if (s->tint.r == kTints[i].r && s->tint.g == kTints[i].g
+            && s->tint.b == kTints[i].b && s->tint.a == kTints[i].a) {
+            idx = (i + 1) % TINT_COUNT;
+            break;
+        }
+    }
+    ApplyTint(s, kTints[idx], kTintNames[idx]);
+    SaveSetCarColor(g_modelPaths[curSlot], idx);
+}
+
+void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt) {
+    if (curSlot < 0 || !slots[curSlot].loaded) return;
+    ModelSlot *s = &slots[curSlot];
+    float mul = 1.0f + 1.5f * dt;
+    if (IsKeyDown(KEY_PAGE_UP))   s->scale *= mul;
+    if (IsKeyDown(KEY_PAGE_DOWN)) s->scale /= mul;
+    if (IsKeyDown(KEY_HOME))      s->yOffset   -= 1.0f * dt;
+    if (IsKeyDown(KEY_END))       s->yOffset   += 1.0f * dt;
+    if (IsKeyDown(KEY_INSERT))    s->yawOffset -= 1.0f * dt;
+    if (IsKeyDown(KEY_DELETE))    s->yawOffset += 1.0f * dt;
+}
+
+void ModelUnloadAll(ModelSlot *slots) {
+    for (int i = 0; i < MODEL_COUNT; i++) {
+        if (!slots[i].loaded) continue;
+        TuningResetWheels(&slots[i]);
+        for (int k = 0; k < slots[i].wheelCount; k++) {
+            if (slots[i].wheelShared[k]) continue; /* buffers del src: no liberar aqui */
+            MemFree(slots[i].wheelM[k].meshes);
+            MemFree(slots[i].wheelM[k].meshMaterial);
+        }
+        if (slots[i].meshRegion != NULL) {
+            MemFree(slots[i].meshRegion);
+            slots[i].meshRegion = NULL;
+        }
+        slots[i].meshRegionCount = 0;
+        if (slots[i].wheelMask != NULL) {
+            MemFree(slots[i].wheelMask);
+            slots[i].wheelMask = NULL;
+        }
+        slots[i].wheelCount = 0;
+        slots[i].hasWheels = false;
+        VinylUnload(&slots[i].vinyl);
+        TuningUnload(&slots[i].tuning);
+        UnloadModel(slots[i].model);
+    }
+}
+
+/* --- C8: rines procedurales --------------------------------------------
+   3 estilos generados por codigo (sin GLB): la malla se construye en CPU
+   con pushQuad/pushTri y colores por vertico (tinte del coche). El eje del
+   rin es X (convencion de las ruedas del coche: diametro en Y/Z, ancho en
+   X), igual que los sub-Modelos de ModelSplitWheels.
+   API para ALFA: en TuningCycleWheels (tuning.c) se puede extender el
+   rango de wheelSet por encima de TUNING_WHEELSET_COUNT llamando
+   ModelRimMake(style = wheelSet - TUNING_WHEELSET_COUNT - 1, dia, wid,
+   tint, &out) y sustituyendo cada sub-Modelo de slot->wheelM[k]
+   (PENDIENTE conectar por ALFA; el estilo y la escala ya quedan listos). */
+
+#define RIM_STYLE_COUNT 3
+#define RIM_SEGS 24
+
+static const char *kRimNames[RIM_STYLE_COUNT] = {
+    "deportiva 5x2", "turbofan", "malla 12",
+};
+
+const char *ModelRimName(int style)
+{
+    if (style < 0 || style >= RIM_STYLE_COUNT) return "?";
+    return kRimNames[style];
+}
+
+int ModelRimStyleCount(void)
+{
+    return RIM_STYLE_COUNT;
+}
+
+typedef struct {
+    float *v;
+    float *n;
+    unsigned char *c;
+    unsigned short *idx;
+    int nv, ni, cap;
+} RimBuf;
+
+static bool RimPush(RimBuf *b, int addV, int addI)
+{
+    if (b->nv + addV > 60000 || b->ni + addI > 90000) return false;
+    if (b->nv + addV > b->cap) {
+        int nc = b->cap ? b->cap * 2 : 4096;
+        while (nc < b->nv + addV) nc *= 2;
+        float *nv = (float *)realloc(b->v, sizeof(float) * 3 * (size_t)nc);
+        if (!nv) return false;
+        b->v = nv;
+        nv = (float *)realloc(b->n, sizeof(float) * 3 * (size_t)nc);
+        if (!nv) return false;
+        b->n = nv;
+        unsigned char *ncol =
+            (unsigned char *)realloc(b->c, 4u * (size_t)nc);
+        if (!ncol) return false;
+        b->c = ncol;
+        b->cap = nc;
+    }
+    unsigned short *nidx =
+        (unsigned short *)realloc(b->idx, sizeof(unsigned short) * (size_t)(b->ni + addI));
+    if (!nidx) return false;
+    b->idx = nidx;
+    return true;
+}
+
+static void RimQuad(RimBuf *b, float v[4][3], float r, float g, float bl)
+{
+    if (!RimPush(b, 4, 6)) return;
+    float e1[3] = { v[1][0] - v[0][0], v[1][1] - v[0][1], v[1][2] - v[0][2] };
+    float e2[3] = { v[3][0] - v[0][0], v[3][1] - v[0][1], v[3][2] - v[0][2] };
+    float nx = e1[1] * e2[2] - e1[2] * e2[1];
+    float ny = e1[2] * e2[0] - e1[0] * e2[2];
+    float nz = e1[0] * e2[1] - e1[1] * e2[0];
+    float len = sqrtf(nx * nx + ny * ny + nz * nz);
+    if (len > 1e-8f) {
+        nx /= len; ny /= len; nz /= len;
+    } else {
+        nx = 0.0f; ny = 1.0f; nz = 0.0f;
+    }
+    int base = b->nv;
+    for (int i = 0; i < 4; i++) {
+        b->v[(base + i) * 3 + 0] = v[i][0];
+        b->v[(base + i) * 3 + 1] = v[i][1];
+        b->v[(base + i) * 3 + 2] = v[i][2];
+        b->n[(base + i) * 3 + 0] = nx;
+        b->n[(base + i) * 3 + 1] = ny;
+        b->n[(base + i) * 3 + 2] = nz;
+        b->c[(base + i) * 4 + 0] = (unsigned char)(r * 255.0f + 0.5f);
+        b->c[(base + i) * 4 + 1] = (unsigned char)(g * 255.0f + 0.5f);
+        b->c[(base + i) * 4 + 2] = (unsigned char)(bl * 255.0f + 0.5f);
+        b->c[(base + i) * 4 + 3] = 255;
+    }
+    b->idx[b->ni + 0] = (unsigned short)(base + 0);
+    b->idx[b->ni + 1] = (unsigned short)(base + 1);
+    b->idx[b->ni + 2] = (unsigned short)(base + 2);
+    b->idx[b->ni + 3] = (unsigned short)(base + 0);
+    b->idx[b->ni + 4] = (unsigned short)(base + 2);
+    b->idx[b->ni + 5] = (unsigned short)(base + 3);
+    b->nv += 4;
+    b->ni += 6;
+}
+
+static void RimBand(RimBuf *b, float hw, float r1, float r, float g, float bl)
+{
+    /* banda extruida a lo largo de X entre los radios r0 y r1 */
+    for (int s = 0; s < RIM_SEGS; s++) {
+        float a0 = (float)s / RIM_SEGS * 2.0f * PI;
+        float a1 = (float)(s + 1) / RIM_SEGS * 2.0f * PI;
+        float c0 = cosf(a0), s0 = sinf(a0), c1 = cosf(a1), s1 = sinf(a1);
+        float q[4][3] = {
+            { hw, r1 * c0, r1 * s0 },
+            { hw, r1 * c1, r1 * s1 },
+            { -hw, r1 * c1, r1 * s1 },
+            { -hw, r1 * c0, r1 * s0 },
+        };
+        RimQuad(b, q, r, g, bl);
+    }
+}
+
+static void RimFace(RimBuf *b, float x, float r0, float r1, float r, float g,
+                    float bl)
+{
+    for (int s = 0; s < RIM_SEGS; s++) {
+        float a0 = (float)s / RIM_SEGS * 2.0f * PI;
+        float a1 = (float)(s + 1) / RIM_SEGS * 2.0f * PI;
+        float c0 = cosf(a0), s0 = sinf(a0), c1 = cosf(a1), s1 = sinf(a1);
+        float q[4][3] = {
+            { x, r0 * c0, r0 * s0 },
+            { x, r1 * c0, r1 * s0 },
+            { x, r1 * c1, r1 * s1 },
+            { x, r0 * c1, r0 * s1 },
+        };
+        RimQuad(b, q, r, g, bl);
+    }
+}
+
+static void RimHub(RimBuf *b, float hw, float rHub, float r, float g, float bl)
+{
+    /* barril del rin: banda central de 0 a rHub */
+    RimBand(b, hw, rHub, 0.70f * r, 0.70f * g, 0.70f * bl);
+    RimFace(b, hw, 0.0f, rHub, r, g, bl);
+    RimFace(b, -hw, 0.0f, rHub, 0.80f * r, 0.80f * g, 0.80f * bl);
+}
+
+static void RimSpoke(RimBuf *b, float hw, float rHub, float rIn, float ang,
+                     float tangW, float depth, float r, float g, float bl)
+{
+    float mid = 0.5f * (rHub + rIn);
+    float len = rIn - rHub;
+    float ca = cosf(ang), sa = sinf(ang);
+    /* caja orientada radialmente en el plano Y/Z, a profundidad hw */
+    float c[8][3];
+    float lcy = mid * ca, lcz = mid * sa;
+    float hy = 0.5f * len * ca, hz = 0.5f * len * sa;
+    float py = -0.5f * len * sa, pz = 0.5f * len * ca;
+    float dx = depth, dyw = tangW;
+    for (int side = 0; side < 2; side++) {
+        float x = side ? hw : hw - dx;
+        c[side * 4 + 0][0] = x; c[side * 4 + 0][1] = lcy + hy + py * dyw; c[side * 4 + 0][2] = lcz + hz + pz * dyw;
+        c[side * 4 + 1][0] = x; c[side * 4 + 1][1] = lcy + hy - py * dyw; c[side * 4 + 1][2] = lcz + hz - pz * dyw;
+        c[side * 4 + 2][0] = x; c[side * 4 + 2][1] = lcy - hy - py * dyw; c[side * 4 + 2][2] = lcz - hz - pz * dyw;
+        c[side * 4 + 3][0] = x; c[side * 4 + 3][1] = lcy - hy + py * dyw; c[side * 4 + 3][2] = lcz - hz + pz * dyw;
+    }
+    float q[4][3];
+    /* cara frontal (x=hw) */
+    for (int i = 0; i < 4; i++) {
+        q[i][0] = c[i][0]; q[i][1] = c[i][1]; q[i][2] = c[i][2];
+    }
+    RimQuad(b, q, r, g, bl);
+    /* cara trasera */
+    for (int i = 0; i < 4; i++) {
+        q[i][0] = c[4 + i][0]; q[i][1] = c[4 + i][1]; q[i][2] = c[4 + i][2];
+    }
+    RimQuad(b, q, 0.75f * r, 0.75f * g, 0.75f * bl);
+    /* laterales: 4 caras */
+    static const int ED[4][2] = { { 0, 1 }, { 1, 2 }, { 2, 3 }, { 3, 0 } };
+    for (int e = 0; e < 4; e++) {
+        for (int i = 0; i < 4; i++) {
+            int src = (i == 0 || i == 3) ? ED[e][0] : ED[e][1];
+            int side = (i < 2) ? 0 : 4;
+            q[i][0] = c[side + src][0];
+            q[i][1] = c[side + src][1];
+            q[i][2] = c[side + src][2];
+        }
+        RimQuad(b, q, 0.85f * r, 0.85f * g, 0.85f * bl);
+    }
+}
+
+bool ModelRimBuildMesh(int style, float dia, float wid, Color tint, Mesh *out)
+{
+    if (!out || style < 0 || style >= RIM_STYLE_COUNT) return false;
+    if (dia <= 0.05f || wid <= 0.02f) return false;
+    float rO = 0.5f * dia;
+    float hw = 0.5f * wid;
+    float rIn = 0.62f * rO;
+    float rHub = 0.30f * rO;
+    float r = (float)tint.r / 255.0f;
+    float g = (float)tint.g / 255.0f;
+    float bl = (float)tint.b / 255.0f;
+
+    RimBuf b = { 0 };
+    /* banda exterior de neumatico no: solo el rin (la rueda base sigue
+     * existiendo); banda del aro + bara del barril */
+    RimBand(&b, hw, rO, 0.88f * r, 0.88f * g, 0.88f * bl);
+    RimFace(&b, -hw, rIn, rO, 0.40f * r, 0.40f * g, 0.45f * bl);
+    RimHub(&b, hw * 0.95f, rHub, r, g, bl);
+
+    if (style == 0) {
+        /* deportiva: 5 pares de radios */
+        for (int s = 0; s < 5; s++) {
+            float a = (float)s / 5.0f * 2.0f * PI;
+            RimSpoke(&b, hw * 0.95f, rHub, rIn, a + 0.10f, 0.09f * rO, 0.10f * hw, r, g, bl);
+            RimSpoke(&b, hw * 0.95f, rHub, rIn, a - 0.10f, 0.09f * rO, 0.10f * hw, r, g, bl);
+        }
+    } else if (style == 1) {
+        /* turbofan: disco cerrado con ranuras oscuras */
+        RimFace(&b, hw, rHub * 0.9f, rO * 0.99f, r, g, bl);
+        for (int s = 0; s < 8; s++) {
+            float a = (float)s / 8.0f * 2.0f * PI + 0.15f;
+            float rm0 = rHub + 0.55f * (rO - rHub);
+            float rm1 = rO - 0.08f * rO;
+            float c0 = cosf(a), s0 = sinf(a);
+            float tx = -s0 * 0.035f * rO, tz = c0 * 0.035f * rO;
+            float q[4][3] = {
+                { hw + 0.01f, rm0 * c0 + tx, rm0 * s0 + tz },
+                { hw + 0.01f, rm1 * c0 + tx, rm1 * s0 + tz },
+                { hw + 0.01f, rm1 * c0 - tx, rm1 * s0 - tz },
+                { hw + 0.01f, rm0 * c0 - tx, rm0 * s0 - tz },
+            };
+            RimQuad(&b, q, 0.25f * r, 0.25f * g, 0.28f * bl);
+        }
+    } else {
+        /* malla: 12 radios finos alternando cruce */
+        for (int s = 0; s < 12; s++) {
+            float a = (float)s / 12.0f * 2.0f * PI;
+            float a2 = a + ((s & 1) ? 0.16f : -0.16f);
+            RimSpoke(&b, hw * 0.95f, rHub, rIn, a2, 0.05f * rO, 0.08f * hw, r, g, bl);
+        }
+    }
+
+    Mesh m = { 0 };
+    m.vertexCount = b.nv;
+    m.triangleCount = b.ni / 3;
+    m.vertices = b.v;
+    m.normals = b.n;
+    m.indices = b.idx;
+    m.colors = b.c;
+    if (b.nv < 8 || b.ni < 12) {
+        free(b.v); free(b.n); free(b.c); free(b.idx);
+        return false;
+    }
+    *out = m;
+    return true;
+}
+
+bool ModelRimMake(int style, float dia, float wid, Color tint, Model *out)
+{
+    Mesh m;
+    if (!ModelRimBuildMesh(style, dia, wid, tint, &m)) return false;
+    UploadMesh(&m, false);
+    *out = LoadModelFromMesh(m);
+    return true;
+}
+
+/* --- B6/#24/#25/#26: contrato fijo §2 (pintura por region, vinilo en
+ * carroceria, ruedas de otro coche). Ver include/model.h. --------------- */
+
+void ModelSetPaintRegion(int carId, int region, Color c)
+{
+    if (g_slots == NULL || carId < 0 || carId >= MODEL_COUNT) return;
+    ModelSlot *s = &g_slots[carId];
+    if (!s->loaded || region < 0 || region >= MODEL_REGION_COUNT) return;
+    s->regionCol[region] = c;
+    s->regionTouched[region] = true;
+    if (region == MODEL_REGION_BODY) {
+        s->tint = c;
+        snprintf(s->tintName, sizeof(s->tintName), "personalizado");
+    }
+    snprintf(g_status, sizeof(g_status), "Pintura region %d: (%d,%d,%d)",
+             region, c.r, c.g, c.b);
+}
+
+int ModelApplyVinyl(int carId, int vinylId, float escala, int region)
+{
+    if (g_slots == NULL || carId < 0 || carId >= MODEL_COUNT) return -1;
+    ModelSlot *s = &g_slots[carId];
+    if (!s->loaded) return -1;
+    if (region != MODEL_REGION_BODY) return -2;
+    if (!isfinite(escala) || escala <= 0.0f || escala > 4.0f) return -1;
+    if (VinylCount() <= 0 && !VinylScan()) return -1;
+    if (vinylId < 0 || vinylId >= VinylCount()) return -1;
+    s->vinyl.decal = vinylId;
+    s->vinyl.scale = escala;
+    if (!VinylEnsureBase(&s->vinyl, &s->model)) return -1;
+    VinylBake(&s->vinyl, &s->model);
+    snprintf(g_status, sizeof(g_status), "Vinilo %s en carroceria (esc %.2f)",
+             VinylNameOf(vinylId), escala);
+    return 0;
+}
+
+int ModelSetWheelFrom(int carId, int srcCarId, int wheelSet)
+{
+    if (g_slots == NULL || carId < 0 || carId >= MODEL_COUNT
+        || srcCarId < 0 || srcCarId >= MODEL_COUNT) return -1;
+    ModelSlot *d = &g_slots[carId];
+    ModelSlot *s = &g_slots[srcCarId];
+    if (!d->loaded) return -1;
+    if (wheelSet <= 0 || srcCarId == carId || !s->loaded || !s->hasWheels
+        || !d->hasWheels) {
+        for (int k = 0; k < d->wheelCount && k < CAR_MAX_WHEEL_MESHES; k++) {
+            if (d->wheelShared[k]) {
+                d->wheelM[k].meshes = NULL;
+                d->wheelM[k].meshMaterial = NULL;
+            }
+            d->wheelShared[k] = false;
+            d->wheelOff[k] = (Vector3) { 0, 0, 0 };
+        }
+        ModelSplitWheels(d);
+        snprintf(g_status, sizeof(g_status), "Ruedas originales restauradas");
+        return (wheelSet <= 0) ? 0 : -1;
+    }
+    int n = d->wheelCount < s->wheelCount ? d->wheelCount : s->wheelCount;
+    if (n <= 0) return -1;
+    for (int k = 0; k < d->wheelCount && k < CAR_MAX_WHEEL_MESHES; k++) {
+        if (d->wheelShared[k]) {
+            d->wheelM[k].meshes = NULL;
+            d->wheelM[k].meshMaterial = NULL;
+            d->wheelShared[k] = false;
+        } else {
+            MemFree(d->wheelM[k].meshes);
+            MemFree(d->wheelM[k].meshMaterial);
+        }
+        d->wheelOff[k] = (Vector3) { 0, 0, 0 };
+        d->wheelM[k] = (Model) { 0 };
+    }
+    for (int k = 0; k < n; k++) {
+        Vector3 dstCtr = d->wheelCtr[k];
+        d->wheelM[k] = s->wheelM[k];
+        d->wheelShared[k] = true;
+        d->wheelCtr[k] = s->wheelCtr[k];
+        d->wheelOff[k] = (Vector3) { dstCtr.x - s->wheelCtr[k].x,
+                                     dstCtr.y - s->wheelCtr[k].y,
+                                     dstCtr.z - s->wheelCtr[k].z };
+    }
+    d->hasWheels = true;
+    snprintf(g_status, sizeof(g_status), "Ruedas de %s montadas (%d esquinas)",
+             ModelDisplayName(srcCarId), n);
+    return 0;
+}
+
+/* ---- C7 (infra): anclas por coche para el pipeline Wings->juego --------
+ * Puntos derivados del bbox del GLB (deterministas por coche): morro -Z,
+ * cola +Z (ModelSplitWheels clasifica wheelFront con cz<0), ancho X, alto Y.
+ * No tocan geometria; el receptor de piezas del admin coloca cada modelo
+ * en pos con su normal outward y la transformacion mundial la pone el
+ * draw del coche (main.c), igual que ModelDrawCarLights. */
+const char *ModelAnchorName(int anchor)
+{
+    switch (anchor) {
+    case CAR_ANCHOR_FRONT: return "parachoques-delantero";
+    case CAR_ANCHOR_REAR: return "parachoques-trasero";
+    case CAR_ANCHOR_LEFT: return "aleta-izquierda";
+    case CAR_ANCHOR_RIGHT: return "aleta-derecha";
+    case CAR_ANCHOR_ROOF: return "techo";
+    case CAR_ANCHOR_HOOD: return "capo";
+    default: return "?";
+    }
+}
+
+bool ModelAnchorGet(const ModelSlot *slot, int anchor, ModelAnchor *out)
+{
+    if (slot == 0 || !slot->loaded || out == 0 ||
+        anchor < 0 || anchor >= CAR_ANCHOR_COUNT) return false;
+    BoundingBox bb = GetModelBoundingBox(slot->model);
+    float len = bb.max.z - bb.min.z;
+    float wid = bb.max.x - bb.min.x;
+    float hgt = bb.max.y - bb.min.y;
+    if (len < 1e-4f || wid < 1e-4f || hgt < 1e-4f) return false;
+    float cx = 0.5f * (bb.min.x + bb.max.x);
+    float cz = 0.5f * (bb.min.z + bb.max.z);
+    float bumperY = bb.min.y + 0.30f * hgt;
+    float fenderY = bb.min.y + 0.48f * hgt;
+    float fenderZ = bb.min.z + 0.32f * len;
+    switch (anchor) {
+    case CAR_ANCHOR_FRONT:
+        out->pos = (Vector3) { cx, bumperY, bb.min.z + 0.02f * len };
+        out->normal = (Vector3) { 0.0f, 0.0f, -1.0f };
+        break;
+    case CAR_ANCHOR_REAR:
+        out->pos = (Vector3) { cx, bumperY, bb.max.z - 0.02f * len };
+        out->normal = (Vector3) { 0.0f, 0.0f, 1.0f };
+        break;
+    case CAR_ANCHOR_LEFT:
+        out->pos = (Vector3) { bb.min.x + 0.06f * wid, fenderY, fenderZ };
+        out->normal = (Vector3) { -1.0f, 0.0f, 0.0f };
+        break;
+    case CAR_ANCHOR_RIGHT:
+        out->pos = (Vector3) { bb.max.x - 0.06f * wid, fenderY, fenderZ };
+        out->normal = (Vector3) { 1.0f, 0.0f, 0.0f };
+        break;
+    case CAR_ANCHOR_ROOF:
+        out->pos = (Vector3) { cx, bb.max.y, cz - 0.05f * len };
+        out->normal = (Vector3) { 0.0f, 1.0f, 0.0f };
+        break;
+    case CAR_ANCHOR_HOOD:
+        out->pos = (Vector3) { cx, bb.max.y - 0.10f * hgt, bb.min.z + 0.24f * len };
+        out->normal = (Vector3) { 0.0f, 1.0f, 0.0f };
+        break;
+    default:
+        return false;
+    }
+    return true;
+}

@@ -1,0 +1,1130 @@
+#define _POSIX_C_SOURCE 200809L
+#include "world.h"
+#include "rlgl.h"
+#include "raymath.h"
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define WORLD_REGION_HALF 768.0f
+#define WORLD_CHUNK_SIZE 256.0f
+#define WORLD_CHUNK_N 6
+#define WORLD_TERRAIN_STEP 4.0f
+#define WORLD_TERRAIN_DIM 65
+#define WORLD_ROAD_HALF 3.5f
+#define WORLD_SHOULDER 8.0f
+#define WORLD_WALL_MARGIN 1.15f
+#define WORLD_FOG_DIST 600.0f
+#define WORLD_POST_STEP 8.0f
+
+#define WR_SAMPLES_MAX 4096
+#define WR_CTRL_MAX 96
+#define WR_HASH_CELL 32.0f
+#define WR_HASH_DIM 48
+
+typedef struct {
+    Vector2 p[WR_SAMPLES_MAX];
+    float s[WR_SAMPLES_MAX];
+    float y[WR_SAMPLES_MAX];
+    int count;
+    float length;
+} WorldRoute;
+
+typedef struct {
+    float x, z, y;
+} CtrlPt;
+
+static WorldRoute s_route;
+static Model s_chunks[WORLD_CHUNK_N * WORLD_CHUNK_N];
+static bool s_chunkLoaded[WORLD_CHUNK_N * WORLD_CHUNK_N];
+static Model s_asphalt;
+static bool s_asphaltLoaded = false;
+static Model s_posts;
+static bool s_postsLoaded = false;
+static Model s_decor;
+static bool s_decorLoaded = false;
+static Texture2D s_terrainTex;
+static Texture2D s_roadTex;
+static bool s_terrainTexLoaded = false;
+static bool s_roadTexLoaded = false;
+static Vector3 s_start;
+static float s_startYaw;
+static float s_progressHint;
+static Vector3 s_listener;
+
+static int s_hashStart[WR_HASH_DIM * WR_HASH_DIM + 1];
+static int *s_hashItems = NULL;
+static int s_hashItemCount = 0;
+
+#define WR_KEYFRAMES_MAX 96
+
+typedef struct {
+    float s;
+    float y;
+} RoadKey;
+
+static RoadKey s_keys[WR_KEYFRAMES_MAX];
+static int s_keyCount = 0;
+
+static float KeysYAtS(float s)
+{
+    if (s_keyCount == 0) return 0.0f;
+    if (s <= s_keys[0].s) return s_keys[0].y;
+    if (s >= s_keys[s_keyCount - 1].s) return s_keys[s_keyCount - 1].y;
+    int seg = 0;
+    while (seg < s_keyCount - 2 && s > s_keys[seg + 1].s) seg++;
+    float t = (s - s_keys[seg].s) / (s_keys[seg + 1].s - s_keys[seg].s);
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    int i1 = seg;
+    int i2 = seg + 1;
+    int i3 = seg + 2 < s_keyCount ? seg + 2 : s_keyCount - 1;
+    float ds1 = s_keys[i2].s - s_keys[i1].s;
+    float ds2 = s_keys[i3].s - s_keys[i2].s;
+    if (ds1 < 1e-4f) ds1 = 1.0f;
+    if (ds2 < 1e-4f) ds2 = 1.0f;
+    float m1 = (s_keys[i2].y - s_keys[i1].y) / ds1;
+    float m2 = (s_keys[i3].y - s_keys[i2].y) / ds2;
+    float t2 = t * t, t3 = t2 * t;
+    float h00 = 2.0f * t3 - 3.0f * t2 + 1.0f;
+    float h10 = t3 - 2.0f * t2 + t;
+    float h01 = -2.0f * t3 + 3.0f * t2;
+    float h11 = t3 - t2;
+    return h00 * s_keys[i1].y + h10 * ds1 * m1 + h01 * s_keys[i2].y + h11 * ds2 * m2;
+}
+
+static float RoadYAtS(float s)
+{
+    if (s_route.count < 2) return 0.0f;
+    if (s <= s_route.s[0]) return s_route.y[0];
+    if (s >= s_route.s[s_route.count - 1]) return s_route.y[s_route.count - 1];
+    int lo = 0, hi = s_route.count - 1;
+    while (hi - lo > 1) {
+        int mid = (lo + hi) / 2;
+        if (s_route.s[mid] <= s) lo = mid;
+        else hi = mid;
+    }
+    float ds = s_route.s[hi] - s_route.s[lo];
+    if (ds < 1e-6f) return s_route.y[hi];
+    float t = (s - s_route.s[lo]) / ds;
+    return s_route.y[lo] * (1.0f - t) + s_route.y[hi] * t;
+}
+
+#define WR_RIDGE_MAX 192
+#define WR_RIDGE_SIGMA2 (2.0f * 84.0f * 84.0f)
+
+static Vector3 s_ridge[WR_RIDGE_MAX];
+static int s_ridgeCount = 0;
+
+static float TerrainNaturalY(float x, float z)
+{
+    float base = 24.0f;
+    base += 6.0f * sinf(x * 0.021f) * sinf(z * 0.019f);
+    base += 3.0f * sinf(x * 0.043f) * sinf(z * 0.037f + 0.4f);
+    float h = base;
+    for (int k = 0; k < s_ridgeCount; k++) {
+        float dx = x - s_ridge[k].x;
+        float dz = z - s_ridge[k].z;
+        float d2 = dx * dx + dz * dz;
+        float hk = base + (s_ridge[k].y - base) * expf(-d2 / WR_RIDGE_SIGMA2);
+        if (hk > h) h = hk;
+    }
+    return h;
+}
+
+static float s_sampleCut[WR_SAMPLES_MAX];
+static int s_segGen[WR_SAMPLES_MAX];
+static int s_segGenCur = 0;
+
+static void PrecomputeSampleCut(void)
+{
+    for (int i = 0; i < s_route.count; i++) {
+        float natS = TerrainNaturalY(s_route.p[i].x, s_route.p[i].y);
+        s_sampleCut[i] = fabsf(natS - s_route.y[i]);
+    }
+}
+
+static CtrlPt s_ctrl[WR_CTRL_MAX];
+static int s_ctrlCount = 0;
+
+static void AddCtrl(float x, float z, float y)
+{
+    if (s_ctrlCount >= WR_CTRL_MAX) return;
+    s_ctrl[s_ctrlCount].x = x;
+    s_ctrl[s_ctrlCount].z = z;
+    s_ctrl[s_ctrlCount].y = y;
+    s_ctrlCount++;
+}
+
+static void AddHairpinComplex(float bx, float bz, float by,
+                              float tx, float tz, float ix, float iz, float dy)
+{
+    static const float kU1T[] = { 31.1f, 44.0f, 31.1f, 0.0f };
+    static const float kU1N[] = { 12.9f, 44.0f, 75.1f, 88.0f };
+    static const float kU1F[] = { 0.10f, 0.20f, 0.30f, 0.40f };
+    static const float kBkT[] = { -66.0f, -133.0f, -200.0f };
+    static const float kBkF[] = { 0.50f, 0.60f, 0.70f };
+    static const float kU2T[] = { -217.0f, -224.0f, -217.0f, -200.0f };
+    static const float kU2N[] = { 95.0f, 112.0f, 129.0f, 136.0f };
+    static const float kU2F[] = { 0.76f, 0.82f, 0.88f, 0.90f };
+    static const float kShT[] = { -121.0f, -42.0f, 40.0f };
+    static const float kShF[] = { 0.93f, 0.96f, 0.98f };
+    for (int j = 0; j < 4; j++)
+        AddCtrl(bx + tx * kU1T[j] + ix * kU1N[j],
+                bz + tz * kU1T[j] + iz * kU1N[j],
+                by + kU1F[j] * dy);
+    for (int j = 0; j < 3; j++)
+        AddCtrl(bx + tx * kBkT[j] + ix * 88.0f,
+                bz + tz * kBkT[j] + iz * 88.0f,
+                by + kBkF[j] * dy);
+    for (int j = 0; j < 4; j++)
+        AddCtrl(bx + tx * kU2T[j] + ix * kU2N[j],
+                bz + tz * kU2T[j] + iz * kU2N[j],
+                by + kU2F[j] * dy);
+    for (int j = 0; j < 3; j++)
+        AddCtrl(bx + tx * kShT[j] + ix * 136.0f,
+                bz + tz * kShT[j] + iz * 136.0f,
+                by + kShF[j] * dy);
+}
+
+static void BuildRouteCtrl(void)
+{
+    s_ctrlCount = 0;
+    const float kDeg = 3.14159265f / 180.0f;
+    const float th0 = 205.0f * kDeg;
+    const int nSpiral = 26;
+    Vector2 sp[32];
+    float spy[32];
+    for (int k = 0; k <= nSpiral; k++) {
+        float t = (float)k / (float)nSpiral;
+        float th = th0 + t * 400.0f * kDeg;
+        float r = 620.0f - 260.0f * t;
+        sp[k].x = cosf(th) * r;
+        sp[k].y = sinf(th) * r;
+        spy[k] = 26.0f + 330.0f * t;
+    }
+    for (int k = 0; k <= nSpiral; k++) {
+        AddCtrl(sp[k].x, sp[k].y, spy[k]);
+        if (k == 9 || k == 18) {
+            float dy = 330.0f / (float)nSpiral;
+            Vector2 prev = sp[k > 0 ? k - 1 : 0];
+            Vector2 next = sp[k + 1 < nSpiral ? k + 1 : nSpiral];
+            float tx = next.x - prev.x, tz = next.y - prev.y;
+            float tl = sqrtf(tx * tx + tz * tz);
+            if (tl < 1e-4f) { tx = 1.0f; tz = 0.0f; }
+            else { tx /= tl; tz /= tl; }
+            float rl = sqrtf(sp[k].x * sp[k].x + sp[k].y * sp[k].y);
+            float ix = -sp[k].x / rl, iz = -sp[k].y / rl;
+            float dn = ix * tx + iz * tz;
+            ix -= dn * tx;
+            iz -= dn * tz;
+            float il = sqrtf(ix * ix + iz * iz);
+            if (il < 1e-4f) { ix = -tz; iz = tx; }
+            else { ix /= il; iz /= il; }
+            AddHairpinComplex(sp[k].x, sp[k].y, spy[k], tx, tz, ix, iz, dy);
+        }
+    }
+}
+
+static void BuildRoadHash(void)
+{
+    for (int i = 0; i <= WR_HASH_DIM * WR_HASH_DIM; i++) s_hashStart[i] = 0;
+    for (int i = 0; i < s_route.count; i++) {
+        int cx = (int)((s_route.p[i].x + WORLD_REGION_HALF) / WR_HASH_CELL);
+        int cz = (int)((s_route.p[i].y + WORLD_REGION_HALF) / WR_HASH_CELL);
+        if (cx < 0) cx = 0;
+        if (cz < 0) cz = 0;
+        if (cx >= WR_HASH_DIM) cx = WR_HASH_DIM - 1;
+        if (cz >= WR_HASH_DIM) cz = WR_HASH_DIM - 1;
+        s_hashStart[cz * WR_HASH_DIM + cx + 1]++;
+    }
+    for (int i = 0; i < WR_HASH_DIM * WR_HASH_DIM; i++) s_hashStart[i + 1] += s_hashStart[i];
+    s_hashItemCount = s_hashStart[WR_HASH_DIM * WR_HASH_DIM];
+    if (s_hashItems) free(s_hashItems);
+    s_hashItems = (int *)malloc(sizeof(int) * (size_t)(s_hashItemCount > 0 ? s_hashItemCount : 1));
+    int *cursor = (int *)malloc(sizeof(int) * (size_t)WR_HASH_DIM * WR_HASH_DIM);
+    for (int i = 0; i < WR_HASH_DIM * WR_HASH_DIM; i++) cursor[i] = s_hashStart[i];
+    for (int i = 0; i < s_route.count; i++) {
+        int cx = (int)((s_route.p[i].x + WORLD_REGION_HALF) / WR_HASH_CELL);
+        int cz = (int)((s_route.p[i].y + WORLD_REGION_HALF) / WR_HASH_CELL);
+        if (cx < 0) cx = 0;
+        if (cz < 0) cz = 0;
+        if (cx >= WR_HASH_DIM) cx = WR_HASH_DIM - 1;
+        if (cz >= WR_HASH_DIM) cz = WR_HASH_DIM - 1;
+        int cell = cz * WR_HASH_DIM + cx;
+        s_hashItems[cursor[cell]++] = i;
+    }
+    free(cursor);
+}
+
+static void RouteBuild(void)
+{
+    BuildRouteCtrl();
+    const int nCtrl = s_ctrlCount;
+
+    s_route.count = 0;
+    s_route.length = 0.0f;
+
+    float ctrlS[WR_CTRL_MAX] = { 0 };
+    Vector2 prev = { s_ctrl[0].x, s_ctrl[0].z };
+    float step = 2.0f;
+    int segments = nCtrl - 1;
+    float stepU = 1.0f / 24.0f;
+    for (int seg = 0; seg < segments; seg++) {
+        Vector2 p0 = { s_ctrl[seg == 0 ? 0 : seg - 1].x, s_ctrl[seg == 0 ? 0 : seg - 1].z };
+        Vector2 p1 = { s_ctrl[seg].x, s_ctrl[seg].z };
+        Vector2 p2 = { s_ctrl[seg + 1].x, s_ctrl[seg + 1].z };
+        int ni = seg + 2 < nCtrl ? seg + 2 : nCtrl - 1;
+        Vector2 p3 = { s_ctrl[ni].x, s_ctrl[ni].z };
+        for (int k = 0; k < 24; k++) {
+            if (seg == 0 && k == 0) {
+                if (s_route.count < WR_SAMPLES_MAX) {
+                    s_route.p[0] = p1;
+                    s_route.s[0] = 0.0f;
+                    s_route.count = 1;
+                }
+                prev = p1;
+                continue;
+            }
+            float t = k * stepU;
+            float t2 = t * t, t3 = t2 * t;
+            float w0 = -0.5f * t3 + t2 - 0.5f * t;
+            float w1 = 1.5f * t3 - 2.5f * t2 + 1.0f;
+            float w2 = -1.5f * t3 + 2.0f * t2 + 0.5f * t;
+            float w3 = 0.5f * t3 - 0.5f * t2;
+            Vector2 q = { w0 * p0.x + w1 * p1.x + w2 * p2.x + w3 * p3.x,
+                          w0 * p0.y + w1 * p1.y + w2 * p2.y + w3 * p3.y };
+            float dx = q.x - prev.x, dz = q.y - prev.y;
+            float d = sqrtf(dx * dx + dz * dz);
+            if (d < step && k < 23) continue;
+            if (s_route.count >= WR_SAMPLES_MAX) break;
+            s_route.length += d;
+            s_route.p[s_route.count] = q;
+            s_route.s[s_route.count] = s_route.length;
+            s_route.count++;
+            prev = q;
+            if (k == 23 && seg + 1 < WR_CTRL_MAX) ctrlS[seg + 1] = s_route.length;
+        }
+    }
+
+    if (s_route.count < 2) return;
+    s_keyCount = nCtrl;
+    if (s_keyCount > WR_KEYFRAMES_MAX) s_keyCount = WR_KEYFRAMES_MAX;
+    for (int j = 0; j < s_keyCount; j++) {
+        s_keys[j].s = ctrlS[j];
+        s_keys[j].y = s_ctrl[j].y;
+    }
+    for (int pass = 0; pass < 3; pass++) {
+        for (int j = 1; j < s_keyCount; j++) {
+            float ds = s_keys[j].s - s_keys[j - 1].s;
+            float maxD = 0.095f * ds;
+            if (s_keys[j].y - s_keys[j - 1].y > maxD) s_keys[j].y = s_keys[j - 1].y + maxD;
+            if (s_keys[j - 1].y - s_keys[j].y > maxD) s_keys[j].y = s_keys[j - 1].y - maxD;
+        }
+        for (int j = s_keyCount - 2; j >= 0; j--) {
+            float ds = s_keys[j + 1].s - s_keys[j].s;
+            float maxD = 0.095f * ds;
+            if (s_keys[j].y - s_keys[j + 1].y > maxD) s_keys[j].y = s_keys[j + 1].y + maxD;
+            if (s_keys[j + 1].y - s_keys[j].y > maxD) s_keys[j].y = s_keys[j + 1].y - maxD;
+        }
+    }
+
+    for (int i = 0; i < s_route.count; i++) s_route.y[i] = KeysYAtS(s_route.s[i]);
+    s_keyCount = 0;
+    for (int pass = 0; pass < 3; pass++) {
+        for (int i = 1; i < s_route.count; i++) {
+            float ds = s_route.s[i] - s_route.s[i - 1];
+            float maxD = 0.095f * ds;
+            if (s_route.y[i] - s_route.y[i - 1] > maxD) s_route.y[i] = s_route.y[i - 1] + maxD;
+            if (s_route.y[i - 1] - s_route.y[i] > maxD) s_route.y[i] = s_route.y[i - 1] - maxD;
+        }
+        for (int i = s_route.count - 2; i >= 0; i--) {
+            float ds = s_route.s[i + 1] - s_route.s[i];
+            float maxD = 0.095f * ds;
+            if (s_route.y[i] - s_route.y[i + 1] > maxD) s_route.y[i] = s_route.y[i + 1] + maxD;
+            if (s_route.y[i + 1] - s_route.y[i] > maxD) s_route.y[i] = s_route.y[i + 1] - maxD;
+        }
+    }
+
+    s_ridgeCount = 0;
+    int stride = 8;
+    if (s_route.count / stride > WR_RIDGE_MAX) stride = s_route.count / WR_RIDGE_MAX + 1;
+    for (int i = 0; i < s_route.count; i += stride) {
+        if (s_ridgeCount >= WR_RIDGE_MAX) break;
+        s_ridge[s_ridgeCount].x = s_route.p[i].x;
+        s_ridge[s_ridgeCount].z = s_route.p[i].y;
+        s_ridge[s_ridgeCount].y = s_route.y[i];
+        s_ridgeCount++;
+    }
+    PrecomputeSampleCut();
+    BuildRoadHash();
+}
+
+static int NearestSample(float x, float z, float *dist2Out)
+{
+    int cx = (int)((x + WORLD_REGION_HALF) / WR_HASH_CELL);
+    int cz = (int)((z + WORLD_REGION_HALF) / WR_HASH_CELL);
+    if (cx < 2) cx = 2;
+    if (cz < 2) cz = 2;
+    if (cx > WR_HASH_DIM - 3) cx = WR_HASH_DIM - 3;
+    if (cz > WR_HASH_DIM - 3) cz = WR_HASH_DIM - 3;
+    int best = -1;
+    float bestD2 = 1e30f;
+    for (int gz = cz - 2; gz <= cz + 2; gz++) {
+        for (int gx = cx - 2; gx <= cx + 2; gx++) {
+            int cell = gz * WR_HASH_DIM + gx;
+            for (int i = s_hashStart[cell]; i < s_hashStart[cell + 1]; i++) {
+                int s = s_hashItems[i];
+                float dx = x - s_route.p[s].x, dz = z - s_route.p[s].y;
+                float d2 = dx * dx + dz * dz;
+                if (d2 < bestD2) { bestD2 = d2; best = s; }
+            }
+        }
+    }
+    if (dist2Out) *dist2Out = bestD2;
+    return best;
+}
+
+static float SignedLateral(float x, float z, int idx)
+{
+    int a = idx > 0 ? idx - 1 : idx;
+    int b = idx < s_route.count - 1 ? idx + 1 : idx;
+    float tx = s_route.p[b].x - s_route.p[a].x;
+    float tz = s_route.p[b].y - s_route.p[a].y;
+    float len = sqrtf(tx * tx + tz * tz);
+    if (len < 1e-6f) return 0.0f;
+    tx /= len; tz /= len;
+    float px = x - s_route.p[idx].x, pz = z - s_route.p[idx].y;
+    return px * (-tz) + pz * tx;
+}
+
+static float WorldSurfaceY(float x, float z)
+{
+    float natural = TerrainNaturalY(x, z);
+    int cx = (int)((x + WORLD_REGION_HALF) / WR_HASH_CELL);
+    int cz = (int)((z + WORLD_REGION_HALF) / WR_HASH_CELL);
+    if (cx < 2) cx = 2;
+    if (cz < 2) cz = 2;
+    if (cx > WR_HASH_DIM - 3) cx = WR_HASH_DIM - 3;
+    if (cz > WR_HASH_DIM - 3) cz = WR_HASH_DIM - 3;
+    s_segGenCur++;
+    float wsum = 0.0f, hsum = 0.0f;
+    float bestRoadD = WORLD_ROAD_HALF;
+    float bestRoadY = 0.0f;
+    int anyRoad = 0;
+    for (int gz = cz - 2; gz <= cz + 2; gz++) {
+        for (int gx = cx - 2; gx <= cx + 2; gx++) {
+            int cell = gz * WR_HASH_DIM + gx;
+            for (int i = s_hashStart[cell]; i < s_hashStart[cell + 1]; i++) {
+                int s = s_hashItems[i];
+                for (int a = s - 1; a <= s; a++) {
+                    if (a < 0 || a >= s_route.count - 1) continue;
+                    if (s_segGen[a] == s_segGenCur) continue;
+                    s_segGen[a] = s_segGenCur;
+                    int b = a + 1;
+                    float ax = s_route.p[a].x, az = s_route.p[a].y;
+                    float ex = s_route.p[b].x - ax, ez = s_route.p[b].y - az;
+                    float L2 = ex * ex + ez * ez;
+                    float t = 0.0f;
+                    if (L2 > 1e-9f) t = ((x - ax) * ex + (z - az) * ez) / L2;
+                    if (t < 0.0f) t = 0.0f;
+                    if (t > 1.0f) t = 1.0f;
+                    float px = ax + ex * t, pz = az + ez * t;
+                    float dx = x - px, dz = z - pz;
+                    float d = sqrtf(dx * dx + dz * dz);
+                    float roadY = s_route.y[a] + (s_route.y[b] - s_route.y[a]) * t;
+                    if (d < WORLD_ROAD_HALF) {
+                        if (!anyRoad || d < bestRoadD) { bestRoadD = d; bestRoadY = roadY; anyRoad = 1; }
+                        continue;
+                    }
+                    float cut = s_sampleCut[a] + (s_sampleCut[b] - s_sampleCut[a]) * t;
+                    float shoulder = WORLD_SHOULDER + cut * 0.55f;
+                    if (shoulder > 45.0f) shoulder = 45.0f;
+                    if (d > WORLD_ROAD_HALF + shoulder) continue;
+                    float u = (d - WORLD_ROAD_HALF) / shoulder;
+                    if (u < 0.0f) u = 0.0f;
+                    if (u > 1.0f) u = 1.0f;
+                    float ss = u * u * (3.0f - 2.0f * u);
+                    float w = (1.0f - ss) * (1.0f - ss) * (1.0f - ss);
+                    float hs = roadY + (natural - roadY) * ss;
+                    hsum += hs * w;
+                    wsum += w;
+                }
+            }
+        }
+    }
+    if (anyRoad) return bestRoadY;
+    if (wsum > 1e-6f) return hsum / wsum;
+    return natural;
+}
+
+static Texture2D MakeTerrainTexture(void)
+{
+    Image img = GenImageColor(64, 64, (Color) { 74, 118, 62, 255 });
+    for (int y = 0; y < 64; y++) {
+        for (int x = 0; x < 64; x++) {
+            unsigned char r = (unsigned char)(rand() % 18);
+            Color c = GetImageColor(img, x, y);
+            c.r = (unsigned char)(c.r - r + 9);
+            c.g = (unsigned char)(c.g - r);
+            c.b = (unsigned char)(c.b - r + 5);
+            ImageDrawPixel(&img, x, y, c);
+        }
+    }
+    for (int k = 0; k < 26; k++) {
+        int px = rand() % 56, py = rand() % 56;
+        int w = 4 + rand() % 8, h = 3 + rand() % 6;
+        ImageDrawRectangle(&img, px, py, w, h, (Color) { 58, 96, 52, 255 });
+    }
+    Texture2D tex = LoadTextureFromImage(img);
+    UnloadImage(img);
+    SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR);
+    return tex;
+}
+
+static Texture2D MakeRoadTexture(void)
+{
+    Image img = GenImageColor(64, 128, (Color) { 72, 72, 74, 255 });
+    for (int y = 0; y < 128; y++) {
+        for (int x = 0; x < 64; x++) {
+            unsigned char n = (unsigned char)(rand() % 22);
+            Color c = GetImageColor(img, x, y);
+            c.r = (unsigned char)(c.r + n - 11);
+            c.g = (unsigned char)(c.g + n - 11);
+            c.b = (unsigned char)(c.b + n - 11);
+            ImageDrawPixel(&img, x, y, c);
+        }
+    }
+    for (int y = 0; y < 128; y++) {
+        if ((y / 12) % 2 == 0) {
+            for (int x = 30; x < 34; x++) {
+                ImageDrawPixel(&img, x, y, (Color) { 208, 202, 160, 255 });
+            }
+        }
+    }
+    for (int y = 0; y < 128; y++) {
+        for (int x = 0; x < 3; x++) {
+            Color edge = { 190, 188, 182, 255 };
+            ImageDrawPixel(&img, x, y, edge);
+            ImageDrawPixel(&img, 63 - x, y, edge);
+        }
+    }
+    Texture2D tex = LoadTextureFromImage(img);
+    UnloadImage(img);
+    SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR);
+    return tex;
+}
+
+static void MeshComputeNormalsFlat(Mesh *mesh)
+{
+    int tris = mesh->triangleCount;
+    float *normals = (float *)RL_CALLOC((size_t)mesh->vertexCount * 3, sizeof(float));
+    for (int t = 0; t < tris; t++) {
+        int i0 = mesh->indices[t * 3 + 0];
+        int i1 = mesh->indices[t * 3 + 1];
+        int i2 = mesh->indices[t * 3 + 2];
+        float ax = mesh->vertices[i1 * 3 + 0] - mesh->vertices[i0 * 3 + 0];
+        float ay = mesh->vertices[i1 * 3 + 1] - mesh->vertices[i0 * 3 + 1];
+        float az = mesh->vertices[i1 * 3 + 2] - mesh->vertices[i0 * 3 + 2];
+        float bx = mesh->vertices[i2 * 3 + 0] - mesh->vertices[i0 * 3 + 0];
+        float by = mesh->vertices[i2 * 3 + 1] - mesh->vertices[i0 * 3 + 1];
+        float bz = mesh->vertices[i2 * 3 + 2] - mesh->vertices[i0 * 3 + 2];
+        float nx = ay * bz - az * by;
+        float ny = az * bx - ax * bz;
+        float nz = ax * by - ay * bx;
+        for (int k = 0; k < 3; k++) {
+            int i = mesh->indices[t * 3 + k];
+            normals[i * 3 + 0] += nx;
+            normals[i * 3 + 1] += ny;
+            normals[i * 3 + 2] += nz;
+        }
+    }
+    for (int i = 0; i < mesh->vertexCount; i++) {
+        float nx = normals[i * 3 + 0], ny = normals[i * 3 + 1], nz = normals[i * 3 + 2];
+        float len = sqrtf(nx * nx + ny * ny + nz * nz);
+        if (len > 1e-9f) {
+            normals[i * 3 + 0] = nx / len;
+            normals[i * 3 + 1] = ny / len;
+            normals[i * 3 + 2] = nz / len;
+        } else {
+            normals[i * 3 + 1] = 1.0f;
+        }
+    }
+    mesh->normals = normals;
+}
+
+static Color FogColor(float x, float z)
+{
+    float d = sqrtf(x * x + z * z);
+    float t = (d - 90.0f) / (WORLD_FOG_DIST - 90.0f);
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    Color sky = { 135, 206, 235, 255 };
+    Color ground = { 255, 255, 255, 255 };
+    ground.r = (unsigned char)(ground.r + (sky.r - ground.r) * t);
+    ground.g = (unsigned char)(ground.g + (sky.g - ground.g) * t);
+    ground.b = (unsigned char)(ground.b + (sky.b - ground.b) * t);
+    return ground;
+}
+
+static bool BuildTerrainChunk(int ci, int cj)
+{
+    int dim = WORLD_TERRAIN_DIM;
+    int verts = dim * dim;
+    int quads = (dim - 1) * (dim - 1);
+    float ox = -WORLD_REGION_HALF + (float)ci * WORLD_CHUNK_SIZE;
+    float oz = -WORLD_REGION_HALF + (float)cj * WORLD_CHUNK_SIZE;
+
+    Mesh mesh = { 0 };
+    mesh.vertexCount = verts;
+    mesh.triangleCount = quads * 2;
+    mesh.vertices = (float *)RL_MALLOC(sizeof(float) * (size_t)verts * 3);
+    mesh.texcoords = (float *)RL_MALLOC(sizeof(float) * (size_t)verts * 2);
+    mesh.indices = (unsigned short *)RL_MALLOC(sizeof(unsigned short) * (size_t)mesh.triangleCount * 3);
+    mesh.colors = (unsigned char *)RL_MALLOC(sizeof(unsigned char) * (size_t)verts * 4);
+
+    for (int j = 0; j < dim; j++) {
+        for (int i = 0; i < dim; i++) {
+            int v = j * dim + i;
+            float x = ox + i * WORLD_TERRAIN_STEP;
+            float z = oz + j * WORLD_TERRAIN_STEP;
+            float y = WorldSurfaceY(x, z);
+            mesh.vertices[v * 3 + 0] = x;
+            mesh.vertices[v * 3 + 1] = y;
+            mesh.vertices[v * 3 + 2] = z;
+            mesh.texcoords[v * 2 + 0] = x / 16.0f;
+            mesh.texcoords[v * 2 + 1] = z / 16.0f;
+            Color c = FogColor(x, z);
+            mesh.colors[v * 4 + 0] = c.r;
+            mesh.colors[v * 4 + 1] = c.g;
+            mesh.colors[v * 4 + 2] = c.b;
+            mesh.colors[v * 4 + 3] = 255;
+        }
+    }
+
+    int idx = 0;
+    for (int j = 0; j < dim - 1; j++) {
+        for (int i = 0; i < dim - 1; i++) {
+            unsigned short v0 = (unsigned short)(j * dim + i);
+            unsigned short v1 = (unsigned short)(j * dim + i + 1);
+            unsigned short v2 = (unsigned short)((j + 1) * dim + i);
+            unsigned short v3 = (unsigned short)((j + 1) * dim + i + 1);
+            mesh.indices[idx++] = v0;
+            mesh.indices[idx++] = v2;
+            mesh.indices[idx++] = v1;
+            mesh.indices[idx++] = v1;
+            mesh.indices[idx++] = v2;
+            mesh.indices[idx++] = v3;
+        }
+    }
+
+    MeshComputeNormalsFlat(&mesh);
+    UploadMesh(&mesh, false);
+    int slot = cj * WORLD_CHUNK_N + ci;
+    s_chunks[slot] = LoadModelFromMesh(mesh);
+    s_chunks[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = s_terrainTex;
+    s_chunkLoaded[slot] = true;
+    return true;
+}
+
+typedef struct {
+    float *verts;
+    float *uvs;
+    unsigned char *colors;
+    unsigned short *indices;
+    int vCount, iCount, vCap, iCap;
+} MeshBuilder;
+
+static void MB_Init(MeshBuilder *mb)
+{
+    mb->vCap = 8192;
+    mb->iCap = 16384;
+    mb->vCount = 0;
+    mb->iCount = 0;
+    mb->verts = (float *)RL_MALLOC(sizeof(float) * (size_t)mb->vCap * 3);
+    mb->uvs = (float *)RL_MALLOC(sizeof(float) * (size_t)mb->vCap * 2);
+    mb->colors = (unsigned char *)RL_MALLOC((size_t)mb->vCap * 4);
+    mb->indices = (unsigned short *)RL_MALLOC(sizeof(unsigned short) * (size_t)mb->iCap);
+}
+
+static void MB_GrowV(MeshBuilder *mb, int need)
+{
+    if (mb->vCount + need <= mb->vCap) return;
+    while (mb->vCap < mb->vCount + need) mb->vCap *= 2;
+    mb->verts = (float *)realloc(mb->verts, sizeof(float) * (size_t)mb->vCap * 3);
+    mb->uvs = (float *)realloc(mb->uvs, sizeof(float) * (size_t)mb->vCap * 2);
+    mb->colors = (unsigned char *)realloc(mb->colors, (size_t)mb->vCap * 4);
+}
+
+static void MB_GrowI(MeshBuilder *mb, int need)
+{
+    if (mb->iCount + need <= mb->iCap) return;
+    while (mb->iCap < mb->iCount + need) mb->iCap *= 2;
+    mb->indices = (unsigned short *)realloc(mb->indices, sizeof(unsigned short) * (size_t)mb->iCap);
+}
+
+static int MB_Vert(MeshBuilder *mb, float x, float y, float z, Color c)
+{
+    MB_GrowV(mb, 1);
+    int v = mb->vCount++;
+    mb->verts[v * 3 + 0] = x;
+    mb->verts[v * 3 + 1] = y;
+    mb->verts[v * 3 + 2] = z;
+    mb->uvs[v * 2 + 0] = 0.0f;
+    mb->uvs[v * 2 + 1] = 0.0f;
+    Color f = FogColor(x, z);
+    mb->colors[v * 4 + 0] = (unsigned char)(c.r * f.r / 255);
+    mb->colors[v * 4 + 1] = (unsigned char)(c.g * f.g / 255);
+    mb->colors[v * 4 + 2] = (unsigned char)(c.b * f.b / 255);
+    mb->colors[v * 4 + 3] = 255;
+    return v;
+}
+
+static void MB_Tri(MeshBuilder *mb, int a, int b, int c)
+{
+    MB_GrowI(mb, 3);
+    mb->indices[mb->iCount++] = (unsigned short)a;
+    mb->indices[mb->iCount++] = (unsigned short)b;
+    mb->indices[mb->iCount++] = (unsigned short)c;
+}
+
+static void MB_AddBox(MeshBuilder *mb, float cx, float cy, float cz,
+                      float hx, float hy, float hz, Color c)
+{
+    static const float kN[6][3] = {
+        { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 }
+    };
+    static const float kU[6][3] = {
+        { 0, 0, -1 }, { 0, 0, 1 }, { 0, 0, 1 }, { 1, 0, 0 }, { 1, 0, 0 }, { -1, 0, 0 }
+    };
+    static const float kV[6][3] = {
+        { 0, 1, 0 }, { 0, 1, 0 }, { 1, 0, 0 }, { 0, 0, 1 }, { 0, 1, 0 }, { 0, 1, 0 }
+    };
+    for (int f = 0; f < 6; f++) {
+        float nx = kN[f][0], ny = kN[f][1], nz = kN[f][2];
+        float ux = kU[f][0], uy = kU[f][1], uz = kU[f][2];
+        float vx = kV[f][0], vy = kV[f][1], vz = kV[f][2];
+        float hn = fabsf(nx) * hx + fabsf(ny) * hy + fabsf(nz) * hz;
+        float hu = fabsf(ux) * hx + fabsf(uy) * hy + fabsf(uz) * hz;
+        float hv = fabsf(vx) * hx + fabsf(vy) * hy + fabsf(vz) * hz;
+        int corner[4];
+        const float sg[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
+        for (int k = 0; k < 4; k++) {
+            float px = cx + nx * hn + ux * hu * sg[k][0] + vx * hv * sg[k][1];
+            float py = cy + ny * hn + uy * hu * sg[k][0] + vy * hv * sg[k][1];
+            float pz = cz + nz * hn + uz * hu * sg[k][0] + vz * hv * sg[k][1];
+            corner[k] = MB_Vert(mb, px, py, pz, c);
+        }
+        MB_Tri(mb, corner[0], corner[1], corner[2]);
+        MB_Tri(mb, corner[0], corner[2], corner[3]);
+    }
+}
+
+static void MB_AddPyramid(MeshBuilder *mb, float cx, float baseY, float cz,
+                          float hx, float h, Color c)
+{
+    int apex = MB_Vert(mb, cx, baseY + h, cz, c);
+    int base[4];
+    base[0] = MB_Vert(mb, cx - hx, baseY, cz - hx, c);
+    base[1] = MB_Vert(mb, cx + hx, baseY, cz - hx, c);
+    base[2] = MB_Vert(mb, cx + hx, baseY, cz + hx, c);
+    base[3] = MB_Vert(mb, cx - hx, baseY, cz + hx, c);
+    for (int f = 0; f < 4; f++) MB_Tri(mb, base[(f + 1) & 3], base[f], apex);
+}
+
+static bool MB_Build(MeshBuilder *mb, Model *out)
+{
+    if (mb->iCount < 3) return false;
+    Mesh mesh = { 0 };
+    mesh.vertexCount = mb->vCount;
+    mesh.triangleCount = mb->iCount / 3;
+    mesh.vertices = mb->verts;
+    mesh.texcoords = mb->uvs;
+    mesh.colors = mb->colors;
+    mesh.indices = mb->indices;
+    MeshComputeNormalsFlat(&mesh);
+    UploadMesh(&mesh, false);
+    *out = LoadModelFromMesh(mesh);
+    return true;
+}
+
+static bool BuildPostsMesh(void)
+{
+    MeshBuilder mb;
+    MB_Init(&mb);
+    float nextPost = 2.0f;
+    for (int i = 0; i < s_route.count; i++) {
+        if (s_route.s[i] < nextPost) continue;
+        nextPost = s_route.s[i] + 8.0f;
+        int a = i > 0 ? i - 1 : 0;
+        int b = i < s_route.count - 1 ? i + 1 : i;
+        float tx = s_route.p[b].x - s_route.p[a].x;
+        float tz = s_route.p[b].y - s_route.p[a].y;
+        float len = sqrtf(tx * tx + tz * tz);
+        if (len < 1e-6f) continue;
+        tx /= len; tz /= len;
+        float nx = -tz, nz = tx;
+        float y = RoadYAtS(s_route.s[i]);
+        for (int side = -1; side <= 1; side += 2) {
+            float px = s_route.p[i].x + nx * (WORLD_ROAD_HALF + 0.55f) * side;
+            float pz = s_route.p[i].y + nz * (WORLD_ROAD_HALF + 0.55f) * side;
+            MB_AddBox(&mb, px, y + 0.42f, pz, 0.07f, 0.425f, 0.07f,
+                      (Color) { 168, 168, 172, 255 });
+            MB_AddBox(&mb, px, y + 0.78f, pz, 0.04f, 0.05f, 0.04f,
+                      (Color) { 200, 60, 50, 255 });
+        }
+    }
+    bool ok = MB_Build(&mb, &s_posts);
+    if (ok) s_postsLoaded = true;
+    return ok;
+}
+
+static bool BuildDecorMesh(void)
+{
+    MeshBuilder mb;
+    MB_Init(&mb);
+    unsigned seed = 12345u;
+    for (int gz = -19; gz <= 19; gz++) {
+        for (int gx = -19; gx <= 19; gx++) {
+            seed = seed * 1664525u + 1013904223u;
+            float r0 = (float)((seed >> 8) & 0xFFFF) / 65535.0f;
+            seed = seed * 1664525u + 1013904223u;
+            float r1 = (float)((seed >> 8) & 0xFFFF) / 65535.0f;
+            seed = seed * 1664525u + 1013904223u;
+            float r2 = (float)((seed >> 8) & 0xFFFF) / 65535.0f;
+            float x = gx * 40.0f + (r0 - 0.5f) * 28.0f;
+            float z = gz * 40.0f + (r1 - 0.5f) * 28.0f;
+            if (fabsf(x) > WORLD_REGION_HALF - 10.0f) continue;
+            if (fabsf(z) > WORLD_REGION_HALF - 10.0f) continue;
+            float d2;
+            NearestSample(x, z, &d2);
+            if (d2 < 15.0f * 15.0f) continue;
+            float y = WorldSurfaceY(x, z);
+            float sA = WorldSurfaceY(x + 3.0f, z) - WorldSurfaceY(x - 3.0f, z);
+            float sB = WorldSurfaceY(x, z + 3.0f) - WorldSurfaceY(x, z - 3.0f);
+            float slope = sqrtf(sA * sA + sB * sB) / 6.0f;
+            if (r0 < 0.42f && y > 55.0f && y < 300.0f && slope < 0.55f) {
+                float th = 2.0f + r1 * 1.5f;
+                float ch = 3.5f + r2 * 2.5f;
+                MB_AddBox(&mb, x, y + th * 0.5f, z, 0.18f, th * 0.5f, 0.18f,
+                          (Color) { 94, 74, 52, 255 });
+                MB_AddPyramid(&mb, x, y + th, z, 1.4f + r2 * 0.8f, ch,
+                              (Color) { 46, 92, 54, 255 });
+            } else if (r0 > 0.90f && y < 345.0f) {
+                float s = 0.5f + r1 * 1.2f;
+                MB_AddBox(&mb, x, y + s * 0.4f, z, s, s * 0.4f, s * 0.8f,
+                          (Color) { 110, 108, 104, 255 });
+            }
+        }
+    }
+    bool ok = MB_Build(&mb, &s_decor);
+    if (ok) s_decorLoaded = true;
+    return ok;
+}
+
+static bool BuildAsphaltMesh(void)
+{
+    int n = s_route.count;
+    if (n < 2) return false;
+
+    Mesh mesh = { 0 };
+    mesh.vertexCount = n * 2;
+    mesh.triangleCount = (n - 1) * 2;
+    mesh.vertices = (float *)RL_MALLOC(sizeof(float) * (size_t)mesh.vertexCount * 3);
+    mesh.texcoords = (float *)RL_MALLOC(sizeof(float) * (size_t)mesh.vertexCount * 2);
+    mesh.indices = (unsigned short *)RL_MALLOC(sizeof(unsigned short) * (size_t)mesh.triangleCount * 3);
+    mesh.colors = (unsigned char *)RL_MALLOC(sizeof(unsigned char) * (size_t)mesh.vertexCount * 4);
+
+    for (int i = 0; i < n; i++) {
+        int a = i > 0 ? i - 1 : 0;
+        int b = i < n - 1 ? i + 1 : n - 1;
+        float tx = s_route.p[b].x - s_route.p[a].x;
+        float tz = s_route.p[b].y - s_route.p[a].y;
+        float len = sqrtf(tx * tx + tz * tz);
+        if (len < 1e-6f) { tx = 1.0f; tz = 0.0f; len = 1.0f; }
+        tx /= len; tz /= len;
+        float nx = -tz, nz = tx;
+        float x = s_route.p[i].x, z = s_route.p[i].y;
+        float y = RoadYAtS(s_route.s[i]) + 0.04f;
+        float v = s_route.s[i] / 10.0f;
+
+        float vx0 = x - nx * WORLD_ROAD_HALF, vz0 = z - nz * WORLD_ROAD_HALF;
+        float vx1 = x + nx * WORLD_ROAD_HALF, vz1 = z + nz * WORLD_ROAD_HALF;
+
+        mesh.vertices[i * 6 + 0] = vx0;
+        mesh.vertices[i * 6 + 1] = y;
+        mesh.vertices[i * 6 + 2] = vz0;
+        mesh.vertices[i * 6 + 3] = vx1;
+        mesh.vertices[i * 6 + 4] = y;
+        mesh.vertices[i * 6 + 5] = vz1;
+
+        mesh.texcoords[i * 4 + 0] = 0.0f;
+        mesh.texcoords[i * 4 + 1] = v;
+        mesh.texcoords[i * 4 + 2] = 1.0f;
+        mesh.texcoords[i * 4 + 3] = v;
+
+        Color c0 = FogColor(vx0, vz0);
+        Color c1 = FogColor(vx1, vz1);
+        mesh.colors[i * 8 + 0] = c0.r;
+        mesh.colors[i * 8 + 1] = c0.g;
+        mesh.colors[i * 8 + 2] = c0.b;
+        mesh.colors[i * 8 + 3] = 255;
+        mesh.colors[i * 8 + 4] = c1.r;
+        mesh.colors[i * 8 + 5] = c1.g;
+        mesh.colors[i * 8 + 6] = c1.b;
+        mesh.colors[i * 8 + 7] = 255;
+    }
+
+    int idx = 0;
+    for (int i = 0; i < n - 1; i++) {
+        unsigned short a0 = (unsigned short)(i * 2 + 0);
+        unsigned short a1 = (unsigned short)(i * 2 + 1);
+        unsigned short b0 = (unsigned short)((i + 1) * 2 + 0);
+        unsigned short b1 = (unsigned short)((i + 1) * 2 + 1);
+        mesh.indices[idx++] = a0;
+        mesh.indices[idx++] = a1;
+        mesh.indices[idx++] = b0;
+        mesh.indices[idx++] = a1;
+        mesh.indices[idx++] = b1;
+        mesh.indices[idx++] = b0;
+    }
+
+    MeshComputeNormalsFlat(&mesh);
+    UploadMesh(&mesh, false);
+    s_asphalt = LoadModelFromMesh(mesh);
+    s_asphalt.materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = s_roadTex;
+    s_asphaltLoaded = true;
+    return true;
+}
+
+bool WorldBuild(void)
+{
+    RouteBuild();
+    if (s_route.count < 2) return false;
+
+    if (!s_terrainTexLoaded) {
+        s_terrainTex = MakeTerrainTexture();
+        s_terrainTexLoaded = true;
+    }
+    if (!s_roadTexLoaded) {
+        s_roadTex = MakeRoadTexture();
+        s_roadTexLoaded = true;
+    }
+    for (int cj = 0; cj < WORLD_CHUNK_N; cj++) {
+        for (int ci = 0; ci < WORLD_CHUNK_N; ci++) {
+            BuildTerrainChunk(ci, cj);
+        }
+    }
+    BuildAsphaltMesh();
+    BuildPostsMesh();
+    BuildDecorMesh();
+
+    float x0 = s_route.p[0].x, z0 = s_route.p[0].y;
+    int b = s_route.count > 4 ? 4 : s_route.count - 1;
+    float tx = s_route.p[b].x - x0, tz = s_route.p[b].y - z0;
+    s_startYaw = atan2f(tx, tz);
+    s_start = (Vector3) { x0, WorldHeightAt(x0, z0) + 0.5f, z0 };
+    s_progressHint = 0.0f;
+    s_listener = s_start;
+    return true;
+}
+
+void WorldSetListener(Vector3 pos)
+{
+    s_listener = pos;
+}
+
+void WorldDraw(void)
+{
+    float cullD2 = (WORLD_FOG_DIST + 200.0f) * (WORLD_FOG_DIST + 200.0f);
+    for (int cj = 0; cj < WORLD_CHUNK_N; cj++) {
+        for (int ci = 0; ci < WORLD_CHUNK_N; ci++) {
+            int slot = cj * WORLD_CHUNK_N + ci;
+            if (!s_chunkLoaded[slot]) continue;
+            float ccx = -WORLD_REGION_HALF + ((float)ci + 0.5f) * WORLD_CHUNK_SIZE;
+            float ccz = -WORLD_REGION_HALF + ((float)cj + 0.5f) * WORLD_CHUNK_SIZE;
+            float dx = ccx - s_listener.x, dz = ccz - s_listener.z;
+            if (dx * dx + dz * dz > cullD2) continue;
+            DrawModel(s_chunks[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+        }
+    }
+    if (s_asphaltLoaded) DrawModel(s_asphalt, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+    if (s_postsLoaded) DrawModel(s_posts, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+    if (s_decorLoaded) DrawModel(s_decor, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+}
+
+void WorldUnload(void)
+{
+    for (int i = 0; i < WORLD_CHUNK_N * WORLD_CHUNK_N; i++) {
+        if (s_chunkLoaded[i]) {
+            UnloadModel(s_chunks[i]);
+            s_chunkLoaded[i] = false;
+        }
+    }
+    if (s_asphaltLoaded) {
+        UnloadModel(s_asphalt);
+        s_asphaltLoaded = false;
+    }
+    if (s_postsLoaded) {
+        UnloadModel(s_posts);
+        s_postsLoaded = false;
+    }
+    if (s_decorLoaded) {
+        UnloadModel(s_decor);
+        s_decorLoaded = false;
+    }
+    if (s_terrainTexLoaded) {
+        UnloadTexture(s_terrainTex);
+        s_terrainTexLoaded = false;
+    }
+    if (s_roadTexLoaded) {
+        UnloadTexture(s_roadTex);
+        s_roadTexLoaded = false;
+    }
+    if (s_hashItems) {
+        free(s_hashItems);
+        s_hashItems = NULL;
+    }
+    s_hashItemCount = 0;
+    s_route.count = 0;
+    s_route.length = 0.0f;
+}
+
+float WorldHeightAt(float x, float z)
+{
+    if (s_route.count < 2) return 0.0f;
+    return WorldSurfaceY(x, z);
+}
+
+void WorldSlopeAt(float x, float z, float *sX, float *sZ)
+{
+    *sX = 0.0f;
+    *sZ = 0.0f;
+    if (s_route.count < 2) return;
+    float e = 0.6f;
+    float hx1 = WorldHeightAt(x + e, z);
+    float hx0 = WorldHeightAt(x - e, z);
+    float hz1 = WorldHeightAt(x, z + e);
+    float hz0 = WorldHeightAt(x, z - e);
+    *sX = (hx1 - hx0) / (2.0f * e);
+    *sZ = (hz1 - hz0) / (2.0f * e);
+}
+
+bool WorldOnRoad(float x, float z)
+{
+    if (s_route.count < 2) return false;
+    float d2;
+    NearestSample(x, z, &d2);
+    return sqrtf(d2) < WORLD_ROAD_HALF + 0.2f;
+}
+
+bool WorldWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
+{
+    if (s_route.count < 2 || radius <= 0.05f) return false;
+    float d2;
+    int idx = NearestSample(pos.x, pos.z, &d2);
+    if (idx < 0) return false;
+    float limit = WORLD_ROAD_HALF + WORLD_WALL_MARGIN;
+    if (d2 > (limit + 30.0f) * (limit + 30.0f)) return false;
+    float lat = SignedLateral(pos.x, pos.z, idx);
+    float absLat = fabsf(lat);
+    if (absLat < limit) return false;
+    int a = idx > 0 ? idx - 1 : idx;
+    int b = idx < s_route.count - 1 ? idx + 1 : idx;
+    float tx = s_route.p[b].x - s_route.p[a].x;
+    float tz = s_route.p[b].y - s_route.p[a].y;
+    float len = sqrtf(tx * tx + tz * tz);
+    if (len < 1e-6f) return false;
+    tx /= len; tz /= len;
+    float sgn = (lat > 0.0f) ? 1.0f : -1.0f;
+    normal->x = -tz * -sgn;
+    normal->y = tx * -sgn;
+    *pen = absLat - limit;
+    return true;
+}
+
+Vector3 WorldStartPos(void)
+{
+    return s_start;
+}
+
+float WorldStartYaw(void)
+{
+    return s_startYaw;
+}
+
+float WorldProgressAt(float x, float z, float *distOut)
+{
+    if (s_route.count < 2) {
+        if (distOut) *distOut = 1000.0f;
+        return 0.0f;
+    }
+    float d2;
+    int idx = NearestSample(x, z, &d2);
+    if (idx < 0) {
+        if (distOut) *distOut = 1000.0f;
+        s_progressHint = 0.0f;
+        return 0.0f;
+    }
+    float lat = SignedLateral(x, z, idx);
+    float along = 0.0f;
+    if (idx > 0) {
+        float ax = s_route.p[idx - 1].x, az = s_route.p[idx - 1].y;
+        float bx = s_route.p[idx].x, bz = s_route.p[idx].y;
+        float ex = bx - ax, ez = bz - az;
+        float len2 = ex * ex + ez * ez;
+        float t = 0.0f;
+        if (len2 > 1e-9f) t = ((x - ax) * ex + (z - az) * ez) / len2;
+        if (t < 0.0f) t = 0.0f;
+        if (t > 1.0f) t = 1.0f;
+        along = s_route.s[idx - 1] + t * (s_route.s[idx] - s_route.s[idx - 1]);
+    }
+    if (distOut) *distOut = sqrtf(d2 + lat * lat);
+    if (d2 > 2500.0f) {
+        s_progressHint = 0.0f;
+        return 0.0f;
+    }
+    s_progressHint = along / (s_route.length > 0.0f ? s_route.length : 1.0f);
+    return s_progressHint;
+}
+
+void WorldProgressReset(void)
+{
+    s_progressHint = 0.0f;
+}
+
+float WorldRoadLength(void)
+{
+    return s_route.length;
+}
+
+int WorldTriangleCount(void)
+{
+    int tris = 0;
+    for (int i = 0; i < WORLD_CHUNK_N * WORLD_CHUNK_N; i++) {
+        if (s_chunkLoaded[i]) {
+            for (int m = 0; m < s_chunks[i].meshCount; m++) tris += s_chunks[i].meshes[m].triangleCount;
+        }
+    }
+    if (s_asphaltLoaded) {
+        for (int m = 0; m < s_asphalt.meshCount; m++) tris += s_asphalt.meshes[m].triangleCount;
+    }
+    if (s_postsLoaded) {
+        for (int m = 0; m < s_posts.meshCount; m++) tris += s_posts.meshes[m].triangleCount;
+    }
+    if (s_decorLoaded) {
+        for (int m = 0; m < s_decor.meshCount; m++) tris += s_decor.meshes[m].triangleCount;
+    }
+    return tris;
+}
+
+int WorldRouteCount(void)
+{
+    return s_route.count;
+}
+
+Vector3 WorldRoutePoint(int i)
+{
+    if (i < 0 || i >= s_route.count) return (Vector3) { 0.0f, 0.0f, 0.0f };
+    return (Vector3) { s_route.p[i].x, RoadYAtS(s_route.s[i]), s_route.p[i].y };
+}
