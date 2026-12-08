@@ -2,6 +2,7 @@
 #include "track_model.h"
 #include "world.h"
 #include "japon.h"
+#include "car.h"
 #include "raylib.h"
 #include <math.h>
 #include <stdio.h>
@@ -608,6 +609,9 @@ static void GhostDraw(void)
 
 void TrackSetListener(Vector3 pos)
 {
+    /* A3: la suspension consulta la altura por eje a traves del track
+     * activo (idempotente; main.c llama TrackSetListener cada frame) */
+    CarSetTerrainProvider(TrackHeightAt);
     if (IsWorldTrack()) WorldSetListener(pos);
     if (IsJaponTrack()) JaponSetListener(pos);
     GhostRecordUpdate(pos);

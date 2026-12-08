@@ -11,18 +11,54 @@
 #include <string.h>
 
 #include "../include/car.h"
+#include "../include/model.h"
+#include "rlgl.h"
 
 /* B8/#30: coche proxy del jugador para el modo faros (frenando) */
 static Car s_proxyCar;
 static bool s_proxyOn = false;
+static ModelSlot s_slots[MODEL_COUNT];
+static int s_curSlot = -1;
+static bool s_modelsLoaded = false;
+
+/* A3: dibuja el proxy con el modelo real si esta cargado (patron
+ * DrawCarSlot de main.c), si no, la caja de CarDraw */
+static void ProxyDrawBody(void)
+{
+    if (s_modelsLoaded && s_curSlot >= 0 && s_slots[s_curSlot].loaded) {
+        const ModelSlot *s = &s_slots[s_curSlot];
+        rlPushMatrix();
+        rlTranslatef(s_proxyCar.position.x,
+                     s_proxyCar.position.y + s->yOffset, s_proxyCar.position.z);
+        rlRotatef(s_proxyCar.yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+        rlRotatef(s_proxyCar.pitch * RAD2DEG, 1.0f, 0.0f, 0.0f);
+        rlRotatef(s_proxyCar.roll * RAD2DEG, 0.0f, 0.0f, 1.0f);
+        rlRotatef(s->yawOffset * RAD2DEG, 0.0f, 1.0f, 0.0f);
+        rlScalef(s->scale, s->scale, s->scale);
+        ModelDrawBody(s, (Vector3) { s->ox, s->oy, s->oz }, WHITE);
+        ModelDrawWheels((ModelSlot *)s, (Vector3) { s->ox, s->oy, s->oz },
+                        s_proxyCar.steerAngle, s_proxyCar.wheelSpin);
+        rlPopMatrix();
+        return;
+    }
+    CarDraw(&s_proxyCar);
+}
 
 static void ExtraDraw(void)
 {
     if (!s_proxyOn) return;
-    CarDraw(&s_proxyCar);
+    ProxyDrawBody();
     float nightF = 0.0f;
     JaponSkyPalette(JaponGetTimeOfDay(), NULL, NULL, &nightF);
     CarLightsDraw(&s_proxyCar, nightF);
+}
+
+static void ProxyLoadModel(void)
+{
+    if (s_modelsLoaded) return;
+    ModelInitSlots(s_slots);
+    ModelLoadPreferred(s_slots, &s_curSlot);
+    s_modelsLoaded = true;
 }
 
 static void Shot(const char *base, const char *suf, Camera3D cam, Vector3 lis)
@@ -393,6 +429,68 @@ int main(int argc, char **argv)
         Shot(base, (argc > 7) ? argv[7] : "freno", cb, q);
         s_proxyOn = false;
         printf("freno: proxy en %.1f %.1f\n", q.x, q.z);
+        JaponUnload();
+        CloseWindow();
+        printf("captura_japon OK\n");
+        return 0;
+    }
+
+    /* A3: modo cresta — el proxy rueda sobre el crestal de la ruta y se
+     * captura de lado; la suspension debe dejar el cuerpo flotando un
+     * instante sobre la cresta (rel = cuerpo - suelo - 0.5 > 0) */
+    if (argc > 4 && strcmp(argv[4], "cresta") == 0) {
+        int ci = (argc > 5) ? atoi(argv[5]) : 2453;
+        Vector3 p0 = JaponRoutePoint(ci - 1);
+        Vector3 p2 = JaponRoutePoint(ci + 2);
+        CarInit(&s_proxyCar);
+        s_proxyCar.position = p0;
+        s_proxyCar.yaw = atan2f(p2.x - p0.x, p2.z - p0.z);
+        Car bestCar = s_proxyCar;
+        float bestRel = 0.0f;
+        for (float t = 0.0f; t < 1.9f; t += 1.0f / 60.0f) {
+            Vector3 cf = CarForward(&s_proxyCar);
+            Vector3 cr = CarRight(&s_proxyCar);
+            float gY = JaponHeightAt(s_proxyCar.position.x, s_proxyCar.position.z);
+            float hF = JaponHeightAt(s_proxyCar.position.x + cf.x * 1.31f,
+                                    s_proxyCar.position.z + cf.z * 1.31f);
+            float hR = JaponHeightAt(s_proxyCar.position.x - cf.x * 1.31f,
+                                    s_proxyCar.position.z - cf.z * 1.31f);
+            float sX, sZ;
+            JaponSlopeAt(s_proxyCar.position.x, s_proxyCar.position.z, &sX, &sZ);
+            CarSetTerrain(&s_proxyCar, gY, sX * cf.x + sZ * cf.z,
+                          sX * cr.x + sZ * cr.z, atan2f(hF - hR, 2.62f), 0.0f,
+                          true);
+            CarTestSetInputs(&s_proxyCar, 0.0f, 0.25f, 0.0f, 0.0f);
+            CarTestStep(&s_proxyCar, 1.0f / 60.0f);
+            float gYf = JaponHeightAt(s_proxyCar.position.x, s_proxyCar.position.z);
+            float relF = s_proxyCar.position.y - (gYf + 0.5f);
+            if (relF > bestRel && relF < 0.45f) {
+                bestRel = relF;
+                bestCar = s_proxyCar;
+            }
+        }
+        s_proxyCar = bestCar;
+        ProxyLoadModel();
+        float gY = JaponHeightAt(s_proxyCar.position.x, s_proxyCar.position.z);
+        float rel = s_proxyCar.position.y - (gY + 0.5f);
+        printf("cresta: cuerpo=%.2f suelo=%.2f rel=%+.3f m\n",
+               s_proxyCar.position.y, gY, rel);
+        s_proxyOn = true;
+        float dx = p2.x - p0.x, dz = p2.z - p0.z;
+        float dl = sqrtf(dx * dx + dz * dz);
+        float sx = dz / dl, sz = -dx / dl;
+        Camera3D cc = { 0 };
+        cc.fovy = 55.0f;
+        cc.projection = CAMERA_PERSPECTIVE;
+        cc.up = (Vector3) { 0, 1, 0 };
+        cc.position = (Vector3) { s_proxyCar.position.x + sx * 9.0f,
+                                  s_proxyCar.position.y + 1.6f,
+                                  s_proxyCar.position.z + sz * 9.0f };
+        cc.target = (Vector3) { s_proxyCar.position.x,
+                                s_proxyCar.position.y + 0.4f,
+                                s_proxyCar.position.z };
+        Shot(base, (argc > 6) ? argv[6] : "cresta", cc, s_proxyCar.position);
+        s_proxyOn = false;
         JaponUnload();
         CloseWindow();
         printf("captura_japon OK\n");

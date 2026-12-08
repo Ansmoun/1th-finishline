@@ -90,6 +90,22 @@ typedef struct Car {
     float   terrainRoll;
     bool    offroad;
 
+    /* A3: suspension quarter-car por eje. sus_heave es la altura absoluta
+     * del CG del cuerpo (en reposo = suelo + 0.5); sus_pitchD es el cabeceo
+     * DINAMICO de suspension (rad, morro arriba +) sobre el terrainPitch de
+     * la via; zwF/zwR son los ejes no suspendidos (llanta). */
+    float   sus_heave;
+    float   sus_heaveV;
+    float   sus_pitchD;
+    float   sus_pitchV;
+    float   sus_zwF;
+    float   sus_vwF;
+    float   sus_zwR;
+    float   sus_vwR;
+    float   sus_pitchA;      /* cabeceo por aceleracion (blend visual) */
+    float   sus_groundY;     /* ultimo suelo muestreado (deteccion teleport) */
+    bool    sus_airborne;    /* ambos ejes sin contacto */
+
     int     gear;
     float   rpm;
 
@@ -108,6 +124,11 @@ Vector3 CarRight(const Car *c);
 void    CarUpdate(Car *c, float dt);
 void    CarSetTerrain(Car *c, float groundY, float slopeFwd, float slopeRight,
                       float terrainPitch, float terrainRoll, bool onRoad);
+/* A3: proveedor de altura para la suspension (consulta por eje en cada
+ * paso de fisica). Pasar TrackHeightAt (track.c lo instala en
+ * TrackSetListener); NULL = linealizar con slopeFwd del ultimo
+ * CarSetTerrain (comportamiento de los harness headless). */
+void    CarSetTerrainProvider(float (*fn)(float x, float z));
 void    CarDraw(const Car *c);
 /* B8/#30: emisivos freno/reversa + cono de luz de los faros de noche.
  * WORLD-SPACE (no llama con matriz del modelo activa): ALFA debe llamarlo

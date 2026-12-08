@@ -1891,7 +1891,6 @@ static void RivalTick(float dt)
         float gY = JapHeightRaw(c->position.x, c->position.z);
         CarSetTerrain(c, gY, sX * cf.x + sZ * cf.z, sX * cr.x + sZ * cr.z,
                       atan2f(hF - hR, 2.6f), atan2f(hRt - hLt, 1.8f), true);
-        c->position.y = gY + 0.5f;
         /* atasco */
         if (spd < 1.0f) {
             s_rivalStuckT[i] += dt;
