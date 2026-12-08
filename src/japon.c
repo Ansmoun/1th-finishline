@@ -8230,6 +8230,12 @@ int JaponRouteCount(void)
     return (s_routeP && s_dataLoaded) ? s_routeN : 0;
 }
 
+float JaponRouteLength(void)
+{
+    return (s_routeS && s_dataLoaded && s_routeN > 1) ? s_routeS[s_routeN - 1]
+                                                      : 0.0f;
+}
+
 Vector3 JaponRoutePoint(int i)
 {
     Vector3 out = { 0.0f, 0.0f, 0.0f };

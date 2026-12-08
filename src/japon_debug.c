@@ -279,6 +279,21 @@ void JaponDebugMinimapDraw(Vector3 player)
     DrawText("N", (int)np.x - 4, (int)np.y - 5, 10, RAYWHITE);
     EndScissorMode();
     DrawCircleLines((int)ctr.x, (int)ctr.y, (int)half, Fade(BLACK, 0.8f));
+
+    /* seccion actual (C7) bajo el anillo */
+    if (n > 8) {
+        float sNow = u * JaponRouteLength();
+        const char *name = JaponSectionName(JaponSectionAt(sNow));
+        if (name && name[0]) {
+            int fs = 11;
+            int tw2 = MeasureText(name, fs);
+            int lx = (int)ctr.x - tw2 / 2;
+            int ly = (int)(ctr.y + half) + 6;
+            DrawRectangle(lx - 6, ly - 2, tw2 + 12, fs + 4,
+                          Fade(BLACK, 0.65f));
+            DrawText(name, lx, ly, fs, RAYWHITE);
+        }
+    }
 }
 
 void JaponDebugBugMark(Vector3 player)

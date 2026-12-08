@@ -28,6 +28,9 @@ void    JaponSetSectionFrac(float frac);
  * colocacion de rivales/eventos); y = altura del terreno en el punto */
 int     JaponRouteCount(void);
 Vector3 JaponRoutePoint(int i);
+/* C7/C8: longitud total de la ruta en metros de arco (s final);
+ * para pasar de fraccion de JaponProgressAt a metros de JaponSectionAt. */
+float   JaponRouteLength(void);
 /* GANCHO QA: campos por punto de la trazada VIVA (remuestreada C1 a paso
  * <= 2 m en carga; el indice vive en [0, JaponRouteCount())). wall =
  * mascara de bits de valla del punto, hl/hr = semiancho lateral. */
