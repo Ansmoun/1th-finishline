@@ -762,3 +762,26 @@ Verificacion numerica (numpy, lote 16 coches pre/post, docs/verificacion/coches/
   (proyeccion por arco; la polilinea world no es arc-uniforme),
   etiqueta presente; japon 50.2%/5 ticks (sin regresion).
 - Bateria 29/29 BATERIA_RC=0. Commit (ver git log).
+
+## 28. F2: trafico NPC del setup de carrera (08:00 UTC)
+
+- BRAVO desbloqueo F2 con la API `JaponTrafficSetEnabled/SetDensity`
+  (include/japon.h) y el contrato "TRAFICO: AUTO|OFF|LIGERO|DENSO del
+  setup lee los getters". Consumida desde `select.c` (territorio ALFA;
+  japon.c intocado).
+- Implementado en `SelectApplyRaceAmbience`: OFF -> Enabled(false);
+  LIGERO/DENSO -> Enabled(true) + Density(0.3/1.0); AUTO -> Enabled(true)
+  + Density(-1.0) (densidad por hora del dia, d<0 = AUTO).
+- UI: tecla KEY_V cicla `trafico_sel` (persistida en save); linea de
+  setup extendida "HORA: [Y]  CLIMA: [C]  TRAFICO: [V]" en
+  UI_ACCENT_SOFT (5.79:1 sobre panel, auditoria S24).
+- Verificacion:
+  - select_setup_test: 12/12 TODO OK (4 checks nuevos: OFF->!Enabled,
+    LIGERO->0.3+-0.01, DENSO->1.0, AUTO->Enabled && Density<0).
+  - build 0 warnings; smoke 25 s -> SMOKE_RC=124.
+  - Visual (uisnap_select 1280x720): banda y[150,190) -> 447 px tono
+    SOFT (antes 212) = la linea extendida con TRAFICO renderiza.
+- Cheat-sheet de PAUSA (menu.c): verificado que NO lista las teclas
+  [Y]/[C] del setup (unico "[C]" es CREDITOS DE ASSETS) -> no aplica
+  anadir [V]; coherencia UI mantenida.
+- Commit `40286ef` (rebased sobre main de BRAVO y pusheado a las 08:00).
