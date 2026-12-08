@@ -207,12 +207,15 @@ Commit `271873b`. Doc: `docs/verificacion/coches/QA-BRZ-BMW-BRAVO.md`.
 
 ## 9. Presupuesto de rendimiento (bench fresco en HEAD)
 
-- carga `JaponLoadData`: 34.6 ms (una vez por arranque)
-- frame sim+stream: avg 0.028 ms | p95 0.031 | max 0.341 (12000 frames)
+Re-medido en HEAD con el roads.bin de pinches (`55125ce`):
+
+- carga `JaponLoadData`: 30.1 ms (una vez por arranque)
+- frame sim+stream: avg 0.028 ms | p95 0.031 | max 0.313 (12000 frames)
   → x4 Celeron 847: avg 0.11 ms | p95 0.13 ms
-- **spike de horneado (peor frame): 0.34 ms → x4 = 1.36 ms** << 33.3 ms
+- **spike de horneado (peor frame): 0.31 ms → x4 = 1.25 ms** << 33.3 ms
   @30fps — presupuesto CUMPLE
-- `JaponHeightAt` 0.378 µs/consulta; `JaponProgressAt` 0.116 µs/consulta
+- `JaponHeightAt` 0.362 µs/consulta; `JaponProgressAt` 0.111 µs/consulta
+- secciones C7 impresas por bench: 6/6 con boundaries correctos
 
 ## 10. Commits de la jornada (rama main)
 
