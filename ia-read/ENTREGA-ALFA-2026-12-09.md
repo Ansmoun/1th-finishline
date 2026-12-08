@@ -916,3 +916,13 @@ Verificacion numerica (numpy, lote 16 coches pre/post, docs/verificacion/coches/
   Checkpoint/SP-VS/Drift) queda validado en el binario real con el
   codigo de hoy. Limitacion previa se mantiene: el autoplay recorre
   menu->carrera pero no completa objetivos (sin autopiloto).
+
+## 37. Smoke oficial + resolucion maxima (08:32 UTC)
+
+- Smoke 25 s del binario real tras los cambios de hoy: **SMOKE_RC=124**
+  (sin crash, teardown normal).
+- Selector a 2560x1440 (resolucion maxima): linea de setup
+  HORA/CLIMA/TRAFICO centrada (centro medido 1280 = centro exacto),
+  ancho 704 px, sin recorte. La escala de UI (cap s) no rompe el
+  layout en ninguna de las 4 resoluciones probadas hoy (960x540,
+  1280x720, 1920x1080, 2560x1440).
