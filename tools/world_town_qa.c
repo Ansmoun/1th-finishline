@@ -52,12 +52,31 @@ static void Shot(const char *path, Camera3D cam)
     UnloadImage(shot);
 }
 
+/* ventanas calidas de noche: (255,214,130) -> almacenado (130,214,255) */
+static int CountWin(const char *path)
+{
+    Image img = LoadImage(path);
+    if (img.data == NULL) return -1;
+    Color *px = LoadImageColors(img);
+    int n = img.width * img.height, hits = 0;
+    for (int i = 0; i < n; i++) {
+        if (px[i].r > 104 && px[i].r < 156 && px[i].g > 189 &&
+            px[i].g < 239 && px[i].b > 229)
+            hits++;
+    }
+    UnloadImageColors(px);
+    UnloadImage(img);
+    return hits;
+}
+
 int main(int argc, char **argv)
 {
     const char *fPueblo = (argc > 1) ? argv[1] :
                           "docs/verificacion/mundo/pueblo.png";
     const char *fControl = (argc > 2) ? argv[2] :
                            "docs/verificacion/mundo/pueblo_control.png";
+    const char *fNoche = (argc > 3) ? argv[3] :
+                         "docs/verificacion/mundo/pueblo_noche.png";
     SetTraceLogLevel(LOG_NONE);
     InitWindow(640, 360, "world_town_qa");
     JaponSetTimeOfDay(12.0f);
@@ -93,11 +112,43 @@ int main(int argc, char **argv)
     printf("pixeles de tejado: pueblo=%d control-montana=%d\n",
            pueblo, control);
 
+    /* noche: ventanas del pueblo iluminadas; camara en la via alineada
+     * a la casa k=1 (a 12-16 m) mirando a las ventanas a 1.35 m */
+    JaponSetTimeOfDay(22.0f);
+    int hn = WorldTownHouseCount();
+    Vector3 hp1 = { 0 };
+    for (int k = 0; k <= hn; k++) {
+        Vector3 cand = WorldTownHousePos(k);
+        if (cand.x != 0.0f || cand.z != 0.0f) { hp1 = cand; break; }
+    }
+    int bi = 0;
+    float bd = 1e9f;
+    for (int i = 0; i < n; i++) {
+        Vector3 rp = WorldRoutePoint(i);
+        float dx = rp.x - hp1.x, dz = rp.z - hp1.z;
+        float d2 = dx * dx + dz * dz;
+        if (d2 < bd) { bd = d2; bi = i; }
+    }
+    Vector3 bp = WorldRoutePoint(bi);
+    cam.position = (Vector3){ bp.x, bp.y + 2.5f, bp.z };
+    cam.target = (Vector3){ hp1.x, hp1.y + 1.35f, hp1.z };
+    TrackSetListener(bp);
+    Shot(fNoche, cam);
+    printf("casas=%d casa k=0 (%.1f,%.1f,%.1f) via i=%d a %.1f m\n", hn,
+           hp1.x, hp1.y, hp1.z, bi, sqrtf(bd));
+    int winDia = CountWin(fPueblo);
+    int winNoche = CountWin(fNoche);
+    printf("ventanas calidas: dia=%d noche=%d\n", winDia, winNoche);
+
     int fails = 0;
     bool ok = pueblo > 40 && pueblo > control * 3;
     printf("%s: pueblo del pie visible desde la via (>40 px y >=3x control)\n",
            ok ? "OK  " : "FAIL");
     if (!ok) fails++;
+    bool okWin = winNoche > 20 && winNoche > winDia * 3;
+    printf("%s: ventanas del pueblo iluminadas de noche (>20 px y >=3x dia)\n",
+           okWin ? "OK  " : "FAIL");
+    if (!okWin) fails++;
     if (fails == 0) printf("TODO OK (0 fallos)\n");
     else printf("FALLOS: %d\n", fails);
 
