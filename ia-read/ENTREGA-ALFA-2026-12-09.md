@@ -621,3 +621,32 @@ GOLD real de OPCIONES ya era 0.
 
 **Evidencia**: options_test 0 fallos; build.sh 0 warnings; smoke 25 s
 exit 124; commit `fb57379`.
+
+## 22. E1 luces: region LIGHTS + auditoria del criterio "luces" (07:10 UTC)
+
+**Hallazgo**: los materiales de luces con nombre (Taillight/Headlight en
+sr_FM; *_light en sr_N1/sr_S1; S8_rear_lights en sr_s8) caian en BODY en
+el clasificador de regiones -> se tintaban con la pintura de
+carroceria (residuo del B1 "la pintura tine TODO"). 12/16 coches
+sinteticos NO traen geometria de luces (verificado en el JSON de cada
+GLB: sin materiales ni nodos de luz; las mallas *_brake son discos de
+freno en posicion de rueda, correctas en WHEELS) -> sus luces son las
+parametricas de `ModelDrawCarLights` (model.c:597, C5: faros + pilotos
++ halo de freno/reversa, ya conectadas en el draw del coche).
+
+**Cambios**:
+- `include/model.h`: `MODEL_REGION_LIGHTS` (intocable por el tinte).
+- `src/model.c` `RegionOfName`: light/lamp/beam/fog se clasifican
+  ANTES que brake ("brakelight" contiene "brake"); TraceLog de regiones
+  con lights=N.
+- `tools/cars/coche_audit.c`: campo `lights=N` en la linea AUD.
+- `tools/cars/verifica_coches.py`: columna lights + notas por coche
+  ("luces propias protegidas del tinte" vs "luces parametricas").
+
+**Evidencia**:
+- sr_FM (idx 12): 2 meshes reg=4 (paint_snap PAINT_SNAP_DEBUG).
+- Auditoria 16/16: lights=1..2 en s8/FM/N1/S1, 0 en el resto (esperado).
+- 15/16 criterios OK (sr_xz magenta 94 = quirk RLSW 15.1 documentado).
+- paint_test/garage_test/vinyl_test/save_test/tuning_restore_test OK;
+  build.sh 0 warnings; smoke 25 s exit 124.
+- Commits `57841b2` (rebased `e902b20`).
