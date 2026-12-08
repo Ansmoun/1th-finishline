@@ -1,5 +1,7 @@
 /* rival_snap: captura de verificacion del duelo contra el rival (criterio 1).
-   usage: rival_snap <out.png> [pistaIdx] */
+   usage: rival_snap <out.png> [pistaIdx] [segSim]
+   Con segSim > 0 simula ese tiempo y captura con camara persecucion tras el
+   RIVAL (QA #15 legibilidad: trazada, frenada anticipada, recorte de apex). */
 #include "raylib.h"
 #include "rlgl.h"
 #include "track.h"
@@ -12,11 +14,13 @@
 #include "hud.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
 
 int main(int argc, char **argv)
 {
     const char *out = (argc > 1) ? argv[1] : "rival_snap.png";
     int pista = (argc > 2) ? atoi(argv[2]) : -1;
+    float segSim = (argc > 3) ? (float)atof(argv[3]) : 0.0f;
     InitWindow(960, 540, "rival_snap");
 
     if (pista >= 0 && pista < TrackCount())
@@ -43,13 +47,24 @@ int main(int argc, char **argv)
     ChaseCamInit(&cc);
     ChaseCamSnap(&cc, &car);
 
-    for (int i = 0; i < 240; i++)
+    int frames = (segSim > 0.0f) ? (int)(segSim * 60.0f) : 240;
+    for (int i = 0; i < frames; i++)
         RivalCarUpdate(&car.position, 1.0f / 60.0f);
     const RivalCarState *rc = RivalCarGet();
-    printf("rival tras 4 s: speed=%.1f m/s laps=%d u=%.3f pos=(%.1f,%.1f)\n",
-           rc->speed, rc->laps, rc->u, rc->pos.x, rc->pos.z);
+    printf("rival tras %.1f s: speed=%.1f m/s laps=%d u=%.3f pos=(%.1f,%.1f)\n",
+           frames / 60.0f, rc->speed, rc->laps, rc->u, rc->pos.x, rc->pos.z);
     printf("jugador pos=(%.1f,%.1f) active=%d\n", car.position.x, car.position.z,
            RivalCarActive());
+
+    /* camara persecucion tras el rival (patron captura_japon modo carrera);
+       el listener sigue al rival para que el cull de chunks no vacie la toma */
+    if (segSim > 0.0f) {
+        TrackSetListener(rc->pos);
+        Vector3 prev = { rc->pos.x + sinf(rc->yaw) * 14.0f, rc->pos.y + 4.0f,
+                         rc->pos.z + cosf(rc->yaw) * 14.0f };
+        cc.cam.position = prev;
+        cc.cam.target = rc->pos;
+    }
 
     BeginDrawing();
     ClearBackground((Color){ 12, 12, 18, 255 });
