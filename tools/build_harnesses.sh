@@ -59,6 +59,7 @@ build portrait_test tools/portrait_test.c
 
 # harnesses de render/verificacion
 build wheeltest tools/cars/wheeltest.c
+build spoiler_anclaje tools/cars/spoiler_anclaje.c
 build rin_ab tools/rin_ab.c
 build vinyl_snap tools/cars/vinyl_snap.c
 build tuning_restore_test tools/cars/tuning_restore_test.c
@@ -83,6 +84,7 @@ build uisnap_extras tools/uisnap_extras.c
 build uisnap_garage tools/uisnap_garage.c
 build uisnap_rimcycle tools/uisnap_rimcycle.c
 build music_audit tools/music_audit.c
+build music_loop_test tools/music_loop_test.c
 build uisnap_select tools/uisnap_select.c
 build branding_snap tools/branding_snap.c
 build portrait_debug tools/portrait_debug.c
