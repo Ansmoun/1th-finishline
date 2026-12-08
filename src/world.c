@@ -2401,6 +2401,7 @@ bool WorldBuild(void)
 
 static void WRainTick(float dt);
 static void WRainDraw(void);
+static void WStudsDraw(void);
 
 void WorldSetListener(Vector3 pos)
 {
@@ -2464,6 +2465,31 @@ static void WRainDraw(void)
     }
 }
 
+/* B7: reflectantes de la linea central (cat's eyes; patron StudsDraw de
+ * japon.c: solo de noche/lluvia, cada 20 m de arco, cerca del oyente;
+ * hacen legible el trazado a faros) */
+static void WStudsDraw(void)
+{
+    if (s_route.count < 16) return;
+    float nightF = 0.0f;
+    JaponSkyPalette(JaponGetTimeOfDay(), NULL, NULL, &nightF);
+    float onF = nightF;
+    if (JaponRainLevel() > 0.55f && onF < 0.55f) onF = 0.55f;
+    if (onF <= 0.35f) return;
+    for (int i = 1; i < s_route.count; i++) {
+        if ((int)(s_route.s[i] / 20.0f) == (int)(s_route.s[i - 1] / 20.0f))
+            continue;
+        float dx = s_route.p[i].x - s_listener.x;
+        float dz = s_route.p[i].y - s_listener.z;
+        if (dx * dx + dz * dz > 250.0f * 250.0f) continue;
+        float y = RoadYAtS(s_route.s[i]) + 0.03f;
+        DrawCube((Vector3) { s_route.p[i].x, y, s_route.p[i].y }, 0.10f, 0.12f,
+                 0.10f, (Color) { 255, 150, 60, 255 });
+        DrawCube((Vector3) { s_route.p[i].x, y, s_route.p[i].y }, 0.20f, 0.20f,
+                 0.20f, (Color) { 190, 110, 40, 255 });
+    }
+}
+
 void WorldDraw(void)
 {
     WRebakeEnv(3);
@@ -2490,6 +2516,7 @@ void WorldDraw(void)
     if (s_decorLoaded) DrawModel(s_decor, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, amb);
     WTrafficDraw();
     WRainDraw();
+    WStudsDraw();
 }
 
 void WorldUnload(void)
