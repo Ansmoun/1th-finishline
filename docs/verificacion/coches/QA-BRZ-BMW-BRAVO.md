@@ -64,3 +64,32 @@ silhouette del coche.
 | sr_lk4 | LK4_glass BLEND | int parametrico (E1 ALFA) | 8 | procedural dimsValid | 644 caras | 3072->0 |
 
 QA BRZ/BMW: CUMPLE los 7 criterios (5 del checklist E1 + luces + bajo).
+
+## 6. Extension a la flota completa (16 coches) — bajo + cristal + luces
+
+Parser GLB (numpy) sobre los 16 GLB de assets/cars: caras de cierre del
+bajo (normal.y < -0.7 en la banda inferior del 8 % de altura del bbox),
+materiales BLEND (cristal) y materiales de luz/emisivos del GLB.
+
+| coche | bajo (caras) | cristal BLEND | luces GLB | luces motor |
+|-------|--------------|---------------|-----------|-------------|
+| brz | 226 | 1 | - | procedural |
+| evo9 | 52 | 1 | - | procedural |
+| sr_360 | 778 | 1 | - | procedural |
+| sr_3S | 97 | 1 | UPG06000_details(+mir) | procedural + mats |
+| sr_CT | 490 | 1 | - | procedural |
+| sr_FM | 76 | 1 | Taillight, Headlight | procedural + mats |
+| sr_N1 | 76 | 1 | *_light x2 | procedural + mats |
+| sr_S1 | 54 | 1 | *_light x2 | procedural + mats |
+| sr_TC6 | 356 | 1 | - | procedural |
+| sr_fn | 533 | 1 | - | procedural |
+| sr_hi | 577 | 1 | - | procedural |
+| sr_lk4 | 644 | 1 | - | procedural |
+| sr_s8 | 344 | 1 | S8_rear_lights | procedural + mats |
+| sr_sz | 215 | 1 | - | procedural |
+| sr_xz | 95 | 1 | - | procedural |
+| sr_y7 | 892 | 1 | - | procedural |
+
+Resultado: **16/16 con bajo cerrado y cristal BLEND**; los 5 GLB con
+materiales de luz propios se suman (no sustituyen) a las luces
+procedurales del motor. Flujo minimo de flota: 52 caras (evo9).
