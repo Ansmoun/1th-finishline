@@ -134,3 +134,17 @@ modelo (wheelMask) y las redibuja el sistema de tuning con ZFIX (wheeltest
 
 Tabla combinada (criterios checklist E1): la flota completa CUMPLE
 cristal + interior + ruedas + luces + bajo + rines sin Z-fight.
+
+### 7.1 Conciliacion con la auditoria de ALFA (§14/§15 de su ENTREGA)
+
+ALFA listaba 9 coches "sin meshes de interior". Verificado con el criterio
+EXACTO del motor (`RegionOfName`, model.c:44-57, sobre nombres de MATERIAL
+del GLB, que es lo que alimenta `slot->meshRegion` y `InteriorFalta`):
+solo **sr_N1, sr_S1 y sr_s8** carecen de material de interior
+(22/22/7 materiales, ninguno con interior|seat|dash|cabin). Los otros 6
+de la lista de ALFA (evo9, sr_sz, sr_fn, sr_lk4, sr_y7, sr_3S) SI traen
+material `*_interior` (ES/SZ/FN/LK4/Y7/3S_interior) y su malla se clasifica
+MODEL_REGION_INTERIOR -> el interior parametrico NO se dibuja para ellos
+(`InteriorFalta` devuelve false): sin riesgo de doble interior. Las notas
+"interior parametrico" del CHECKLIST-COCHES.md son etiquetas amplias; el
+comportamiento real del motor queda documentado aqui.
