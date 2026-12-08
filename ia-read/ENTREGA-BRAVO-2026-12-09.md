@@ -801,3 +801,87 @@ freno de dia (255,64,44)->(44,64,255), cuerpo debug excluido):
 
 Capturas: docs/verificacion/mundo/cl_{dia,noche,freno}.png.
 Regresion: baterias CI 30/30 + smoke 124.
+
+## 25. B8/#30 — luces del RIVAL de noche/lluvia — COMPLETO
+
+El coche rival del duelo no dibujaba ninguna luz (negro de noche en la
+bajada). En `RivalCarDraw` (src/rival_car.c, territorio BRAVO) se anade
+tras rlPopMatrix(): Car local zeroed con position/yaw del rival +
+`CarLightsDraw(&lc, nightF)` — exactamente el mismo trato que el jugador
+(pilotos + faros + freno). Sin tocar main.c ni duelos de ALFA.
+
+Regresion: duelo_test, rival_telem, world_test, drift_test rc=0; CI 30/30.
+Commit `7f49ef0`.
+
+## 26. C4 fase 2 — pueblo del pie en el valle + ventanas iluminadas — COMPLETO
+
+Patron tomado de producto terminado: `FurnitureBuild` (japon.c:3504,
+nucleo urbano en el valle con piezas a lo largo de la ruta) + la regla de
+glow de `LampGlowDraw` (japon.c:3309: el cubo emisivo ENVUELVE a la pieza
+horneada). Implementacion:
+
+- `WTownHouse(k, ...)` (world.c, static): emplazamiento determinista —
+  el valle es el segmento de menor altitud de la ruta (townI), casas en
+  i=townI+2+k*3 alternando lado, lat 12+r0*4 m, guards d2>=12^2 (no
+  invaden la via) y slope<=0.30, dims w=4.5+r1*2.5, dep=3.5+r2*2,
+  h=2.6+r0*1.2. 18 casas validas de 19 candidatos.
+- Horneado en BuildDecorMesh: box de muros (4 estucos) + piramide de
+  tejado (teja 150,72,58 / gris 74,70,76), replay del LCG tseed=4242.
+- **BUG DE SEMIDIMENSIONES (causa raiz de las ventanas fantasma)**:
+  `MB_AddBox` recibe SEMIdimensiones (hx,hy,hz) y el horneado le pasaba
+  dims completos -> casas al DOBLE (x ±w, z ±dep, base enterrada h/2
+  bajo el terreno) y las ventanas de glow, colocadas contra la cara
+  "teorica", quedaban DENTRO del muro gigante -> z-test las rechazaba
+  (0 px). Fix: pasar w*0.5,h*0.5,dep*0.5; tejado rw=0.575*max(w,dep).
+  Efecto medido: tejado en pantalla 21600 -> 8493 px (tamano real),
+  y las ventanas pasan de 0 a 428 px.
+- `WTownGlowDraw()` (world.c, llamada tras WLampGlowDraw en WorldDraw):
+  mismo onF que farolas (nightF + piso 0.55 con lluvia fuerte, gate
+  onF>0.35), por cada casa a <300 m del oyente dibuja 4 ventanas
+  calidas (255,214,130) a hp.y+1.35 en caras ±z y ±x.
+- API expuesta (include/world.h): `WorldTownHouseCount()` /
+  `WorldTownHousePos(k)` — util para minimapa/QA de ALFA.
+
+QA A/B (tools/world_town_qa, capturas docs/verificacion/mundo/
+pueblo{,_control,_noche}.png):
+
+| medida | resultado |
+|---|---|
+| tejado+pueblo (route 16→30) vs control montana (n/2) | 8493 vs 0 px |
+| ventanas calidas noche (22h) vs dia (12h) | 428 vs 0 px |
+
+Hallazgo RLSW adicional (nota para futuros QA): una camara encuadrada
+hacia una casa a 13 m NO fuera del cull suprime parte del dibujado
+inmediato (cubo sonda magenta en cam.target: 16 px de dia, 0 de noche
+desde esa camara; 14-16 px desde camaras POR la via). Los QA visuales
+deben encuadrar por la via. Los bulbos/ventanas del juego real (camara
+del coche, por la via) no estan afectados.
+
+Regresion: QA Mundo 15/15 rc=0 (town, compo, studs, lights, atmo, rain,
+traffic, rail, walktest, mundo, japon, worldprog, drift, duelo,
+eventos), CI 30/30, smoke 25 s rc=124, build 0 warnings.
+Commits `cac37b0` (pueblo), `aaf1c69` (ventanas + fix semidims).
+
+## 26b. Evidencia para ALFA — cielo por hora vs SKYBLUE fijo
+
+`main.c:1267` hace `ClearBackground(SKYBLUE)` (135,206,235) fijo en
+todas las escenas de carrera. Tabla medida con JaponSkyPalette
+(/tmp/sky_evidence, replicable con JaponGetSkyColor, japon.h:83):
+
+| hora | cielo real | vs SKYBLUE |
+|---|---|---|
+| 6 | (157,104,72) amanecer | muy distinto |
+| 12 | (135,206,235) | igual (caso unico) |
+| 18 | (252,164,84) atardecer | muy distinto |
+| 20 | (60,42,69) crepusculo | muy distinto |
+| 21-23 | (8,11,24) noche | 12x mas oscuro |
+
+Patch sugerido para ALFA (1 linea, main.c): `ClearBackground(JaponGetSkyColor());`
+en la escena de carrera (ya existe el getter; mundo y JaponTrack ya
+dibujan su atmósfera, esto solo cubre el clear del fondo).
+
+## 26c. Bench fresco en HEAD (post-pueblo)
+
+- carga: 31.2 ms | frame sim+stream avg 0.028 ms
+- spike de horneado del Mundo: 0.91 ms → x4 = 3.64 ms << 33.3 ms @30fps
+  (presupuesto Q1 CUMPLE con el pueblo incluido)
