@@ -885,3 +885,38 @@ dibujan su atmósfera, esto solo cubre el clear del fondo).
 - carga: 31.2 ms | frame sim+stream avg 0.028 ms
 - spike de horneado del Mundo: 0.91 ms → x4 = 3.64 ms << 33.3 ms @30fps
   (presupuesto Q1 CUMPLE con el pueblo incluido)
+
+## 27. Auto-objetivo: auditoria de "sistemas invisibles" — COMPLETO (limpia)
+
+Barrido automatico (python) de (a) funciones static definidas y nunca
+llamadas y (b) APIs publicas de include/*.h sin ninguna referencia fuera
+de su modulo, sobre todo src/ + include/:
+
+- funciones static muertas: 0 (AlfaWatchdogHandler es handler de señal
+  via sigaction, no una llamada directa — falso positivo descartado)
+- APIs publicas sin uso: 0
+- nightF a 0 fijo residual: 0 (el de car.c:665 era el unico y se arreglo
+  en la seccion 24; rival_car.c y world.c ya derivaban la hora)
+
+Conclusion: tras los arreglos de las secciones 23-26 no quedan sistemas
+implementados pero invisibles detectables por referencia.
+
+## 28. M11 en el Mundo — detalle menor urbano del pueblo — COMPLETO
+
+Patron portado de producto terminado: FurnitureBuild de japon.c:3554
+(pieza cada ~55 m de arco dentro del nucleo; 45% basura / 35% aviso /
+20% marquesina por hash de s; lat 5.9-7.2 m sobre la acera) y geometria
+de japon.c:5908-5992 (cubo metalico + tapa + bolsas; poste + panel con
+marco; marquesina con postes/techo/banco/panel horario). Colores y dims
+identicos; los dims de japon.c se interpretan como dimensiones
+COMPLETAS apoyadas en el suelo (su MB_AddBox es de semidims y varias
+piezas quedan medio enterradas en el original; aqui se corrige, queda
+documentado como desviacion intencional). 8 piezas horneadas en el
+decor mesh del valle.
+
+QA A/B (mismo harness world_town_qa, nuevo conteo de piezas
+metal/marco/banco): pueblo=2225 px vs control-montana=7 px. TODO OK
+(3 checks: tejado, piezas M11, ventanas nocturnas 428 px).
+
+Regresion: QA Mundo 14/14 rc=0, CI 30/30, smoke 124, build 0 warnings.
+Commit `a7e6d67`.
