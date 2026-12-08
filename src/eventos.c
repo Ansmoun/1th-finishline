@@ -114,7 +114,11 @@ const EventoDef *EventosNotifyLap(const char *trackName, float lapTime, bool cle
         EventoDef *e = &s_evts[i];
         if (e->done || e->objetivo <= 0.0f) continue;
         if (strcmp(e->pista, trackName) != 0) continue;
-        if (!strcmp(e->tipo, "duelo") || !strcmp(e->tipo, "sprint")) continue;
+        /* Solo los tipos evaluados por tiempo de vuelta viven aqui: duelo
+           y sprint tienen su Notify, velocidad es un gate en vivo (km/h,
+           se evalua ARMADO) y drift usa puntos, no segundos (H6). */
+        if (strcmp(e->tipo, "tiempo") != 0 && strcmp(e->tipo, "entrega") != 0)
+            continue;
         if (lapTime > e->objetivo) continue;
         /* H2: la entrega es trabajo del mensajero: la mercancia llega
            intacta o no se paga (vuelta sin choques). */
