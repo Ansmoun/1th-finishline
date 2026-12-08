@@ -21,7 +21,8 @@ respetar estas reglas. Norma padre: `docs/CONTRATO-UI.md`.
 | Base oscura | `#0A0A0E` | fondos de panel (`UI_BG_PANEL`) |
 | Acento primario | `#FFB300` | logo, selecciones, marca, footer line (`UI_ACCENT`) |
 | Acento claro | `#FFD65C` | núcleo superior del logo, hover (`UI_ACCENT_HI`) |
-| Acento apagado | `#7A5500` | bordes de panel, divisores (`UI_ACCENT_DIM`) |
+| Acento apagado | `#7A5500` | bordes de panel, divisores (`UI_ACCENT_DIM`, JAMAS texto: 2.7:1) |
+| Texto secundario | `#B4821E` | etiquetas y ayuda sobre panel (`UI_ACCENT_SOFT`, 5.8:1) |
 | Peligro | `#E10600` | SOLO salir/peligro/zona roja (`UI_DANGER`) |
 
 Regla CONTRATO-UI §6: máx 2 acentos; el rojo nunca es decorativo.
