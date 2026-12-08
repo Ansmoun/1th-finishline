@@ -1181,6 +1181,17 @@ int main(void) {
                 }
             } else if (state == GAME_STATE_CAR_SELECT && autoT > 9.0f) {
                 state = GAME_STATE_GAMEPLAY;
+            } else if (state == GAME_STATE_DIALOG) {
+                /* E2E: el dialogo de intro (post primera vuelta) espera
+                   confirmacion que el autoplay no pulsa; se ve 3 s y
+                   vuelve a GAMEPLAY (DIALOG esta excluido del ResetRace,
+                   la carrera sigue donde estaba). */
+                static float dlgT = 0.0f;
+                dlgT += dt;
+                if (dlgT > 3.0f) {
+                    dlgT = 0.0f;
+                    state = GAME_STATE_GAMEPLAY;
+                }
             }
         }
 
