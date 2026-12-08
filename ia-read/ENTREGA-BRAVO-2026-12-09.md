@@ -315,6 +315,37 @@ Evidencia (A/B numérico):
 - Captura `build/mundo_rail_qa.png` verificada por numpy (swap R/B):
   12190 px de acero.
 
+## 7d. C3/Mundo criterio (b) — walktest terreno-vs-calzada — COMPLETO
+
+Criterio (b) de la orden ("cero mallas de terreno atravesando la
+calzada") aplicado a la pista Mundo, necesario tras el peralte:
+
+- Nuevo harness `tools/world_walktest.c`: 75040 muestras (secciones
+  transversales lat -3.4..3.4 cada 0.20 m, en muestras y puntos medios
+  de TODA la trazada) comparan la malla del terreno (rejilla 4 m
+  bilineal replicada) contra el asfalto.
+- **A/B: 2797 violaciones (poke max 1.377 m) -> 0 violaciones (poke max
+  0.000 m, margen min 0.0455 m)**.
+- Fix (`07da88f`): patron touge `japon.c JapTerrainClamp` portado como
+  `WorldTerrainNodeY` (API en world.h): los nodos del terreno a menos de
+  ROAD_HALF+4 m del corredor se saturan a cota de asfalto (con peralte)
+  - pad 0.06; multi-segmento (horquillas) y extrapolado en los extremos
+  de la ruta (poke residual en i=0). Solo malla visual: la fisica
+  (`WorldSurfaceY`) no cambia.
+
+## 7e. B5/#28/Mundo — chevrones en horquillas — COMPLETO
+
+- Patron touge `japon.c EmitChevron/BuildChevronsChunk` (B5/#28)
+  portado a `BuildChevronsMesh` (`e4a02a3`): chevron amarillo-negro
+  (3 franjas, placa +1.10..+1.86 m) sobre poste en el EXTERIOR de
+  curvas r<30 m, detras de la guardarraya (4.9 m), cara al conductor
+  que llega. Dibujado/unload/contado como el resto de mallas.
+- API QA: `WorldChevronVertsNear(x,z,r,...)` (world.h).
+- Evidencia: `world_rail_qa` **12/12 TODO OK** (check nuevo: 104 verts
+  de chevron a <14 m del apex, 68 de placa en banda de altura);
+  world_test / compo_qa / walktest TODO OK; build 0 warnings; smoke
+  rc=124; E2E drift_mundo_touge rc=124 armado.
+
 ## 8. Infra de tests
 
 - **ghost_test #18**: métrica robusta (`03cf1da`) — p99<10 s +
@@ -372,6 +403,8 @@ Re-medido en HEAD con el roads.bin de pinches (`55125ce`):
 | 08:29 | dcbcfa8 | C3/C4 Mundo bordillos rojo-blanco |
 | 08:34 | ed09aee | ENTREGA regresión E2E 6/6 |
 | 08:49 | 9ac9c99 | C6/Mundo PERALTE real (calzada+rail+líneas+bordillos) |
+| 08:58 | 07da88f | C3/Mundo walktest terreno-vs-calzada 2797→0 |
+| 09:02 | e4a02a3 | B5/#28/Mundo chevrones en horquillas |
 | cierre | (este commit) | ENTREGA |
 
 HEAD final: ver último commit en el push de cierre.
@@ -401,6 +434,8 @@ HEAD final: ver último commit en el push de cierre.
     AUTO hora12=14, OFF=0, 0.5=7, 0=0, 1.5=14, -1 restaura AUTO.
 - `include/japon_debug.h`: `JaponDebugMinimapSetSize(px)` — tamaño del
   minimapa desde OPCIONES.
+- `include/world.h` (chevrones, commit `e4a02a3`):
+  - `WorldChevronVertsNear(x,z,r,...)` — QA de chevrones.
 - `include/world.h` (peralte, commit `9ac9c99`):
   - `float WorldBankY(float s, float lat)` — offset de altura del banco
     a arco s y lateral con signo (positivo = izquierda del rumbo). Útil
