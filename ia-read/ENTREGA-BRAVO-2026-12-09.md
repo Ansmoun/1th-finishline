@@ -225,6 +225,18 @@ Commits `533299c`, `a0a0c40` (08:00 UTC), `bff3958` (08:02 UTC).
   6/6 modos rc=124 sin segfault y evento armado (entrega_ogo,
   sprint_alpina1_mitad, reto_alpina1, velocidad_mundo_recta,
   duelo_rin_mundo, drift_mundo_touge).
+- **Lineas viales en GEOMETRIA en el Mundo** (`6084059`, 08:20 UTC):
+  la MAXIMA PRIORIDAD pide lineas de la calzada en geometria en TODAS
+  las trazadas; el touge lo tenia (C3 previo) pero el Mundo las pintaba
+  en textura procedural. Portado el patron touge (japon.c C3):
+  `BuildLinesMesh` en world.c — borde continua blanca a 0.45 m del canto
+  (ancho 0.15 m) y central discontinua 5 m trazo / 5 m hueco anclada a
+  la metrica s, doble cara, +0.015 m sobre el asfalto; la textura queda
+  como asfalto base (fuera doble dibujo). APIs `WorldLineTris()` /
+  `WorldLineVertsNear()` (world.h). Evidencia: world_rail_qa 9/9 TODO
+  OK (borde L=18 R=12, desvio lateral max 0.0096 m, central 14 verts,
+  h 0.055 sobre calzada); world_test 371388 tris < 600k; build 0
+  warnings; smoke 124.
 - **QA geometrico del rail en horquilla** (world_rail_qa, accesor
   `WorldRailVertsNear()` en world.h): verificacion sobre los VERTICES
   REALES de la malla proyectados contra la polilinea (ajuste por offset,
@@ -297,6 +309,8 @@ Re-medido en HEAD con el roads.bin de pinches (`55125ce`):
 | 07:54 | 533299c | API TrackIsWorldTrack |
 | 08:00 | a0a0c40 | C3 Mundo W-beam + E2E 6/6 |
 | 08:02 | bff3958 | C3 Mundo rail a linea de colision |
+| 08:16 | 9472018 | QA geometrico rail horquilla (world_rail_qa) |
+| 08:20 | 6084059 | C3 Mundo lineas viales en geometria |
 | cierre | (este commit) | ENTREGA |
 
 HEAD final: ver último commit en el push de cierre.
