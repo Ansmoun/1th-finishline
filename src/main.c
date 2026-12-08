@@ -770,9 +770,13 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                 static float s_revClock = 0.0f;
                 static float s_stuckT = 0.0f;
                 if (!s_revMode) {
-                    if (car->absVel < 0.7f) s_stuckT += dt;
+                    /* disparo de maniobra: atascado O morro mal puesto
+                       (> 1.6 rad) a baja velocidad (trompo en pirouette
+                       contra obstaculo en la zona de meta) */
+                    if ((car->absVel < 0.7f || fabsf(ang) > 1.6f)
+                        && car->absVel < 8.0f) s_stuckT += dt;
                     else s_stuckT = 0.0f;
-                    if (s_stuckT > 2.0f) {
+                    if (s_stuckT > 1.2f) {
                         s_revMode = true;
                         s_revClock = 2.0f;
                     }
