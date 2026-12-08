@@ -237,6 +237,16 @@ Commits `533299c`, `a0a0c40` (08:00 UTC), `bff3958` (08:02 UTC).
   OK (borde L=18 R=12, desvio lateral max 0.0096 m, central 14 verts,
   h 0.055 sobre calzada); world_test 371388 tris < 600k; build 0
   warnings; smoke 124.
+- **C4 Mundo: composicion por vista** (`a777de1`, 08:26 UTC; feedback
+  admin C4 "Mundo vacio, composicion mala"): POI fotografico en la
+  horquilla de maxima curvatura (3 arboles grandes + valla de madera de
+  11 postes con 2 rieles en el exterior a 7 m), banda densa de arboles
+  15-30 m a ambos lados de la via, silencio visual en crestas (sin
+  props a <20 m de los top-8 maximos locales, aplicado a todas las
+  pasadas). API `WorldDecorVertsNear()` + harness `world_compo_qa`.
+  A/B: decorado 4106→10592 verts, densidad 15-35/35-80 m 2.73→21.24,
+  POI apex 0→810 verts, crestas 0→0. world_test 374928 tris < 600k,
+  world_rail_qa 9/9, build 0 warnings, smoke 124.
 - **QA geometrico del rail en horquilla** (world_rail_qa, accesor
   `WorldRailVertsNear()` en world.h): verificacion sobre los VERTICES
   REALES de la malla proyectados contra la polilinea (ajuste por offset,
@@ -311,6 +321,7 @@ Re-medido en HEAD con el roads.bin de pinches (`55125ce`):
 | 08:02 | bff3958 | C3 Mundo rail a linea de colision |
 | 08:16 | 9472018 | QA geometrico rail horquilla (world_rail_qa) |
 | 08:20 | 6084059 | C3 Mundo lineas viales en geometria |
+| 08:26 | a777de1 | C4 Mundo composicion por vista |
 | cierre | (este commit) | ENTREGA |
 
 HEAD final: ver último commit en el push de cierre.
