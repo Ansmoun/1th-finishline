@@ -1,0 +1,434 @@
+[
+ {
+  "coll": "toxsam",
+  "license": "CC0",
+  "name": "FrostyBoogie",
+  "desc": "From the icy tundra of the Arctic comes FrostyBoogie, the ultimate Eskimo electronic dancer. With his comfy slippers and electrifying moves.",
+  "file": "/tmp/vrmharvest/toxsam__FrostyBoogie_0xbffd07.vrm",
+  "bytes": 4972412,
+  "thumb": "https://gateway.pinata.cloud/ipfs/QmRgBwy19a22RSzYoN4MXRUo2Kp3Uvx9UxwesiQ4nCqMCt/FrostyBoogie_Thumbnail.png"
+ },
+ {
+  "coll": "halloween-rising",
+  "license": "CC0",
+  "name": "Mocking Spit: Meatball",
+  "desc": "Relentless creature with a mocking smile, sharp tongue, and a deadly pursuit.",
+  "file": "/tmp/vrmharvest/halloween-rising__Mocking_Spit__Meatball_0x0ad4c8.vrm",
+  "bytes": 8319804,
+  "thumb": "https://dweb.link/ipfs/QmbWYPAuKNsRUopszrvuNbL1Kkpzg5LaWW4jDVfrHc3oeB/Avatar01_v2_Stylized_Pink_r1.png"
+ },
+ {
+  "coll": "toxsam",
+  "license": "CC0",
+  "name": "Orion",
+  "desc": "Traveled through space and time to rmain forever on the blockchain.\nThe very first CryptoAvatar ever minted.",
+  "file": "/tmp/vrmharvest/toxsam__Orion_0xc1def4.vrm",
+  "bytes": 6148340,
+  "thumb": "https://gateway.pinata.cloud/ipfs/QmbFgSiuyBmcKDEHS3fonHM2EJQxiWmmr56crMKimcYf7m/orion_normal.png"
+ },
+ {
+  "coll": "halloween-rising",
+  "license": "CC0",
+  "name": "Mocking Spit: Strawberry",
+  "desc": "Relentless creature with a mocking smile, sharp tongue, and a deadly pursuit.",
+  "file": "/tmp/vrmharvest/halloween-rising__Mocking_Spit__Strawberry_0x0ad4c8.vrm",
+  "bytes": 5719796,
+  "thumb": "https://dweb.link/ipfs/QmbWYPAuKNsRUopszrvuNbL1Kkpzg5LaWW4jDVfrHc3oeB/Avatar01_v1_Cute_Pink_r1.png"
+ },
+ {
+  "coll": "xmas-chibis",
+  "license": "CC0",
+  "name": "Elel Silverbell",
+  "desc": "Merry elves in festive attire, Twinkling eyes, gifts inspire. A joyous brigade, hearts uplift, Holiday magic, a spirited gift.",
+  "file": "/tmp/vrmharvest/xmas-chibis__Elel_Silverbell_0x831079.vrm",
+  "bytes": 3315368,
+  "thumb": "https://dweb.link/ipfs/Qmcy2yaDm9PxvG3VTmFrUNJJKgDHYAv3DshjAn1GBRDAsp/Avatar01_Neutral_r1.png"
+ },
+ {
+  "coll": "100avatars-r1",
+  "license": "CC0",
+  "name": "Eggplant",
+  "desc": "Avatar 090: Eggplant",
+  "file": "/tmp/vrmharvest/100avatars-r1__Eggplant_e82a8a1f.vrm",
+  "bytes": 1724320,
+  "thumb": "https://arweave.net/qNKlp6Up82OixiqIAJP5k2QZzWskhB735oMoABpunKI"
+ },
+ {
+  "coll": "100avatars-r1",
+  "license": "CC0",
+  "name": "Devil",
+  "desc": "Avatar 031: Devil",
+  "file": "/tmp/vrmharvest/100avatars-r1__Devil_27ccb24c.vrm",
+  "bytes": 1393048,
+  "thumb": "https://arweave.net/llxwUMPCfar71x4hLTU4f1-pcsYeGDUD4Gxm1dhWaDg"
+ },
+ {
+  "coll": "100avatars-r1",
+  "license": "CC0",
+  "name": "Chill",
+  "desc": "Avatar 012: Chill",
+  "file": "/tmp/vrmharvest/100avatars-r1__Chill_1a26fefc.vrm",
+  "bytes": 1124256,
+  "thumb": "https://arweave.net/Gz2Lwo5DL3_6GttFePNwNwIZYzXnQXxKvcEM6bLIcKM"
+ },
+ {
+  "coll": "100avatars-r1",
+  "license": "CC0",
+  "name": "Nightmare",
+  "desc": "Avatar 015: Nightmare",
+  "file": "/tmp/vrmharvest/100avatars-r1__Nightmare_18db71ff.vrm",
+  "bytes": 1645548,
+  "thumb": "https://arweave.net/QmuZvdR4uJZhzb5LhMo0iShurvupDd9jottgugHvckI"
+ },
+ {
+  "coll": "100avatars-r1",
+  "license": "CC0",
+  "name": "Carrot",
+  "desc": "Avatar 023: Carrot",
+  "file": "/tmp/vrmharvest/100avatars-r1__Carrot_bf659356.vrm",
+  "bytes": 1349176,
+  "thumb": "https://arweave.net/DpfmZS-KWzZcx79wYBDMkEr8zg5nhdofK8xNOrF5zJc"
+ },
+ {
+  "coll": "100avatars-r1",
+  "license": "CC0",
+  "name": "Astronaut",
+  "desc": "Avatar 048: Astronaut",
+  "file": "/tmp/vrmharvest/100avatars-r1__Astronaut_e69fd8b9.vrm",
+  "bytes": 1679188,
+  "thumb": "https://arweave.net/Qo512sj7GqyM2wvlubg4aPyA-Hl_VTxRGYiDZ0A4Wx4"
+ },
+ {
+  "coll": "xmas-chibis",
+  "license": "CC0",
+  "name": "Binky Cranberry",
+  "desc": "In winter's wonder, a joyful clump, This bunny's here, ready to jump",
+  "file": "/tmp/vrmharvest/xmas-chibis__Binky_Cranberry_0x831079.vrm",
+  "bytes": 5059636,
+  "thumb": "https://dweb.link/ipfs/Qmcy2yaDm9PxvG3VTmFrUNJJKgDHYAv3DshjAn1GBRDAsp/Avatar09_Warm_r1.png"
+ },
+ {
+  "coll": "100avatars-r1",
+  "license": "CC0",
+  "name": "Samuela",
+  "desc": "Avatar 050: Samuela",
+  "file": "/tmp/vrmharvest/100avatars-r1__Samuela_75d554d1.vrm",
+  "bytes": 2633452,
+  "thumb": "https://arweave.net/IcM8jehLXCuW088P8GACx39noyVRY9OFU69BLQM3GI4"
+ },
+ {
+  "coll": "100avatars-r1",
+  "license": "CC0",
+  "name": "Watermelon",
+  "desc": "Avatar 089: Watermelon",
+  "file": "/tmp/vrmharvest/100avatars-r1__Watermelon_40f83f57.vrm",
+  "bytes": 2972172,
+  "thumb": "https://arweave.net/D7qY9j3Spfk8QUjk4Wj6-EjYIQHV2ZdjvDFtiNh4cUs"
+ },
+ {
+  "coll": "100avatars-r1",
+  "license": "CC0",
+  "name": "XmasTree",
+  "desc": "Avatar 096: XmasTree",
+  "file": "/tmp/vrmharvest/100avatars-r1__XmasTree_bdb44645.vrm",
+  "bytes": 1763224,
+  "thumb": "https://arweave.net/CsoITcSnqvJY2P4wGfH_Zsmnzk4qu_MCnh422wRHosk"
+ },
+ {
+  "coll": "100avatars-r1",
+  "license": "CC0",
+  "name": "Angry",
+  "desc": "Avatar 060: Angry",
+  "file": "/tmp/vrmharvest/100avatars-r1__Angry_52bc7727.vrm",
+  "bytes": 1889732,
+  "thumb": "https://arweave.net/3qXUEyQfX2q1aguMhcSKOWWdgF4mtQhsgnRyTDyX9e4"
+ },
+ {
+  "coll": "100avatars-r1",
+  "license": "CC0",
+  "name": "Pepo",
+  "desc": "Avatar 073: Pepo",
+  "file": "/tmp/vrmharvest/100avatars-r1__Pepo_61fd9426.vrm",
+  "bytes": 2676436,
+  "thumb": "https://arweave.net/abB9dhBFJK73YVq2V3hw9sm9EjNfmJJrWl9LvbGQgjg"
+ },
+ {
+  "coll": "100avatars-r1",
+  "license": "CC0",
+  "name": "Baldman",
+  "desc": "Avatar 074: Baldman",
+  "file": "/tmp/vrmharvest/100avatars-r1__Baldman_6c808fbd.vrm",
+  "bytes": 1746960,
+  "thumb": "https://arweave.net/U-0FO35XONsDwzKW4bLWB5-JLcZSFJ_S2q1jVs0ZsWc"
+ },
+ {
+  "coll": "100avatars-r1",
+  "license": "CC0",
+  "name": "DisturbingEyes",
+  "desc": "Avatar 065: DisturbingEyes",
+  "file": "/tmp/vrmharvest/100avatars-r1__DisturbingEyes_4827f43b.vrm",
+  "bytes": 3350696,
+  "thumb": "https://arweave.net/5ncgN3VipkoGV_NZXjO8OIrYc1Hg4ZaCkF51eEr0wbc"
+ },
+ {
+  "coll": "100avatars-r1",
+  "license": "CC0",
+  "name": "Bacondude",
+  "desc": "Avatar 066: Bacondude",
+  "file": "/tmp/vrmharvest/100avatars-r1__Bacondude_aeea5263.vrm",
+  "bytes": 2124152,
+  "thumb": "https://arweave.net/-uF4ubYRoiCShztyDm2P2Z4pWPQZuzOFEaZNiXUFiy4"
+ },
+ {
+  "coll": "100avatars-r2",
+  "license": "CC0",
+  "name": "CoolHydrant",
+  "desc": "Avatar 139: CoolHydrant",
+  "file": "/tmp/vrmharvest/100avatars-r2__CoolHydrant_54855ade.vrm",
+  "bytes": 2361752,
+  "thumb": "https://arweave.net/U75zOyT8g2XWqUYEHOawOpfu-nM1biw2H2A42Bubj3o"
+ },
+ {
+  "coll": "100avatars-r2",
+  "license": "CC0",
+  "name": "PyreSorcerer",
+  "desc": "Avatar 107: PyreSorcerer",
+  "file": "/tmp/vrmharvest/100avatars-r2__PyreSorcerer_0172b885.vrm",
+  "bytes": 2406280,
+  "thumb": "https://arweave.net/PEr2Dv1Ds_Y_c4iXhLJwdA9GZHXC8CkK-QWipd17gOo"
+ },
+ {
+  "coll": "100avatars-r2",
+  "license": "CC0",
+  "name": "CoolShovel",
+  "desc": "Avatar 131: CoolShovel",
+  "file": "/tmp/vrmharvest/100avatars-r2__CoolShovel_b33a566e.vrm",
+  "bytes": 2048164,
+  "thumb": "https://arweave.net/58laJvoh7XgXxohL-9ZWaBz1mGeV1UfnutWFdDPQQ2w"
+ },
+ {
+  "coll": "100avatars-r2",
+  "license": "CC0",
+  "name": "HourglassPerson",
+  "desc": "Avatar 181: HourglassPerson",
+  "file": "/tmp/vrmharvest/100avatars-r2__HourglassPerson_51c5cfbc.vrm",
+  "bytes": 2760452,
+  "thumb": "https://arweave.net/6lIx6_-Jonhoqjs6WAArp0CwUMXe1E9xttLwOdXZXjY"
+ },
+ {
+  "coll": "100avatars-r2",
+  "license": "CC0",
+  "name": "AlienSkeleton",
+  "desc": "Avatar 109: AlienSkeleton",
+  "file": "/tmp/vrmharvest/100avatars-r2__AlienSkeleton_949e72b6.vrm",
+  "bytes": 2831204,
+  "thumb": "https://arweave.net/rOksMHorvQ_K67vZ_6_jZ-rZX9PZpuzk1gt6LWs7m1A"
+ },
+ {
+  "coll": "100avatars-r3",
+  "license": "CC0",
+  "name": "CoolPyramid",
+  "desc": "Avatar 300: CoolPyramid",
+  "file": "/tmp/vrmharvest/100avatars-r3__CoolPyramid_b1c92407.vrm",
+  "bytes": 1503640,
+  "thumb": "https://arweave.net/tgfTfolPEkaZe32KzTPg6OxjfWI3tmvrlu9_M1AKL68"
+ },
+ {
+  "coll": "100avatars-r3",
+  "license": "CC0",
+  "name": "LordPiggington",
+  "desc": "Avatar 204: LordPiggington",
+  "file": "/tmp/vrmharvest/100avatars-r3__LordPiggington_fa325d2a.vrm",
+  "bytes": 4434120,
+  "thumb": "https://arweave.net/TNav-GgWC1hr26EVZ8Ok85x-bJ7bnNc8WnJscTWxads"
+ },
+ {
+  "coll": "100avatars-r3",
+  "license": "CC0",
+  "name": "GoatGhost",
+  "desc": "Avatar 221: GoatGhost",
+  "file": "/tmp/vrmharvest/100avatars-r3__GoatGhost_4cfd7776.vrm",
+  "bytes": 1660057,
+  "thumb": "https://arweave.net/2ftMOX6ZVqqqfbnTAJnFpRvR2_NAC9vhZkbIHq6gTk8"
+ },
+ {
+  "coll": "100avatars-r3",
+  "license": "CC0",
+  "name": "CoolTiger",
+  "desc": "Avatar 283: CoolTiger",
+  "file": "/tmp/vrmharvest/100avatars-r3__CoolTiger_fcd73da7.vrm",
+  "bytes": 8239828,
+  "thumb": "https://arweave.net/ykIvWqlTvC66lekANOqTgr7bqujwgOqrlmSzzLHhkJw"
+ },
+ {
+  "coll": "100avatars-r3",
+  "license": "CC0",
+  "name": "UrbanTV",
+  "desc": "Avatar 264: UrbanTV",
+  "file": "/tmp/vrmharvest/100avatars-r3__UrbanTV_062549a1.vrm",
+  "bytes": 7753111,
+  "thumb": "https://arweave.net/x_Omu1MN0Xnoi4kFuRYVy8sbwKSD7G-nxgu9gJQQTR4"
+ },
+ {
+  "coll": "grifters-squaddies",
+  "license": "CC0",
+  "name": "Grifter Squaddie #487",
+  "desc": "Grifters gonna grift!",
+  "file": "/tmp/vrmharvest/grifters-squaddies__Grifter_Squaddie__487_0xa94c65.vrm",
+  "bytes": 12872908,
+  "thumb": "https://dweb.link/ipfs/QmbPAMJTQdiAtuZ76p1MZJK3u4kbFakoDuBt5XnkUYJ6SJ/HalfBody_487.png"
+ },
+ {
+  "coll": "grifters-squaddies",
+  "license": "CC0",
+  "name": "Grifter Squaddie #1026",
+  "desc": "Grifters gonna grift!",
+  "file": "/tmp/vrmharvest/grifters-squaddies__Grifter_Squaddie__1026_0xa94c65.vrm",
+  "bytes": 15668940,
+  "thumb": "https://dweb.link/ipfs/QmWoHV1zxfnegwfvdkB766NRqLjX8CYQ6ojjRjNmXh2ds9/HalfBody_1026.png"
+ },
+ {
+  "coll": "grifters-squaddies",
+  "license": "CC0",
+  "name": "Grifter Squaddie #1",
+  "desc": "Grifters gonna grift!",
+  "file": "/tmp/vrmharvest/grifters-squaddies__Grifter_Squaddie__1_0xa94c65.vrm",
+  "bytes": 15887708,
+  "thumb": "https://dweb.link/ipfs/QmUU42Y3futjiC1j5Jpm4GKU8gvSjJ1rAYt4FH439Ncaur/HalfBody_1.png"
+ },
+ {
+  "coll": "grifters-squaddies",
+  "license": "CC0",
+  "name": "Grifter Squaddie #252",
+  "desc": "Grifters gonna grift!",
+  "file": "/tmp/vrmharvest/grifters-squaddies__Grifter_Squaddie__252_0xa94c65.vrm",
+  "bytes": 13406984,
+  "thumb": "https://dweb.link/ipfs/QmaS984rKYz2xQ5aE81kPrLFfRjmpsWxjVdUqL1VG6seMA/HalfBody_252.png"
+ },
+ {
+  "coll": "grifters-squaddies",
+  "license": "CC0",
+  "name": "Grifter Squaddie #755",
+  "desc": "Grifters gonna grift!",
+  "file": "/tmp/vrmharvest/grifters-squaddies__Grifter_Squaddie__755_0xa94c65.vrm",
+  "bytes": 11848224,
+  "thumb": "https://dweb.link/ipfs/QmamqLT22Q5jFjDLwsA9bh6p1gB4HymJHXm1Quhn1PGUfV/HalfBody_755.png"
+ },
+ {
+  "coll": "vipe-heroes-genesis",
+  "license": "CC-BY",
+  "name": "VIPE Hero #461",
+  "desc": "Genesis PFP collection of VIPE NFT Avatar Marketplace. With interoperability, IP Commercial Rights and Customization.",
+  "file": "/tmp/vrmharvest/vipe-heroes-genesis__VIPE_Hero__461_0x399987.vrm",
+  "bytes": 5401352,
+  "thumb": "https://dweb.link/ipfs/QmVdhECBrrQKTDPnxkhP5uwL1hDfSmjSe1exmkwrMenoTn/VIPEHero_461_r1.png"
+ },
+ {
+  "coll": "vipe-heroes-genesis",
+  "license": "CC-BY",
+  "name": "VIPE Hero #1",
+  "desc": "Genesis PFP collection of VIPE NFT Avatar Marketplace. With interoperability, IP Commercial Rights and Customization.",
+  "file": "/tmp/vrmharvest/vipe-heroes-genesis__VIPE_Hero__1_0x399987.vrm",
+  "bytes": 4899068,
+  "thumb": "https://dweb.link/ipfs/QmaZwAVGuf6zstdMBHt8zQRao6vS5huhjez1z6sRfxHfHL/VIPEHero_1_r1.png"
+ },
+ {
+  "coll": "vipe-heroes-genesis",
+  "license": "CC-BY",
+  "name": "VIPE Hero #231",
+  "desc": "Genesis PFP collection of VIPE NFT Avatar Marketplace. With interoperability, IP Commercial Rights and Customization.",
+  "file": "/tmp/vrmharvest/vipe-heroes-genesis__VIPE_Hero__231_0x399987.vrm",
+  "bytes": 5968100,
+  "thumb": "https://dweb.link/ipfs/Qmdm6y8KAn93L8brNj6Hgwd3KrP2YN68CCBaaa9yR6jxvB/VIPEHero_231_r1.png"
+ },
+ {
+  "coll": "vipe-heroes-genesis",
+  "license": "CC-BY",
+  "name": "VIPE Hero #921",
+  "desc": "Genesis PFP collection of VIPE NFT Avatar Marketplace. With interoperability, IP Commercial Rights and Customization.",
+  "file": "/tmp/vrmharvest/vipe-heroes-genesis__VIPE_Hero__921_0x399987.vrm",
+  "bytes": 5360792,
+  "thumb": "https://dweb.link/ipfs/Qmdu1xbUwCKG32s6xkbo7AejbWaPP1sj6JTdCJSaU1fsuf/VIPEHero_921_r1.png"
+ },
+ {
+  "coll": "vipe-heroes-genesis",
+  "license": "CC-BY",
+  "name": "VIPE Hero #691",
+  "desc": "Genesis PFP collection of VIPE NFT Avatar Marketplace. With interoperability, IP Commercial Rights and Customization.",
+  "file": "/tmp/vrmharvest/vipe-heroes-genesis__VIPE_Hero__691_0x399987.vrm",
+  "bytes": 5219156,
+  "thumb": "https://dweb.link/ipfs/Qmd6L9kg8bNwsdsbJmVZJi4htPqT3f2Qfrr55DfSMr35yf/VIPEHero_691_r1.png"
+ },
+ {
+  "coll": "vipe-heroes-genesis",
+  "license": "CC-BY",
+  "name": "VIPE Hero #1381",
+  "desc": "Genesis PFP collection of VIPE NFT Avatar Marketplace. With interoperability, IP Commercial Rights and Customization.",
+  "file": "/tmp/vrmharvest/vipe-heroes-genesis__VIPE_Hero__1381_0x399987.vrm",
+  "bytes": 5664608,
+  "thumb": "https://dweb.link/ipfs/QmTgYCTUxf2dqxQfgLUbUrgyhi8FbGSQJnzSoiLHXvKezS/VIPEHero_1381_r1.png"
+ },
+ {
+  "coll": "vipe-heroes-genesis",
+  "license": "CC-BY",
+  "name": "VIPE Hero #1151",
+  "desc": "Genesis PFP collection of VIPE NFT Avatar Marketplace. With interoperability, IP Commercial Rights and Customization.",
+  "file": "/tmp/vrmharvest/vipe-heroes-genesis__VIPE_Hero__1151_0x399987.vrm",
+  "bytes": 5564456,
+  "thumb": "https://dweb.link/ipfs/QmNPcYg4WR9YuPbFHXL3dKhZ2DjGZVZZtyNsNgTgNfhvsE/VIPEHero_1151_r1.png"
+ },
+ {
+  "coll": "vipe-heroes-genesis",
+  "license": "CC-BY",
+  "name": "VIPE Hero #1611",
+  "desc": "Genesis PFP collection of VIPE NFT Avatar Marketplace. With interoperability, IP Commercial Rights and Customization.",
+  "file": "/tmp/vrmharvest/vipe-heroes-genesis__VIPE_Hero__1611_0x399987.vrm",
+  "bytes": 5748564,
+  "thumb": "https://dweb.link/ipfs/QmYXwXfkGAFjFGTsJeJQMMUhLc5xSK9PmX79oqPKo3LdVY/VIPEHero_1611_r1.png"
+ },
+ {
+  "coll": "vipe-heroes-genesis",
+  "license": "CC-BY",
+  "name": "VIPE Hero #1841",
+  "desc": "Genesis PFP collection of VIPE NFT Avatar Marketplace. With interoperability, IP Commercial Rights and Customization.",
+  "file": "/tmp/vrmharvest/vipe-heroes-genesis__VIPE_Hero__1841_0x399987.vrm",
+  "bytes": 5308828,
+  "thumb": "https://dweb.link/ipfs/QmXMhpL58GFshQTU7Cjp2jmP8g8UrjTEtGGBmrUmBTYjtX/VIPEHero_1841_r1.png"
+ },
+ {
+  "coll": "vipe-heroes-genesis",
+  "license": "CC-BY",
+  "name": "VIPE Hero #2071",
+  "desc": "Genesis PFP collection of VIPE NFT Avatar Marketplace. With interoperability, IP Commercial Rights and Customization.",
+  "file": "/tmp/vrmharvest/vipe-heroes-genesis__VIPE_Hero__2071_0x399987.vrm",
+  "bytes": 5222776,
+  "thumb": "https://dweb.link/ipfs/QmdSWiNdB5eQBpYmzTkEoXHPoTDhGKeZQ4tqkz7wdBbwdW/VIPEHero_2071_r1.png"
+ },
+ {
+  "coll": "vipe-heroes-genesis",
+  "license": "CC-BY",
+  "name": "VIPE Hero #2531",
+  "desc": "Genesis PFP collection of VIPE NFT Avatar Marketplace. With interoperability, IP Commercial Rights and Customization.",
+  "file": "/tmp/vrmharvest/vipe-heroes-genesis__VIPE_Hero__2531_0x399987.vrm",
+  "bytes": 6086252,
+  "thumb": "https://dweb.link/ipfs/QmUwTKvHtRYqx8nNGMe67kTJS3EE6Ap8FYHLpgxPyxtbGN/VIPEHero_2531_r1.png"
+ },
+ {
+  "coll": "vipe-heroes-genesis",
+  "license": "CC-BY",
+  "name": "VIPE Hero #2301",
+  "desc": "Genesis PFP collection of VIPE NFT Avatar Marketplace. With interoperability, IP Commercial Rights and Customization.",
+  "file": "/tmp/vrmharvest/vipe-heroes-genesis__VIPE_Hero__2301_0x399987.vrm",
+  "bytes": 5866596,
+  "thumb": "https://dweb.link/ipfs/QmUnQjJqmXwp9fcg5LLrtmEfsaKYgnLVC15ABEuUWb2Vp9/VIPEHero_2301_r1.png"
+ },
+ {
+  "coll": "vipe-heroes-genesis",
+  "license": "CC-BY",
+  "name": "VIPE Hero #2761",
+  "desc": "Genesis PFP collection of VIPE NFT Avatar Marketplace. With interoperability, IP Commercial Rights and Customization.",
+  "file": "/tmp/vrmharvest/vipe-heroes-genesis__VIPE_Hero__2761_0x399987.vrm",
+  "bytes": 5664692,
+  "thumb": "https://dweb.link/ipfs/QmVZSyDgdKPzxhdBFpQYDWmG2fQo3prJFbdNkXWL9kBBkf/VIPEHero_2761_r1.png"
+ }
+]

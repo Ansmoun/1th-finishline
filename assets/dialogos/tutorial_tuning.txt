@@ -1,0 +1,30 @@
+# A8: tutorial de sistemas - TUNING Y AJUSTES (solo mecanica)
+[escena tut_tuning]
+
+[retrato yuna]
+vrm = 1747537329115334711
+
+[inicio]
+hablante = yuna
+texto = Regla del taller: todo ajuste se guarda POR COCHE, no por slot. Si cambias de coche, cada uno recuerda su pintura, su vinilo y sus llantas.
+siguiente = llantas
+
+[llantas]
+hablante = yuna
+texto = Las llantas se hornean a la medida de cada rueda: diametro y ancho medidos del coche. Un rin de otro coche se adapta, pero nunca adivines: mira el coche girando en el caballete.
+siguiente = vinilos
+
+[vinilos]
+hablante = yuna
+texto = Los vinilos se mueven y escalan en vivo sobre el coche con el editor. ENTER aplica, y la vista previa es el coche real, no una ficha.
+siguiente = dinero
+
+[dinero]
+hablante = yuna
+texto = Sobre el dinero: se gana en carreras, eventos sandbox y records. Si no te alcanza, el taller te dice exactamente cuanto falta. No hay credito aqui.
+siguiente = cierre
+
+[cierre]
+hablante = yuna
+texto = Resumen: mejora por etapas, personaliza sin miedo y comprueba siempre la vista previa. El garage es tu segunda caja de cambios.
+siguiente =

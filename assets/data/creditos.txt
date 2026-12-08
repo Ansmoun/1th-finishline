@@ -1,0 +1,73 @@
+CREDITOS DE ASSETS — 1th-finishline
+(generado por tools/gen_creditos.py; editar las fuentes, no este archivo)
+
+== PERSONAJES VRM (crédito obligatorio, VRoid Hub)
+Modelo "bovine "free to use1"" © Opinion — VRoid Hub
+Modelo "Autumn - Casual Outfit" © NorthrnPoakr — VRoid Hub
+Modelo "Ellis - Casual Outfit" © NorthrnPoakr — VRoid Hub
+Modelo "[Verdania] Sierra" © NorthrnPoakr — VRoid Hub
+Modelo "[Verdania] Zane" © NorthrnPoakr — VRoid Hub
+Modelo "Aimee Vexx - Casual Outfit 2" © NorthrnPoakr — VRoid Hub
+Modelo "Amy Kou (Pre-War, Classic)" © NorthrnPoakr — VRoid Hub
+Modelo "Raikoura Tosha" © NorthrnPoakr — VRoid Hub
+Modelo "Boy" © GratiaXJuan — VRoid Hub
+Modelo "地雷系Serika ([chaos;child] 尾上世莉架10th)" © Trialcohol — VRoid Hub
+Modelo "snake "withlegs"" © Opinion — VRoid Hub
+Modelo "oops "oops"" © Opinion — VRoid Hub
+Modelo "siesta "siesta"" © GHILOUFI — VRoid Hub
+Modelo "[Free] Character 6 + VRoid File" © Dahlia — VRoid Hub
+Modelo "prollyunfinished "ghostly"" © Opinion — VRoid Hub
+Modelo "Naoko "Vibrant"" © Opinion — VRoid Hub
+Modelo "Tsukimoto Naoko" © Opinion — VRoid Hub
+Modelo "231311" © Robin_27 — VRoid Hub
+Modelo "Tsukimoto Rei" © Opinion — VRoid Hub
+Modelo "Male Free Model "Red"" © hannahciel25 — VRoid Hub
+Modelo "Male Free Model "Yellow"" © hannahciel25 — VRoid Hub
+Modelo "Male Free Model "Orange"" © hannahciel25 — VRoid Hub
+Modelo "Fred - Free to use character!" © Swampazzo — VRoid Hub (sin credito requerido)
+Modelo "Rarr Ura 宇良らう" © kana~ — VRoid Hub (sin credito requerido)
+Modelo "翠 "Moegi"" © kana~ — VRoid Hub (sin credito requerido)
+Modelo "Kaori" © Shito — VRoid Hub (sin credito requerido)
+Modelo "AC6 allmind" © rookie_arai — VRoid Hub (sin credito requerido)
+
+== COCHES
+Coche evo9.glb © VeTi (CC-BY-SA) — Stunt Rally
+Coche brz.glb © Socksthecat (CC-BY 4.0) — Stunt Rally
+Coche sr_xz.glb © Neubi (CC0) — Stunt Rally
+Coche sr_sz.glb © cobe571 (CC-BY) — Stunt Rally
+Coche sr_s8.glb © lubomircenovsky (CC-BY-SA 3.0) — Stunt Rally
+Coche sr_fn.glb © Neubi (CC-BY-SA) — Stunt Rally
+Coche sr_lk4.glb © clarabox (CC0) — Stunt Rally
+Coche sr_hi.glb © ANDREO12 (CC-BY 4.0) — Stunt Rally
+Coche sr_y7.glb © hasapeta (CC-BY) — Stunt Rally
+Coche sr_360.glb © Tyler Fric (GPL v3 (VDrift)) — Stunt Rally
+Coche sr_3S.glb © Kevin Miller / Dick Maurer (GPL v3 (VDrift)) — Stunt Rally
+Coche sr_CT.glb © vis-art.de / Dick Maurer (GPL v3 (VDrift)) — Stunt Rally
+Coche sr_FM.glb © scrawl (CC-BY-SA) — Stunt Rally
+Coche sr_N1.glb © Super Racing (UPG13000), import CryHam (GPL v3) — Stunt Rally
+Coche sr_S1.glb © Super Racing (UPG15000), import CryHam (GPL v3) — Stunt Rally
+Coche sr_TC6.glb © Ny (GPL v3 (VDrift)) — Stunt Rally
+Motor assets/cars/audio/*_engine.wav (10) © GPL v3 — VDrift
+
+== MUSICA Y SFX
+Audio assets/audio/menu_loop.wav — Generado por `tools/gen_music.py` (96 BPM, 20 s) (CC0 1.0)
+Audio assets/audio/race_loop.wav — Generado por `tools/gen_music.py` (128 BPM, 15 s) (CC0 1.0)
+Audio assets/audio/race_minuet.wav — Generado por `tools/gen_music_bach.py`: melodía de J.S. Bach (m. 1750, dominio público) + arreglo/síntesis propios (CC0 1.0)
+Audio assets/audio/race_toccata.wav — Generado por `tools/gen_music_bach.py`: melodía de J.S. Bach (m. 1750, dominio público) + arreglo/síntesis propios (CC0 1.0)
+Audio assets/audio/race_badinerie.wav — Generado por `tools/gen_music_bach.py`: melodía de J.S. Bach (m. 1750, dominio público) + arreglo/síntesis propios (CC0 1.0)
+Audio assets/audio/race_eurobeat_grieg.wav — Generado por `tools/gen_music_generos.py`: melodía de E. Grieg (dominio público) + arreglo eurobeat/síntesis propios (CC0 1.0)
+Audio assets/audio/race_jrave_vivaldi.wav — Generado por `tools/gen_music_generos.py`: melodía de A. Vivaldi (dominio público) + arreglo j-rave/síntesis propios (CC0 1.0)
+Audio assets/audio/race_phonk_mozart.wav — Generado por `tools/gen_music_generos.py`: melodía de W.A. Mozart (dominio público) + arreglo phonk/síntesis propios (CC0 1.0)
+Audio assets/audio/race_funk_joplin.wav — Generado por `tools/gen_music_generos.py`: melodía de S. Joplin (dominio público) + arreglo funk/síntesis propios (CC0 1.0)
+Audio assets/audio/race_house_satie.wav — Generado por `tools/gen_music_generos.py`: melodía de E. Satie (dominio público) + arreglo house/síntesis propios (CC0 1.0)
+Audio assets/audio/race_rallyhouse_beethoven.wav — Generado por `tools/gen_music_generos.py`: melodía de L. v. Beethoven (dominio público) + arreglo rally-house/síntesis propios (CC0 1.0)
+Audio assets/audio/candidatos/*.wav — Generado por `tools/gen_music_generos.py`: melodías de dominio público (Grieg/Vivaldi/Mozart/Joplin/Satie/Beethoven) + síntesis propia por género (CC0 1.0)
+Audio assets/audio/sfx/*.wav — Generado por `tools/gen_sfx.py` (derrape/viento/lluvia/choques, loops y golpes) (CC0 1.0)
+
+== LLANTAS DE TUNING
+Llantas wheel-1..8 de Kenney Car Kit v3.1 © Kenney — CC0 1.0
+(kenney.nl / opengameart.org/content/car-kit; atribucion no exigida)
+
+== BRANDING (obra propia del proyecto)
+Icono y banner de branding — generados por tools/branding_snap.c (CC0 1.0)
+

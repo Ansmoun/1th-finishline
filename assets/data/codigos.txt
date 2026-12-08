@@ -1,0 +1,20 @@
+# U10: codigos canjeables en EXTRAS (tecla G).
+# tipo = dinero | info ; la recompensa es unica por codigo (cod:<id> en save).
+
+[codigo_lanzamiento]
+codigo = TOUGE2026
+tipo = dinero
+valor = 500
+desc = Codigo de lanzamiento
+
+[codigo_corner]
+codigo = FTG/DRIFT
+tipo = dinero
+valor = 250
+desc = Respeto al fantasma blanco
+
+[codigo_fans]
+codigo = YOKOHAMA
+tipo = info
+valor = 0
+desc = Un saludo del equipo de 1th-finishline

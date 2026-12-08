@@ -1,0 +1,10 @@
+version=1
+gameid=s2000
+part=body.joe|body.png|role=body
+part=glass.joe|smoked.png|role=glass
+part=interior.joe|interior.png|role=interior
+wheelpos=fl=-0.736000,1.140000,-0.410000
+wheelpos=fr=0.736000,1.140000,-0.410000
+wheelpos=rl=-0.755000,-1.260000,-0.410000
+wheelpos=rr=0.755000,-1.260000,-0.410000
+part=oem_wheel.joe|oem_wheel.png|role=wheel|wheelscale=0.215000,0.625300|mirror=yes

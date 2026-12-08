@@ -1,0 +1,28 @@
+# A8: tutorial de sistemas - LIGA NOCTURNA (solo mecanica)
+[escena tut_liga]
+
+[retrato rio]
+vrm = 1017081504982463872
+
+[retrato megumi]
+vrm = 2892192094985798905
+
+[inicio]
+hablante = megumi
+texto = La LIGA NOCTURNA es la escalera de la montana: un rival por pista, en orden. Le ganes a quien le ganes, subes. La lista esta en EXTRAS, tecla L.
+siguiente = duelos
+
+[duelos]
+hablante = megumi
+texto = Cada duelo se decide por barra de SP: castiga sus errores, cuida los tuyos. Si su barra llega a cero primero, el rival es tuyo y queda marcado VENCIDO.
+siguiente = records
+
+[records]
+hablante = megumi
+texto = Los records por pista tambien puntuan para la campana: algunos capitulos se abren bajando el crono de una pista concreta. Mira el objetivo actual en EXTRAS.
+siguiente = cierre
+
+[cierre]
+hablante = rio
+texto = Temporada completa = campeon de la montana. Entendido: una pista, un rival, una noche.
+siguiente =

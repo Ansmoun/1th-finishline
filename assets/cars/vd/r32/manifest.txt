@@ -1,0 +1,10 @@
+version=1
+gameid=r32
+part=body.joe|body.png|role=body
+part=glass.joe|smoked.png|role=glass
+part=interior.joe|interior.png|role=interior
+wheelpos=fl=-0.820000,1.370000,-0.370000
+wheelpos=fr=0.820000,1.370000,-0.370000
+wheelpos=rl=-0.840000,-1.370000,-0.380000
+wheelpos=rr=0.840000,-1.370000,-0.380000
+part=oem_wheel.joe|oem_wheel.png|role=wheel|wheelscale=0.225000,0.656800|mirror=yes

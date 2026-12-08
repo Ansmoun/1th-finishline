@@ -1,0 +1,64 @@
+# Rivales con identidad (P6) — data-driven, formato clave = valor por seccion.
+# Los NOMBRES son PROPUESTA de ALFA (el admin puede renombrarlos; ver
+# ia-read/ENTREGA-ALFA). "coche" = ruta del modelo; "retrato" = id del VRM en
+# assets/characters/; "pista" = nombre de pista al que reta (TrackName).
+
+[r_akagi]
+ritmo = 0.92
+nombre = Rin Akatsuki
+coche = assets/cars/sr_y7.glb
+retrato = 8861982719771861728
+pista = Japon (Akagi)
+reto = Esta bajada es mia. Intenta seguirme, novato.
+victoria = Ni el freno te salvara. Otra vez sera.
+derrota = ?! Mis neumaticos... esta vez contaste con la cuesta.
+
+[r_alpina1]
+ritmo = 0.97
+nombre = Kaito Serizawa
+coche = assets/cars/evo9.glb
+retrato = 1483167862239011394
+pista = Alpina 1 (TORCS)
+reto = Asfalto de montana, cuatro ruedas motrices. Suena injusto, ¿no?
+victoria = La traccion total no perdona. Vuelve cuando aprendas.
+derrota = Tsk. Disfrutalo, que la revancha es mia.
+
+[r_alpina2]
+ritmo = 0.95
+nombre = Mao Kirishima
+coche = assets/cars/sr_sz.glb
+retrato = 2892192094985798905
+pista = Alpina 2 (TORCS)
+reto = Las curvas rapidas no se negocian: se roban.
+victoria = Vieja escuela, nuevas reglas. Adios.
+derrota = Bien girado... mi mecanico me cobrara por esto.
+
+[r_mundo]
+ritmo = 0.90
+nombre = Ren Ozaki
+coche = assets/cars/sr_s8.glb
+retrato = 1671762933147905481
+pista = Mundo (prototipo)
+reto = Sin limites, sin reglas. Solo la ruta y tu valor.
+victoria = El horizonte es mio. Tu ni lo ves.
+derrota = Asi que el mito tenia razon sobre ti...
+
+[r_extras]
+ritmo = 0.93
+nombre = Yuna Hazuki
+coche = assets/cars/sr_fn.glb
+retrato = 1747537329115334711
+pista =
+reto = Rotativo puro: escucha las rpm y reza.
+victoria = El triangulo nunca falla.
+derrota = ¡Otra vez! Ni un dudoso, ni una excusa.
+
+[r_ciudad]
+ritmo = 0.93
+nombre = Jun Maekawa
+coche = assets/cars/sr_lk4.glb
+retrato = 2531419525577818593
+pista =
+reto = En la ciudad no hay marshals: hay sentido comun... y yo no tengo.
+victoria = Clase alemana, resultado japones.
+derrota = Vale, vale. Me lo guardo para la liga nocturna.

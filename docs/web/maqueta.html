@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1TH-FINISHLINE — Arcade Racing nocturno</title>
+<style>
+  :root { --rojo:#dc2828; --oro:#e6b45a; --fondo:#0e0a1a; }
+  * { margin:0; box-sizing:border-box; }
+  body { background:var(--fondo); color:#eee; font-family:'Segoe UI',system-ui,sans-serif; }
+  header { padding:48px 24px 24px; text-align:center;
+    background:linear-gradient(180deg,#1a1030 0%,var(--fondo) 100%); }
+  h1 { font-size:3rem; color:#eb5a3c; letter-spacing:2px; }
+  h1 span { color:var(--oro); }
+  .tag { color:#aaa; margin-top:8px; letter-spacing:4px; font-size:.9rem; }
+  .hero { max-width:900px; margin:24px auto; padding:0 24px; display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
+  .card { background:#181226; border:1px solid #2c2040; border-radius:10px; padding:20px; }
+  .card h3 { color:var(--oro); margin-bottom:8px; font-size:1.05rem; }
+  .card p { color:#b9b3c9; font-size:.92rem; line-height:1.5; }
+  .screens { max-width:900px; margin:8px auto 24px; padding:0 24px; display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; }
+  figure.shot { margin:0; display:flex; flex-direction:column; }
+figure.shot img { width:100%; height:auto; display:block; border-radius:8px 8px 0 0; }
+figure.shot figcaption { font-size:12px; color:#9a8fb8; padding:6px 8px; }
+.shot { aspect-ratio:16/9; border:1px solid #2c2040; border-radius:8px;
+    background:linear-gradient(135deg,#141020 60%,#241a38);
+    display:flex; align-items:center; justify-content:center; color:#554a70; }
+  .cta { text-align:center; margin:32px 0 64px; }
+  .btn { display:inline-block; margin:0 8px; padding:12px 28px; border-radius:6px;
+    background:var(--rojo); color:#fff; text-decoration:none; font-weight:bold; }
+  .btn.sec { background:transparent; border:1px solid var(--rojo); color:#f88; }
+  footer { text-align:center; padding:24px; color:#666; font-size:.8rem;
+    border-top:1px solid #221a34; }
+</style>
+</head>
+<body>
+<header>
+  <!-- img src="../../assets/branding/icono-256.png" width="96" alt="icono" -->
+  <h1>1TH-<span>FINISHLINE</span></h1>
+  <div class="tag">ARCADE RACING · TOUGE NOCTURNO</div>
+</header>
+
+<section class="hero">
+  <div class="card">
+    <h3>Carreras de noche en la montaña</h3>
+    <p>Touge nocturno con física arcade-sim: curvas de par reales del 4A-GE
+       y del F20C, reparto de frenos y neumáticos con sensibilidad de carga.</p>
+  </div>
+  <div class="card">
+    <h3>Taller propio</h3>
+    <p>Gana dinero corriendo y monta etapas de motor, neumáticos y frenos,
+       pinta el coche, pon vinilos propios (PNG) y elige tus rines.</p>
+  </div>
+  <div class="card">
+    <h3>Rivales con nombre</h3>
+    <p>Rin te desafía en el prototipo, Kaito defiende Alpina nevada.
+       Duelo 1v1 con barras de SP estilo TXR: el que va detrás sangra
+       y el SP a cero decide la rendición.</p>
+  </div>
+  <div class="card">
+    <h3>Campaña y liga nocturna</h3>
+    <p>Cinco capítulos con escenas y elecciones, eventos sandbox
+       (cronos, entregas y sprints punto-a-punto) y una LIGA NOCTURNA
+       de 4 rivales con bolsa de campeón. Códigos secretos en EXTRAS.</p>
+  </div>
+  <div class="card">
+    <h3>Modos para todos los ratos</h3>
+    <p>Duelo con posición en vivo, contrarreloj a por el récord,
+       drift con puntuación en pantalla y sprints por el touge.
+       Telemetría estilo F1 y HUD con velocímetro propio.</p>
+  </div>
+  <div class="card">
+    <h3>Hecho con propias</h3>
+    <p>C++, raylib, modelos GLB con LODs, música y SFX procedurales
+       (CC0), diálogos data-driven y save con 3 slots e integridad.</p>
+  </div>
+</section>
+
+<section class="screens">
+  <figure class="shot">
+    <img src="../verificacion/uisnap/hud/duelo_hud_1280x720.png"
+         alt="Duelo nocturno: barras de SP, minimapa y panel de vuelta">
+    <figcaption>Duelo con barras de SP y velocímetro propio</figcaption>
+  </figure>
+  <figure class="shot">
+    <img src="../verificacion/uisnap/multires/extras_liga_1280x720.png"
+         alt="Liga nocturna en EXTRAS">
+    <figcaption>LIGA NOCTURNA: 4 rivales por orden, récords y bolsa</figcaption>
+  </figure>
+  <figure class="shot">
+    <img src="../verificacion/uisnap/multires/extras_menu_1280x720.png"
+         alt="Menú EXTRAS con campaña">
+    <figcaption>EXTRAS: campaña, eventos, códigos y estadísticas</figcaption>
+  </figure>
+  <figure class="shot">
+    <img src="../verificacion/uisnap/multires/extras_select_duelo_1280x720.png"
+         alt="Selección de pista en modo duelo">
+    <figcaption>Selección de pista con modo DUELO / CONTRARRELOJ</figcaption>
+  </figure>
+</section>
+
+<section class="cta">
+  <a class="btn" href="#">Descargar build alpha (Linux)</a>
+  <a class="btn sec" href="https://github.com/Ansmoun/1th-finishline">Código fuente</a>
+</section>
+
+<footer>© 2026 1th-finishline — maqueta de página (Q4). Icono y banner en assets/branding/.</footer>
+</body>
+</html>
