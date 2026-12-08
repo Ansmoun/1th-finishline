@@ -897,3 +897,22 @@ Verificacion numerica (numpy, lote 16 coches pre/post, docs/verificacion/coches/
 - Etiqueta de seccion con nombre (S34) verificada a 960x540: SOFT
   82 px en y[465,471], gap 6 px con la barra (y[477,480]) y 19 px con
   el footer (y>=490). Sin solapes en resolucion minima.
+
+## 36. Regresion E2E de arranque de los 6 modos (08:35 UTC)
+
+- 7 corridas del binario real (15 s c/u) con 1TH_AUTOPLAY +
+  1TH_AUTOPLAY_EVENTO tras los cambios de hoy (trafico NPC del setup,
+  etiqueta de seccion con nombre, colores): **todas RC=124 sin crash**.
+  - CIRCUITO (carrera libre, Japon): RC=124, 136 cargas/descargas de
+    modelo, teardown limpio.
+  - Sprint (sprint_alpina1_mitad, Alpina 1): ARMADO.
+  - Contrarreloj (reto_akagi, Japon): guard correcto "[tipo sin armado:
+    se evalua por vuelta]" + carrera iniciada.
+  - Checkpoint velocidad (velocidad_akagi_mitad, Japon): ARMADO.
+  - SP-VS duelo (duelo_rin_mundo, Mundo): guard correcto + carrera.
+  - Drift (drift_mundo_touge, Mundo): guard correcto + carrera.
+  - Entrega (entrega_ogo, Mundo): guard correcto + carrera.
+- El catalogo de modos del admin (Circuito/Sprint/Contrarreloj/
+  Checkpoint/SP-VS/Drift) queda validado en el binario real con el
+  codigo de hoy. Limitacion previa se mantiene: el autoplay recorre
+  menu->carrera pero no completa objetivos (sin autopiloto).
