@@ -19,6 +19,10 @@ int  Economy_PayoutForPosition(int position);
 int  Economy_LapBase(void);
 int  Economy_CleanBonus(void);
 int  Economy_DriftPerPoint(void);
+/* A5 (FEEDBACK P0): el drift NO paga dinero fuera del modo drift. Por
+   defecto false; solo el evento armado tipo drift lo activa al arrancar
+   la carrera. Los puntos siguen acumulandose como puntuacion siempre. */
+void Economy_SetDriftPaysMoney(bool on);
 
 void Economy_ResetLap(void);
 void Economy_NoteWallHit(void);

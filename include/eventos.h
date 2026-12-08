@@ -67,6 +67,9 @@ void EventosDisarm(void);
    sprint de ESA pista: la carrera es SPRINT y excluye el duelo SP y el
    contrarreloj. Sin evento armado = carrera libre (duelo o crono). */
 bool EventosSprintActivo(const char *trackName);
+/* A5 (FEEDBACK P0): true si el evento armado es un drift de ESA pista:
+   unico caso en el que el drift convierte puntos en dinero. */
+bool EventosDriftActivo(const char *trackName);
 /* Evalua el sprint armado al cruzar su meta: completa si bate el
    objetivo (paga + toast) y desarma en cualquier caso. */
 const EventoDef *EventosNotifySprint(const char *trackName, float time);
