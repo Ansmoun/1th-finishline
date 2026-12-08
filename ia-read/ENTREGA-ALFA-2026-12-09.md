@@ -843,3 +843,20 @@ Verificacion numerica (numpy, lote 16 coches pre/post, docs/verificacion/coches/
   (SKYBLUE = nitro/frio/contrarreloj con texto o forma; UI_DANGER =
   solo peligro) para cerrar la ambiguedad del maximo 2 acentos (S6).
 - Commits `b200b4b` y `d8ed9e9`.
+
+## 32. Auditoria S6 extendida a todas las pantallas (08:20 UTC)
+
+- Objetivo auto-impuesto: extender la auditoria de color (S6) del menu
+  al resto de pantallas de mi territorio: opciones, extras (menu,
+  eventos, liga, stats, creditos, codigos ok/error, tutoriales,
+  select crono/duelo), garage y selector de pista.
+- Metodo: uisnap_options/uisnap_extras/uisnap_garage a 1280x720 +
+  medicion numerica PIL de pixeles UI_DANGER y UI_ACCENT_DIM exactos.
+- Resultado:
+  - DANGER: 300 px (marcador del footer, decision documentada) o 0 en
+    TODAS las pantallas. Ningun rojo decorativo restante.
+  - DIM: solo bordes/lineas — grep de DrawText/UIText con ACCENT_DIM
+    en src/ = 0 usos (regla "DIM JAMAS texto" cumplida por codigo).
+- Bateria completa relanzada en background tras los cambios de color
+  (ui_core.c/menu.c); resultado pendiente, se registra en S33.
+- Commit base: `b200b4b`.
