@@ -280,6 +280,13 @@ int main(void)
         Check("chevrones en el exterior de la horquilla", cc > 20 && plate > 16, buf);
     }
 
+    /* B5/#28/Mundo: obra de tierra en cortes (muros + cunetas) */
+    {
+        int ev = WorldEarthworkVerts();
+        snprintf(buf, sizeof(buf), "%d verts de obra de tierra en la region", ev);
+        Check("obra de tierra en cortes presente", ev > 200, buf);
+    }
+
     Camera3D cam = { 0 };
     Vector3 pa = g_rp[bestI - 3], pb = g_rp[bestI + 3];
     float tx = pb.x - pa.x, tz = pb.z - pa.z;
