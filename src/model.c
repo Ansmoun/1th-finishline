@@ -1080,6 +1080,35 @@ bool ModelRimMake(int style, float dia, float wid, Color tint, Model *out)
 /* --- B6/#24/#25/#26: contrato fijo §2 (pintura por region, vinilo en
  * carroceria, ruedas de otro coche). Ver include/model.h. --------------- */
 
+/* B2: mesh de carroceria segun el NOMBRE de material del GLB (sin el
+ * fallback del mesh mas grande, que en evo9 clasifica el interior de
+ * 12.6k tris como carroceria). Devuelve -1 si no hay candidato. */
+int ModelBodyMeshNamed(const char *glbPath, const Model *m)
+{
+    if (m == NULL || m->meshCount <= 0 || glbPath == NULL) return -1;
+    char names[16][32];
+    int nm = 0;
+    if (!GlbMaterialNames(glbPath, names, 16, &nm)) return -1;
+    if (nm != m->materialCount && nm + 1 != m->materialCount) return -1;
+    int off = (nm + 1 == m->materialCount) ? 1 : 0;
+    int best = -1;
+    long bestTris = -1;
+    for (int i = 0; i < m->meshCount; i++) {
+        int mi = m->meshMaterial[i] - off;
+        if (mi < 0 || mi >= nm) continue;
+        if (RegionOfName(names[mi]) != MODEL_REGION_BODY) continue;
+        if (m->materials[m->meshMaterial[i]].maps == NULL
+            || m->materials[m->meshMaterial[i]].maps[MATERIAL_MAP_ALBEDO].texture.id == 0)
+            continue;
+        long tris = (long)m->meshes[i].triangleCount;
+        if (tris > bestTris) {
+            bestTris = tris;
+            best = i;
+        }
+    }
+    return best;
+}
+
 void ModelSetPaintRegion(int carId, int region, Color c)
 {
     if (g_slots == NULL || carId < 0 || carId >= MODEL_COUNT) return;
@@ -1125,6 +1154,7 @@ int ModelApplyVinyl(int carId, int vinylId, float escala, int region)
     if (vinylId < 0 || vinylId >= VinylCount()) return -1;
     s->vinyl.decal = vinylId;
     s->vinyl.scale = escala;
+    s->vinyl.bodyMeshHint = ModelBodyMeshNamed(g_modelPaths[carId], &s->model);
     if (!VinylEnsureBase(&s->vinyl, &s->model)) return -1;
     VinylBake(&s->vinyl, &s->model);
     snprintf(g_status, sizeof(g_status), "Vinilo %s en carroceria (esc %.2f)",

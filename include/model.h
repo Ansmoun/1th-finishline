@@ -30,6 +30,7 @@ enum {
  * actualiza el tinte persistente del slot. */
 void ModelSetPaintRegion(int carId, int region, Color c);
 void ModelClearPaintRegion(int carId, int region);
+int  ModelBodyMeshNamed(const char *glbPath, const Model *m);
 
 /* Hornea un vinilo (indice en la carpeta de vinilos) SOLO en la carroceria
  * via albedo del material body (vinyl.c). escala = ancho del decal como
