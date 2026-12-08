@@ -57,6 +57,17 @@ int     JaponWalktestCalzada(float *worstOut, int *worstLodOut);
  * GANCHO QA/ALFA */
 int     JaponRailSubdiv(float ax, float az, float bx, float bz,
                         float cx, float cz, float segLen);
+/* C7: secciones nombradas por hitos reales de Gunma a lo largo del bucle
+ * (Pueblo de Ogo -> Subida al Akagi -> Cima -> Bajada al Onuma -> Orilla
+ * -> Regreso). Boundaries derivados del perfil real (pueblo, macizo
+ * 1350 m, valle 600 m, minimo del valle, reentrada). GANCHO ALFA: HUD
+ * (indicador de seccion) y minimapa (C8, colorear la trazada por
+ * seccion). JaponSectionAt acepta metros de arco (s de la ruta);
+ * JaponSectionStart expone el boundary para dibujar los limites. */
+int     JaponSectionCount(void);
+const char *JaponSectionName(int idx);
+float   JaponSectionStart(int idx);
+int     JaponSectionAt(float sMeters);
 float   JaponProgressAt(float x, float z, float *distOut);
 void    JaponProgressReset(void);
 float   JaponRoadLength(void);

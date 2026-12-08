@@ -3874,6 +3874,7 @@ static void RouteResampleSec(void)
 }
 
 static void ComposeC4Build(void);
+static void SectionsBuild(void);
 static bool Tree3DCandidate(float x, float z, Tree3DInst *out);
 
 bool JaponLoadData(void)
@@ -4132,6 +4133,7 @@ bool JaponLoadData(void)
     s_dataLoaded = true;
     BankBuild();
     ComposeC4Build();
+    SectionsBuild();
     s_plazaY = JapHeightRaw(JPN_PLAZA_X, JPN_PLAZA_Z);
     UrbanBuild();
     BuildSigns();
@@ -6299,6 +6301,122 @@ static void ComposeC4Build(void)
            "(arbol solitario en horquilla) [apex=%d rejTree=%d rejDist=%d "
            "rejCrest=%d]\n", s_crestN, JPN_CREST_R, s_lmN, apexN, rejTree,
            rejDist, rejCrest);
+}
+
+/* C7: secciones nombradas por hitos reales de Gunma, boundaries derivados
+ * del perfil (pueblo de Ogo, macizo >= 1350 m, valle <= 600 m, minimo
+ * local del valle y reentrada al pueblo): el bucle completo cuenta su
+ * propia geografia. GANCHO para ALFA: HUD (indicador de seccion actual)
+ * y minimapa (C8, colorear la trazada por seccion) via include/japon.h */
+#define JPN_SECTION_MAX 8
+typedef struct {
+    float s0;
+    const char *name;
+} JpnSection;
+static JpnSection s_sections[JPN_SECTION_MAX];
+static int s_sectionN = 0;
+
+static void SectionsAdd(float s0, const char *name, float sEnd)
+{
+    if (s_sectionN >= JPN_SECTION_MAX) return;
+    if (s_sectionN > 0 && s0 < s_sections[s_sectionN - 1].s0 + 400.0f)
+        return;
+    if (s0 > sEnd - 1000.0f && s_sectionN > 0) return;
+    s_sections[s_sectionN].s0 = s0;
+    s_sections[s_sectionN].name = name;
+    s_sectionN++;
+}
+
+static void SectionsBuild(void)
+{
+    s_sectionN = 0;
+    int n = s_routeN;
+    if (n < 64) return;
+    float sEnd = s_routeS[n - 1];
+    float sTownOut = -1.0f, sTownIn = -1.0f;
+    float rT = 0.8f * JPN_TOWN_R;
+    for (int i = 0; i < n; i++) {
+        float dx = s_routeP[i].x - JPN_TOWN_X;
+        float dz = s_routeP[i].y - JPN_TOWN_Z;
+        if (dx * dx + dz * dz >= rT * rT) continue;
+        if (s_routeS[i] < 10000.0f) sTownOut = s_routeS[i];
+        if (s_routeS[i] > 0.75f * sEnd && sTownIn < 0.0f)
+            sTownIn = s_routeS[i];
+    }
+    float sCimaIn = -1.0f, sCimaOut = -1.0f;
+    for (int i = 0; i < n; i++) {
+        if (s_routeY[i] < 1350.0f) continue;
+        if (s_routeS[i] > 8000.0f && sCimaIn < 0.0f) sCimaIn = s_routeS[i];
+        sCimaOut = s_routeS[i];
+    }
+    float base = (sCimaOut > 0.0f) ? sCimaOut : 0.5f * sEnd;
+    float sPie = -1.0f;
+    for (int i = 0; i < n; i++) {
+        if (s_routeS[i] > base + 2000.0f && s_routeY[i] <= 600.0f) {
+            sPie = s_routeS[i];
+            break;
+        }
+    }
+    float sValle = -1.0f, yMin = 1e9f;
+    if (sPie > 0.0f) {
+        float hi = (sTownIn > 0.0f) ? sTownIn : sEnd;
+        for (int i = 0; i < n; i++) {
+            if (s_routeS[i] < sPie || s_routeS[i] > hi) continue;
+            if (s_routeY[i] < yMin) {
+                yMin = s_routeY[i];
+                sValle = s_routeS[i];
+            }
+        }
+    }
+    SectionsAdd(0.0f, "Pueblo de Ogo", sEnd);
+    if (sCimaIn > 0.0f) {
+        if (sTownOut > 0.0f)
+            SectionsAdd(sTownOut, "Subida al Akagi", sEnd);
+        SectionsAdd(sCimaIn, "Cima del Akagi", sEnd);
+        SectionsAdd(sCimaOut, "Bajada al Onuma", sEnd);
+        if (sPie > 0.0f) {
+            SectionsAdd(sPie, "Orilla del Onuma", sEnd);
+            if (sValle > 0.0f)
+                SectionsAdd(sValle, "Regreso a Ogo", sEnd);
+        }
+    } else {
+        /* sin macizo en el perfil: tercios genericos */
+        SectionsAdd(sEnd / 3.0f, "Ladera media", sEnd);
+        SectionsAdd(2.0f * sEnd / 3.0f, "Alto de la ruta", sEnd);
+    }
+    if (sTownIn > 0.0f)
+        SectionsAdd(sTownIn, "Pueblo de Ogo", sEnd + 1.0f);
+    printf("japon: secciones C7 (%d):", s_sectionN);
+    for (int i = 0; i < s_sectionN; i++)
+        printf(" %.1fkm %s", s_sections[i].s0 / 1000.0f,
+               s_sections[i].name);
+    printf("\n");
+}
+
+int JaponSectionCount(void)
+{
+    return s_sectionN;
+}
+
+const char *JaponSectionName(int idx)
+{
+    if (idx < 0 || idx >= s_sectionN) return NULL;
+    return s_sections[idx].name;
+}
+
+float JaponSectionStart(int idx)
+{
+    if (idx < 0 || idx >= s_sectionN) return -1.0f;
+    return s_sections[idx].s0;
+}
+
+int JaponSectionAt(float sMeters)
+{
+    if (s_sectionN <= 0) return -1;
+    int idx = 0;
+    for (int i = 0; i < s_sectionN; i++)
+        if (s_sections[i].s0 <= sMeters) idx = i;
+    return idx;
 }
 
 int JaponLandmarkCount(void)
