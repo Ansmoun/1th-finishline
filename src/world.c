@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "world.h"
+#include "japon.h"
 #include "rlgl.h"
 #include "raymath.h"
 #include <math.h>
@@ -1833,6 +1834,343 @@ static bool BuildAsphaltMesh(void)
     return true;
 }
 
+
+/* ---- #23: trafico NPC en el Mundo (patron M7 de japon.c: dos sentidos,
+ * velocidad por curvatura local, hueco con el de delante, reciclado cerca
+ * del oyente, coches sobrantes aparcados en el borde) ---- */
+#define WORLD_TRAFFIC_N 10
+#define WORLD_TRAFFIC_VARIANTS 4
+#define WORLD_TRAFFIC_RECYCLE 600.0f
+
+typedef struct {
+    float s;
+    int   rev;
+    float lane;
+    float base;
+    float spd;
+    int   variant;
+    Vector3 pos;
+    float yaw;
+    bool  parked;
+} WorldTrafficCar;
+
+static WorldTrafficCar s_wtraffic[WORLD_TRAFFIC_N];
+static Model s_wtrafficModel[WORLD_TRAFFIC_VARIANTS];
+static bool s_wtrafficMesh = false;
+static bool s_wtrafficOn = false;
+static bool s_wtrafficEnabled = true;
+static float s_wtrafficDensity = -1.0f;
+
+static void WTrafficAddBox(float *v, float *n, float *c, unsigned short *idx,
+                           int *nv, int *ni,
+                           float cx, float cy, float cz,
+                           float sx, float sy, float sz,
+                           float r, float g, float b)
+{
+    float hx = sx * 0.5f, hy = sy * 0.5f, hz = sz * 0.5f;
+    static const float FACES[6][3] = {
+        { -1, 0, 0 }, { 1, 0, 0 }, { 0, -1, 0 },
+        { 0, 1, 0 }, { 0, 0, -1 }, { 0, 0, 1 }
+    };
+    static const float CORNERS[6][4][3] = {
+        { { -1, -1, -1 }, { -1, -1, 1 }, { -1, 1, 1 }, { -1, 1, -1 } },
+        { { 1, -1, 1 }, { 1, -1, -1 }, { 1, 1, -1 }, { 1, 1, 1 } },
+        { { -1, -1, 1 }, { 1, -1, 1 }, { 1, -1, -1 }, { -1, -1, -1 } },
+        { { -1, 1, -1 }, { 1, 1, -1 }, { 1, 1, 1 }, { -1, 1, 1 } },
+        { { 1, -1, -1 }, { -1, -1, -1 }, { -1, 1, -1 }, { 1, 1, -1 } },
+        { { -1, -1, 1 }, { 1, -1, 1 }, { 1, 1, 1 }, { -1, 1, 1 } }
+    };
+    int base = *nv;
+    for (int f = 0; f < 6; f++) {
+        for (int k = 0; k < 4; k++) {
+            int vi = *nv;
+            v[vi * 3 + 0] = cx + CORNERS[f][k][0] * hx;
+            v[vi * 3 + 1] = cy + CORNERS[f][k][1] * hy;
+            v[vi * 3 + 2] = cz + CORNERS[f][k][2] * hz;
+            n[vi * 3 + 0] = FACES[f][0];
+            n[vi * 3 + 1] = FACES[f][1];
+            n[vi * 3 + 2] = FACES[f][2];
+            c[vi * 3 + 0] = r;
+            c[vi * 3 + 1] = g;
+            c[vi * 3 + 2] = b;
+            (*nv)++;
+        }
+        idx[*ni] = (unsigned short)(base + f * 4 + 0);
+        idx[*ni + 1] = (unsigned short)(base + f * 4 + 1);
+        idx[*ni + 2] = (unsigned short)(base + f * 4 + 2);
+        idx[*ni + 3] = (unsigned short)(base + f * 4 + 0);
+        idx[*ni + 4] = (unsigned short)(base + f * 4 + 2);
+        idx[*ni + 5] = (unsigned short)(base + f * 4 + 3);
+        *ni += 6;
+    }
+}
+
+static void WTrafficBuildMeshes(void)
+{
+    if (s_wtrafficMesh) return;
+    static const unsigned char BODY[WORLD_TRAFFIC_VARIANTS][3] = {
+        { 226, 226, 220 }, { 174, 178, 186 }, { 164, 42, 38 }, { 42, 70, 144 }
+    };
+    for (int v = 0; v < WORLD_TRAFFIC_VARIANTS; v++) {
+        const int MAXV = 6 * 24;
+        const int MAXI = 6 * 36;
+        float *vt = (float *)malloc(sizeof(float) * 3 * MAXV);
+        float *nt = (float *)malloc(sizeof(float) * 3 * MAXV);
+        float *ct = (float *)malloc(sizeof(float) * 3 * MAXV);
+        unsigned short *it = (unsigned short *)malloc(sizeof(unsigned short) * MAXI);
+        int nv = 0, ni = 0;
+        float r = (float)BODY[v][0] / 255.0f;
+        float g = (float)BODY[v][1] / 255.0f;
+        float b = (float)BODY[v][2] / 255.0f;
+        WTrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                       0.0f, 0.42f, 0.0f, 1.66f, 0.52f, 3.94f, r, g, b);
+        WTrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                       0.0f, 0.94f, 0.25f, 1.50f, 0.46f, 1.90f,
+                       0.14f, 0.16f, 0.20f);
+        WTrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                       -0.72f, 0.20f, -1.25f, 0.22f, 0.40f, 0.62f,
+                       0.10f, 0.10f, 0.11f);
+        WTrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                       0.72f, 0.20f, -1.25f, 0.22f, 0.40f, 0.62f,
+                       0.10f, 0.10f, 0.11f);
+        WTrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                       -0.72f, 0.20f, 1.25f, 0.22f, 0.40f, 0.62f,
+                       0.10f, 0.10f, 0.11f);
+        WTrafficAddBox(vt, nt, ct, it, &nv, &ni,
+                       0.72f, 0.20f, 1.25f, 0.22f, 0.40f, 0.62f,
+                       0.10f, 0.10f, 0.11f);
+        Mesh m = { 0 };
+        m.vertexCount = nv;
+        m.triangleCount = ni / 3;
+        m.vertices = vt;
+        m.normals = nt;
+        m.colors = (unsigned char *)malloc((size_t)nv * 4);
+        for (int i = 0; i < nv; i++) {
+            m.colors[i * 4 + 0] = (unsigned char)(ct[i * 3 + 0] * 255.0f + 0.5f);
+            m.colors[i * 4 + 1] = (unsigned char)(ct[i * 3 + 1] * 255.0f + 0.5f);
+            m.colors[i * 4 + 2] = (unsigned char)(ct[i * 3 + 2] * 255.0f + 0.5f);
+            m.colors[i * 4 + 3] = 255;
+        }
+        m.indices = it;
+        UploadMesh(&m, false);
+        s_wtrafficModel[v] = LoadModelFromMesh(m);
+        free(ct);
+    }
+    s_wtrafficMesh = true;
+}
+
+/* posicion y rumbo en la via a arco s (convencion coche: right = (-dz, dx)) */
+static void WTrafficSample(float s, int rev, float lane, Vector3 *pos, float *yaw)
+{
+    int n = s_route.count;
+    float L = s_route.length;
+    if (n < 2 || L < 100.0f) return;
+    while (s < 0.0f) s += L;
+    while (s >= L) s -= L;
+    int lo = 0, hi = n - 1;
+    while (hi - lo > 1) {
+        int mid = (lo + hi) / 2;
+        if (s_route.s[mid] <= s) lo = mid;
+        else hi = mid;
+    }
+    float ds = s_route.s[hi] - s_route.s[lo];
+    float t = (ds > 1e-6f) ? (s - s_route.s[lo]) / ds : 0.0f;
+    float x = s_route.p[lo].x * (1.0f - t) + s_route.p[hi].x * t;
+    float z = s_route.p[lo].y * (1.0f - t) + s_route.p[hi].y * t;
+    float dx = s_route.p[hi].x - s_route.p[lo].x;
+    float dz = s_route.p[hi].y - s_route.p[lo].y;
+    float l = sqrtf(dx * dx + dz * dz);
+    if (l < 1e-5f) l = 1.0f;
+    if (rev) { dx = -dx; dz = -dz; }
+    pos->x = x + (-dz / l) * lane;
+    pos->z = z + (dx / l) * lane;
+    pos->y = RoadYAtS(s) + 0.05f;
+    if (yaw) *yaw = atan2f(-dx, -dz);
+}
+
+static float WTrafficDensityByHour(float h)
+{
+    if (h >= 18.0f && h < 20.0f) return 0.8f;
+    if (h >= 20.0f && h < 22.0f) return 0.55f;
+    if (h >= 5.0f && h < 7.0f) return 0.6f;
+    return 0.35f;
+}
+
+static int WTrafficActiveN(void)
+{
+    if (!s_wtrafficEnabled) return 0;
+    float d;
+    if (s_wtrafficDensity >= 0.0f) {
+        d = s_wtrafficDensity;
+        if (d > 1.0f) d = 1.0f;
+    } else {
+        d = WTrafficDensityByHour(JaponGetTimeOfDay());
+    }
+    int n = (int)(WORLD_TRAFFIC_N * d + 0.5f);
+    if (s_wtrafficDensity < 0.0f && n < 3) n = 3;
+    if (n > WORLD_TRAFFIC_N) n = WORLD_TRAFFIC_N;
+    return n;
+}
+
+static void WTrafficInit(void)
+{
+    s_wtrafficOn = false;
+    if (s_route.count < 8 || s_route.length < 500.0f) return;
+    for (int i = 0; i < WORLD_TRAFFIC_N; i++) {
+        WorldTrafficCar *tc = &s_wtraffic[i];
+        tc->s = (float)i / (float)WORLD_TRAFFIC_N * s_route.length + 137.0f;
+        while (tc->s >= s_route.length) tc->s -= s_route.length;
+        tc->rev = i & 1;
+        tc->lane = 1.9f;
+        tc->base = (tc->rev ? 8.5f : 11.0f) + 2.5f * (float)((i * 37) % 10) / 9.0f;
+        tc->spd = tc->base;
+        tc->variant = i % WORLD_TRAFFIC_VARIANTS;
+        tc->yaw = 0.0f;
+        tc->parked = false;
+        WTrafficSample(tc->s, tc->rev, tc->lane, &tc->pos, &tc->yaw);
+    }
+    WTrafficBuildMeshes();
+    s_wtrafficOn = true;
+}
+
+void WorldTrafficTick(float dt)
+{
+    if (!s_wtrafficOn || !s_wtrafficEnabled || s_route.count < 2 || dt <= 0.0f)
+        return;
+    if (dt > 0.1f) dt = 0.1f;
+    float d = 0.0f;
+    float uL = WorldProgressAt(s_listener.x, s_listener.z, &d);
+    float ls = (d < 80.0f) ? uL * s_route.length : -1.0f;
+    int actN = WTrafficActiveN();
+    for (int i = 0; i < WORLD_TRAFFIC_N; i++) {
+        WorldTrafficCar *tc = &s_wtraffic[i];
+        if (i >= actN) {
+            if (!tc->parked) {
+                tc->parked = true;
+                tc->spd = 0.0f;
+                tc->lane = 3.1f;
+                WTrafficSample(tc->s, tc->rev, tc->lane, &tc->pos, &tc->yaw);
+            }
+            continue;
+        }
+        if (tc->parked) {
+            tc->parked = false;
+            tc->lane = 1.9f;
+            tc->spd = tc->base;
+            WTrafficSample(tc->s, tc->rev, tc->lane, &tc->pos, &tc->yaw);
+        }
+        if (ls >= 0.0f) {
+            float delta = tc->s - ls;
+            float half = s_route.length * 0.5f;
+            if (delta > half) delta -= s_route.length;
+            if (delta < -half) delta += s_route.length;
+            if (fabsf(delta) > WORLD_TRAFFIC_RECYCLE) {
+                float sign = (delta > 0.0f) ? 1.0f : -1.0f;
+                tc->s = ls + sign * (350.0f + 250.0f *
+                        (float)((i * 53 + (int)(GetTime() * 7.0)) % 10) / 9.0f);
+                while (tc->s < 0.0f) tc->s += s_route.length;
+                while (tc->s >= s_route.length) tc->s -= s_route.length;
+                tc->spd = tc->base;
+                WTrafficSample(tc->s, tc->rev, tc->lane, &tc->pos, &tc->yaw);
+            }
+        }
+        float sA = tc->s - 14.0f;
+        float sB = tc->s + 14.0f;
+        Vector3 pa, pb, pc;
+        WTrafficSample(sA, tc->rev, tc->lane, &pa, NULL);
+        WTrafficSample(sB, tc->rev, tc->lane, &pb, NULL);
+        WTrafficSample(tc->s, tc->rev, tc->lane, &pc, NULL);
+        float v1x = pc.x - pa.x, v1z = pc.z - pa.z;
+        float v2x = pb.x - pc.x, v2z = pb.z - pc.z;
+        float l1 = sqrtf(v1x * v1x + v1z * v1z);
+        float l2 = sqrtf(v2x * v2x + v2z * v2z);
+        float target = tc->base;
+        if (l1 > 1e-4f && l2 > 1e-4f) {
+            float dot = (v1x / l1) * (v2x / l2) + (v1z / l1) * (v2z / l2);
+            if (dot < -1.0f) dot = -1.0f;
+            if (dot > 1.0f) dot = 1.0f;
+            float ang = acosf(dot);
+            float k = (ang / 0.55f < 1.0f) ? ang / 0.55f : 1.0f;
+            target = tc->base * (1.0f - 0.6f * k);
+        }
+        for (int k = 0; k < WORLD_TRAFFIC_N; k++) {
+            if (k == i || s_wtraffic[k].rev != tc->rev || s_wtraffic[k].parked)
+                continue;
+            float gap = s_wtraffic[k].s - tc->s;
+            if (tc->rev) gap = -gap;
+            if (gap <= 0.0f) gap += s_route.length;
+            if (gap < 5.5f) target = 0.0f;
+            else if (gap < 14.0f && target > s_wtraffic[k].spd * 0.9f)
+                target = s_wtraffic[k].spd * 0.9f;
+        }
+        if (tc->spd < target) {
+            tc->spd += 4.5f * dt;
+            if (tc->spd > target) tc->spd = target;
+        } else {
+            tc->spd -= 9.0f * dt;
+            if (tc->spd < target) tc->spd = target;
+        }
+        if (tc->spd < 0.0f) tc->spd = 0.0f;
+        tc->s += (tc->rev ? -1.0f : 1.0f) * tc->spd * dt;
+        while (tc->s < 0.0f) tc->s += s_route.length;
+        while (tc->s >= s_route.length) tc->s -= s_route.length;
+        WTrafficSample(tc->s, tc->rev, tc->lane, &tc->pos, &tc->yaw);
+    }
+}
+
+static void WTrafficDraw(void)
+{
+    if (!s_wtrafficOn) return;
+    float cullD2 = (WORLD_FOG_DIST + 100.0f) * (WORLD_FOG_DIST + 100.0f);
+    for (int i = 0; i < WORLD_TRAFFIC_N; i++) {
+        float dx = s_wtraffic[i].pos.x - s_listener.x;
+        float dz = s_wtraffic[i].pos.z - s_listener.z;
+        if (dx * dx + dz * dz > cullD2) continue;
+        rlPushMatrix();
+        rlTranslatef(s_wtraffic[i].pos.x, s_wtraffic[i].pos.y, s_wtraffic[i].pos.z);
+        rlRotatef(s_wtraffic[i].yaw * 57.2957795f, 0.0f, 1.0f, 0.0f);
+        DrawModel(s_wtrafficModel[s_wtraffic[i].variant], (Vector3) { 0, 0, 0 }, 1.0f, WHITE);
+        rlPopMatrix();
+    }
+}
+
+void WorldTrafficSetEnabled(bool on)
+{
+    s_wtrafficEnabled = on;
+}
+
+bool WorldTrafficEnabled(void)
+{
+    return s_wtrafficEnabled;
+}
+
+void WorldTrafficSetDensity(float d)
+{
+    s_wtrafficDensity = d;
+}
+
+float WorldTrafficDensity(void)
+{
+    return s_wtrafficDensity;
+}
+
+int WorldTrafficCount(void)
+{
+    return s_wtrafficOn ? WORLD_TRAFFIC_N : 0;
+}
+
+int WorldTrafficActiveCount(void)
+{
+    return (s_wtrafficOn && s_wtrafficEnabled) ? WTrafficActiveN() : 0;
+}
+
+Vector3 WorldTrafficPos(int i)
+{
+    Vector3 out = { 0.0f, 0.0f, 0.0f };
+    if (!s_wtrafficOn || i < 0 || i >= WORLD_TRAFFIC_N) return out;
+    return s_wtraffic[i].pos;
+}
+
 bool WorldBuild(void)
 {
     RouteBuild();
@@ -1869,12 +2207,14 @@ bool WorldBuild(void)
     s_start = (Vector3) { x0, WorldHeightAt(x0, z0) + 0.5f, z0 };
     s_progressHint = 0.0f;
     s_listener = s_start;
+    WTrafficInit();
     return true;
 }
 
 void WorldSetListener(Vector3 pos)
 {
     s_listener = pos;
+    WorldTrafficTick(GetFrameTime());
 }
 
 void WorldDraw(void)
@@ -1899,6 +2239,7 @@ void WorldDraw(void)
     if (s_earthLoaded) DrawModel(s_earth, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
     if (s_hairLoaded) DrawModel(s_hair, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
     if (s_decorLoaded) DrawModel(s_decor, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+    WTrafficDraw();
 }
 
 void WorldUnload(void)
@@ -1941,6 +2282,11 @@ void WorldUnload(void)
         UnloadModel(s_decor);
         s_decorLoaded = false;
     }
+    if (s_wtrafficMesh) {
+        for (int v = 0; v < WORLD_TRAFFIC_VARIANTS; v++) UnloadModel(s_wtrafficModel[v]);
+        s_wtrafficMesh = false;
+    }
+    s_wtrafficOn = false;
     if (s_terrainTexLoaded) {
         UnloadTexture(s_terrainTex);
         s_terrainTexLoaded = false;
