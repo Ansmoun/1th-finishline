@@ -3,6 +3,7 @@
 #include "japon.h"
 #include "pois.h"
 #include "track.h"
+#include "ui_core.h"
 #include "../assets/mundo_japon/japon_meta.h"
 
 #include <stdio.h>
@@ -95,7 +96,7 @@ static void MinimapRouteDraw(Vector2 ctr, Vector3 player, float cs,
     for (int i = i0 + step; i <= hiA; i += step) {
         Vector2 sp = MapWorldToScreen(JaponRoutePoint(i), ctr, player,
                                       cs, sn);
-        DrawLineEx(prev, sp, 3.0f, Fade(GOLD, 0.95f));
+        DrawLineEx(prev, sp, 3.0f, Fade(UI_ACCENT, 0.95f));
         prev = sp;
     }
 }
@@ -138,13 +139,13 @@ static void MinimapCurveGps(Vector2 ctr, Vector3 player, float cs,
         sp.y = ctr.y + dy * k;
     }
     DrawCircleV(sp, 6.0f, Fade(BLACK, 0.55f));
-    DrawCircleLines((int)sp.x, (int)sp.y, 6.0f, GOLD);
-    DrawText("C", (int)sp.x - 4, (int)sp.y - 6, 10, GOLD);
+    DrawCircleLines((int)sp.x, (int)sp.y, 6.0f, UI_ACCENT);
+    DrawText("C", (int)sp.x - 4, (int)sp.y - 6, 10, UI_ACCENT);
     int distM = (int)((bestI - i0) * 2.0f);
     char buf[24];
     snprintf(buf, sizeof(buf), "%dm", distM);
     int tw = MeasureText(buf, 10);
-    DrawText(buf, (int)sp.x - tw / 2, (int)sp.y + 8, 10, GOLD);
+    DrawText(buf, (int)sp.x - tw / 2, (int)sp.y + 8, 10, UI_ACCENT);
 }
 
 static void MinimapPoisDraw(Vector2 ctr, Vector3 player, float cs,
@@ -164,7 +165,7 @@ static void MinimapPoisDraw(Vector2 ctr, Vector3 player, float cs,
         Color c = RAYWHITE;
         bool square = false;
         if (strcmp(p->tipo, "taller") == 0) {
-            c = GOLD;
+            c = UI_ACCENT;
             square = true;
         } else if (strcmp(p->tipo, "reunion") == 0) {
             c = SKYBLUE;

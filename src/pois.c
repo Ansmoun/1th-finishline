@@ -133,7 +133,7 @@ const PoiDef *PoisDrawOverlay(float px, float pz)
                               (int)sp.y, UIMeasureText(txt, fs) + (int)(12 * s),
                               (int)(20 * s), Fade(BLACK, 0.6f));
                 UIText(txt, (int)(sp.x - UIMeasureText(txt, fs) / 2), (int)(sp.y + 3 * s),
-                       fs, GOLD);
+                       fs, UI_ACCENT);
             }
         }
     }
