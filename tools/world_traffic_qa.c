@@ -102,6 +102,48 @@ int main(void)
     snprintf(buf, sizeof(buf), "finitos=%d/10", finitos);
     Check("posiciones finitas (sin NaN)", finitos == 10, buf);
 
+    /* colision jugador-trafico: circulo contra activo si, punto libre no,
+     * OFF no */
+    Vector3 hitPos = WorldTrafficPos(0);
+    hitPos.x += 1.0f; /* offset 1 m: rama real (no degenerada) */
+    Vector2 nrm;
+    float pen = 0.0f;
+    bool hitActivo = WorldWallHit(hitPos, 1.0f, &nrm, &pen);
+    snprintf(buf, sizeof(buf), "hit=%d pen=%.2f n=(%.2f,%.2f)",
+             (int)hitActivo, pen, nrm.x, nrm.y);
+    Check("colision contra coche activo (radio 1.0)",
+          hitActivo && pen > 0.0f && pen < 2.3f && isfinite(nrm.x) &&
+              isfinite(nrm.y),
+          buf);
+
+    int nR = WorldRouteCount();
+    Vector3 libre = { 0 };
+    bool libreEncontrado = false;
+    for (int i = 0; i < nR && !libreEncontrado; i++) {
+        Vector3 q = WorldRoutePoint(i);
+        bool cerca = false;
+        for (int j = 0; j < 10; j++) {
+            Vector3 c = WorldTrafficPos(j);
+            float dd = sqrtf((q.x - c.x) * (q.x - c.x) +
+                             (q.z - c.z) * (q.z - c.z));
+            if (dd < 6.0f) { cerca = true; break; }
+        }
+        if (!cerca) {
+            libre = q;
+            libreEncontrado = true;
+        }
+    }
+    bool libreOK = libreEncontrado &&
+                   !WorldWallHit(libre, 1.0f, &nrm, &pen);
+    snprintf(buf, sizeof(buf), "punto libre=%d", (int)libreOK);
+    Check("sin colision en punto de via libre", libreOK, buf);
+
+    WorldTrafficSetEnabled(false);
+    bool offOK = !WorldWallHit(hitPos, 1.0f, &nrm, &pen);
+    Check("OFF sin colision", offOK, "");
+    WorldTrafficSetEnabled(true);
+    WorldTrafficSetDensity(1.0f);
+
     /* reciclado: oyente al final de la etapa, activos cerca de el */
     int nS = WorldRouteCount();
     Vector3 fin = WorldRoutePoint(nS - 1);
