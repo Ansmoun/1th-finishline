@@ -711,3 +711,22 @@ Verificacion numerica (numpy, lote 16 coches pre/post, docs/verificacion/coches/
   por encima del 7:1 exigido.
 - ui_test 0 fallos, select_setup_test TODO OK, build 0 warnings,
   smoke 25 s exit 124. Commits `5895b0b`, `fef1af9`, capturas u.png.
+
+## 25. H6 E2E: los 6 modos del catalogo corren sin crash (07:48 UTC)
+
+- Lote autoplay (40 s por modo, binario real): entrega_ogo,
+  sprint_alpina1_mitad, reto_alpina1, velocidad_mundo_recta,
+  duelo_rin_mundo, drift_mundo_touge => 6/6 rc=124, seg=0.
+- Hallazgo de diseño verificado: EventosArm SOLO arma sprint y
+  velocidad (correcto: velocidad es gate en vivo; sprint necesita
+  recordatorio/HUD). tiempo/entrega (NotifyLap), duelo (NotifyDuel
+  con won) y drift (NotifyDrift por puntos) se evaluan SIN armado.
+- Fix derivado: el diagnostico de autoplay decia [NO ARMADO] para
+  tipos que no necesitan armado (falso positivo de mi §20); ahora
+  distingue "[NO ARMADO: bloqueado]" (sprint/velocidad) de "[tipo
+  sin armado: se evalua por vuelta/rival/puntos]".
+- Limitacion (documentada): el pilotaje automatico no COMPLETA los
+  objetivos de los 6 modos en 40 s (solo el armado queda evidenciado
+  en vivo; la completion por tipo esta cubierta por modos_test/
+  eventos_test).
+- Commit `fix-e2e-modos` (ver git log para hash final).
