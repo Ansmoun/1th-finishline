@@ -352,3 +352,31 @@ include/japon.h (C5), el setup la consume desde territorio ALFA:
 (TrafficDensityByHour, japon.c:1485) — elegir NOCHE baja el trafico solo,
 sin selector adicional. Rival/coche ya estaban en el flujo (ficha y
 seleccion de coche).
+
+## 13. A5 (FEEDBACK P0): el drift NO paga dinero fuera del modo drift (06:05 UTC)
+
+**Veredicto administrado**: "el drift NO debe dar dinero fuera del modo drift".
+Decision de diseno: los PUNTOS de drift se conservan siempre como puntuacion
+(HUD, resultados `s_results.driftPoints`, `EventosNotifyDrift`); solo el pago
+en DINERO queda restringido a eventos armados de tipo drift.
+
+**Cambio**:
+- `src/economy.c` / `include/economy.h`: `Economy_SetDriftPaysMoney(bool)`
+  (default **false**) + en `Economy_OnLapComplete` el termino
+  `drift = s_driftPays ? pts*2 : 0`. `Economy_DriftBanked()` (banco mostrado
+  en HUD) sigue igual: es visual de puntos.
+- `src/eventos.c` / `include/eventos.h`: nuevo `EventosDriftActivo(track)`
+  (patron `EventosSprintActivo`): true si el evento armado de ESA pista tiene
+  `tipo = drift` (catalogo: `drift_mundo_touge`, assets/data/eventos.txt:96).
+- `src/main.c` (arranque de carrera, junto a `SelectApplyRaceAmbience()`):
+  `Economy_SetDriftPaysMoney(EventosDriftActivo(TrackName(TrackCurrent())));`
+
+**Evidencia**:
+- `economy_test` 15/15 TODO OK con expectativas recalculadas: vuelta sucia
+  base+p1 **850** (antes 870), limpia base+p3+bonus **1200**, limpia sin
+  drift **1850**, y caso NUEVO con flag activo: base+p1+bonus+10pts*2 =
+  **2520**. Techo 5000 pts intacto.
+- `drift_test` TODO OK (banco/cadena sin cambios), `eventos_test` 0 fallos
+  (armar/desarmar compatibles).
+- build.sh 0 warnings; smoke 25 s exit 124.
+- Commit: `446102d` (tras rebase sobre BRAVO).
