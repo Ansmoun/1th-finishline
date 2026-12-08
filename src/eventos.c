@@ -140,7 +140,7 @@ const EventoDef *EventosNotifyLap(const char *trackName, float lapTime, bool cle
         e->done = true;
         SaveSetOptionInt(SaveKey(e->id), 1);
         SaveAddMoney(e->recompensa);
-        snprintf(s_toast, sizeof(s_toast), "EVENTO COMPLETADO: %s  (+$%d)",
+        snprintf(s_toast, sizeof(s_toast), "EVENTO COMPLETADO: %.96s  (+$%d)",
                  e->desc[0] ? e->desc : e->id, e->recompensa);
         s_toastClock = 4.0f;
         return e;
@@ -170,7 +170,7 @@ const EventoDef *EventosNotifySpeed(const char *trackName, float progress,
     e->done = true;
     SaveSetOptionInt(SaveKey(e->id), 1);
     SaveAddMoney(e->recompensa);
-    snprintf(s_toast, sizeof(s_toast), "CHECKPOINT DE VELOCIDAD: %s  (+$%d)",
+    snprintf(s_toast, sizeof(s_toast), "CHECKPOINT DE VELOCIDAD: %.96s  (+$%d)",
              e->desc[0] ? e->desc : e->id, e->recompensa);
     s_toastClock = 4.0f;
     s_armed = false;
@@ -191,7 +191,7 @@ const EventoDef *EventosNotifyDrift(const char *trackName, float points)
         e->done = true;
         SaveSetOptionInt(SaveKey(e->id), 1);
         SaveAddMoney(e->recompensa);
-        snprintf(s_toast, sizeof(s_toast), "EVENTO DRIFT COMPLETADO: %s  (+$%d)",
+        snprintf(s_toast, sizeof(s_toast), "EVENTO DRIFT COMPLETADO: %.96s  (+$%d)",
                  e->desc[0] ? e->desc : e->id, e->recompensa);
         s_toastClock = 4.0f;
         return e;
@@ -210,7 +210,7 @@ void EventosNotifyDuel(const char *trackName, bool won)
         e->done = true;
         SaveSetOptionInt(SaveKey(e->id), 1);
         SaveAddMoney(e->recompensa);
-        snprintf(s_toast, sizeof(s_toast), "EVENTO COMPLETADO: %s  (+$%d)",
+        snprintf(s_toast, sizeof(s_toast), "EVENTO COMPLETADO: %.96s  (+$%d)",
                  e->desc[0] ? e->desc : e->id, e->recompensa);
         s_toastClock = 4.0f;
     }
@@ -279,7 +279,7 @@ const EventoDef *EventosNotifySprint(const char *trackName, float time)
         if (strcmp(e->id, s_armedId) != 0 && s_armedId[0] != '\0') continue;
         if (e->objetivo > 0.0f && time > e->objetivo) {
             snprintf(s_toast, sizeof(s_toast),
-                     "SPRINT FALLIDO: %s  (%.2fs > %.2fs)",
+                     "SPRINT FALLIDO: %.96s  (%.2fs > %.2fs)",
                      e->desc[0] ? e->desc : e->id, time, e->objetivo);
             s_toastClock = 4.0f;
             return NULL;
@@ -287,7 +287,7 @@ const EventoDef *EventosNotifySprint(const char *trackName, float time)
         e->done = true;
         SaveSetOptionInt(SaveKey(e->id), 1);
         SaveAddMoney(e->recompensa);
-        snprintf(s_toast, sizeof(s_toast), "SPRINT COMPLETADO: %s  (+$%d)",
+        snprintf(s_toast, sizeof(s_toast), "SPRINT COMPLETADO: %.96s  (+$%d)",
                  e->desc[0] ? e->desc : e->id, e->recompensa);
         s_toastClock = 4.0f;
         return e;
