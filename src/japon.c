@@ -827,9 +827,10 @@ static void RoadQuery(float x, float z, RoadHit *out)
  * Ambos son terminos deterministas calculados desde roads.bin en carga
  * (sin regenerar el asset): el peralte es antisimetrico en el lateral y las
  * imperfecciones arrancan a 1.2 m del eje, asi que el lecho (t=0) conserva
- * la tautologia bit a bit. Clamp +-0.22 DESPUES del suavizado (el apice de
- * horquilla llega entero) y cap de borde 0.95/lat (delta de borde <= 0.95 m,
- * gate ribbon 1.0 m con margen). FIX orden 2026-12-09: BankBuild se llamaba
+ * la tautologia bit a bit. Clamp +-0.26 DESPUES del suavizado (el apice de
+ * horquilla llega entero; FEEDBACK admin: peralte mas marcado, antes 0.22)
+ * y cap de borde 1.45/lat (antes 0.95: con la superficie disenada el limite
+ * del gate ribbon ya no liga). FIX orden 2026-12-09: BankBuild se llamaba
  * antes de s_dataLoaded (return temprano silencioso) y nunca se copiaba e[]
  * a s_bank[]; el peralte llevaba meses inactivo. ---- */
 static float *s_bank = NULL;
@@ -892,8 +893,13 @@ static void BankBuild(void)
             w++;
         }
         e[i] = acc / (float)w;
-        if (e[i] > 0.22f) e[i] = 0.22f;
-        if (e[i] < -0.22f) e[i] = -0.22f;
+        /* FEEDBACK admin (peralte mas marcado en horquillas): el clamp
+         * sube de +-0.22 a +-0.26 y el cap de borde de 0.95 a 1.45 m (con
+         * la superficie disenada el ribbon sigue el peralte exacto y el
+         * terreno se satura bajo el, asi el limite antiguo del gate
+         * ribbon ya no liga) */
+        if (e[i] > 0.26f) e[i] = 0.26f;
+        if (e[i] < -0.26f) e[i] = -0.26f;
         float lat = s_routeHalfL[i] > s_routeHalfR[i] ? s_routeHalfL[i]
                                                       : s_routeHalfR[i];
         /* B4/#27 A/B (orden 2026-12-09): el clamp +-0.22 ANTES del suavizado
@@ -901,7 +907,7 @@ static void BankBuild(void)
          * promediaba con las rectas vecinas); clampedo DESPUES el apice
          * llega entero. Cap de borde 0.95 m: sigue bajo el gate ribbon
          * de 1.0 m con margen. */
-        float cap = 0.95f / (lat > 1.0f ? lat : 1.0f);
+        float cap = 1.45f / (lat > 1.0f ? lat : 1.0f);
         if (e[i] > cap) e[i] = cap;
         if (e[i] < -cap) e[i] = -cap;
         s_bank[i] = e[i];
@@ -6412,7 +6418,7 @@ static bool BuildChunk(int ci, int cj, int lod)
              * de interpolacion del asfalto => poke imposible) */
             float pad = (stepF < 0.75f) ? 0.35f
                       : (stepF < 1.5f) ? 0.60f
-                      : (stepF < 3.0f) ? 1.20f : 1.30f;
+                      : (stepF < 3.0f) ? 1.35f : 1.50f;
             y = JapTerrainClamp(x, z, y,
                                 JPN_STEP * stepF * 1.5f + 1.0f,
                                 pad);
@@ -7814,7 +7820,7 @@ static int WalkSweep(float px, float pz, float nx, float nz, float half,
          * error de interpolacion del bound (kinks de routeY ~ Dpaso/2)
          * + amplitud del ruido (0.047) + error del asfalto (0.047) */
         static const float margins[4] = { 7.0f, 13.0f, 25.0f, 49.0f };
-        static const float pads[4] = { 0.35f, 0.60f, 1.20f, 1.30f };
+        static const float pads[4] = { 0.35f, 0.60f, 1.35f, 1.50f };
         for (int li = 0; li < 4; li++) {
             float ty = WalkTerrainHeight(sx, sz, steps[li], raws[li],
                                          deltas[li], margins[li], pads[li]);
@@ -7918,6 +7924,22 @@ int JaponWalktestCalzada(float *worstOut, int *worstLodOut)
                 "[walktest-fidelidad] routeY-vs-raw eje: max=%.3f m "
                 ">30cm=%d/%d | borde(+0.5m): max=%.3f m >50cm=%d/%d\n",
                 maxAx, nAx, s_routeN, maxEdge, nEdge, 2 * s_routeN);
+        if (s_bank) {
+            float bmax = 0.0f, dmax = 0.0f, bsum = 0.0f;
+            for (int i = 0; i < s_routeN; i++) {
+                float ab = fabsf(s_bank[i]);
+                if (ab > bmax) bmax = ab;
+                bsum += ab;
+                float lat = s_routeHalfL[i] > s_routeHalfR[i]
+                    ? s_routeHalfL[i] : s_routeHalfR[i];
+                float d = ab * lat;
+                if (d > dmax) dmax = d;
+            }
+            fprintf(stderr,
+                    "[peralte] |bank| max=%.3f medio=%.3f | delta de borde "
+                    "max=%.3f m\n",
+                    bmax, bsum / (float)s_routeN, dmax);
+        }
         static const char *lodName[4] = {
             "lod0-fine (4 m)", "lod0 (8 m)", "lod1 (16 m)", "lod2 (32 m)"
         };
