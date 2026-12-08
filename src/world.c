@@ -2258,6 +2258,14 @@ static void WTrafficDraw(void)
 {
     if (!s_wtrafficOn) return;
     Color amb = WWorldAmbient();
+    /* M10: faros y pilotos traseros de noche/lluvia (patron LampGlowDraw de
+     * japon.c: nightF + umbral; forward local = -z en la convencion del coche) */
+    float nightF = 0.0f;
+    JaponSkyPalette(JaponGetTimeOfDay(), NULL, NULL, &nightF);
+    float onF = nightF;
+    if (JaponRainLevel() > 0.55f && onF < 0.55f) onF = 0.55f;
+    bool luces = onF > 0.35f;
+    int actN = WTrafficActiveN();
     float cullD2 = (WORLD_FOG_DIST + 100.0f) * (WORLD_FOG_DIST + 100.0f);
     for (int i = 0; i < WORLD_TRAFFIC_N; i++) {
         float dx = s_wtraffic[i].pos.x - s_listener.x;
@@ -2267,6 +2275,14 @@ static void WTrafficDraw(void)
         rlTranslatef(s_wtraffic[i].pos.x, s_wtraffic[i].pos.y, s_wtraffic[i].pos.z);
         rlRotatef(s_wtraffic[i].yaw * 57.2957795f, 0.0f, 1.0f, 0.0f);
         DrawModel(s_wtrafficModel[s_wtraffic[i].variant], (Vector3) { 0, 0, 0 }, 1.0f, amb);
+        if (luces && i < actN) {
+            Color faro = { 255, 244, 200, 255 };
+            Color piloto = { 255, 46, 32, 255 };
+            DrawCube((Vector3) { -0.55f, 0.52f, -1.92f }, 0.30f, 0.16f, 0.12f, faro);
+            DrawCube((Vector3) { 0.55f, 0.52f, -1.92f }, 0.30f, 0.16f, 0.12f, faro);
+            DrawCube((Vector3) { -0.58f, 0.55f, 1.97f }, 0.26f, 0.14f, 0.10f, piloto);
+            DrawCube((Vector3) { 0.58f, 0.55f, 1.97f }, 0.26f, 0.14f, 0.10f, piloto);
+        }
         rlPopMatrix();
     }
 }
