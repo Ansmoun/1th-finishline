@@ -120,6 +120,45 @@ Dos causas raíz encontradas y arregladas:
   único). Nota de diseño: Japon no tiene vueltas, por eso los eventos de
   drift están en Mundo/Alpina.
 
+## 4b. Correcciones de la jornada (arreglos sobre lo heredado)
+
+### 4b.1 Eventos: `EventosNotifyLap` interpretaba puntos/km/h como segundos
+
+Con los tipos nuevos de H6, el filtro de `EventosNotifyLap` (lista de
+exclusión "duelo/sprint") dejaba pasar "velocidad" y "drift": el
+`objetivo` de esos tipos (km/h y puntos) se comparaba contra el tiempo de
+vuelta en segundos. Efectos medidos: una vuelta de 200 s en Alpina 1
+completaba `drift_alpina1` (800 pts) y una "entrega sucia" de 60 s en
+Mundo completaba `velocidad_mundo_recta` (120 km/h) — 2 FAIL en
+eventos_test y CI en rojo.
+
+Fix (0b0aecd): lista blanca — `NotifyLap` solo evalúa "tiempo" y
+"entrega" (los tipos evaluados por tiempo de vuelta); duelo/sprint tienen
+su Notify, velocidad es gate en vivo armado y drift usa `EventosNotifyDrift`.
+Evidencia: eventos_test 19 OK 0 fallos, modos_test 18/18.
+
+### 4b.2 Warnings que el gcc de CI (fortify) sí muestra
+
+`model.c` `ModelClearPaintRegion` usaba `snprintf` con formato no literal
+(-Wformat-security) y el overlay del taller podía truncar con `line[160]`
+(-Wformat-truncation). Fix (af46986): formato literal `%s` + `line[256]`.
+build.sh sigue 0 warnings; compilación local con `-D_FORTIFY_SOURCE=2`:
+0 warnings en garage.c y model.c.
+
+### 4b.3 Taller: la galería de vinilos se salía del panel y de pantalla
+
+La galería de miniaturas de la pestaña VINILOS dibujaba hasta 7 miniaturas
+de 64+8 px (504 px) en una sola fila dentro de un panel de 300 px: se
+salía del panel y se recortaba en el borde derecho de pantalla (franja
+cian de 83 px en x 1270-1279 a 1280x720, detectada en el barrido multires
+de la jornada). Fix (aa8044d): la fila hace wrap con
+`perRow = (pw-24s)/(gw+8s)` y avanza `dy` por fila.
+
+Evidencia (uisnap_garage, pestaña vinilos, 640x360 / 1280x720 /
+1920x1080): 0 px fuera del panel salvo la etiqueta de dinero (y 17-26,
+presente en las 4 pestañas); galería contenida (x ≤ 1249 < borde 1250);
+garage_test 0 fallos.
+
 ## 5. Verificación global de la jornada
 
 - build.sh: 0 warnings · smoke 25 s: exit 124 · batería harnesses: compila
@@ -156,7 +195,10 @@ Dos causas raíz encontradas y arregladas:
 
 ## 8. CI y estado final
 
-_(se actualiza al cierre de la jornada con el run definitivo)_
+- Runs intermedios en rojo por el bug 4b.1 (eventos_test 2 FAIL) y por el
+  validador de datos `data_check` de BRAVO que aún no conocía los tipos
+  H6 (BRAVO lo arregló en su push de 05:04, run 47991406711 SUCCESS).
+- Run definitivo del HEAD de cierre: _(se completa al final de la jornada)_.
 
 ## 9. Pendientes / sin veredicto
 
