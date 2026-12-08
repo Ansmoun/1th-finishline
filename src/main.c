@@ -104,7 +104,13 @@ static void MusicPickPiece(int which)
     int sel = (which == 1) ? OptionsGetMusicMenu() : OptionsGetMusicRace();
     if (sel == MUSIC_PIECES) {
         if (which == 1) { s_musicPiece = s_musicRotMenu; s_musicRotMenu = (s_musicRotMenu + 1) % MUSIC_PIECES; }
-        else            { s_musicPiece = s_musicRotRace; s_musicRotRace = (s_musicRotRace + 1) % MUSIC_PIECES; }
+        else {
+            /* En carrera la rotacion cicla solo 1..9: la pieza 0 es la
+               original rechazada por el admin y no debe volver a sonar. */
+            if (s_musicRotRace <= 0) s_musicRotRace = 1;
+            s_musicPiece = s_musicRotRace;
+            s_musicRotRace = 1 + (s_musicRotRace % (MUSIC_PIECES - 1));
+        }
     } else {
         s_musicPiece = sel % MUSIC_PIECES;
     }

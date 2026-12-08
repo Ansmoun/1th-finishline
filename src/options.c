@@ -164,7 +164,7 @@ void OptionsApplyPersisted(void) {
        significaba ROTACION, ahora es EUROBEAT (solo si el save es viejo). */
     int mMenu = SaveGetOptionInt("mus_menu", 0);
     if (mMenu >= 0 && mMenu < MUSIC_PIECE_N) selectedMusicMenuIdx = mMenu;
-    int mRace = SaveGetOptionInt("mus_race", 0);
+    int mRace = SaveGetOptionInt("mus_race", MUSIC_PIECE_N - 1);
     if (mRace >= 0 && mRace < MUSIC_PIECE_N) selectedMusicRaceIdx = mRace;
     if (SaveGetOptionInt("mus_v2", 0) == 0) {
         if (selectedMusicMenuIdx == 4) selectedMusicMenuIdx = MUSIC_PIECE_N - 1;
@@ -633,8 +633,10 @@ int OptionsGetMusicMenu(void)
 
 int OptionsGetMusicRace(void)
 {
+    /* A1(c): default ROTACION - el veredicto del admin rechazo la pieza
+     * original para carrera; sin clave en el save se rota el catalogo OGA. */
     if (selectedMusicRaceIdx < 0 || selectedMusicRaceIdx >= MUSIC_PIECE_N)
-        selectedMusicRaceIdx = SaveGetOptionInt("mus_race", 0);
+        selectedMusicRaceIdx = SaveGetOptionInt("mus_race", MUSIC_PIECE_N - 1);
     if (selectedMusicRaceIdx < 0 || selectedMusicRaceIdx >= MUSIC_PIECE_N)
         selectedMusicRaceIdx = 0;
     return selectedMusicRaceIdx;

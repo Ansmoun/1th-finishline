@@ -77,7 +77,8 @@ int main(void) {
     /* A1(b): pieza musical de menu/carrera persistida y validada */
     AplicaMusica(999, 999);
     Check("pieza musical por defecto ORIGINAL (menu)", OptionsGetMusicMenu() == 0);
-    Check("pieza musical por defecto ORIGINAL (carrera)", OptionsGetMusicRace() == 0);
+    /* A1(c): carrera default ROTACION (la original fue rechazada) */
+    Check("pieza musical por defecto ROTACION (carrera)", OptionsGetMusicRace() == 10);
     AplicaMusica(1, 2);
     Check("mus_menu 1 -> MINUET", OptionsGetMusicMenu() == 1);
     Check("mus_race 2 -> TOCATA", OptionsGetMusicRace() == 2);
