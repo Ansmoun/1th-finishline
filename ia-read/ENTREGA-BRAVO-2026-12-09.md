@@ -202,6 +202,32 @@ Commit `271873b`. Doc: `docs/verificacion/coches/QA-BRZ-BMW-BRAVO.md`.
 - **B4 alerones**: spoiler_anclaje **64/64, 16 coches** (diseños
   oem/ducktail/GT/biplano/lip).
 
+## 7b. C3 Mundo — guardarraya W-beam REAL en la pista Mundo — COMPLETO
+
+Commits `533299c`, `a0a0c40` (08:00 UTC).
+
+- **Hueco detectado**: la MÁXIMA PRIORIDAD pedía geometría real de
+  carretera Y barrera en TODAS las trazadas; el touge lo tenía (C3 de
+  sesiones previas) pero la pista Mundo (prototipo) solo tenía
+  delineadores cada 8 m — sin barrera.
+- **Fix**: `BuildRailsMesh` en world.c (mi territorio; patrón copiado de
+  `RailCross`/`RailPost` de japon.c): perfil W-beam AASHTO M180 (canto
+  0.31 m, cresta superior 0.75 m, crestas hacia la calzada) extruido a
+  ambos lados del ribbon a edge+0.10 m, altura interpolada entre
+  `RoadYAtS` de los extremos del segmento, subdivision adaptativa
+  (sagitta < 5 cm, max 8), postes cada 4 m de arco (2 quads cruzados,
+  8 tris) detrás de la viga a edge+0.24 m. Color acero por vértice con
+  niebla horneada de `MB_Vert` (igual que el resto de mallas del Mundo).
+- **Evidencia**: `WorldRailsTris()` = 38272 tris (check nuevo en
+  world_test: 20k-400k); presupuesto total de región 359080 < 600k tris
+  (world_test TODO OK). build 0 warnings, smoke 25 s exit 124.
+- **Regresión E2E** (harness autoplay de ALFA, binario real, 40 s/modo):
+  6/6 modos rc=124 sin segfault y evento armado (entrega_ogo,
+  sprint_alpina1_mitad, reto_alpina1, velocidad_mundo_recta,
+  duelo_rin_mundo, drift_mundo_touge).
+- API nueva: `TrackIsWorldTrack()` (track.h; ALFA §27 lo sorteaba con
+  strncmp por nombre) y `WorldRailsTris()` (world.h).
+
 ## 8. Infra de tests
 
 - **ghost_test #18**: métrica robusta (`03cf1da`) — p99<10 s +
@@ -250,6 +276,8 @@ Re-medido en HEAD con el roads.bin de pinches (`55125ce`):
 | 07:41 | fa84252 | C5 niebla vista larga (modo vista) |
 | 07:43 | 11cd487 | bench fresco HEAD |
 | 07:48 | e0de9cf | F2 API trafico + traffic_api_test |
+| 07:54 | 533299c | API TrackIsWorldTrack |
+| 08:00 | a0a0c40 | C3 Mundo W-beam + E2E 6/6 |
 | cierre | (este commit) | ENTREGA |
 
 HEAD final: ver último commit en el push de cierre.
