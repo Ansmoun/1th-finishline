@@ -68,11 +68,9 @@ void DrawLogoState(void) {
     float s = UIGetScale();
     int sw = GetScreenWidth();
     float pulse = UIGetPulse();
-    Color tc = {(unsigned char)(220+pulse*35), (unsigned char)(40+pulse*30), (unsigned char)(40+pulse*20), 255};
-    const char *title = "1TH-FINISHLINE";
-    UIText(title, sw/2 - UIMeasureText(title, (int)(48*s))/2, (int)(200*s), (int)(48*s), tc);
-    const char *sub = "JUEGO DE CARRERAS ARCADE";
-    UIText(sub, sw/2 - UIMeasureText(sub, (int)(16*s))/2, (int)(260*s), (int)(16*s), LIGHTGRAY);
+    (void)pulse;
+    UIDrawLogo("1TH-FINISHLINE", "JUEGO DE CARRERAS ARCADE", sw/2, (int)(210*s), 64*s, 20*s);
+    UIDrawFooter("[ENTER] Continuar");
 }
 
 void UpdateMenuState(GameState *state) {
@@ -108,13 +106,12 @@ void DrawMenuState(void) {
     const char *cinta = ">>> 1TH-FINISHLINE >>> ARCADE RACING >>> ";
     int textW = UIMeasureText(cinta, (int)(18*s));
     float offset = fmodf(time * 80.0f, textW);
-    DrawRectangle(0, 6, sw, (int)(24*s), RED);
+    DrawRectangle(0, 6, sw, (int)(24*s), UI_ACCENT);
+    DrawRectangle(0, 6 + (int)(24*s), sw, (int)(3*s), UI_DANGER);
     for (float x = -textW + offset; x < sw + textW; x += textW)
         UIText(cinta, (int)x, 10, (int)(18*s), BLACK);
 
-    Color tc = {(unsigned char)(220+pulse*35), (unsigned char)(40+pulse*30), (unsigned char)(40+pulse*20), 255};
-    UIText("1TH-FINISHLINE", sw/2 - UIMeasureText("1TH-FINISHLINE", (int)(48*s))/2, (int)(45*s), (int)(48*s), tc);
-    UIText("ARCADE RACING", sw/2 - UIMeasureText("ARCADE RACING", (int)(36*s))/2, (int)(95*s), (int)(36*s), GOLD);
+    UIDrawLogo("1TH-FINISHLINE", "ARCADE RACING", sw/2, (int)(42*s), 46*s, 17*s);
 
     int fraseFont = (int)(13*s);
     /* frases.txt es data-driven: recortar la frase al ancho de pantalla */
@@ -129,13 +126,15 @@ void DrawMenuState(void) {
     if (fraseW < 200) fraseW = 200;
     int fraseX = sw/2 - fraseW/2, fraseY = (int)(142*s), fraseH = (int)(28*s);
     DrawRectangle(fraseX, fraseY, fraseW, fraseH, Fade(BLACK, 0.5f));
-    DrawRectangleLines(fraseX, fraseY, fraseW, fraseH, Fade(RED, 0.4f));
+    DrawRectangle(fraseX, fraseY, (int)(3*s), fraseH, UI_ACCENT);
+    DrawRectangleLines(fraseX, fraseY, fraseW, fraseH, Fade(UI_ACCENT, 0.35f));
     UIText(frase, fraseX + (int)(12*s), fraseY + (int)(8*s), fraseFont, Fade(WHITE, 0.85f));
 
     int panelW = (int)(500*s), panelH = (int)(330*s);
     int panelX = (sw-panelW)/2, panelY = (int)(185*s);
-    DrawRectangle(panelX, panelY, panelW, panelH, Fade(BLACK, 0.55f));
-    DrawRectangleLines(panelX, panelY, panelW, panelH, RED);
+    DrawRectangle(panelX, panelY, panelW, panelH, UI_BG_PANEL);
+    DrawRectangle(panelX, panelY, (int)(5*s), panelH, UI_ACCENT);
+    DrawRectangleLines(panelX, panelY, panelW, panelH, Fade(UI_ACCENT_DIM, 0.8f));
 
     const char *labels[] = {"CARRERA RAPIDA","TALLER","EXTRAS","OPCIONES","SALIR"};
     const char *descs[] = {"Elige pista y corre","Piezas, pintura y vinilos con tu dinero","Estadisticas, codigos, creditos","Video, audio, controles","Cerrar el juego"};
@@ -143,18 +142,21 @@ void DrawMenuState(void) {
     for (int i = 0; i < MAIN_MENU_COUNT; i++) {
         int y = startY + i * (int)(50*s);
         bool sel = (i == currentMainLine);
+        bool isExit = (i == MAIN_MENU_EXIT);
         if (sel) {
-            DrawRectangle(panelX+10, y-5, panelW-20, (int)(40*s), Fade(RED, 0.25f+pulse*0.15f));
-            DrawRectangleLines(panelX+10, y-5, panelW-20, (int)(40*s), RED);
+            Color mark = isExit ? UI_DANGER : UI_ACCENT;
+            DrawRectangle(panelX+10, y-5, panelW-20, (int)(40*s), Fade(mark, 0.10f+pulse*0.08f));
+            DrawRectangle(panelX+10, y-5, (int)(4*s), (int)(40*s), mark);
+            DrawRectangleLines(panelX+10, y-5, panelW-20, (int)(40*s), Fade(mark, 0.6f));
             int arrowOff = (int)(sinf(time*6.0f)*3.0f);
-            UIText(">>", panelX+20+arrowOff, y, (int)(24*s), GOLD);
+            UIText(">>", panelX+20+arrowOff, y, (int)(24*s), mark);
         }
-        Color c = sel ? RAYWHITE : LIGHTGRAY;
+        Color c = sel ? RAYWHITE : Fade(LIGHTGRAY, 0.78f);
         static const UIIcon icons[MAIN_MENU_COUNT] = {
             UI_ICON_FLAG, UI_ICON_WRENCH, UI_ICON_CHART, UI_ICON_GEAR, UI_ICON_EXIT
         };
         UIDrawIcon(icons[i], panelX+(int)(30*s), y+(int)(2*s), (int)(20*s),
-                   sel ? GOLD : Fade(GRAY, 0.9f));
+                   sel ? (isExit ? UI_DANGER : UI_ACCENT) : Fade(GRAY, 0.9f));
         UIText(labels[i], panelX+(int)(55*s), y, (int)(22*s), c);
         UIText(descs[i], panelX+(int)(55*s), y+(int)(20*s), (int)(11*s), Fade(GRAY, 0.7f));
     }
@@ -162,9 +164,10 @@ void DrawMenuState(void) {
     if (showExitConfirm) {
         DrawRectangle(0, 0, sw, sh, Fade(BLACK, 0.75f));
         int bw = (int)(350*s), bh = (int)(130*s), bx = (sw-bw)/2, by = (sh-bh)/2;
-        DrawRectangle(bx, by, bw, bh, (Color){25,25,35,255});
-        DrawRectangleLines(bx, by, bw, bh, RED);
-        UIText("SALIR DEL JUEGO", bx+bw/2-(int)(80*s), by+(int)(20*s), (int)(18*s), GOLD);
+        DrawRectangle(bx, by, bw, bh, UI_BG_PANEL);
+        DrawRectangle(bx, by, bw, (int)(4*s), UI_DANGER);
+        DrawRectangleLines(bx, by, bw, bh, Fade(UI_DANGER, 0.7f));
+        UITextDisplay("SALIR DEL JUEGO", bx+bw/2-(int)(80*s), by+(int)(18*s), (int)(20*s), UI_ACCENT);
         UIText("Se perdera el progreso no guardado.", bx+bw/2-(int)(130*s), by+(int)(50*s), (int)(13*s), LIGHTGRAY);
         UIText("[ENTER] Salir    [ESC] Cancelar", bx+bw/2-(int)(120*s), by+(int)(85*s), (int)(13*s), LIME);
     }

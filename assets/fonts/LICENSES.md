@@ -1,11 +1,16 @@
 
 # assets/fonts — Fuentes
 
-| Archivo           | Autor                | Licencia | Fuente |
-|-------------------|----------------------|----------|--------|
-| Rajdhani-Bold.ttf | Indian Type Foundry  | OFL 1.1  | https://github.com/google/fonts/tree/main/ofl/rajdhani |
+| Archivo                        | Autor                          | Licencia | Fuente |
+|--------------------------------|--------------------------------|----------|--------|
+| Rajdhani-Bold.ttf              | Indian Type Foundry            | OFL 1.1  | https://github.com/google/fonts/tree/main/ofl/rajdhani |
+| ChakraPetch-BoldItalic.ttf     | Cadson Demak (Chakra Petch)    | OFL 1.1  | https://github.com/google/fonts/tree/main/ofl/chakrapetch |
+| ChakraPetch-SemiBoldItalic.ttf | Cadson Demak (Chakra Petch)    | OFL 1.1  | https://github.com/google/fonts/tree/main/ofl/chakrapetch |
 
-La licencia completa va en `OFL.txt`. Rajdhani-Bold se usa como fuente de
-HUD/menús vía el wrapper `UIText`/`UIMeasureText` de `src/ui_core.c`
-(carga perezosa con fallback a la fuente por defecto de raylib si el
-archivo no está).
+Las licencias completas van en `OFL.txt` (Rajdhani) y `OFL-ChakraPetch.txt`.
+
+Rajdhani-Bold es la fuente de cuerpo/HUD vía `UIText`/`UIMeasureText`;
+Chakra Petch Bold Italic es la fuente DISPLAY (títulos, logo, encabezados)
+vía `UITextDisplay`/`UIMeasureDisplay` de `src/ui_core.c` (carga perezosa
+con fallback a Rajdhani si el archivo no está). Norma: `docs/CONTRATO-UI.md`
+(jerarquía de 4 niveles) y style-guide `docs/PROPUESTA-UI-ARCADE2000.md`.
