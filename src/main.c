@@ -822,11 +822,13 @@ int main(void) {
                 } else if (getenv("1TH_AUTOPLAY_EVENTO")) {
                     const char *evId = getenv("1TH_AUTOPLAY_EVENTO");
                     int trackIdx = 0;
+                    const EventoDef *evFound = NULL;
                     for (int ti = 0; ti < TrackCount(); ti++) {
                         for (int ei = 0; ei < EventosCount(); ei++) {
                             const EventoDef *ev = EventosGet(ei);
-                            if (strcmp(ev->id, evId) == 0
-                                && strcmp(ev->pista, TrackName(ti)) == 0)
+                            if (strcmp(ev->id, evId) != 0) continue;
+                            if (evFound == NULL) evFound = ev;
+                            if (strcmp(ev->pista, TrackName(ti)) == 0)
                                 trackIdx = ti;
                         }
                     }
@@ -835,9 +837,14 @@ int main(void) {
                     /* F1: diagnostico del guard de requisito en el
                        binario real: un evento encadenado bloqueado no
                        se arma (la carrera queda libre). */
+                    bool armable = evFound != NULL
+                        && (strcmp(evFound->tipo, "sprint") == 0
+                            || strcmp(evFound->tipo, "velocidad") == 0);
                     printf("AUTOPLAY: evento armado %s (pista %s)%s\n",
                            evId, TrackName(trackIdx),
-                           EventosArmada() != NULL ? "" : " [NO ARMADO: bloqueado o no armable]");
+                           EventosArmada() != NULL ? ""
+                           : (armable ? " [NO ARMADO: bloqueado o no armable]"
+                                      : " [tipo sin armado: se evalua por vuelta/rival/puntos]"));
                     fflush(stdout);
                 } else {
                     TrackSelect(3);
