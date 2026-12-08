@@ -1098,17 +1098,26 @@ int main(void)
                 }
                 fclose(sf);
             }
-            for (unsigned int i = 0; ok2 && i + 1 < n; i++) {
+            int nlive = ok2 ? JaponRouteCount() : 0;
+            for (int i = 0; ok2 && i + 1 < nlive; i++) {
                 for (int sb = 0; sb < 2; sb++) {
                     unsigned char bit = sb ? 2 : 1;
-                    if (!(rs[i].wall & bit) || (rs[i + 1].wall & bit)) continue;
+                    if (!(JaponRouteWall(i) & bit) ||
+                        (JaponRouteWall(i + 1) & bit)) continue;
                     float sgn = sb ? 1.0f : -1.0f;
-                    float gnx, gnz;
-                    TestSideNormal(rs, n, (int)i, &gnx, &gnz);
-                    float half = sb ? rs[i].halfR : rs[i].halfL;
+                    Vector3 pb = JaponRoutePoint(i);
+                    Vector3 pc = JaponRoutePoint(i + 1);
+                    float tx = pc.x - pb.x, tz = pc.z - pb.z;
+                    float tln = sqrtf(tx * tx + tz * tz);
+                    if (tln < 1e-6f) continue;
+                    tx /= tln; tz /= tln;
+                    float gnx = -tz, gnz = tx;
+                    float hl = 0.0f, hr = 0.0f;
+                    JaponRouteHalves(i, &hl, &hr);
+                    float half = sb ? hr : hl;
                     float off = half + JPN_WALL_MARGIN + 1.0f;
-                    float mx = 0.5f * (rs[i].x + rs[i + 1].x);
-                    float mz = 0.5f * (rs[i].z + rs[i + 1].z);
+                    float mx = 0.5f * (pb.x + pc.x);
+                    float mz = 0.5f * (pb.z + pc.z);
                     float qx = mx + gnx * off * sgn;
                     float qz = mz + gnz * off * sgn;
                     bool nearSec = false;

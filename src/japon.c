@@ -3041,9 +3041,18 @@ static void BuildSigns(void)
     if (N < 16) return;
     float *turn = (float *)malloc(sizeof(float) * (size_t)N);
     if (!turn) return;
+    /* ventanas en METROS: con la trazada remuestreada a 2 m los indices
+     * puros encogian la base de estimacion 4x (heading +-8 m -> +-2 m) y
+     * la curvatura salia ruidosa (215 senales vs ~100 recalibradas). Con
+     * paso 8 m esto reproduce las ventanas originales (+-32 y +-8 m) */
+    float stepS = s_routeS[N - 1] / (float)(N - 1);
+    int w32 = (int)(32.0f / stepS + 0.5f);
+    int w8 = (int)(8.0f / stepS + 0.5f);
+    if (w32 < 1) w32 = 1;
+    if (w8 < 1) w8 = 1;
     for (int i = 0; i < N; i++) {
-        int a = i > 4 ? i - 4 : 0;
-        int b = i + 4 < N ? i + 4 : N - 1;
+        int a = i > w32 ? i - w32 : 0;
+        int b = i + w32 < N ? i + w32 : N - 1;
         float dx = s_routeP[b].x - s_routeP[a].x;
         float dz = s_routeP[b].y - s_routeP[a].y;
         float ln = sqrtf(dx * dx + dz * dz);
@@ -3052,8 +3061,8 @@ static void BuildSigns(void)
             turn[i] = 0.0f;
             continue;
         }
-        int a2 = i > 1 ? i - 1 : 0;
-        int b2 = i + 1 < N ? i + 1 : N - 1;
+        int a2 = i > w8 ? i - w8 : 0;
+        int b2 = i + w8 < N ? i + w8 : N - 1;
         float hx = s_routeP[b2].x - s_routeP[a2].x;
         float hz = s_routeP[b2].y - s_routeP[a2].y;
         float ang = atan2f(hx, hz) - atan2f(dx, dz);
@@ -3069,17 +3078,17 @@ static void BuildSigns(void)
     }
     s_signN = 0;
     float lastS = -1e9f;
-    for (int i = 4; i + 4 < N; i++) {
+    for (int i = w32; i + w32 < N; i++) {
         if (fabsf(turn[i]) < 1.0f / 80.0f) continue;
         if (s_routeS[i] - lastS < 14.0f) continue;
         lastS = s_routeS[i];
         PushSign(i, 1, cap);
     }
     float lastA = -1e9f;
-    for (int i = 5; i + 5 < N; i++) {
+    for (int i = w32; i + w32 < N; i++) {
         float at = fabsf(turn[i]);
         if (at < 1.0f / 130.0f) continue;
-        if (at < fabsf(turn[i - 1]) || at < fabsf(turn[i + 1])) continue;
+        if (at < fabsf(turn[i - w8]) || at < fabsf(turn[i + w8])) continue;
         if (s_routeS[i] - lastA < 60.0f) continue;
         lastA = s_routeS[i];
         PushSign(i, (at > 1.0f / 50.0f) ? 2 : 0, cap);
@@ -3089,10 +3098,10 @@ static void BuildSigns(void)
      * uno cada ~150 m de arco */
     {
         float lastH = -1e9f;
-        for (int i = 5; i + 5 < N; i++) {
+        for (int i = w32; i + w32 < N; i++) {
             float at = fabsf(turn[i]);
             if (at < 1.0f / 60.0f) continue;
-            if (at < fabsf(turn[i - 1]) || at < fabsf(turn[i + 1])) continue;
+            if (at < fabsf(turn[i - w8]) || at < fabsf(turn[i + w8])) continue;
             if (s_routeS[i] - lastH < 150.0f) continue;
             lastH = s_routeS[i];
             PushSign(i, 7, cap);
@@ -6635,11 +6644,12 @@ static bool BuildChunk(int ci, int cj, int lod)
              * que influyen en la calzada; pad > amplitud de ruido + error
              * de interpolacion del asfalto => poke imposible) */
             float pad = (stepF < 0.75f) ? 0.35f
-                      : (stepF < 1.5f) ? 0.60f
+                      : (stepF < 1.5f) ? 1.30f
                       : (stepF < 3.0f) ? 1.35f : 1.50f;
-            y = JapTerrainClamp(x, z, y,
-                                JPN_STEP * stepF * 1.5f + 1.0f,
-                                pad);
+            float margin = (stepF < 1.5f)
+                               ? JPN_STEP * stepF * 2.6f + 1.0f
+                               : JPN_STEP * stepF * 1.5f + 1.0f;
+            y = JapTerrainClamp(x, z, y, margin, pad);
             if (y < mnY) mnY = y;
             if (y > mxY) mxY = y;
             mesh.vertices[v * 3 + 0] = x;
@@ -7890,6 +7900,21 @@ Vector3 JaponRoutePoint(int i)
     return out;
 }
 
+unsigned char JaponRouteWall(int i)
+{
+    if (!s_dataLoaded || i < 0 || i >= s_routeN) return 0;
+    return s_routeWall[i];
+}
+
+void JaponRouteHalves(int i, float *hlOut, float *hrOut)
+{
+    if (hlOut) *hlOut = 0.0f;
+    if (hrOut) *hrOut = 0.0f;
+    if (!s_dataLoaded || i < 0 || i >= s_routeN) return;
+    if (hlOut) *hlOut = s_routeHalfL[i];
+    if (hrOut) *hrOut = s_routeHalfR[i];
+}
+
 void JaponSetSectionFrac(float frac)
 {
     s_sectionFrac = frac;
@@ -8034,12 +8059,14 @@ static int WalkSweep(float px, float pz, float nx, float nz, float half,
         static const float steps[4] = { 4.0f, 8.0f, 16.0f, 32.0f };
         static const bool raws[4] = { true, false, false, false };
         static const bool deltas[4] = { false, false, true, true };
-        /* mismos margen/pad que BuildChunk: margin = 1.5*paso + 1
-         * (el bilinear alcanza nodos a sqrt(2)*paso en diagonal); pad >
-         * error de interpolacion del bound (kinks de routeY ~ Dpaso/2)
-         * + amplitud del ruido (0.047) + error del asfalto (0.047) */
-        static const float margins[4] = { 7.0f, 13.0f, 25.0f, 49.0f };
-        static const float pads[4] = { 0.35f, 0.60f, 1.35f, 1.50f };
+        /* mismos margen/pad que BuildChunk: lod fino y lod0 usan margen
+         * 2.2*paso + 1 (esquinas bilineales de celdas adyacentes quedan a
+         * hasta ~19 m: el margen 1.5*paso+1 las dejaba sin saturar y una
+         * esquina cruda pinchaba la calzada en solapes de horquilla);
+         * pad > error de interpolacion del bound (kinks de routeY ~
+         * Dpaso/2) + amplitud del ruido (0.047) + error asfalto (0.047) */
+        static const float margins[4] = { 7.0f, 22.0f, 25.0f, 49.0f };
+        static const float pads[4] = { 0.35f, 1.30f, 1.35f, 1.50f };
         for (int li = 0; li < 4; li++) {
             float ty = WalkTerrainHeight(sx, sz, steps[li], raws[li],
                                          deltas[li], margins[li], pads[li]);
