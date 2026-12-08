@@ -15,6 +15,7 @@ Vector3 TrackStartPos(void);
 float   TrackStartYaw(void);
 bool    TrackIsModelTrack(void);
 bool    TrackIsJaponTrack(void);
+bool    TrackIsWorldTrack(void); /* gancho ALFA §27 (antes strncmp por nombre) */
 Vector3 TrackRespawnNearest(float x, float z, float *yawOut);
 int     TrackCount(void);
 int     TrackCurrent(void);

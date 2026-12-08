@@ -638,6 +638,11 @@ bool TrackIsJaponTrack(void)
     return IsJaponTrack();
 }
 
+bool TrackIsWorldTrack(void)
+{
+    return IsWorldTrack();
+}
+
 Vector3 TrackRespawnNearest(float x, float z, float *yawOut)
 {
     if (IsJaponTrack()) return JaponRespawnNearest(x, z, yawOut);
