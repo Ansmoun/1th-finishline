@@ -757,7 +757,6 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                     ang = atan2f(cf0.x * tz - cf0.z * tx,
                                  cf0.x * tx + cf0.z * tz);
                 }
-                float a = fabsf(ang);
                 /* angulo LOCAL (punto a ~16 m, idx+8): en horquillas el
                    objetivo lejano queda del lado contrario y el angulo
                    global vale ~PI aunque el morro vaya bien por la via;
