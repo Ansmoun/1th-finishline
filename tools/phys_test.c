@@ -25,6 +25,21 @@ static void Check(const char *name, bool ok, const char *detail)
     if (!ok) g_fails++;
 }
 
+/* A3: terreno 1D s = -z para los tests de suspension (bump y cresta) */
+static int g_susMode = 0;
+
+static float SusTerrain(float x, float z)
+{
+    (void)x;
+    float s = -z;
+    if (g_susMode == 1)
+        return (s > 10.0f && s < 12.0f)
+             ? 0.10f * sinf(3.14159265f * (s - 10.0f) / 2.0f) : 0.0f;
+    if (g_susMode == 2 && s > 10.0f && s < 26.0f)
+        return 0.175f * (1.0f - cosf(6.2831853f * (s - 10.0f) / 16.0f));
+    return 0.0f;
+}
+
 static void SetupCar(Car *c, int carIdx)
 {
     CarInit(c);
@@ -225,6 +240,79 @@ int main(int argc, char **argv)
                  betaPeak * 57.2957795f, (int)recovered, (int)sigue);
         Check("trompo recuperable soltando inputs (B7/#29)",
               betaPeak > 1.0f && recovered && sigue, buf);
+    }
+
+    /* A3: suspension quarter-car. Terreno 1D s = -z (el coche avanza con
+     * yaw=0 hacia -Z); el proveedor alimenta los 2 ejes reales. */
+    {
+        float lastRel = 0.0f;
+
+        /* --- respuesta al bump: frecuencia y asentamiento del oscilador --- */
+        SetupCar(&c, carIdx);
+        g_susMode = 1;
+        CarSetTerrainProvider(SusTerrain);
+        c.velocity = (Vector3) { 0.0f, 0.0f, -14.0f };
+        float peakT[8]; int peakN = 0;
+        float bumpExitT = -1.0f, settleT = -1.0f, maxRelBump = 0.0f;
+        float prevRel = 0.0f, prevPrevRel = 0.0f;
+        for (float t = 0.0f; t < 5.0f; t += 0.005f) {
+            /* rozamiento del modelo: throttle minimo para que la rama de
+             * parada (absVel<0.5 sin inputs) no anule la velocidad inicial */
+            CarTestSetInputs(&c, 0.0f, 0.1f, 0.0f, 0.0f);
+            CarTestStep(&c, 0.005f);
+            float s = -c.position.z;
+            float rel = c.position.y - (SusTerrain(0.0f, c.position.z) + 0.5f);
+            if (s > 12.0f && bumpExitT < 0.0f) bumpExitT = t;
+            if (s > 12.0f && fabsf(rel) > maxRelBump && t < bumpExitT + 1.0f)
+                maxRelBump = fabsf(rel);
+            /* maximo local positivo del rel (pico del oscilador), con
+             * separacion minima para ignorar platos de 1 muestra */
+            if (s > 12.0f && prevRel > 0.004f && prevRel >= rel
+                && prevRel > prevPrevRel && peakN < 8
+                && (peakN == 0 || (t - 0.005f) - peakT[peakN - 1] > 0.3f)) {
+                peakT[peakN++] = t - 0.005f;
+            }
+            if (bumpExitT > 0.0f && fabsf(rel) > 0.01f) settleT = t;
+            prevPrevRel = prevRel;
+            prevRel = rel;
+            lastRel = rel;
+        }
+        float freq = -1.0f;
+        for (int k = 1; k < peakN; k++) {
+            float T = peakT[k] - peakT[k - 1];
+            if (T > 0.35f && T < 1.6f) { freq = 1.0f / T; break; }
+        }
+        snprintf(buf, sizeof(buf),
+                 "f=%.2f Hz picos=%d p1=%.2f p2=%.2f picoMax=%.3f m asienta=%.2f s (|rel|fin=%.4f m)",
+                 freq, peakN, peakN > 0 ? peakT[0] : -1.0f,
+                 peakN > 1 ? peakT[1] : -1.0f, maxRelBump,
+                 (settleT > 0.0f && bumpExitT > 0.0f) ? settleT - bumpExitT : -1.0f,
+                 lastRel);
+        Check("suspension: bump 10 cm excita oscilador ~1.1 Hz y asienta < 2.5 s (A3)",
+              freq > 0.7f && freq < 2.2f && peakN >= 2 && settleT > 0.0f
+                  && settleT - bumpExitT < 2.5f && fabsf(lastRel) < 0.012f,
+              buf);
+
+        /* --- cresta: el cuerpo se despega del suelo (no pegado) --- */
+        SetupCar(&c, carIdx);
+        g_susMode = 2;
+        c.velocity = (Vector3) { 0.0f, 0.0f, -20.0f };
+        float maxFloat = -1.0f;
+        bool contactoSubida = false;
+        for (float t = 0.0f; t < 3.0f; t += 0.005f) {
+            CarTestSetInputs(&c, 0.0f, 0.1f, 0.0f, 0.0f);
+            CarTestStep(&c, 0.005f);
+            float s = -c.position.z;
+            float rel = c.position.y - (SusTerrain(0.0f, c.position.z) + 0.5f);
+            if (s > 15.0f && s < 24.0f && fabsf(rel) < 0.03f) contactoSubida = true;
+            if (s > 26.5f && s < 36.0f && rel > maxFloat) maxFloat = rel;
+        }
+        snprintf(buf, sizeof(buf), "vuelo tras cresta=%.3f m ( contacto en subida=%d )",
+                 maxFloat, (int)contactoSubida);
+        Check("suspension: el coche flota tras la cresta (no pegado, A3)",
+              contactoSubida && maxFloat > 0.05f && maxFloat < 1.0f, buf);
+        CarSetTerrainProvider(NULL);
+        g_susMode = 0;
     }
 
     /* determinismo: dos runs con misma semilla -> misma trayectoria */

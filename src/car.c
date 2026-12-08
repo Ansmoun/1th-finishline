@@ -13,6 +13,7 @@
 #include "input.h"
 #include "rlgl.h"
 #include <math.h>
+#include <stddef.h>
 
 #define CAR_GRAVITY        9.81f
 #define CAR_RPM_TO_RADPS   0.10471975f
@@ -56,6 +57,19 @@
 #define CAR_REV_STOP_VX    0.30f
 #define CAR_REV_FALL_V     9.0f
 #define CAR_OFFROAD_GRIP   0.70f
+
+/* A3: suspension quarter-car por eje (2 DOF por tren: masa suspendida
+ * del cuerpo via heave+pitch, masa no suspendida por eje sobre neumatico).
+ * Params tipicos de turismo: f_cuerpo ~1.15 Hz, amortiguacion zeta~0.33,
+ * rigidez de neumatico 10x la del muelle (modo llanta ~10 Hz). */
+#define CAR_SUS_KS      32000.0f   /* muelle por eje (N/m) */
+#define CAR_SUS_CS      3000.0f    /* amortiguador por eje (N*s/m) */
+#define CAR_SUS_MU      55.0f      /* masa no suspendida por eje (kg) */
+#define CAR_SUS_KT      210000.0f  /* rigidez de neumatico (N/m) */
+#define CAR_SUS_CT      600.0f     /* amortigacion del neumatico (N*s/m) */
+#define CAR_SUS_TRAVEL  0.30f      /* tope de recorrido util (m) */
+#define CAR_SUS_RIDE    0.5f       /* altura del CG sobre suelo en reposo */
+#define CAR_SUS_TELEPORT 2.5f      /* salto de suelo = respawn: snap */
 
 static const CarSpec kDefaultSpec = {
     .mass = 1350.0f,
@@ -133,6 +147,34 @@ void CarApplySpec(Car *c, const CarSpec *sp) {
     if (c->gear > sp->gearCount) c->gear = 1;
 }
 
+static float (*s_terrainFn)(float x, float z) = NULL;
+
+void CarSetTerrainProvider(float (*fn)(float x, float z)) { s_terrainFn = fn; }
+
+/* coloca los estados de suspension en el reposo sobre groundY (init y
+ * respawn: sin estados heredados que lancen el coche) */
+static void SusSnap(Car *c, float groundY)
+{
+    const CarSpec *sp = &c->spec;
+    float g = CAR_GRAVITY;
+    float a = sp->wheelBase * sp->cgFrontRatio;
+    float b = sp->wheelBase - a;
+    float wF = sp->mass * g * (b / sp->wheelBase);
+    float wR = sp->mass * g * (a / sp->wheelBase);
+    float ctF = (CAR_SUS_MU * g + wF) / CAR_SUS_KT;
+    float ctR = (CAR_SUS_MU * g + wR) / CAR_SUS_KT;
+    c->sus_groundY = groundY;
+    c->sus_heave = groundY + CAR_SUS_RIDE;
+    c->sus_heaveV = 0.0f;
+    c->sus_pitchD = 0.0f;
+    c->sus_pitchV = 0.0f;
+    c->sus_zwF = groundY + sp->wheelRadius - ctF;
+    c->sus_zwR = groundY + sp->wheelRadius - ctR;
+    c->sus_vwF = 0.0f;
+    c->sus_vwR = 0.0f;
+    c->sus_airborne = false;
+}
+
 void CarInit(Car *c) {
     float wb = kDefaultSpec.wheelBase;
 
@@ -146,6 +188,7 @@ void CarInit(Car *c) {
     c->nitro = 100.0f;
     c->gear = 1;
     c->rpm = c->spec.idle;
+    SusSnap(c, 0.0f);
 }
 
 Vector3 CarForward(const Car *c) { return (Vector3){ -sinf(c->yaw), 0.0f, -cosf(c->yaw) }; }
@@ -161,6 +204,76 @@ static void AutoShift(Car *c) {
         c->gear--;
         c->rpm *= 1.25f;
     }
+}
+
+/* A3: un paso de suspension quarter-car por eje. Cuerpo = heave + pitch
+ * (masa plena e inercia de cabeceo), cada eje = masa no suspendida sobre
+ * el neumatico (resorte de rigidez KT contra el terreno, se separa en
+ * ct<=0 = sin contacto). Integracion semi-implicita (symplectic Euler);
+ * a dt=1/120 el modo llanta (w~62 rad/s) queda a omega*dt~0.52 < 2. */
+static void SusStep(Car *c, float dt)
+{
+    const CarSpec *sp = &c->spec;
+    float g = CAR_GRAVITY;
+    float a = sp->wheelBase * sp->cgFrontRatio;
+    float b = sp->wheelBase - a;
+    Vector3 fwd = CarForward(c);
+
+    float gF, gR;
+    bool haveTerrain = false;
+    if (s_terrainFn) {
+        gF = s_terrainFn(c->position.x + fwd.x * a, c->position.z + fwd.z * a);
+        gR = s_terrainFn(c->position.x - fwd.x * b, c->position.z - fwd.z * b);
+        haveTerrain = (gF > -900.0f && gF < 90000.0f &&
+                       gR > -900.0f && gR < 90000.0f);
+    }
+    if (!haveTerrain) {
+        gF = c->sus_groundY + c->slopeFwd * a;
+        gR = c->sus_groundY - c->slopeFwd * b;
+    }
+
+    /* cargas estaticas por eje (morro arriba +): a = CG->delantero */
+    float wF = sp->mass * g * (b / sp->wheelBase);
+    float wR = sp->mass * g * (a / sp->wheelBase);
+    float ct0F = (CAR_SUS_MU * g + wF) / CAR_SUS_KT;
+    float ct0R = (CAR_SUS_MU * g + wR) / CAR_SUS_KT;
+    float d0F = CAR_SUS_RIDE - sp->wheelRadius + ct0F;
+    float d0R = CAR_SUS_RIDE - sp->wheelRadius + ct0R;
+    float ip = 0.5f * sp->mass * (a * a + b * b);
+
+    float zBF = c->sus_heave + a * c->sus_pitchD;
+    float zBR = c->sus_heave - b * c->sus_pitchD;
+    float vBF = c->sus_heaveV + a * c->sus_pitchV;
+    float vBR = c->sus_heaveV - b * c->sus_pitchV;
+
+    float dF = clampf(zBF - c->sus_zwF - d0F, -CAR_SUS_TRAVEL, CAR_SUS_TRAVEL);
+    float dR = clampf(zBR - c->sus_zwR - d0R, -CAR_SUS_TRAVEL, CAR_SUS_TRAVEL);
+    float FF = wF - CAR_SUS_KS * dF - CAR_SUS_CS * (vBF - c->sus_vwF);
+    float FR = wR - CAR_SUS_KS * dR - CAR_SUS_CS * (vBR - c->sus_vwR);
+
+    float ctF = (gF + sp->wheelRadius) - c->sus_zwF;
+    float ctR = (gR + sp->wheelRadius) - c->sus_zwR;
+    float TF = 0.0f, TR = 0.0f;
+    if (ctF > 0.0f) TF = CAR_SUS_KT * fminf(ctF, 0.25f) - CAR_SUS_CT * c->sus_vwF;
+    if (ctR > 0.0f) TR = CAR_SUS_KT * fminf(ctR, 0.25f) - CAR_SUS_CT * c->sus_vwR;
+    if (TF < 0.0f) TF = 0.0f;
+    if (TR < 0.0f) TR = 0.0f;
+    c->sus_airborne = (ctF <= 0.0f && ctR <= 0.0f);
+
+    c->sus_heaveV += ((FF + FR) / sp->mass - g) * dt;
+    c->sus_pitchV += ((a * FF - b * FR) / ip) * dt;
+    c->sus_vwF += ((-FF + TF) / CAR_SUS_MU - g) * dt;
+    c->sus_vwR += ((-FR + TR) / CAR_SUS_MU - g) * dt;
+    c->sus_heaveV = clampf(c->sus_heaveV, -30.0f, 30.0f);
+    c->sus_vwF = clampf(c->sus_vwF, -40.0f, 40.0f);
+    c->sus_vwR = clampf(c->sus_vwR, -40.0f, 40.0f);
+    c->sus_heave += c->sus_heaveV * dt;
+    c->sus_pitchD += c->sus_pitchV * dt;
+    c->sus_zwF += c->sus_vwF * dt;
+    c->sus_zwR += c->sus_vwR * dt;
+    c->sus_pitchD = clampf(c->sus_pitchD, -0.45f, 0.45f);
+    c->position.y = c->sus_heave;
+    c->sus_groundY = 0.5f * (gF + gR);
 }
 
 static void CarPhysicsStep(Car *c, float dt) {
@@ -414,6 +527,7 @@ static void CarPhysicsStep(Car *c, float dt) {
         c->position.x += c->velocity.x * dt;
         c->position.z += c->velocity.z * dt;
     }
+    SusStep(c, dt);
 
     float nvx = c->velocity.x * fwd.x + c->velocity.z * fwd.z;
     float nvy = c->velocity.x * rgt.x + c->velocity.z * rgt.z;
@@ -487,14 +601,16 @@ void CarUpdate(Car *c, float dt) {
         rollTarget -= c->slipRear * 0.25f;
         rollTarget  = clampf(rollTarget, -0.24f, 0.24f);
     }
-    float pitchTarget = clampf(c->accelLocal.x * 0.009f, -0.12f, 0.12f);
-    pitchTarget += c->terrainPitch;
+    float pitchAccel = clampf(c->accelLocal.x * 0.009f, -0.12f, 0.12f);
     rollTarget += c->terrainRoll;
     rollTarget  = clampf(rollTarget, -0.60f, 0.60f);
-    pitchTarget = clampf(pitchTarget, -0.50f, 0.50f);
     float bodyBlend = 1.0f - expf(-8.0f * dt);
     c->roll  += (rollTarget  - c->roll)  * bodyBlend;
-    c->pitch += (pitchTarget - c->pitch) * bodyBlend;
+    c->sus_pitchA += (pitchAccel - c->sus_pitchA) * bodyBlend;
+    /* A3: cabeceo total = via + suspension dinamica + carga (aceleracion);
+     * la suspension ya es un oscilador de 2o orden, no se re-suaviza */
+    c->pitch = clampf(c->terrainPitch + c->sus_pitchD + c->sus_pitchA,
+                      -0.50f, 0.50f);
 }
 
 void CarSetTerrain(Car *c, float groundY, float slopeFwd, float slopeRight,
@@ -504,7 +620,8 @@ void CarSetTerrain(Car *c, float groundY, float slopeFwd, float slopeRight,
     c->terrainPitch = terrainPitch;
     c->terrainRoll = terrainRoll;
     c->offroad = !onRoad;
-    c->position.y = groundY + 0.5f;
+    if (fabsf(groundY - c->sus_groundY) > CAR_SUS_TELEPORT)
+        SusSnap(c, groundY);
 }
 
 void CarDraw(const Car *car) {
