@@ -286,3 +286,32 @@ en el juego: eran tres artefactos del harness `tools/cars/paint_snap.c`
 - Verificacion: `build.sh` 0 warnings; smoke 25 s exit 124; paint_test
   10/10, garage_test 0 fallos, save_test TODO OK.
 - Commit: `c5a1a6d`.
+
+## 11. Reanudacion — H2 extendido: acento unico en TODAS las pantallas ALFA (06:50 UTC)
+
+El barrido numerico de esta reanudacion encontro que ademas del taller
+(§4b.4), otras pantallas mezclaban DOS dorados: `UI_ACCENT` #FFB300 del
+style-guide y `GOLD` #FFD700 de raylib (tercer acento no documentado,
+viola CONTRATO-UI §6 "max 2 acentos" y la regla de UN acento calido
+dominante de docs/PROPUESTA-UI-ARCADE2000.md).
+
+**Cambio** (solo color, sin logica, patron H2): `GOLD` -> `UI_ACCENT` en
+menu.c, eventos.c, select.c, garage.c, hud.c, options.c, dialog_ui.c,
+tutorial.c y main.c (76 usos). Ademas el borde del panel de PAUSA era
+`RED` decorativo -> `UI_ACCENT_DIM` (el rojo queda reservado a peligro).
+
+**Evidencia numerica** (1920x1080, conteos BGR-aware TECNICAS §14.2):
+- uisnap_extras 10 pantallas (menu, eventos, stats, liga, codigo ok/error,
+  creditos, tutoriales, select crono/duelo): **GOLD=0 en las 10**,
+  ACCENT 1624-7521 px.
+- uisnap_hud normal + sprint: **GOLD=0** (ACCENT 19935/17030 px).
+- uisnap_select fichas + coche: **GOLD=0**; los 5 px rojos de coche son
+  la etiqueta DIFICIL (rojo semantico de peligro, legitimo).
+- ui_test 0 fallos, garage_test 0 fallos, build.sh 0 warnings.
+- Commit: `b8eaa2c` (tras rebase sobre 37155ec de BRAVO).
+
+**Patch sugerido a BRAVO** (fuera de mi territorio, no editado):
+japon.c, japon_debug.c y pois.c todavia usan `GOLD` como acento (HUD
+in-race y marcadores del mundo). Mismo mecanico: `GOLD` -> `UI_ACCENT`
+(ui_core.h ya esta incluido en la mayoria); los marcadores de peligro
+reales deben pasar a `RED` semantico o `UI_ACCENT_DIM`.
