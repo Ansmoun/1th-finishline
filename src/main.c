@@ -644,6 +644,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
             float uEst = 0.0f;
             bool ok = false;
             static float s_lookCurve = 0.0f;
+            static bool s_closing = false;
             static int s_rIdx = -1;
             static float s_lastX = 0.0f, s_lastZ = 0.0f;
             if (japon) {
@@ -722,8 +723,10 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                 if (n > 4) {
                     float jx = s_lastX - car->position.x;
                     float jz = s_lastZ - car->position.z;
-                    if (s_rIdx >= 0 && jx * jx + jz * jz > 50.0f * 50.0f)
+                    if (s_rIdx >= 0 && jx * jx + jz * jz > 50.0f * 50.0f) {
                         s_rIdx = -1;
+                        s_closing = false;
+                    }
                     s_lastX = car->position.x;
                     s_lastZ = car->position.z;
                     int bestI = -1;
@@ -767,8 +770,13 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                         /* ruta ABIERTA: clamp al final; solo en los
                            ultimos ~50 m (12 seg de ~4.3 m) el objetivo
                            pasa al punto 0 para cruzar la linea por la
-                           carretera fisica que cierra el anillo */
-                        bool nearEnd = bestI >= n - 12;
+                           carretera fisica que cierra el anillo. PEGAJOSO:
+                           sin histéresis el nearest oscila 1059<->1061 y el
+                           objetivo salta oeste/este sin cruzar nunca */
+                        if (s_rIdx < 0) s_closing = false;
+                        if (bestI >= n - 12) s_closing = true;
+                        if (bestI < 30) s_closing = false;
+                        bool nearEnd = s_closing;
                         int look = 30 + (int)(car->absVel * 1.5f);
                         if (look > 75) look = 75;
                         if (fabsf(s_lookCurve) > 2.2f) look = 10;
