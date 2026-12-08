@@ -850,6 +850,20 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                         tgtN.z = car->position.z + dirz * rN;
                     }
                 }
+                /* fuera de carretera sostenido: el objetivo pasa a ser el
+                   punto de ruta mas cercano (volver a la via directo);
+                   medido: bolsillo a 4.8 m de la via en idx 796 con el
+                   coche encajado 16 min mirando al target lejano */
+                static float s_offT = 0.0f;
+                if (TrackOnRoad(car->position.x, car->position.z))
+                    s_offT = 0.0f;
+                else s_offT += dt;
+                if (s_offT > 1.5f && s_rIdx >= 0 && s_rIdx < 4096) {
+                    Vector3 rp = japon ? JaponRoutePoint(s_rIdx)
+                                       : WorldRoutePoint(s_rIdx);
+                    tgt = rp;
+                    tgtN = rp;
+                }
                 float tx = tgt.x - car->position.x;
                 float tz = tgt.z - car->position.z;
                 float tl = sqrtf(tx * tx + tz * tz);
