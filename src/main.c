@@ -809,6 +809,47 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                 Vector3 cf0 = CarForward(car);
                 float vx = car->velocity.x * cf0.x + car->velocity.z * cf0.z;
                 bool steerOk = vx > -0.5f;
+                /* modo closing: la ruta no tiene puntos en el hueco y la
+                   linea recta a route[0] NO es carretera (gap_probe:
+                   onRoad=0 en todo el tramo medio; la carretera fisica
+                   sale de pEnd hacia WSW). Seguir la CARRETERA: punto
+                   onRoad mas lejano en un abanico +-60 deg alrededor del
+                   morro (el centro se evalua primero: desempata recto). */
+                if (s_closing) {
+                    float bestR = 0.0f;
+                    float bestA = 0.0f;
+                    for (int da = 0; da <= 4; da++) {
+                        for (int sg = 0; sg < 2; sg++) {
+                            if (da == 0 && sg == 1) continue;
+                            float a2 = (float)da * 0.26f
+                                       * (sg == 0 ? 1.0f : -1.0f);
+                            float ca = cosf(a2), sa = sinf(a2);
+                            float dirx = cf0.x * ca - cf0.z * sa;
+                            float dirz = cf0.z * ca + cf0.x * sa;
+                            for (int r = 120; r >= 20; r -= 10) {
+                                float px = car->position.x + dirx * (float)r;
+                                float pz = car->position.z + dirz * (float)r;
+                                if (TrackOnRoad(px, pz)) {
+                                    if ((float)r > bestR) {
+                                        bestR = (float)r;
+                                        bestA = a2;
+                                    }
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if (bestR > 0.0f) {
+                        float ca = cosf(bestA), sa = sinf(bestA);
+                        float dirx = cf0.x * ca - cf0.z * sa;
+                        float dirz = cf0.z * ca + cf0.x * sa;
+                        tgt.x = car->position.x + dirx * bestR;
+                        tgt.z = car->position.z + dirz * bestR;
+                        float rN = bestR < 30.0f ? bestR : 30.0f;
+                        tgtN.x = car->position.x + dirx * rN;
+                        tgtN.z = car->position.z + dirz * rN;
+                    }
+                }
                 float tx = tgt.x - car->position.x;
                 float tz = tgt.z - car->position.z;
                 float tl = sqrtf(tx * tx + tz * tz);
