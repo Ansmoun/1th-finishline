@@ -32,4 +32,15 @@ float   WorldTerrainNodeY(float x, float z); /* altura EXACTA de nodo del terren
 void    WorldSetListener(Vector3 pos);
 Vector3 WorldRoutePoint(int i);
 
+/* #23: trafico NPC del Mundo, patron M7 de japon.c; select.c puenta la
+ * opcion TRAFICO aqui. Densidad -1 = automatica por hora del dia. */
+void    WorldTrafficSetEnabled(bool on);
+bool    WorldTrafficEnabled(void);
+void    WorldTrafficSetDensity(float d);
+float   WorldTrafficDensity(void);
+int     WorldTrafficCount(void);
+int     WorldTrafficActiveCount(void);
+Vector3 WorldTrafficPos(int i);
+void    WorldTrafficTick(float dt); /* publico para QA (patron JaponTrafficTick) */
+
 #endif

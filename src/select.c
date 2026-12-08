@@ -9,6 +9,7 @@
 #include "audio_sys.h"
 #include "rival.h"
 #include "japon.h"
+#include "world.h"
 #include "eventos.h"
 #include "raylib.h"
 #include "rlgl.h"
@@ -153,12 +154,17 @@ void SelectApplyRaceAmbience(void)
     int tfi = SaveGetOptionInt("trafico_sel", 0);
     if (tfi == 1) {
         JaponTrafficSetEnabled(false);
+        WorldTrafficSetEnabled(false);
     } else if (tfi >= 2 && tfi < SELECT_TRAFICO_N) {
         JaponTrafficSetEnabled(true);
         JaponTrafficSetDensity(kTraficos[tfi].valor);
+        WorldTrafficSetEnabled(true);
+        WorldTrafficSetDensity(kTraficos[tfi].valor);
     } else {
         JaponTrafficSetEnabled(true);
         JaponTrafficSetDensity(-1.0f);
+        WorldTrafficSetEnabled(true);
+        WorldTrafficSetDensity(-1.0f);
     }
 }
 
