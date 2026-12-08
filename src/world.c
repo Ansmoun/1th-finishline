@@ -1841,6 +1841,7 @@ static bool BuildAsphaltMesh(void)
 #define WORLD_TRAFFIC_N 10
 #define WORLD_TRAFFIC_VARIANTS 4
 #define WORLD_TRAFFIC_RECYCLE 600.0f
+#define WORLD_TRAFFIC_R 1.25f
 
 typedef struct {
     float s;
@@ -2171,6 +2172,35 @@ Vector3 WorldTrafficPos(int i)
     return s_wtraffic[i].pos;
 }
 
+/* colision jugador-trafico (patron TrafficCollide de japon.c: circulo vs
+ * circulo contra los activos; aparcados fuera de via, sin colision) */
+static int WTrafficCollide(float x, float z, float radius, Vector2 *normal,
+                           float *pen)
+{
+    if (!s_wtrafficOn || !s_wtrafficEnabled) return 0;
+    int actN = WTrafficActiveN();
+    for (int i = 0; i < actN; i++) {
+        float dx = x - s_wtraffic[i].pos.x;
+        float dz = z - s_wtraffic[i].pos.z;
+        float d2 = dx * dx + dz * dz;
+        float rr = radius + WORLD_TRAFFIC_R;
+        if (d2 < rr * rr && d2 > 1e-8f) {
+            float d = sqrtf(d2);
+            normal->x = dx / d;
+            normal->y = dz / d;
+            *pen = rr - d;
+            return 1;
+        }
+        if (d2 <= 1e-8f) {
+            normal->x = 0.0f;
+            normal->y = 1.0f;
+            *pen = rr;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 bool WorldBuild(void)
 {
     RouteBuild();
@@ -2358,7 +2388,9 @@ bool WorldWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
     if (d2 > (limit + 30.0f) * (limit + 30.0f)) return false;
     float lat = SignedLateral(pos.x, pos.z, idx);
     float absLat = fabsf(lat);
-    if (absLat < limit) return false;
+    if (absLat < limit)
+        return WTrafficCollide(pos.x, pos.z, radius, normal, pen) ? true
+                                                                  : false;
     int a = idx > 0 ? idx - 1 : idx;
     int b = idx < s_route.count - 1 ? idx + 1 : idx;
     float tx = s_route.p[b].x - s_route.p[a].x;
