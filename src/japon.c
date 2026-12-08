@@ -4294,13 +4294,9 @@ static void RailBands(MeshBuilder *mb, const int *A, const int *B, int side)
             MB_Tri(mb, B[k], A[k + 1], B[k + 1]);
         }
     }
-    if (side < 0) {
-        MB_Tri(mb, A[0], B[RAIL_PN - 1], B[0]);
-        MB_Tri(mb, A[0], A[RAIL_PN - 1], B[RAIL_PN - 1]);
-    } else {
-        MB_Tri(mb, B[0], A[RAIL_PN - 1], A[0]);
-        MB_Tri(mb, B[0], B[RAIL_PN - 1], A[RAIL_PN - 1]);
-    }
+    /* sin cara trasera: raylib no hace culling, desde fuera ya se ven los
+     * dorso de las bandas (ahorra 2 tris x sub-seccion por lado) */
+    (void)side;
 }
 
 /* numero de sub-secciones para que el error de cuerda baje de 5 cm
@@ -4321,18 +4317,39 @@ static int RailSubdiv(float ax, float az, float bx, float bz,
     float dev = (disc > 0.0f) ? r - sqrtf(disc) : half;
     int n = (int)ceilf(sqrtf(dev * 20.0f));
     if (n < 1) n = 1;
-    if (n > 6) n = 6;
+    if (n > 8) n = 8;
     return n;
 }
 
+/* poste como 2 quads cruzados (4 tris, visible desde via y desde el
+ * lateral); antes era MB_AddBox (12 tris) y dominaba el coste */
 static void RailPost(MeshBuilder *mb, float px, float pz, float nx, float nz,
                      int side, float off)
 {
     float gx = px + nx * (off + 0.14f) * side;
     float gz = pz + nz * (off + 0.14f) * side;
     float gy = JapHeightRaw(gx, gz);
-    MB_AddBox(mb, gx, gy + 0.26f, gz, 0.07f, 0.34f, 0.07f, 0.0f, 0.0f,
-              (Color) { 128, 130, 134, 255 });
+    Color c = { 128, 130, 134, 255 };
+    float y0 = gy - 0.06f, y1 = gy + 0.58f;
+    /* quad perpendicular a la via */
+    int a = MB_VertUV(mb, gx - nx * 0.07f, y0, gz - nz * 0.07f, 0, 0, c);
+    int b = MB_VertUV(mb, gx + nx * 0.07f, y0, gz + nz * 0.07f, 0, 0, c);
+    int d = MB_VertUV(mb, gx + nx * 0.07f, y1, gz + nz * 0.07f, 0, 1, c);
+    int e = MB_VertUV(mb, gx - nx * 0.07f, y1, gz - nz * 0.07f, 0, 1, c);
+    MB_Tri(mb, a, b, d);
+    MB_Tri(mb, a, d, e);
+    MB_Tri(mb, a, d, b);
+    MB_Tri(mb, a, e, d);
+    /* quad paralelo a la via */
+    float px2 = -nz, pz2 = nx;
+    int f0 = MB_VertUV(mb, gx - px2 * 0.07f, y0, gz - pz2 * 0.07f, 0, 0, c);
+    int f1 = MB_VertUV(mb, gx + px2 * 0.07f, y0, gz + pz2 * 0.07f, 0, 0, c);
+    int f2 = MB_VertUV(mb, gx + px2 * 0.07f, y1, gz + pz2 * 0.07f, 0, 1, c);
+    int f3 = MB_VertUV(mb, gx - px2 * 0.07f, y1, gz - pz2 * 0.07f, 0, 1, c);
+    MB_Tri(mb, f0, f1, f2);
+    MB_Tri(mb, f0, f2, f3);
+    MB_Tri(mb, f0, f2, f1);
+    MB_Tri(mb, f0, f3, f2);
 }
 
 static bool BuildRailsChunk(int ci, int cj, Model *out)
@@ -7026,13 +7043,18 @@ void JaponDraw(void)
                         s_ribbonC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = wet;
                         DrawModel(s_ribbonC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
                     }
-                    if (s_railsC[slot].meshCount > 0) {
-                        s_railsC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
-                        DrawModel(s_railsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
-                    }
-                    if (s_secRailsC[slot].meshCount > 0) {
-                        s_secRailsC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
-                        DrawModel(s_secRailsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+                    /* C3: barrera/guardarraya (0.75 m de alto) y lineas:
+                     * cull propio a 600 m — sub-pixel mas alla, y el W-beam
+                     * extruido triplica los tris del quad viejo */
+                    if (d2 < 600.0f * 600.0f) {
+                        if (s_railsC[slot].meshCount > 0) {
+                            s_railsC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
+                            DrawModel(s_railsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+                        }
+                        if (s_secRailsC[slot].meshCount > 0) {
+                            s_secRailsC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
+                            DrawModel(s_secRailsC[slot], (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+                        }
                     }
                     if (s_bldsC[slot].meshCount > 0) {
                         s_bldsC[slot].materials[0].maps[MATERIAL_MAP_DIFFUSE].color = amb;
