@@ -963,3 +963,49 @@ Verificacion numerica (numpy, lote 16 coches pre/post, docs/verificacion/coches/
   a 24-30 m/s, idx 0->293 del anillo.
 - Estado: driver operativo en Japon y Mundo; validacion de completado de
   objetivo de evento (sprint_mundo_mitad, meta=0.5) en curso.
+
+## 39. F3: modo drift del driver + causa raiz de los "cuelgues" (12:55 UTC)
+
+### Driver drift (1TH_AUTOPLAY_DRIFT)
+- Cadena de puntos verificada en codigo: `Economy_DriftTick(car->drifting, dt,
+  car->driftAmount * fabsf(car->t_vF) * dt)` (main.c:912); `drifting` exige
+  slip trasero > 0.26 rad y vx > 4 (car.c:577-578); multiplicador 1->3 por
+  cadena < 1 s de hueco (economy.c:79); techo duro 5000 pts
+  (Economy_AddDrift); evaluacion del objetivo AL COMPLETAR VUELTA via
+  `EventosNotifyDrift` (main.c:292, eventos.c:183), sin requerir armado.
+- Implementacion en el driver (main.c): handbrake en curvas con HISTERESIS
+  (engancha |ang|<0.6 con vx>8 y curvatura>0.35; suelta en |ang|>0.9 para que
+  el agarre trasero frene el giro antes del trompo), gas sostenido, sin corte
+  de gas ni freno por angulo grande (no mata la cadena). El persecutor de
+  ruta actua de contra-volante natural.
+- Resultado medido (Mundo, drift_mundo_touge, objetivo 1000): 3000-3100 pts
+  por vuelta (~3x el objetivo), cadena sostenida dr=1 da=1.00 en tramos de
+  curvas; drift4 log: 1273 pts en u=0.42, 2444 en u=0.84, 3039 al final.
+
+### Causa raiz de los 3 "cuelgues" de la sesion: NO eran cuelgues
+- drift2/drift4/drift6 "congelados" con proceso aparentemente vivo: los mato
+  el `timeout` (500/800/900 s) mientras el coche GATEABA a ~1 m/s en el
+  ultimo 2-3% de la vuelta hacia la meta (idx 1033-1043 de 1065, u=0.96-
+  0.97, ang alineado, T=1). pgrep contaba ZOMBIES de corridas previas como
+  "VIVO": verificar vida por crecimiento del log y mtime, no por pgrep.
+- El cuelgue historico idx~487 (101% CPU, ASan) sigue sin reproducirse con
+  el binario watchdog (2 corridas completas de vuelta sin dispararse); el
+  watchdog (`-DALFA_WATCHDOG`, alarm(20) + RIP por stderr) queda como
+  herramienta documentada en main.c (inerte sin el define).
+
+### Bloqueos E2E encontrados y arreglados (main.c, territorio propio)
+1. Ruta de Mundo CERRADA pero ventana de busqueda del driver sin envolver:
+   al acercarse a la meta el nearest clavaba en n-1 => ok=false => driver
+   inerto y vuelta nunca contada. Fix: busqueda y lookahead con modulo n.
+2. Maniobra de 3 puntos: disparo de reversa tambien con |ang|>1.6 a baja
+   velocidad (ademas del atasco < 0.7 m/s): sin ella el coche hacia
+   piruetas de 0.25 rad/s contra el obstaculo en la zona de meta
+   (yaw 7.65 -> 39.57 rad medido en drift5).
+3. DIALOGO de intro post-primera-vuelta (s_introPending, main.c:325 =>
+   state=DIALOG en 1223): espera confirmacion que el autoplay no pulsa =>
+   el E2E se quedaba sin driver para siempre tras cruzar la meta. Fix:
+   en autoplay el dialogo se ve 3 s y vuelve a GAMEPLAY (DIALOG excluido
+   del ResetRace, la carrera sigue).
+- Pendiente de evidencia en curso: drift7 (timeout 1800) debe cruzar meta,
+  completar la vuelta con ~3000 pts y disparar el flag
+  `ev:drift_mundo_touge=1` en build/save.1.ini (guardado por autosave).
