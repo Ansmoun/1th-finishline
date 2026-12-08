@@ -730,3 +730,22 @@ Verificacion numerica (numpy, lote 16 coches pre/post, docs/verificacion/coches/
   en vivo; la completion por tipo esta cubierta por modos_test/
   eventos_test).
 - Commit `fix-e2e-modos` (ver git log para hash final).
+
+## 26. D1/C7: barra de progreso de ruta con secciones en el HUD (07:47 UTC)
+
+- Consumo de la API C7 de BRAVO (gancho explicito de su ENTREGA §11):
+  `JaponProgressAt/RouteLength/SectionStart/SectionAt` desde `hud.c`
+  (territorio ALFA; japon.c intocado).
+- Elemento: barra compacta abajo-izquierda sobre el footer (sin solape:
+  barra y<=642 < footer y653 a 720p), fill ambar UI_ACCENT proporcional
+  al progreso, raya blanca de 1 px en cada frontera de seccion (patron
+  C8 del minimapa), etiqueta "SECCION n/6" en UI_ACCENT_SOFT.
+  Solo en `TrackIsJaponTrack()`.
+- Verificacion numerica (uisnap_hud japon, nuevo argv[6]=fraccion que
+  teleporta el coche a un punto de ruta):
+  - progreso forzado 0.5 -> fill 50.2% de la barra, 0 px mas alla.
+  - 5 ticks blancos = 5 fronteras interiores de 6 secciones (C7).
+  - en la salida el fill es ~0; etiqueta presente en ambas capturas.
+- ui_test 0 fallos, minimap_align OK, smoke 25 s exit 124, build 0
+  warnings. Captura: docs/verificacion/hud_progreso_japon_1280x720.png.
+- Commits `cde98b6` (+ captura).
