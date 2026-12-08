@@ -450,3 +450,30 @@ en model.c es 1 llamada aditiva, mismo patron que `ModelLoadSlot` (seccion
   **15/16 coches cumplen los 5 criterios** (el unico "FALLA" es sr_xz por
   los 94 px del quirk RLSW 15.1, no un defecto del coche).
 - Regresion: 29 tests OK, build.sh 0 warnings, smoke 25 s exit 124.
+
+## 16. D3 ampliado: tercer estilo de cluster MINIMAL (06:25 UTC)
+
+**Veredicto administrado** (D3): "cluster digital estilo LFA... opcion de
+elegir entre 2-3 estilos (analogico, digital, minimal) en opciones". Habia
+2 (LFA digital, CLASICO); falta el tercero de la propuesta: MINIMAL.
+
+**Cambio** (src/hud.c, src/options.c, tools/uisnap_hud.c):
+- `CLUSTER_STYLE_N` 2 -> 3; `kClusterNames` + "MINIMAL".
+- `DrawClusterMinimal` (hud.c): panel compacto 150x70 con marcha (UI_ACCENT),
+  velocidad grande (blanco), km/h y barra de RPM (UI_ACCENT / RED en zona
+  roja) con el mismo lenguaje del contrato (panel oscuro + borde
+  UI_ACCENT_DIM + barra lateral UI_ACCENT).
+- Barra de nitro reposicionada por estilo (los 3 comparten anclaje
+  abajo-derecha, CONTRATO-UI §4, sin solapes).
+- `uisnap_hud` ahora llama `OptionsApplyPersisted()` (como main.c:735) y
+  acepta cluster_style por argv[5]: antes el harness no aplicaba la opcion
+  persistida y las capturas por estilo no diferian (hallazgo: la cadena
+  save->estilo funciona, el harness simplemente no la cargaba).
+
+**Evidencia**:
+- Capturas 1920x1080 por estilo: 0 vs 1 = 146549 px de diferencia,
+  0 vs 2 = 158349 px (los 3 estilos renderizan distinto).
+- Minimal: marcha 4 + velocidad + barra RPM, sin solapes con nitro/minimapa
+  ni texto cortado (verificacion visual + numerica).
+- options_test OK (persistencia/fuera de rango), 29 tests OK, build 0
+  warnings, smoke 25 s exit 124. Commit: `e15fbd7`.
