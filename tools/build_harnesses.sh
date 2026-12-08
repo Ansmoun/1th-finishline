@@ -57,6 +57,7 @@ build ui_test tools/ui_test.c
 build input_test tools/input_test.c
 build drift_test tools/drift_test.c
 build ghost_test tools/ghost_test.c
+build traffic_api_test tools/traffic_api_test.c
 build portrait_test tools/portrait_test.c
 
 # harnesses de render/verificacion

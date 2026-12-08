@@ -106,7 +106,17 @@ Vector3 JaponRespawnNearest(float x, float z, float *yawOut);
 void    JaponTrafficTick(float dt);
 void    JaponTrafficSetGhost(bool ghost);
 bool    JaponTrafficGhost(void);
+/* F2 (carrera rapida configurable, patch sugerido por ALFA §17):
+ * SetEnabled(false) = sin trafico NPC (ni en marcha ni aparcado);
+ * SetDensity(d 0..1) = multiplicador manual sobre la flota (0 = nada,
+ * 1 = todo JPN_TRAFFIC_N); d < 0 vuelve al modo AUTO por hora del dia.
+ * TRAFICO: AUTO|OFF|LIGERO|DENSO del setup lee los getters. */
+void    JaponTrafficSetEnabled(bool on);
+bool    JaponTrafficEnabled(void);
+void    JaponTrafficSetDensity(float d);
+float   JaponTrafficDensity(void);
 int     JaponTrafficCount(void);
+int     JaponTrafficActiveCount(void);
 Vector3 JaponTrafficPos(int i);
 /* peatones NPC (M8): DESCARTADOS por orden del admin 2026-12-09; quedan
  * como stub (count 0, pos nula) para no romper el gancho ALFA */

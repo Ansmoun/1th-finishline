@@ -1089,6 +1089,15 @@ typedef struct {
 static TrafficCar s_traffic[JPN_TRAFFIC_N];
 static bool s_trafficOn = false;
 static bool s_trafficGhost = false;
+/* F2 (carrera rapida configurable): palanca on/off y densidad manual del
+ * trafico NPC. Parche sugerido por ALFA (ENTREGA-ALFA-2026-12-09 §17). */
+static bool s_trafficEnabled = true;
+static float s_trafficDensity = -1.0f;
+
+static bool TrafficRunning(void)
+{
+    return s_trafficOn && s_trafficEnabled;
+}
 static Model s_trafficModel[JPN_TRAFFIC_VARIANTS];
 static bool s_trafficMeshMade = false;
 static void EffectsTick(float dt);
@@ -1496,16 +1505,45 @@ static float TrafficDensityByHour(float h)
 
 static int TrafficActiveN(void)
 {
-    int n = (int)(JPN_TRAFFIC_N * TrafficDensityByHour(JaponGetTimeOfDay())
-                  + 0.5f);
-    if (n < 4) n = 4;
+    if (!s_trafficEnabled) return 0;
+    float d;
+    if (s_trafficDensity >= 0.0f) {
+        d = s_trafficDensity;
+        if (d > 1.0f) d = 1.0f;
+    } else {
+        d = TrafficDensityByHour(JaponGetTimeOfDay());
+    }
+    int n = (int)(JPN_TRAFFIC_N * d + 0.5f);
+    /* el piso de 4 coches solo aplica al modo auto por hora; con densidad
+     * manual 0 (OFF/LIGERO) la flota activa puede ser 0 */
+    if (s_trafficDensity < 0.0f && n < 4) n = 4;
     if (n > JPN_TRAFFIC_N) n = JPN_TRAFFIC_N;
     return n;
 }
 
 int JaponTrafficActiveCount(void)
 {
-    return (s_trafficOn && s_dataLoaded) ? TrafficActiveN() : 0;
+    return (TrafficRunning() && s_dataLoaded) ? TrafficActiveN() : 0;
+}
+
+void JaponTrafficSetEnabled(bool on)
+{
+    s_trafficEnabled = on;
+}
+
+bool JaponTrafficEnabled(void)
+{
+    return s_trafficEnabled;
+}
+
+void JaponTrafficSetDensity(float d)
+{
+    s_trafficDensity = d;
+}
+
+float JaponTrafficDensity(void)
+{
+    return s_trafficDensity;
 }
 
 static void TrafficInit(void)
@@ -1559,19 +1597,20 @@ Vector3 JaponFurniturePos(int i, int *kindOut)
 
 int JaponTrafficCount(void)
 {
-    return (s_trafficOn && s_dataLoaded) ? JPN_TRAFFIC_N : 0;
+    return (TrafficRunning() && s_dataLoaded) ? JPN_TRAFFIC_N : 0;
 }
 
 Vector3 JaponTrafficPos(int i)
 {
     Vector3 out = { 0.0f, 0.0f, 0.0f };
-    if (!s_trafficOn || !s_dataLoaded || i < 0 || i >= JPN_TRAFFIC_N) return out;
+    if (!TrafficRunning() || !s_dataLoaded || i < 0 || i >= JPN_TRAFFIC_N)
+        return out;
     return s_traffic[i].pos;
 }
 
 void JaponTrafficTick(float dt)
 {
-    if (!s_trafficOn || !s_dataLoaded || !s_routeP || s_routeN < 2 ||
+    if (!TrafficRunning() || !s_dataLoaded || !s_routeP || s_routeN < 2 ||
         dt <= 0.0f) return;
     if (dt > 0.1f) dt = 0.1f;
     RoadHit lh;
@@ -1808,7 +1847,7 @@ Vector3 JaponPedPos(int i)
 static int TrafficCollide(float x, float z, float radius, Vector2 *normal,
                           float *pen)
 {
-    if (s_trafficGhost || !s_trafficOn || !s_dataLoaded) return 0;
+    if (s_trafficGhost || !TrafficRunning() || !s_dataLoaded) return 0;
     int actN = TrafficActiveN();
     for (int i = 0; i < actN; i++) {
         float dx = x - s_traffic[i].pos.x;
@@ -3225,7 +3264,7 @@ static void SprayDraw(void)
     Color spray = { 208, 214, 220, sa };
     Color spray2 = { 208, 214, 220,
                      (unsigned char)(22.0f + 56.0f * k * 0.55f) };
-    if (s_trafficOn) {
+    if (TrafficRunning()) {
         for (int i = 0; i < JPN_TRAFFIC_N; i++) {
             if (s_traffic[i].parked || s_traffic[i].spd < 6.0f) continue;
             float dx = s_traffic[i].pos.x - s_listener.x;
@@ -7772,7 +7811,7 @@ void JaponDraw(void)
         }
     }
     /* M7: trafico NPC */
-    if (s_trafficOn && s_trafficMeshMade) {
+    if (TrafficRunning() && s_trafficMeshMade) {
         for (int i = 0; i < JPN_TRAFFIC_N; i++) {
             float dx = s_traffic[i].pos.x - s_listener.x;
             float dz = s_traffic[i].pos.z - s_listener.z;
@@ -7789,7 +7828,7 @@ void JaponDraw(void)
     /* C5: luces de los coches del trafico de noche (trasera roja, delantera
      * blanca calida); la trasera siempre visible como luz de posicion tenue.
      * B7 (M10xM12): con lluvia intensa de dia tambien se encienden */
-    if (s_trafficOn) {
+    if (TrafficRunning()) {
         bool nightLights = nightF > 0.35f || s_rainLevel > 0.55f;
         int pools = 0;
         if (nightLights) {
