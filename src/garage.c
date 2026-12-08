@@ -807,13 +807,18 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
                    sel ? GOLD : LIGHTGRAY);
             dy += (int)(30 * s);
         }
-        /* Galeria: miniaturas de la categoria con el decal marcado. */
+        /* Galeria: miniaturas de la categoria con el decal marcado.
+           La fila hace wrap dentro del panel (pw = 300*s): 7 miniaturas
+           de 64+8 px no caben en una sola fila y se salian de pantalla. */
         {
-            int gx = px + (int)(12 * s), gw = (int)(64 * s), gh = (int)(32 * s);
-            int shown = 0;
+            int gw = (int)(64 * s), gh = (int)(32 * s);
+            int perRow = (pw - (int)(24 * s)) / (gw + (int)(8 * s));
+            if (perRow < 1) perRow = 1;
+            int col = 0, shown = 0;
             for (int k = 0; k < nfil && shown < 7; k++) {
                 int gi = VinFiltered(k);
                 if (gi < 0) continue;
+                int gx = px + (int)(12 * s) + col * (gw + (int)(8 * s));
                 Texture2D t = VinylGetTexture(gi);
                 bool cur = (k == s_vinSel && s_item <= 2);
                 DrawRectangle(gx - 2, dy - 2, gw + 4, gh + 4,
@@ -827,10 +832,11 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
                 if (VinylEsTienda(gi) && !VinylComprado(gi))
                     UIText("$", gx + gw - (int)(12 * s), dy + (int)(2 * s),
                            (int)(11 * s), GOLD);
-                gx += gw + (int)(8 * s);
+                col++;
                 shown++;
+                if (col >= perRow) { col = 0; dy += gh + (int)(12 * s); }
             }
-            dy += (int)(44 * s);
+            if (col > 0) dy += gh + (int)(12 * s);
             if (nfil > 7)
                 UIText(TextFormat("+%d mas en la categoria", nfil - 7),
                        px + (int)(12 * s), dy, (int)(10 * s), GRAY);
