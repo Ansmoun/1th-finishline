@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "model.h"
+#include "interior.h"
 #include "model_vd.h"
 #include "paint.h"
 #include "save.h"
@@ -549,6 +550,11 @@ void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint)
     const Model *m = &slot->model;
     rlPushMatrix();
     rlTranslatef(offset.x, offset.y, offset.z);
+    /* E1: interior parametrico si el GLB no trae meshes de interior (9/16
+     * coches; el cristal translucido deja ver el hueco). ANTES de las
+     * mallas: el cristal se dibuja despues y blendea encima; al reves el
+     * depth test del cristal lo tapaba. */
+    InteriorDrawMissing(slot);
     for (int i = 0; i < m->meshCount; i++) {
         if (slot->wheelMask != NULL && i < slot->wheelMaskCount
             && slot->wheelMask[i]) continue;

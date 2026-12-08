@@ -11,6 +11,7 @@
  * usage: coche_audit <carIdx> <front.png> <rear.png> */
 #include "raylib.h"
 #include "garage.h"
+#include "interior.h"
 #include "model.h"
 #include "save.h"
 #include "ui_core.h"
@@ -102,14 +103,14 @@ int main(int argc, char **argv)
     Render(cam, sl, off, argv[3]);
 
     printf("AUD %d %s body=%d int=%d glass=%d wheels=%d meshes=%d "
-           "trisInt=%d trisGlass=%d trisBody=%d "
+           "trisInt=%d trisGlass=%d trisBody=%d intParam=%d "
            "glassCol=(%d,%d,%d,%d) glassTex=%d intCol=(%d,%d,%d,%d) intTex=%d\n",
            want, ModelPathOf(want),
            hist[MODEL_REGION_BODY], hist[MODEL_REGION_INTERIOR],
            hist[MODEL_REGION_GLASS], hist[MODEL_REGION_WHEELS],
            sl->meshRegionCount,
            tris[MODEL_REGION_INTERIOR], tris[MODEL_REGION_GLASS],
-           tris[MODEL_REGION_BODY],
+           tris[MODEL_REGION_BODY], InteriorFalta(sl) ? 1 : 0,
            glassCol.r, glassCol.g, glassCol.b, glassCol.a, glassTex,
            intCol.r, intCol.g, intCol.b, intCol.a, intTex);
     CloseWindow();

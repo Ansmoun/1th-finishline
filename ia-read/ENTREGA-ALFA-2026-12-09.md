@@ -425,3 +425,28 @@ el cristal translucido deja ver el hueco. La propuesta del FEEDBACK
 tuning.c/model.c: requiere coordinacion con BRAVO (su territorio). Con el
 cristal opaco de antes el defecto era invisible; hoy es el siguiente paso
 natural, no lo ejecuto sin coordinacion.
+
+## 15. E1 completado: interior parametrico low-poly (06:15 UTC)
+
+Cierra el pendiente del punto 14: los 9 coches sin meshes de interior en su
+GLB ahora muestran un interior simple (piso, salpicadero, consola, volante
+octogonal con 3 radios, 2 asientos con respaldo; 102 tris, color por
+vertice, sin texturas) dibujado por `src/interior.c` (modulo ALFA nuevo +
+`include/interior.h`), invocado desde `ModelDrawBody` ANTES de las mallas
+del modelo: el cristal se dibuja despues y blendea encima. Primera version
+lo dibujaba DESPUES y el depth test del cristal lo tapaba (A/B: 0 px de
+diferencia en N1; reordenado: 742 px visibles a traves del cristal en N1,
+3506 px en evo9). Geometria derivada del bbox de la carroceria y cacheada
+por dimensiones (rebuild solo al cambiar de coche). Coordinacion: el hook
+en model.c es 1 llamada aditiva, mismo patron que `ModelLoadSlot` (seccion
+10) y el buffer de 32 nombres (seccion 14).
+
+**Evidencia**:
+- A/B N1 (sin/con interior): `docs/verificacion/coches/N1-sin-interior-AB.png`
+  vs `N1-con-interior-AB.png` (forzados en el arbol; el resto de capturas
+  queda local, docs/verificacion/* esta en .gitignore).
+- `verifica_coches.py` actualizado: criterio interior = meshes GLB > 0 O
+  interior parametrico activo (`intParam` en la linea AUD). Resultado:
+  **15/16 coches cumplen los 5 criterios** (el unico "FALLA" es sr_xz por
+  los 94 px del quirk RLSW 15.1, no un defecto del coche).
+- Regresion: 29 tests OK, build.sh 0 warnings, smoke 25 s exit 124.
