@@ -201,8 +201,17 @@ static void ClassifyRegions(ModelSlot *slot, const char *glbPath)
             big = i;
         }
     }
-    if (big >= 0 && slot->meshRegion[big] == MODEL_REGION_INTERIOR)
-        slot->meshRegion[big] = MODEL_REGION_BODY;
+    /* Promocion big->BODY solo si el modelo quedaria sin carroceria:
+     * en evo9 el mesh mayor ES el interior (ES_interior) y promoverlo
+     * dejaba interior=0 -> InteriorFalta dibuja el interior parametrico
+     * (cubos + barra) sobre el coche real. */
+    if (big >= 0 && slot->meshRegion[big] == MODEL_REGION_INTERIOR) {
+        int bodyCount = 0;
+        for (int i = 0; i < m->meshCount; i++)
+            if (i != big && slot->meshRegion[i] == MODEL_REGION_BODY)
+                bodyCount++;
+        if (bodyCount == 0) slot->meshRegion[big] = MODEL_REGION_BODY;
+    }
 
     int hist[MODEL_REGION_COUNT] = { 0 };
     for (int i = 0; i < m->meshCount; i++) hist[slot->meshRegion[i]]++;
@@ -662,7 +671,14 @@ static bool TryLoadModel(const char *rel, Model *out)
     return TryOneRel(rel, out);
 }
 
+static void ModelFreeSlot(ModelSlot *slot);
+
 static bool LoadSlotModel(int i, ModelSlot *slot) {
+    /* Carga idempotente: si el slot ya tenia un modelo (recarga de save,
+       harnesses, ModelLoadSlot publico), liberarlo ANTES de pisar
+       slot->model; si no, el modelo viejo se fuga y wheelOrig queda
+       apuntando a datos de la carga anterior. */
+    if (slot->loaded) ModelFreeSlot(slot);
     slot->attempted = true;
     slot->loaded = false;
     if (TryLoadModel(g_modelPaths[i], &slot->model)) {
@@ -851,29 +867,43 @@ void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt) {
     if (IsKeyDown(KEY_DELETE))    s->yawOffset += 1.0f * dt;
 }
 
+/* Libera TODO el estado GPU/CPU de un slot y lo deja reutilizable:
+   loaded/attempted a false, Model a cero y wheelOrig anulado. Sin esto,
+   un slot tras unload conserva punteros colgantes con loaded=true y
+   cualquier uso posterior (redibujado, recarga, re-unload) es
+   use-after-free/double-free (crash del selector de coches). */
+static void ModelFreeSlot(ModelSlot *slot) {
+    if (!slot->loaded) return;
+    TuningResetWheels(slot);
+    for (int k = 0; k < slot->wheelCount; k++) {
+        if (slot->wheelShared[k]) continue; /* buffers del src: no liberar aqui */
+        MemFree(slot->wheelM[k].meshes);
+        MemFree(slot->wheelM[k].meshMaterial);
+    }
+    if (slot->meshRegion != NULL) {
+        MemFree(slot->meshRegion);
+        slot->meshRegion = NULL;
+    }
+    slot->meshRegionCount = 0;
+    if (slot->wheelMask != NULL) {
+        MemFree(slot->wheelMask);
+        slot->wheelMask = NULL;
+    }
+    slot->wheelCount = 0;
+    slot->hasWheels = false;
+    VinylUnload(&slot->vinyl);
+    TuningUnload(&slot->tuning);
+    UnloadModel(slot->model);
+    memset(&slot->model, 0, sizeof(Model));
+    memset(slot->wheelOrig, 0, sizeof(Model) * CAR_MAX_WHEEL_MESHES);
+    slot->wheelOrigSaved = false;
+    slot->loaded = false;
+    slot->attempted = false;
+}
+
 void ModelUnloadAll(ModelSlot *slots) {
     for (int i = 0; i < MODEL_COUNT; i++) {
-        if (!slots[i].loaded) continue;
-        TuningResetWheels(&slots[i]);
-        for (int k = 0; k < slots[i].wheelCount; k++) {
-            if (slots[i].wheelShared[k]) continue; /* buffers del src: no liberar aqui */
-            MemFree(slots[i].wheelM[k].meshes);
-            MemFree(slots[i].wheelM[k].meshMaterial);
-        }
-        if (slots[i].meshRegion != NULL) {
-            MemFree(slots[i].meshRegion);
-            slots[i].meshRegion = NULL;
-        }
-        slots[i].meshRegionCount = 0;
-        if (slots[i].wheelMask != NULL) {
-            MemFree(slots[i].wheelMask);
-            slots[i].wheelMask = NULL;
-        }
-        slots[i].wheelCount = 0;
-        slots[i].hasWheels = false;
-        VinylUnload(&slots[i].vinyl);
-        TuningUnload(&slots[i].tuning);
-        UnloadModel(slots[i].model);
+        ModelFreeSlot(&slots[i]);
     }
 }
 

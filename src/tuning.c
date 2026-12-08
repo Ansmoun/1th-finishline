@@ -469,10 +469,28 @@ static bool BakeWheel(const Model *base, float scale, float wclamp, Color tint,
     return true;
 }
 
+/* Propiedad de buffers del sub-modelo de rueda: los horneados por
+   BakeWheel son duenos (malla + materiales clonados); los ORIGINALES
+   comparten malla y array de materiales con el modelo del padre
+   (ModelSplitWheels). Liberar un original aqui duplica frees del padre
+   (crash del selector: double free en UnloadMesh/UnloadMaterial). */
+static bool WheelOwnsData(const ModelSlot *slot, int k)
+{
+    const Model *w = &slot->wheelM[k];
+    if (w->meshes == NULL) return false;
+    if (w->materials == slot->model.materials) return false;
+    if (slot->wheelOrigSaved && slot->wheelOrig[k].meshes != NULL
+        && w->meshCount > 0 && slot->wheelOrig[k].meshes[0].vertices != NULL
+        && w->meshes[0].vertices == slot->wheelOrig[k].meshes[0].vertices)
+        return false;
+    return true;
+}
+
 static void FreeBakedWheels(ModelSlot *slot)
 {
     for (int k = 0; k < slot->wheelCount; k++) {
         Model *w = &slot->wheelM[k];
+        if (!WheelOwnsData(slot, k)) continue;
         if (w->meshes != NULL) {
             for (int mi = 0; mi < w->meshCount; mi++)
                 UnloadMesh(w->meshes[mi]);
@@ -604,6 +622,9 @@ void TuningRestore(ModelSlot *slot, const char *carId)
     if (ws <= 0) return;
     MeasureWheels(slot);
     if (ApplyWheelSet(slot, ws)) t->wheelSet = ws;
+    else
+        memcpy(slot->wheelM, slot->wheelOrig,
+               sizeof(Model) * slot->wheelCount);
 }
 
 void TuningCycleWheels(ModelSlot *slot)
@@ -637,6 +658,9 @@ void TuningRebakeWheels(ModelSlot *slot)
     memcpy(slot->wheelM, slot->wheelOrig, sizeof(Model) * slot->wheelCount);
     t->wheelSet = 0;
     if (ApplyWheelSet(slot, set)) t->wheelSet = set;
+    else
+        memcpy(slot->wheelM, slot->wheelOrig,
+               sizeof(Model) * slot->wheelCount);
 }
 
 /* B3: montar un set de rines/ruedas concreto desde la UI del garage.
@@ -652,7 +676,11 @@ int TuningApplyWheelSet(ModelSlot *slot, int set)
     memcpy(slot->wheelM, slot->wheelOrig, sizeof(Model) * slot->wheelCount);
     slot->tuning.wheelSet = 0;
     if (set == 0) return 1;
-    if (!ApplyWheelSet(slot, set)) return 0;
+    if (!ApplyWheelSet(slot, set)) {
+        memcpy(slot->wheelM, slot->wheelOrig,
+               sizeof(Model) * slot->wheelCount);
+        return 0;
+    }
     slot->tuning.wheelSet = set;
     return 1;
 }
