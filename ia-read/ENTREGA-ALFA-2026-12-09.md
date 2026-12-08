@@ -119,6 +119,14 @@ Dos causas raíz encontradas y arregladas:
   desarme; drift bajo objetivo / otra pista / vuelta completa / pago
   único). Nota de diseño: Japon no tiene vueltas, por eso los eventos de
   drift están en Mundo/Alpina.
+- **Evidencia de arranque por modo sin crash (criterio "crear y jugar")**:
+  `1TH_AUTOPLAY_EVENTO=<id>` NUEVO (9bc52c0) arma cualquier evento del
+  catálogo y salta a SU pista (mapeo por `TrackName == ev->pista`, traza
+  en log). Smoke 25 s por modo, todos exit 124 con "evento armado"
+  correcto: sprint_alpina1_mitad → Alpina 1, velocidad_akagi_mitad →
+  Japon (Akagi), drift_mundo_touge → Mundo, reto_akagi (Contrarreloj) →
+  Japon (Akagi), duelo_rin_mundo (SP-VS) → Mundo; Circuito = smoke
+  simple.
 
 ## 4b. Correcciones de la jornada (arreglos sobre lo heredado)
 
