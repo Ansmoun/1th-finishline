@@ -587,8 +587,22 @@ void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint)
         if (reg == MODEL_REGION_BODY) {
             /* WHITE = neutro: manda el color del slot (ModelSetPaintRegion/
              * ModelCycleTint); un tinte explicito del llamador gana. */
-            use = (tint.r == 255 && tint.g == 255 && tint.b == 255
-                   && tint.a == 255) ? slot->tint : tint;
+            Color t = (tint.r == 255 && tint.g == 255 && tint.b == 255
+                       && tint.a == 255) ? slot->tint : tint;
+            if (mat.maps[MATERIAL_MAP_ALBEDO].texture.id != 0)
+                use = t;
+            else {
+                /* QA 2026-12-11 (admin): materiales de BODY SIN textura
+                   (Grille/Black/DarkPlastic del Focus 2000; trim de
+                   Veneno/Escudo) salian BLANCOS: el reemplazo pisa su
+                   color propio. Multiplicar conserva el color y el tinte
+                   del jugador sigue aplicando. */
+                use = (Color){
+                    (unsigned char)(colDiffuse.r * t.r / 255),
+                    (unsigned char)(colDiffuse.g * t.g / 255),
+                    (unsigned char)(colDiffuse.b * t.b / 255),
+                    colDiffuse.a };
+            }
         } else if (slot->regionTouched[reg]) {
             use = slot->regionCol[reg];
         }
