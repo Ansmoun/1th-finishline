@@ -901,6 +901,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                 static bool s_revMode = false;
                 static float s_revClock = 0.0f;
                 static float s_stuckT = 0.0f;
+                static int s_revCount = 0;
                 if (!s_revMode) {
                     /* disparo de maniobra: atascado (< 1.0 m/s) O morro
                        mal puesto (> 1.2 rad sostenido) a baja velocidad
@@ -912,7 +913,8 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                     else s_stuckT = 0.0f;
                     if (s_stuckT > 1.2f) {
                         s_revMode = true;
-                        s_revClock = 2.0f;
+                        s_revClock = 2.5f;
+                        s_revCount++;
                     }
                 } else {
                     s_revClock -= dt;
@@ -930,11 +932,19 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                 if (s_revMode) {
                     /* recuperacion: reversa (BRAKE sostenido activa
                        reversing en car.c) girando el morro HACIA el
-                       objetivo (en marcha atras el steering se invierte) */
+                       objetivo (en marcha atras el steering se invierte);
+                       con morro alineado (angN ~ 0) la reversa RECTA
+                       devuelve al mismo charco: sesgo alterno por intento
+                       para salir de bolsillos (medido: idx 796, 16 min
+                       oscilando en el mismo punto) */
+                    bool bias = (s_revCount & 1) != 0;
+                    float steerN = angN;
+                    if (fabsf(angN) < 0.4f)
+                        steerN = bias ? 0.8f : -0.8f;
                     InputVirtualSet(INPUT_ACCELERATE, false);
                     InputVirtualSet(INPUT_BRAKE, true);
-                    InputVirtualSet(INPUT_LEFT, angN > db);
-                    InputVirtualSet(INPUT_RIGHT, angN < -db);
+                    InputVirtualSet(INPUT_LEFT, steerN > db);
+                    InputVirtualSet(INPUT_RIGHT, steerN < -db);
                     InputVirtualSet(INPUT_HANDBRAKE, false);
                 } else {
                 InputVirtualSet(INPUT_ACCELERATE,
