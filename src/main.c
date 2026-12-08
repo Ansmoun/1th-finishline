@@ -941,8 +941,11 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                         s_stuckT = 0.0f;
                     }
                 }
-                bool curveHB = s_driveDrift && vx > 8.0f
-                               && fabsf(dYawCurve) > 0.35f;
+                /* compromiso suave: solo horquillas fuertes y con v de
+                   crucero (el handbrake a baja velocidad metia el coche
+                   en los bolsillos de las horquillas trabadas) */
+                bool curveHB = s_driveDrift && vx > 12.0f
+                               && fabsf(dYawCurve) > 0.6f;
                 if (!curveHB) s_hbOn = false;
                 else if (!s_hbOn && fabsf(ang) < 0.6f) s_hbOn = true;
                 else if (s_hbOn && fabsf(ang) > 0.9f) s_hbOn = false;
