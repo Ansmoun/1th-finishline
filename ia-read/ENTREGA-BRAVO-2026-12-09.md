@@ -57,6 +57,34 @@ Commit `2ddaa9a`.
 - Regresión: japon_test TODO OK (75; incluye walktest C3 revalidado sobre
   los lechos movidos), phys_test OK, mundo_test OK, smoke 124.
 
+## 2b. C2 residual — pinches anti-paralelos a misma cota (pase 2) — COMPLETO
+
+Commit `55125ce`.
+
+- **Riesgo**: 3 zonas donde la pata de vuelta queda a <10.2 m
+  (= halfL+halfR, solape de lechos) a misma cota con la pata de ida y
+  anti-paralela (dot<-0.85): allí los W-beam de ambas patas pueden
+  intercalarse (mini-trancón). Escáner numpy independiente: corredor 1
+  taper (dmin 9.54), zona A (dmin 4.97), zona B (dmin 1.93).
+- **Fix**: pase 2 "pinches" en `tools/mundo_japon/dedupe_corredor.py`
+  (find_pinch_zones + displace_zone): desplaza la pata de vuelta a
+  SEP_MIN=11 m con taper sinusoidal TAPER=8. Gates anti-regresión:
+  sólo multi-par o dmin<6 (un pinch marginal dmin 8.08 single-par queda
+  intacto), y guard j<=i+2 para no tocar cruces anchos legítimos.
+- **A/B**: 3 zonas de riesgo -> **0**. 4 desplazamientos: corredor1
+  36 pts/1.46 m, zona A 20 pts/7.05 m, zona B 19 pts/9.07 m, descenso
+  18 pts/1.87 m. s final 52687.4 -> 52688.5 m (+0.002 %). Los 20 pts de
+  solape plano restantes son cruces anchos legítimos (dot>-0.55).
+- **Bonus**: al fallar ghost_test con el asset nuevo se diagnosticó (por
+  instrumentación de track.c/RunLap) una carrera del PROPIO test: el poll
+  tras el cruce esperaba la traza legada `ghost_3.bin` en vez de la del
+  coche activo; con coche 2 la legada ya existía y el ghost de 10 Hz nunca
+  muestreaba el wrap -> `ghost_3_2.bin` no se escribía. Fix:
+  `GhostFileSizeRun()` espera el archivo del coche activo. A/B: TODO OK con
+  asset nuevo y viejo (el fix es independiente del asset).
+- Validación: japon_test/phys_test/drift_test/mundo_test/ghost_test TODO
+  OK, build.sh 0 warnings, smoke 25 s exit 124.
+
 ## 3. C7 — Secciones nombradas por hitos reales de Gunma — COMPLETO
 
 Commit `8584789`.
@@ -200,6 +228,9 @@ Commit `271873b`. Doc: `docs/verificacion/coches/QA-BRZ-BMW-BRAVO.md`.
 | 07:04 | cfa81c2 | ghost_test a CI + build_harnesses |
 | 07:10 | a5af4b4 | C8 severidad GPS + fronteras de sección |
 | 07:11 | 1c5a136 | CI fix ghost_test (contexto GL) |
+| 07:14 | c0489e1 | ENTREGA WIP + evidencia atmósfera |
+| 07:22 | 17ae0d5 | QA flota completa (16 GLB) |
+| 07:36 | 55125ce | C2 residual pinches + fix ghost_test |
 | cierre | (este commit) | ENTREGA |
 
 HEAD final: ver último commit en el push de cierre.
@@ -219,9 +250,10 @@ HEAD final: ver último commit en el push de cierre.
 
 ## 12. Residuos conocidos (documentados, aceptables)
 
-- 5 pares anti-paralelos <9 m en roads.bin (transiciones de rampa,
-  requeridas por C0).
-- 22 puntos de solape plano = cruces a nivel legítimos de la ruta
-  consigo misma (dot med 0.42).
+- 1 pinch anti-paralelo marginal (dmin 8.08 m, single-par) sin corregir
+  por gate de seguridad (multi-par o dmin<6); sin muro intercalado
+  observable.
+- 20 puntos de solape plano = cruces a nivel legítimos de la ruta
+  consigo misma (dot > -0.55).
 - Quirk magenta sr_xz (~0.05 % del coche, speckle RLSW).
 - ghost_test |max| 34.5 s en cruces a nivel (métrica robusta en su lugar).
