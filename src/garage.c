@@ -662,7 +662,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
     GarageApplyDebugEnv();
 
     DrawRectangle(0, 0, sw, (int)(44 * s), Fade(BLACK, 0.65f));
-    UIText("TALLER", (int)(16 * s), (int)(10 * s), (int)(24 * s), RED);
+    UIText("TALLER", (int)(16 * s), (int)(10 * s), (int)(24 * s), UI_ACCENT);
     DrawMoneyTag(s, sw - (int)(10 * s), (int)(8 * s));
 
     int tabX = (int)(140 * s);
@@ -670,7 +670,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
         bool on = (i == (int)s_tab);
         int w = UIMeasureText(kTabNames[i], (int)(16 * s)) + (int)(20 * s);
         DrawRectangle(tabX, (int)(8 * s), w, (int)(28 * s),
-                      on ? Fade(RED, 0.8f) : Fade(BLACK, 0.55f));
+                      on ? Fade(UI_ACCENT, 0.9f) : Fade(BLACK, 0.55f));
         UIText(kTabNames[i], tabX + (int)(10 * s), (int)(14 * s), (int)(16 * s),
                on ? RAYWHITE : LIGHTGRAY);
         tabX += w + (int)(6 * s);
@@ -696,7 +696,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
     int pw = (int)(300 * s), ph = (int)(330 * s);
     DrawRectangle(px, py, pw, ph, Fade(BLACK, 0.55f));
     DrawRectangleLinesEx((Rectangle){ (float)px, (float)py, (float)pw, (float)ph },
-                         1.5f, Fade(RED, 0.8f));
+                         1.5f, Fade(UI_ACCENT_DIM, 0.9f));
 
     int dy = py + (int)(12 * s);
     char line[256];
@@ -706,7 +706,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
             int inst = GaragePerfStage(carIdx, i);
             bool sel = (i == s_item);
             if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(4 * s),
-                                   pw - (int)(12 * s), (int)(30 * s), Fade(RED, 0.25f));
+                                   pw - (int)(12 * s), (int)(30 * s), Fade(UI_ACCENT, 0.22f));
             snprintf(line, sizeof(line), "%s", kPerfCat[i]);
             UIText(line, px + (int)(12 * s), dy, (int)(15 * s),
                    sel ? GOLD : LIGHTGRAY);
@@ -752,7 +752,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
         for (int i = 0; i < 5; i++) {
             bool sel = (i == s_item);
             if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(4 * s),
-                                   pw - (int)(12 * s), (int)(30 * s), Fade(RED, 0.25f));
+                                   pw - (int)(12 * s), (int)(30 * s), Fade(UI_ACCENT, 0.22f));
             snprintf(line, sizeof(line), "%s%s: %s", sel ? "> " : "  ",
                      items[i], vals[i]);
             UIText(line, px + (int)(12 * s), dy, (int)(13 * s),
@@ -800,7 +800,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
         for (int i = 0; i < 4; i++) {
             bool sel = (i == s_item);
             if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(4 * s),
-                                   pw - (int)(12 * s), (int)(30 * s), Fade(RED, 0.25f));
+                                   pw - (int)(12 * s), (int)(30 * s), Fade(UI_ACCENT, 0.22f));
             snprintf(line, sizeof(line), "%s%s: %s", sel ? "> " : "  ",
                      items[i], vals[i]);
             UIText(line, px + (int)(12 * s), dy, (int)(13 * s),
@@ -864,7 +864,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
         for (int i = 0; i <= TUNING_WHEELSET_COUNT; i++) {
             bool sel = (i == s_item);
             if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(3 * s),
-                                   pw - (int)(12 * s), (int)(26 * s), Fade(RED, 0.25f));
+                                   pw - (int)(12 * s), (int)(26 * s), Fade(UI_ACCENT, 0.22f));
             bool owned = GarageWsetOwned(carIdx, i);
             snprintf(line, sizeof(line), "%s%s %d%s%s",
                      sel ? "> " : "  ",
@@ -881,7 +881,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
             int idx = TUNING_WHEELSET_COUNT + 1 + r;
             bool sel = (idx == s_item);
             if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(3 * s),
-                                   pw - (int)(12 * s), (int)(26 * s), Fade(RED, 0.25f));
+                                   pw - (int)(12 * s), (int)(26 * s), Fade(UI_ACCENT, 0.22f));
             bool owned = GarageWsetOwned(carIdx, idx);
             snprintf(line, sizeof(line), "%sRin procedural: %s%s%s",
                      sel ? "> " : "  ",
@@ -897,7 +897,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
             bool sel = (s_item == TUNING_WHEELSET_COUNT + 1 + rimN);
             int src = SaveGetCarWheelFrom(carIdx >= 0 ? CarIdOf(carIdx) : "?");
             if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(3 * s),
-                                   pw - (int)(12 * s), (int)(26 * s), Fade(RED, 0.25f));
+                                   pw - (int)(12 * s), (int)(26 * s), Fade(UI_ACCENT, 0.22f));
             snprintf(line, sizeof(line), "%sRin desde: %s%s",
                      sel ? "> " : "  ",
                      (carIdx >= 0 && slots[carIdx].loaded)

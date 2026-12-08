@@ -183,7 +183,19 @@ la jornada los cierra (0c15cd8):
   y el guard `gen_creditos sin diff` no se altera (nombres intactos).
   Integrado a CI (bucle de tests) y a build_harnesses.sh.
 
-### 4b.4 Taller: la galería de vinilos se salía del panel y de pantalla
+### 4b.4 Taller alineado al style-guide arcade 2000s (consistencia del contrato)
+
+El barrido multires reveló que el taller seguía con acentos rojos
+ decorativos (8 usos de RED) mientras menú/logo/opciones/HUD ya usan la
+paleta del style-guide (`docs/PROPUESTA-UI-ARCADE2000.md`: acento
+`#FFB300`, dim `#7A5500`, rojo solo peligro). Alineación (garage.c,
+solo color, sin lógica): título TALLER y pestaña activa → `UI_ACCENT`,
+borde de panel → `UI_ACCENT_DIM`, selección de fila → `UI_ACCENT` 22%.
+Evidencia uisnap_garage 4 pestañas × 720p/1080p (filtros BGR-aware, ver
+§7): ámbar 3647-5891 px por pestaña, **0 px rojos**; garage_test 0 fallos;
+build 0 warnings.
+
+### 4b.5 Taller: la galería de vinilos se salía del panel y de pantalla
 
 La galería de miniaturas de la pestaña VINILOS dibujaba hasta 7 miniaturas
 de 64+8 px (504 px) en una sola fila dentro de un panel de 300 px: se
