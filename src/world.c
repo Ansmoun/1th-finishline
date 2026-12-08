@@ -41,6 +41,8 @@ static Model s_asphalt;
 static bool s_asphaltLoaded = false;
 static Model s_posts;
 static bool s_postsLoaded = false;
+static Model s_lines;
+static bool s_linesLoaded = false;
 static Model s_rails;
 static bool s_railsLoaded = false;
 static Model s_decor;
@@ -497,20 +499,8 @@ static Texture2D MakeRoadTexture(void)
             ImageDrawPixel(&img, x, y, c);
         }
     }
-    for (int y = 0; y < 128; y++) {
-        if ((y / 12) % 2 == 0) {
-            for (int x = 30; x < 34; x++) {
-                ImageDrawPixel(&img, x, y, (Color) { 208, 202, 160, 255 });
-            }
-        }
-    }
-    for (int y = 0; y < 128; y++) {
-        for (int x = 0; x < 3; x++) {
-            Color edge = { 190, 188, 182, 255 };
-            ImageDrawPixel(&img, x, y, edge);
-            ImageDrawPixel(&img, 63 - x, y, edge);
-        }
-    }
+    /* C3: las marcas viales (discontinua central, bordes) ya no se pintan
+     * aqui: viven en GEOMETRIA (BuildLinesMesh), patron touge. */
     Texture2D tex = LoadTextureFromImage(img);
     UnloadImage(img);
     SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR);
@@ -785,6 +775,73 @@ static bool BuildPostsMesh(void)
     return ok;
 }
 
+/* C3/Mundo: marcas viales en GEOMETRIA (patron touge japon.c C3):
+ * linea de borde continua blanca a 0.45 m del canto (ancho 0.15 m) y
+ * linea central discontinua de 5 m de trazo / 5 m de hueco anclada a la
+ * metrica s del ribbon (trazo constante en metros, no en UV). Doble
+ * cara, +0.015 m sobre el asfalto (asfalto plano a RoadYAtS + 0.04).
+ * Blancas por vertice, sin textura, niebla horneada de MB_Vert. */
+static bool BuildLinesMesh(void)
+{
+    MeshBuilder mb;
+    MB_Init(&mb);
+    int n = s_route.count;
+    for (int i = 0; i + 1 < n; i++) {
+        int a = i > 0 ? i - 1 : 0;
+        int b = i < n - 1 ? i + 1 : n - 1;
+        float tx = s_route.p[b].x - s_route.p[a].x;
+        float tz = s_route.p[b].y - s_route.p[a].y;
+        float len = sqrtf(tx * tx + tz * tz);
+        if (len < 1e-6f) continue;
+        tx /= len; tz /= len;
+        float nx = -tz, nz = tx;
+        float ya = RoadYAtS(s_route.s[i]) + 0.055f;
+        float yb = RoadYAtS(s_route.s[i + 1]) + 0.055f;
+        float ax = s_route.p[i].x, az = s_route.p[i].y;
+        float bx = s_route.p[i + 1].x, bz = s_route.p[i + 1].y;
+        for (int side = -1; side <= 1; side += 2) {
+            float i0 = (WORLD_ROAD_HALF - 0.60f) * side;
+            float i1 = (WORLD_ROAD_HALF - 0.45f) * side;
+            int v0 = MB_Vert(&mb, ax + nx * i0, ya, az + nz * i0, WHITE);
+            int v1 = MB_Vert(&mb, bx + nx * i0, yb, bz + nz * i0, WHITE);
+            int v2 = MB_Vert(&mb, bx + nx * i1, yb, bz + nz * i1, WHITE);
+            int v3 = MB_Vert(&mb, ax + nx * i1, ya, az + nz * i1, WHITE);
+            MB_Tri(&mb, v0, v1, v2);
+            MB_Tri(&mb, v0, v2, v3);
+            MB_Tri(&mb, v0, v2, v1);
+            MB_Tri(&mb, v0, v3, v2);
+        }
+        float ds = s_route.s[i + 1] - s_route.s[i];
+        if (ds < 1e-4f) continue;
+        int k0 = (int)floorf(s_route.s[i] / 10.0f);
+        int k1 = (int)floorf(s_route.s[i + 1] / 10.0f);
+        for (int k = k0; k <= k1; k++) {
+            float da = (float)k * 10.0f;
+            float db = da + 5.0f;
+            if (da < s_route.s[i]) da = s_route.s[i];
+            if (db > s_route.s[i + 1]) db = s_route.s[i + 1];
+            if (db - da < 0.4f) continue;
+            float t0 = (da - s_route.s[i]) / ds;
+            float t1 = (db - s_route.s[i]) / ds;
+            float px0 = ax + (bx - ax) * t0, pz0 = az + (bz - az) * t0;
+            float px1 = ax + (bx - ax) * t1, pz1 = az + (bz - az) * t1;
+            float py0 = ya + (yb - ya) * t0;
+            float py1 = ya + (yb - ya) * t1;
+            int w0 = MB_Vert(&mb, px0 - nx * 0.075f, py0, pz0 - nz * 0.075f, WHITE);
+            int w1 = MB_Vert(&mb, px1 - nx * 0.075f, py1, pz1 - nz * 0.075f, WHITE);
+            int w2 = MB_Vert(&mb, px1 + nx * 0.075f, py1, pz1 + nz * 0.075f, WHITE);
+            int w3 = MB_Vert(&mb, px0 + nx * 0.075f, py0, pz0 + nz * 0.075f, WHITE);
+            MB_Tri(&mb, w0, w1, w2);
+            MB_Tri(&mb, w0, w2, w3);
+            MB_Tri(&mb, w0, w2, w1);
+            MB_Tri(&mb, w0, w3, w2);
+        }
+    }
+    bool ok = MB_Build(&mb, &s_lines);
+    if (ok) s_linesLoaded = true;
+    return ok;
+}
+
 /* C3/Mundo: guardarraya W-beam REAL para el prototipo (antes solo
  * delineadores cada 8 m). Mismo perfil AASHTO M180 que el touge
  * (japon.c RailCross): canto 0.31 m, cresta superior a 0.75 m, crestas
@@ -1056,6 +1113,7 @@ bool WorldBuild(void)
     BuildAsphaltMesh();
     BuildPostsMesh();
     BuildRailsMesh();
+    BuildLinesMesh();
     BuildDecorMesh();
 
     float x0 = s_route.p[0].x, z0 = s_route.p[0].y;
@@ -1088,6 +1146,7 @@ void WorldDraw(void)
         }
     }
     if (s_asphaltLoaded) DrawModel(s_asphalt, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+    if (s_linesLoaded) DrawModel(s_lines, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
     if (s_postsLoaded) DrawModel(s_posts, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
     if (s_railsLoaded) DrawModel(s_rails, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
     if (s_decorLoaded) DrawModel(s_decor, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
@@ -1104,6 +1163,10 @@ void WorldUnload(void)
     if (s_asphaltLoaded) {
         UnloadModel(s_asphalt);
         s_asphaltLoaded = false;
+    }
+    if (s_linesLoaded) {
+        UnloadModel(s_lines);
+        s_linesLoaded = false;
     }
     if (s_postsLoaded) {
         UnloadModel(s_posts);
@@ -1253,6 +1316,9 @@ int WorldTriangleCount(void)
     if (s_asphaltLoaded) {
         for (int m = 0; m < s_asphalt.meshCount; m++) tris += s_asphalt.meshes[m].triangleCount;
     }
+    if (s_linesLoaded) {
+        for (int m = 0; m < s_lines.meshCount; m++) tris += s_lines.meshes[m].triangleCount;
+    }
     if (s_postsLoaded) {
         for (int m = 0; m < s_posts.meshCount; m++) tris += s_posts.meshes[m].triangleCount;
     }
@@ -1277,6 +1343,37 @@ int WorldRailsTris(void)
     for (int m = 0; m < s_rails.meshCount; m++)
         tris += s_rails.meshes[m].triangleCount;
     return tris;
+}
+
+int WorldLineTris(void)
+{
+    if (!s_linesLoaded) return 0;
+    int tris = 0;
+    for (int m = 0; m < s_lines.meshCount; m++)
+        tris += s_lines.meshes[m].triangleCount;
+    return tris;
+}
+
+int WorldLineVertsNear(float x, float z, float r, Vector3 *out, int maxOut)
+{
+    if (!s_linesLoaded || !out || maxOut <= 0) return 0;
+    float r2 = r * r;
+    int cnt = 0;
+    for (int m = 0; m < s_lines.meshCount && cnt < maxOut; m++) {
+        const Mesh *mesh = &s_lines.meshes[m];
+        const float *vs = mesh->vertices;
+        for (int v = 0; v < mesh->vertexCount && cnt < maxOut; v++) {
+            float dx = vs[v * 3 + 0] - x;
+            float dz = vs[v * 3 + 2] - z;
+            if (dx * dx + dz * dz <= r2) {
+                out[cnt].x = vs[v * 3 + 0];
+                out[cnt].y = vs[v * 3 + 1];
+                out[cnt].z = vs[v * 3 + 2];
+                cnt++;
+            }
+        }
+    }
+    return cnt;
 }
 
 int WorldRailVertsNear(float x, float z, float r, Vector3 *out, int maxOut)

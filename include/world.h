@@ -20,6 +20,8 @@ int     WorldTriangleCount(void);
 int     WorldRouteCount(void);
 int     WorldRailsTris(void); /* tris del guardarraya W-beam (0 si no) */
 int     WorldRailVertsNear(float x, float z, float r, Vector3 *out, int maxOut); /* QA: verts del rail cerca de un punto */
+int     WorldLineTris(void); /* tris de las marcas viales en geometria (0 si no) */
+int     WorldLineVertsNear(float x, float z, float r, Vector3 *out, int maxOut); /* QA: verts de las marcas cerca de un punto */
 void    WorldSetListener(Vector3 pos);
 Vector3 WorldRoutePoint(int i);
 
