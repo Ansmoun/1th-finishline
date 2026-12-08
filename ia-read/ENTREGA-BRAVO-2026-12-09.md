@@ -411,7 +411,14 @@ Re-medido en HEAD con el roads.bin de pinches (`55125ce`):
 | 10:09 | 9229f8b | #15 ritmo duelo: referencia jugador (duelo_sim) 151.9s |
 | 10:13 | 065366a | #15 duelo_sim multi-pista + A/B cruzado |
 | 10:36 | 1e77b4f | #23 trafico NPC Mundo (patron M7) + puente select.c + QA 9/9 |
-| cierre | (este commit) | ENTREGA |
+| 10:41 | ff3b504 | #23 colision jugador-trafico del Mundo + QA 11/11 |
+| 10:45 | 8ce2624 | ENTREGA WIP secciones 13-17 |
+| 11:01 | 652dba4 | M5/M12/C5 Mundo: hora+lluvia+niebla del oyente (rehornedo presupuesto) |
+| 11:05 | 2138efa | ENTREGA seccion 18 |
+| 11:11 | 1423db2 | M10 Mundo: faros/pilotos NPC (A/B pixeles) |
+| 11:15 | cdc0b3d | ENTREGA seccion 19 |
+| 11:27 | bab028c | M12 Mundo: particulas de lluvia (A/B 2375 px) |
+| cierre | (este commit) | ENTREGA final |
 
 HEAD final: ver último commit en el push de cierre (sesión activa hasta
 12:53 UTC; ver tabla de arriba).
@@ -671,3 +678,32 @@ del screenshot RLSW documentado en el propio harness):
 Capturas: docs/verificacion/mundo/luces_dia.png / luces_noche.png.
 Regresion: 12/12 (traffic + mundo + fisica + modos + QA nuevos), smoke
 rc=124.
+
+## 20. M12 en el Mundo — particulas de lluvia — COMPLETO
+
+La lluvia en el Mundo afectaba a niebla/ambiente/luces pero no habia
+gotas. Patron RainTick/RainDraw de japon.c (560 gotas alrededor del
+oyente, reciclado bajo el suelo, cubos 0.045x1.3x0.045 alfa 110·nivel,
+cull 34 m) portado a world.c: WRainTick desde WorldSetListener,
+WRainDraw al final de WorldDraw.
+
+A/B numerico (tools/world_rain_qa; pixeles del color de gota mezclada
+con el cielo, con el swap R/B del screenshot RLSW documentado):
+
+| toma | pixeles de gota |
+|---|---|
+| seco 12h | 0 |
+| lluvia 0.9, 12h | 2375 |
+
+Capturas: docs/verificacion/mundo/lluvia_seco.png / lluvia_activa.png.
+Regresion: 19/19 + smoke rc=124 + E2E drift_mundo_pro rc=124.
+Regresion del rival post-cambios: Mundo maxLat 2.33 m, 0/14100 fuera
+de via, 0 tras muro, anticipacion 8.7 m (identico al hito #15);
+Alpina 2 maxLat 3.31 m, 0/9600, 0 tras muro.
+E2E completo de eventos del Mundo 6/6 rc=124 (duelo_rin_mundo,
+entrega_ogo, sprint_mundo_mitad, velocidad_mundo_recta,
+drift_mundo_touge, sprint_mundo_pro).
+
+Nota de integracion: durante la sesion ALFA pusheo WIP del driver F3
+(19b9854, b1bd492); rebase limpio y re-verificacion completa en el
+nuevo HEAD (build 0 warnings, 10/10, smoke 124).
