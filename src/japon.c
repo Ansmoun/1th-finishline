@@ -911,15 +911,12 @@ static void BankBuild(void)
     free(e);
 }
 
-static float JapRoadDelta(float x, float z)
+static float JapRoadDeltaHit(const RoadHit *hit, bool noise)
 {
-    if (!s_bank) return 0.0f;
-    RoadHit hit;
-    RoadQuery(x, z, &hit);
-    if (hit.idx < 0) return 0.0f;
-    float hl = s_routeHalfL[hit.idx];
-    float hr = s_routeHalfR[hit.idx];
-    float t = hit.lateral;
+    if (!s_bank || hit->idx < 0) return 0.0f;
+    float hl = s_routeHalfL[hit->idx];
+    float hr = s_routeHalfR[hit->idx];
+    float t = hit->lateral;
     float at = fabsf(t);
     /* peralte: lineal dentro de la calzada, rampa a 0 en 8 m fuera */
     float tc = t;
@@ -930,7 +927,8 @@ static float JapRoadDelta(float x, float z)
         ramp = 1.0f - (at - half) / 8.0f;
         if (ramp < 0.0f) ramp = 0.0f;
     }
-    float d = s_bank[hit.idx] * tc * ramp;
+    float d = s_bank[hit->idx] * tc * ramp;
+    if (!noise) return d;
     /* imperfecciones cm-dm: dos octavas de valor noise en (s, t) */
     float in = (at - 1.2f) / 2.5f;
     if (in < 0.0f) in = 0.0f;
@@ -939,10 +937,17 @@ static float JapRoadDelta(float x, float z)
     if (outF < 0.0f) outF = 0.0f;
     if (outF > 1.0f) outF = 1.0f;
     if (in <= 0.0f || outF <= 0.0f) return d;
-    float n1 = GNoise2(hit.along * (1.0f / 3.0f), t * (1.0f / 1.6f));
-    float n2 = GNoise2(hit.along * 0.96f + 17.0f, t * 1.7f - 9.0f);
+    float n1 = GNoise2(hit->along * (1.0f / 3.0f), t * (1.0f / 1.6f));
+    float n2 = GNoise2(hit->along * 0.96f + 17.0f, t * 1.7f - 9.0f);
     d += ((n1 - 0.5f) * 0.07f + (n2 - 0.5f) * 0.024f) * in * outF;
     return d;
+}
+
+static float JapRoadDelta(float x, float z)
+{
+    RoadHit hit;
+    RoadQuery(x, z, &hit);
+    return JapRoadDeltaHit(&hit, true);
 }
 
 static float JapFineDelta(float x, float z)
@@ -1112,6 +1117,184 @@ static float RouteHalfIP(int i, int j, float t, int side)
     return a + (b - a) * t;
 }
 
+static void SideNormal(int i, float *nx, float *nz);
+
+/* ---- criterio (b) C3: superficie de calzada DISENADA ----
+ * El asfalto (ribbon) y todo anclaje de la via (marcas viales, rodadas,
+ * guardarraya, props) se ancla a la superficie disenada: s_routeY de
+ * roads.bin interpolada en el segmento + peralte/imperfecciones. Anclar al
+ * heightmap raw de 8 m era el defecto de raiz: en horquillas con cortes el
+ * campo raw se despena junto al lecho tallado (1407->1386 m en 6 m en el
+ * idx 1994) y arrastraba el asfalto consigo ("cascada de asfalto"), ademas
+ * de hundirse bajo la malla fina de 4 m en lechos coronados. El terreno
+ * fino se satura bajo la calzada con JapTerrainClamp, asi ninguna malla de
+ * terreno puede atravesar el asfalto dentro del corredor. */
+
+#define RIBBON_BANDS 6
+
+/* Elevacion disenada de la via para un hit: s_routeY interpolado en el
+ * segmento + peralte/imperfecciones. noise=false omite las imperfecciones
+ * (cota de saturacion del terreno, inmune a la interpolacion); clampLat
+ * satura el lateral al corredor (cota constante y concava en los hombros:
+ * el bilinear de la malla nunca la supera). Sin lift. */
+static float JapRoadYHitQ(const RoadHit *hit, bool noise, bool clampLat)
+{
+    int i = hit->idx;
+    if (i < 0 || i >= s_routeN) return 0.0f;
+    RoadHit h2 = *hit;
+    if (clampLat) {
+        float hl = s_routeHalfL[i], hr = s_routeHalfR[i];
+        if (h2.lateral < -hl) h2.lateral = -hl;
+        if (h2.lateral > hr) h2.lateral = hr;
+    }
+    int j = i + 1 < s_routeN ? i + 1 : i;
+    float segLen = s_routeS[j] - s_routeS[i];
+    float u = segLen > 1e-6f ? (h2.along - s_routeS[i]) / segLen : 0.0f;
+    if (u < 0.0f) u = 0.0f;
+    if (u > 1.0f) u = 1.0f;
+    return s_routeY[i] + (s_routeY[j] - s_routeY[i]) * u
+         + JapRoadDeltaHit(&h2, noise);
+}
+
+static float JapRoadYHit(const RoadHit *hit)
+{
+    return JapRoadYHitQ(hit, true, false);
+}
+
+/* Saturacion del terreno bajo la calzada (criterio b C3): dentro del
+ * corredor mas un anillo de 'margin' metros (>= el paso de rejilla del lod,
+ * para cubrir los nodos que influyen en la calzada por interpolacion) la
+ * malla no puede superar la cota disenada SIN ruido + lift - pad. El pad
+ * (> amplitud del ruido + error de interpolacion del asfalto) garantiza
+ * poke imposible por construccion en TODOS los lods; en hombros de terraplen
+ * (raw por debajo de la cota) el terreno no se toca. */
+static bool JapSegProject(int i, float x, float z, RoadHit *out)
+{
+    if (i < 0 || i >= s_routeN - 1) return false;
+    int j = i + 1;
+    float ax = s_routeP[i].x, az = s_routeP[i].y;
+    float bx = s_routeP[j].x, bz = s_routeP[j].y;
+    float ex = bx - ax, ez = bz - az;
+    float len2 = ex * ex + ez * ez;
+    if (len2 < 1e-9f) return false;
+    float t = ((x - ax) * ex + (z - az) * ez) / len2;
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    float px = ax + ex * t, pz = az + ez * t;
+    float dx = x - px, dz = z - pz;
+    float cross = ex * (z - az) - ez * (x - ax);
+    out->idx = i;
+    out->dist = sqrtf(dx * dx + dz * dz);
+    out->along = s_routeS[i] + t * (s_routeS[j] - s_routeS[i]);
+    out->lateral = out->dist * ((cross > 0.0f) ? 1.0f : -1.0f);
+    return true;
+}
+
+/* Saturacion MULTI-PIERNA: en solapes de horquilla el nodo puede caer en
+ * el corredor de varias piernas a cotas distintas; RoadQuery solo devuelve
+ * la mas cercana y el clamp contra la otra se perdio (poke +1.0 m en el
+ * idx 2429). Se aplica el bound de TODAS las piernas cuyo corredor cubre
+ * el nodo (y <= min de las cotas - pad). */
+static float JapTerrainClamp(float x, float z, float y, float margin, float pad)
+{
+    if (!s_dataLoaded || s_routeN < 2) return y;
+    float reach = JPN_ROAD_HALF + margin;
+    int r = (int)(reach / JPN_HASH_CELL) + 1;
+    int cx = (int)((x - JPN_WIN_X0) / JPN_HASH_CELL);
+    int cz = (int)((z - JPN_WIN_Z0) / JPN_HASH_CELL);
+    for (int nz = cz - r; nz <= cz + r; nz++) {
+        for (int nx = cx - r; nx <= cx + r; nx++) {
+            if (nx < 0 || nz < 0 || nx >= JPN_HASH_DIM || nz >= JPN_HASH_DIM)
+                continue;
+            int cell = nz * JPN_HASH_DIM + nx;
+            for (int k = s_hashStart[cell]; k < s_hashStart[cell + 1]; k++) {
+                int i = s_hashItems[k];
+                RoadHit hit;
+                if (!JapSegProject(i, x, z, &hit)) continue;
+                float hl = s_routeHalfL[i], hr = s_routeHalfR[i];
+                float half = hl > hr ? hl : hr;
+                if (fabsf(hit.lateral) > half + margin) continue;
+                float road = JapRoadYHitQ(&hit, false, true)
+                           + JPN_RIBBON_LIFT - pad;
+                if (y > road) y = road;
+            }
+        }
+    }
+    return y;
+}
+
+/* Superficie EXACTA del asfalto renderizado: los vertices del ribbon
+ * (sub-filas cada 1/4 de segmento x RIBBON_BANDS bandas) estan a
+ * JapRoadYHit + JPN_RIBBON_LIFT, superficie lineal entre filas y bandas,
+ * asi la evaluacion directa en (x,z) coincide con el ribbon. Fuera del
+ * corredor (margen 1.5 m) cae a raw + lift, la altura de anclaje
+ * historica de props fuera de via. */
+static float JapRoadSurf(float x, float z)
+{
+    RoadHit hit;
+    RoadQuery(x, z, &hit);
+    if (hit.idx < 0) return JapHeightRaw(x, z) + JPN_RIBBON_LIFT;
+    float hl = s_routeHalfL[hit.idx], hr = s_routeHalfR[hit.idx];
+    float half = hl > hr ? hl : hr;
+    if (fabsf(hit.lateral) > half + 1.5f)
+        return JapHeightRaw(x, z) + JPN_RIBBON_LIFT;
+    return JapRoadYHit(&hit) + JPN_RIBBON_LIFT;
+}
+
+/* Asfalto MAS ALTO que cubre (x,z): en solapes de horquilla el terreno
+ * bajo ambos asfaltos solo es visible respecto del superior; el walktest
+ * compara contra esta referencia (si ninguna pierna cubre, raw + lift). */
+static float JapRoadSurfMax(float x, float z)
+{
+    if (!s_dataLoaded || s_routeN < 2) return JapHeightRaw(x, z) + JPN_RIBBON_LIFT;
+    int cx = (int)((x - JPN_WIN_X0) / JPN_HASH_CELL);
+    int cz = (int)((z - JPN_WIN_Z0) / JPN_HASH_CELL);
+    float best = -1e9f;
+    bool any = false;
+    for (int nz = cz - 1; nz <= cz + 1; nz++) {
+        for (int nx = cx - 1; nx <= cx + 1; nx++) {
+            if (nx < 0 || nz < 0 || nx >= JPN_HASH_DIM || nz >= JPN_HASH_DIM)
+                continue;
+            int cell = nz * JPN_HASH_DIM + nx;
+            for (int k = s_hashStart[cell]; k < s_hashStart[cell + 1]; k++) {
+                int i = s_hashItems[k];
+                RoadHit hit;
+                if (!JapSegProject(i, x, z, &hit)) continue;
+                if (hit.lateral < -s_routeHalfL[i]) continue;
+                if (hit.lateral > s_routeHalfR[i]) continue;
+                float y = JapRoadYHitQ(&hit, true, false) + JPN_RIBBON_LIFT;
+                if (y > best) best = y;
+                any = true;
+            }
+        }
+    }
+    if (!any) return JapHeightRaw(x, z) + JPN_RIBBON_LIFT;
+    return best;
+}
+
+/* Superficie RODABLE para gameplay: la disenada dentro del corredor
+ * (identica a la fisica y al asfalto renderizado), raw fuera. */
+static float JapGroundY(float x, float z)
+{
+    RoadHit hit;
+    RoadQuery(x, z, &hit);
+    if (hit.idx >= 0) {
+        float hl = s_routeHalfL[hit.idx], hr = s_routeHalfR[hit.idx];
+        float half = hl > hr ? hl : hr;
+        if (fabsf(hit.lateral) <= half + 0.2f)
+            return JapRoadYHit(&hit) + JPN_RIBBON_LIFT;
+    }
+    return JapHeightRaw(x, z);
+}
+
+/* Anclaje sobre el terreno RENDERIZADO (malla fina saturada por
+ * JapTerrainClamp): postes de guardarraya, senales, farolas y demas
+ * mobiliario del borde no flota sobre el hombro presionado en cortes. */
+static float JapShoulderY(float x, float z)
+{
+    return JapTerrainClamp(x, z, JapHeightRaw(x, z), 7.0f, 0.35f);
+}
+
 static float RouteHalfAtS(float s, int side)
 {
     if (!s_dataLoaded || s_routeN < 2) return JPN_ROAD_HALF;
@@ -1147,7 +1330,7 @@ static void TrafficSample(float s, int rev, float lane, Vector3 *pos, float *yaw
     px += d * tz * lane * laneScale;
     pz -= d * tx * lane * laneScale;
     pos->x = px;
-    pos->y = JapHeightRaw(px, pz) + 0.5f;
+    pos->y = JapGroundY(px, pz) + 0.5f;
     pos->z = pz;
     if (yaw) *yaw = atan2f(-dirx, -dirz);
 }
@@ -1717,7 +1900,7 @@ static void RivalInit(void)
         Vector3 p;
         TrafficSample(s_rivalS[i], 0, 1.2f * (float)((i & 1) ? -1 : 1), &p,
                       &s_rivalCar[i].yaw);
-        p.y = JapHeightRaw(p.x, p.z) + 0.5f;
+        p.y = JapGroundY(p.x, p.z) + 0.5f;
         s_rivalCar[i].position = p;
     }
     RivalBuildMeshes();
@@ -1728,7 +1911,7 @@ static void RivalRespawn(int i)
 {
     Vector3 p;
     TrafficSample(s_rivalS[i], 0, 1.6f, &p, &s_rivalCar[i].yaw);
-    p.y = JapHeightRaw(p.x, p.z) + 0.5f;
+    p.y = JapGroundY(p.x, p.z) + 0.5f;
     s_rivalCar[i].position = p;
     s_rivalCar[i].velocity = (Vector3) { 0.0f, 0.0f, 0.0f };
     s_rivalCar[i].yawRate = 0.0f;
@@ -1880,15 +2063,15 @@ static void RivalTick(float dt)
         JaponSlopeAt(c->position.x, c->position.z, &sX, &sZ);
         Vector3 cf = CarForward(c);
         Vector3 cr = CarRight(c);
-        float hF = JapHeightRaw(c->position.x + cf.x * 1.3f,
-                                c->position.z + cf.z * 1.3f);
-        float hR = JapHeightRaw(c->position.x - cf.x * 1.3f,
-                                c->position.z - cf.z * 1.3f);
-        float hRt = JapHeightRaw(c->position.x + cr.x * 0.9f,
-                                 c->position.z + cr.z * 0.9f);
-        float hLt = JapHeightRaw(c->position.x - cr.x * 0.9f,
-                                 c->position.z - cr.z * 0.9f);
-        float gY = JapHeightRaw(c->position.x, c->position.z);
+        float hF = JapGroundY(c->position.x + cf.x * 1.3f,
+                              c->position.z + cf.z * 1.3f);
+        float hR = JapGroundY(c->position.x - cf.x * 1.3f,
+                              c->position.z - cf.z * 1.3f);
+        float hRt = JapGroundY(c->position.x + cr.x * 0.9f,
+                               c->position.z + cr.z * 0.9f);
+        float hLt = JapGroundY(c->position.x - cr.x * 0.9f,
+                               c->position.z - cr.z * 0.9f);
+        float gY = JapGroundY(c->position.x, c->position.z);
         CarSetTerrain(c, gY, sX * cf.x + sZ * cf.z, sX * cr.x + sZ * cr.z,
                       atan2f(hF - hR, 2.6f), atan2f(hRt - hLt, 1.8f), true);
         /* atasco */
@@ -2038,7 +2221,7 @@ static void RainTick(float dt)
             float r = 5.0f + (float)(i % 26);
             s_rain[i].x = s_listener.x + cosf(a) * r;
             s_rain[i].z = s_listener.z + sinf(a) * r;
-            s_rain[i].y = JapHeightRaw(s_rain[i].x, s_rain[i].z) + 3.0f +
+            s_rain[i].y = JapGroundY(s_rain[i].x, s_rain[i].z) + 3.0f +
                           (float)(i % 21);
             s_rain[i].spd = 9.0f + (float)(i % 5);
         }
@@ -2048,7 +2231,7 @@ static void RainTick(float dt)
         RainDrop *d = &s_rain[i];
         d->y -= d->spd * dt;
         d->x += 2.2f * dt;
-        float g = JapHeightRaw(d->x, d->z);
+        float g = JapGroundY(d->x, d->z);
         if (d->y < g) {
             float a = (float)((i * 131 + (int)(d->x)) & 0x7F) / 127.0f *
                       2.0f * PI;
@@ -2408,7 +2591,7 @@ void JaponSkidAdd(float x, float z, float strength)
     SkidMark *m = &s_skid[s_skidHead];
     m->x = x;
     m->z = z;
-    m->y = JapHeightRaw(x, z) + 0.03f;
+    m->y = JapGroundY(x, z) + 0.03f;
     m->strength = strength > 1.0f ? 1.0f : strength;
     m->age = 0.0f;
     s_skidHead = (s_skidHead + 1) % JPN_SKID_N;
@@ -2421,7 +2604,7 @@ void JaponDustAdd(float x, float z)
     DustPuff *d = &s_dust[s_dustHead];
     d->x = x;
     d->z = z;
-    d->y = JapHeightRaw(x, z) + 0.35f;
+    d->y = JapGroundY(x, z) + 0.35f;
     d->t = 0.0f;
     s_dustHead = (s_dustHead + 1) % JPN_DUST_N;
 }
@@ -2822,7 +3005,7 @@ static void PushSign(int i, int kind, int cap)
     float z = s_routeP[i].y + rz * lat * sgn;
     s_signs[s_signN].x = x;
     s_signs[s_signN].z = z;
-    s_signs[s_signN].y = JapHeightRaw(x, z);
+    s_signs[s_signN].y = JapShoulderY(x, z);
     s_signs[s_signN].yaw = atan2f(-tx, -tz);
     s_signs[s_signN].kind = kind;
     s_signs[s_signN].dir = (dn > 0.0f) ? 1 : -1;
@@ -3098,12 +3281,12 @@ static void StudsDraw(void)
         SideNormal(i, &nx, &nz);
         float x = s_routeP[i].x + nx * 0.12f;
         float z = s_routeP[i].y + nz * 0.12f;
-        DrawCube((Vector3) { x, JapHeightRaw(x, z) + JPN_RIBBON_LIFT + 0.07f,
+        DrawCube((Vector3) { x, JapRoadSurf(x, z) + 0.07f,
                              z },
                  0.18f, 0.09f, 0.18f,
                  (Color) { 255, 214, 150, 255 });
         /* halo nocturno: hace el reflectante legible a distancia */
-        DrawCube((Vector3) { x, JapHeightRaw(x, z) + JPN_RIBBON_LIFT + 0.07f,
+        DrawCube((Vector3) { x, JapRoadSurf(x, z) + 0.07f,
                              z },
                  0.30f, 0.16f, 0.30f,
                  (Color) { 214, 168, 108, 255 });
@@ -3135,7 +3318,7 @@ static void RailsReflectDraw(void)
             float h = RouteHalfIdx(i, side);
             float x = s_routeP[i].x + nx * h * side;
             float z = s_routeP[i].y + nz * h * side;
-            float y = JapHeightRaw(x, z) + 0.62f;
+            float y = JapShoulderY(x, z) + 0.62f;
             DrawCube((Vector3) { x, y, z }, 0.10f, 0.12f, 0.10f,
                      (Color) { 255, 150, 60, 255 });
             DrawCube((Vector3) { x, y, z }, 0.20f, 0.20f, 0.20f,
@@ -3178,7 +3361,7 @@ static void DelinReflectDraw(void)
         if (dx * dx + dz * dz > 250.0f * 250.0f) continue;
         float x = s_routeP[i].x + nx * (h + 0.55f) * side;
         float z = s_routeP[i].y + nz * (h + 0.55f) * side;
-        float y = JapHeightRaw(x, z) + JPN_RIBBON_LIFT + 0.71f;
+        float y = JapRoadSurf(x, z) + 0.71f;
         DrawCube((Vector3) { x, y, z }, 0.07f, 0.09f, 0.07f,
                  (Color) { 255, 70, 55, 255 });
         DrawCube((Vector3) { x, y, z }, 0.16f, 0.16f, 0.16f,
@@ -3242,7 +3425,7 @@ static void PuddleGlowDraw(void)
         tz5 /= tl5;
         float sx = 2.0f * (pa5 * fabsf(tx5) + pb5 * fabsf(nx));
         float sz = 2.0f * (pa5 * fabsf(tz5) + pb5 * fabsf(nz));
-        float y5 = JapHeightRaw(cx5, cz5) + JPN_RIBBON_LIFT + 0.115f;
+        float y5 = JapRoadSurf(cx5, cz5) + 0.115f;
         DrawCube((Vector3) { cx5, y5, cz5 }, sx, 0.012f, sz, glow);
     }
 }
@@ -3291,7 +3474,7 @@ static void FurnitureBuild(void)
             float z = s_routeP[i].y + tx * lat;
             s_furn[s_furnN].x = x;
             s_furn[s_furnN].z = z;
-            s_furn[s_furnN].y = JapHeightRaw(x, z);
+            s_furn[s_furnN].y = JapShoulderY(x, z);
             s_furn[s_furnN].kind = 0;
             s_furn[s_furnN].var = 0;
             s_furnN++;
@@ -3322,7 +3505,7 @@ static void FurnitureBuild(void)
                         unsigned int hk = (h >> 18) & 0xFF;
                         s_furn[s_furnN].x = x2;
                         s_furn[s_furnN].z = z2;
-                        s_furn[s_furnN].y = JapHeightRaw(x2, z2);
+                        s_furn[s_furnN].y = JapShoulderY(x2, z2);
                         /* 45% basura, 35% aviso, 20% marquesina */
                         s_furn[s_furnN].kind = hk < 115 ? 2
                                                : (hk < 204 ? 3 : 4);
@@ -3377,7 +3560,7 @@ static void FurnitureBuild(void)
                     TrafficSample(se, 0, 0.0f, &pw, &yw);
                     s_furn[s_furnN].x = pw.x;
                     s_furn[s_furnN].z = pw.z;
-                    s_furn[s_furnN].y = JapHeightRaw(pw.x, pw.z);
+                    s_furn[s_furnN].y = JapShoulderY(pw.x, pw.z);
                     s_furn[s_furnN].yaw = yw;
                     s_furn[s_furnN].kind = 6;
                     s_furn[s_furnN].var = 0;
@@ -3409,7 +3592,7 @@ static void FurnitureBuild(void)
                         tcr * tcr * 0.81f) {
                         s_furn[s_furnN].x = x;
                         s_furn[s_furnN].z = z;
-                        s_furn[s_furnN].y = JapHeightRaw(x, z);
+                        s_furn[s_furnN].y = JapShoulderY(x, z);
                         s_furn[s_furnN].kind = 1;
                         s_furn[s_furnN].var = (int)((h >> 8) & 3);
                         s_furnN++;
@@ -3695,7 +3878,7 @@ bool JaponLoadData(void)
     }
 
     s_start.x = JPN_START_X;
-    s_start.y = JapHeightRaw(JPN_START_X, JPN_START_Z) + 0.5f;
+    s_start.y = JapGroundY(JPN_START_X, JPN_START_Z) + 0.5f;
     s_start.z = JPN_START_Z;
     s_startYaw = JPN_START_YAW;
     if (s_sectionFrac >= 0.0f && s_routeN > 8) {
@@ -3711,7 +3894,7 @@ bool JaponLoadData(void)
         }
         s_start.x = s_routeP[i].x;
         s_start.z = s_routeP[i].y;
-        s_start.y = JapHeightRaw(s_start.x, s_start.z) + 0.5f;
+        s_start.y = JapGroundY(s_start.x, s_start.z) + 0.5f;
         s_startYaw = atan2f(-tx, -tz);
     }
     s_progressHint = 0.0f;
@@ -3887,7 +4070,7 @@ static Color RibbonTint(float x, float z, float s)
     return c;
 }
 
-static void RibbonRow(MeshBuilder *mb, int i, float t, int *v0, int *v1)
+static void RibbonRow(MeshBuilder *mb, int i, float t, int *vout)
 {
     int j = i < s_routeN - 1 ? i + 1 : i;
     float x = s_routeP[i].x + (s_routeP[j].x - s_routeP[i].x) * t;
@@ -3901,22 +4084,21 @@ static void RibbonRow(MeshBuilder *mb, int i, float t, int *v0, int *v1)
     float vv = (s / 10.0f) * 0.875f;
     float halfL = RouteHalfIP(i, j, t, -1);
     float halfR = RouteHalfIP(i, j, t, 1);
-    float vx0 = x - nx * halfL, vz0 = z - nz * halfL;
-    float vx1 = x + nx * halfR, vz1 = z + nz * halfR;
-    float y0 = JapHeightRaw(vx0, vz0) + JPN_RIBBON_LIFT;
-    float y1 = JapHeightRaw(vx1, vz1) + JPN_RIBBON_LIFT;
-    Color c0 = RibbonTint(vx0, vz0, s);
-    Color c1 = RibbonTint(vx1, vz1, s);
-    /* B3/#19: u = lateral real en metros anclada al eje (tile 10 m = 2 x
-     * JPN_ROAD_HALF, el diseno de road.png). Antes u era 0..1 normalizado:
-     * la textura se estiraba con el ancho variable (10-18.5 m) y en curvas
-     * de radio pequeno la densidad interior/exterior hacia nadar el tile.
-     * Con metros, el patron dobla con la via sin cizalla y las marcas
-     * viales quedan pegadas a su posicion metrica respecto del eje */
-    float u0 = 0.5f - halfL / (2.0f * JPN_ROAD_HALF);
-    float u1 = 0.5f + halfR / (2.0f * JPN_ROAD_HALF);
-    *v0 = MB_VertUV(mb, vx0, y0, vz0, u0, vv, c0);
-    *v1 = MB_VertUV(mb, vx1, y1, vz1, u1, vv, c1);
+    /* criterio (b) C3: RIBBON_BANDS bandas laterales con Y anclada a la
+     * superficie disenada (JapRoadSurf = routeY + peralte + lift): el
+     * asfalto ya no hereda el descuelgue del heightmap raw en los cortes de
+     * horquilla y la malla fina se satura bajo el (JapTerrainClamp) */
+    for (int b = 0; b <= RIBBON_BANDS; b++) {
+        float fr = (float)b / (float)RIBBON_BANDS;
+        float off = -halfL + (halfL + halfR) * fr;
+        float vx = x + nx * off, vz = z + nz * off;
+        float y = JapRoadSurf(vx, vz);
+        Color c = RibbonTint(vx, vz, s);
+        /* B3/#19: u = lateral real en metros anclada al eje (tile 10 m =
+         * 2 x JPN_ROAD_HALF); sin cizalla con ancho variable */
+        float u = 0.5f + off / (2.0f * JPN_ROAD_HALF);
+        vout[b] = MB_VertUV(mb, vx, y, vz, u, vv, c);
+    }
 }
 
 static bool BuildRibbonChunk(int ci, int cj, Model *out)
@@ -3932,18 +4114,25 @@ static bool BuildRibbonChunk(int ci, int cj, Model *out)
             mz < z0 || mz >= z0 + JPN_CHUNK_SIZE) continue;
         /* B3/#19: 4 sub-quads por segmento: en horquillas la cuerda de un
          * quad largo corta la curva y el tile se ve facetado/cizallado */
-        int a0, a1, b0 = -1, b1 = -1;
+        int rowA[RIBBON_BANDS + 1], rowB[RIBBON_BANDS + 1];
+        bool hasA = false;
         for (int k = 0; k < 4; k++) {
-            a0 = b0; a1 = b1;
-            RibbonRow(&mb, i, 0.25f * (float)k, &b0, &b1);
-            if (k > 0) {
-                MB_Tri(&mb, a0, a1, b0);
-                MB_Tri(&mb, a1, b1, b0);
+            if (hasA) memcpy(rowA, rowB, sizeof(rowA));
+            RibbonRow(&mb, i, 0.25f * (float)k, rowB);
+            if (hasA) {
+                for (int b = 0; b < RIBBON_BANDS; b++) {
+                    MB_Tri(&mb, rowA[b], rowA[b + 1], rowB[b]);
+                    MB_Tri(&mb, rowA[b + 1], rowB[b + 1], rowB[b]);
+                }
             }
+            hasA = true;
         }
-        RibbonRow(&mb, i, 1.0f, &b0, &b1);
-        MB_Tri(&mb, a0, a1, b0);
-        MB_Tri(&mb, a1, b1, b0);
+        memcpy(rowA, rowB, sizeof(rowA));
+        RibbonRow(&mb, i, 1.0f, rowB);
+        for (int b = 0; b < RIBBON_BANDS; b++) {
+            MB_Tri(&mb, rowA[b], rowA[b + 1], rowB[b]);
+            MB_Tri(&mb, rowA[b + 1], rowB[b + 1], rowB[b]);
+        }
         /* B7: rodadas pulidas por el trafico (4 franjas ~12% mas oscuras,
          * dos por sentido a half/2 -+0.8 m del eje), horneadas sobre el
          * ribbon con su mismo mapeo metrico u/v */
@@ -4008,10 +4197,10 @@ static bool BuildRibbonChunk(int ci, int cj, Model *out)
                 float uu1 = 0.5f + oj * wsd / (2.0f * JPN_ROAD_HALF);
                 float uu2 = 0.5f + pj_ * wsd / (2.0f * JPN_ROAD_HALF);
                 float uu3 = 0.5f + pi_ * wsd / (2.0f * JPN_ROAD_HALF);
-                float yw0 = JapHeightRaw(q0x, q0z) + JPN_RIBBON_LIFT + 0.015f;
-                float yw1 = JapHeightRaw(q1x, q1z) + JPN_RIBBON_LIFT + 0.015f;
-                float yw2 = JapHeightRaw(q2x, q2z) + JPN_RIBBON_LIFT + 0.015f;
-                float yw3 = JapHeightRaw(q3x, q3z) + JPN_RIBBON_LIFT + 0.015f;
+                float yw0 = JapRoadSurf(q0x, q0z) + 0.015f;
+                float yw1 = JapRoadSurf(q1x, q1z) + 0.015f;
+                float yw2 = JapRoadSurf(q2x, q2z) + 0.015f;
+                float yw3 = JapRoadSurf(q3x, q3z) + 0.015f;
                 int r0 = MB_VertUV(&mb, q0x, yw0, q0z, uu0, sw * 0.0875f, k0);
                 int r1 = MB_VertUV(&mb, q1x, yw1, q1z, uu1, sw2 * 0.0875f, k1);
                 int r2 = MB_VertUV(&mb, q2x, yw2, q2z, uu2, sw2 * 0.0875f, k2);
@@ -4047,8 +4236,8 @@ static bool BuildRibbonChunk(int ci, int cj, Model *out)
                 float caz = az + nzI * 0.15f * lsd;
                 float cbx = bx + nxJ * 0.15f * lsd;
                 float cbz = bz + nzJ * 0.15f * lsd;
-                float ay = JapHeightRaw(ax, az) + JPN_RIBBON_LIFT + 0.015f;
-                float by = JapHeightRaw(bx, bz) + JPN_RIBBON_LIFT + 0.015f;
+                float ay = JapRoadSurf(ax, az) + 0.015f;
+                float by = JapRoadSurf(bx, bz) + 0.015f;
                 int e0 = MB_VertUV(&mb, ax, ay, az, 0.24f, 0.93f, WHITE);
                 int e1 = MB_VertUV(&mb, bx, by, bz, 0.24f, 0.95f, WHITE);
                 int e2 = MB_VertUV(&mb, cbx, by, cbz, 0.26f, 0.95f, WHITE);
@@ -4091,8 +4280,8 @@ static bool BuildRibbonChunk(int ci, int cj, Model *out)
                     float dax = ax + n0x * 0.075f, daz = az + n0z * 0.075f;
                     float cbx = bx - n1x * 0.075f, cbz = bz - n1z * 0.075f;
                     float dbx = bx + n1x * 0.075f, dbz = bz + n1z * 0.075f;
-                    float ay = JapHeightRaw(ax, az) + JPN_RIBBON_LIFT + 0.015f;
-                    float by = JapHeightRaw(bx, bz) + JPN_RIBBON_LIFT + 0.015f;
+                    float ay = JapRoadSurf(ax, az) + 0.015f;
+                    float by = JapRoadSurf(bx, bz) + 0.015f;
                     int e0 = MB_VertUV(&mb, cax, ay, caz, 0.24f, 0.93f, WHITE);
                     int e1 = MB_VertUV(&mb, cbx, by, cbz, 0.24f, 0.95f, WHITE);
                     int e2 = MB_VertUV(&mb, dbx, by, dbz, 0.26f, 0.95f, WHITE);
@@ -4139,7 +4328,7 @@ static Color RailSteel(int k)
 static void RailCross(MeshBuilder *mb, float cx, float cz, float nx, float nz,
                       int side, float u, int *vout)
 {
-    float g = JapHeightRaw(cx, cz) + JPN_RIBBON_LIFT;
+    float g = JapRoadSurf(cx, cz);
     for (int k = 0; k < RAIL_PN; k++) {
         float x = cx - nx * (float)side * kRailT[k];
         float z = cz - nz * (float)side * kRailT[k];
@@ -4193,7 +4382,7 @@ static void RailPost(MeshBuilder *mb, float px, float pz, float nx, float nz,
 {
     float gx = px + nx * (off + 0.14f) * side;
     float gz = pz + nz * (off + 0.14f) * side;
-    float gy = JapHeightRaw(gx, gz);
+    float gy = JapShoulderY(gx, gz);
     Color c = { 128, 130, 134, 255 };
     float y0 = gy - 0.06f, y1 = gy + 0.58f;
     /* quad perpendicular a la via */
@@ -4325,10 +4514,10 @@ static bool BuildCurbsChunk(int ci, int cj, Model *out)
             float pox = ax + nx * outL, poz = az + nz * outL;
             float pbx = bx + nx * inL, pbz = bz + nz * inL;
             float pqx = bx + nx * outL, pqz = bz + nz * outL;
-            float ya = JapHeightRaw(pax, paz) + 0.15f;
-            float yo = JapHeightRaw(pox, poz) + 0.15f;
-            float yc = JapHeightRaw(pbx, pbz) + 0.15f;
-            float yd = JapHeightRaw(pqx, pqz) + 0.15f;
+            float ya = JapRoadSurf(pax, paz) + 0.07f;
+            float yo = JapRoadSurf(pox, poz) + 0.07f;
+            float yc = JapRoadSurf(pbx, pbz) + 0.07f;
+            float yd = JapRoadSurf(pqx, pqz) + 0.07f;
             Color cc = ((i * 4 + k) & 1) ? (Color) { 198, 42, 42, 255 }
                                          : (Color) { 232, 232, 232, 255 };
             int v0 = MB_VertUV(&mb, pax, ya, paz, 0.0f, 0.0f, cc);
@@ -4377,10 +4566,10 @@ static bool BuildCurbsChunk(int ci, int cj, Model *out)
         float cz = s_routeP[i].y + nz * lat0 * side;
         float dx = s_routeP[i + 1].x + nx2 * lat1 * side;
         float dz = s_routeP[i + 1].y + nz2 * lat1 * side;
-        float ya = JapHeightRaw(ax, az) + JPN_RIBBON_LIFT + 0.03f;
-        float yb = JapHeightRaw(bx, bz) + JPN_RIBBON_LIFT + 0.03f;
-        float yc = JapHeightRaw(cx, cz) + JPN_RIBBON_LIFT + 0.03f;
-        float yd = JapHeightRaw(dx, dz) + JPN_RIBBON_LIFT + 0.03f;
+        float ya = JapRoadSurf(ax, az) + 0.03f;
+        float yb = JapRoadSurf(bx, bz) + 0.03f;
+        float yc = JapRoadSurf(cx, cz) + 0.03f;
+        float yd = JapRoadSurf(dx, dz) + 0.03f;
         Color cc = (((int)(s_routeS[i] / 4.0f)) & 1) ? (Color) { 198, 42, 42, 255 }
                                                      : (Color) { 232, 232, 232, 255 };
         int v0 = MB_VertUV(&mb, ax, ya, az, 0.0f, 0.0f, cc);
@@ -4743,8 +4932,8 @@ static bool BuildEarthworksChunk(int ci, int cj, Model *out)
             float d3z = s_routeP[i + 1].y + nz2 * (h1 + 0.05f) * side;
             int c0 = MB_Vert(&mb, d0x, ry + 0.03f, d0z, ditch);
             int c1 = MB_Vert(&mb, d3x, ry1 + 0.03f, d3z, ditch);
-            int c2 = MB_Vert(&mb, d2x, JapHeightRaw(d2x, d2z) + 0.06f, d2z, ditch);
-            int c3 = MB_Vert(&mb, d1x, JapHeightRaw(d1x, d1z) + 0.06f, d1z, ditch);
+            int c2 = MB_Vert(&mb, d2x, JapShoulderY(d2x, d2z) + 0.06f, d2z, ditch);
+            int c3 = MB_Vert(&mb, d1x, JapShoulderY(d1x, d1z) + 0.06f, d1z, ditch);
             if (side < 0) {
                 MB_Tri(&mb, c0, c1, c2);
                 MB_Tri(&mb, c0, c2, c3);
@@ -4767,9 +4956,9 @@ static bool BuildEarthworksChunk(int ci, int cj, Model *out)
                 Color agua = { 34, 40, 52, 255 };
                 int q0 = MB_Vert(&mb, e0x, ry + 0.09f, e0z, agua);
                 int q1 = MB_Vert(&mb, e1x, ry1 + 0.09f, e1z, agua);
-                int q2 = MB_Vert(&mb, e2x, JapHeightRaw(e2x, e2z) + 0.11f,
+                int q2 = MB_Vert(&mb, e2x, JapShoulderY(e2x, e2z) + 0.11f,
                                  e2z, agua);
-                int q3 = MB_Vert(&mb, e3x, JapHeightRaw(e3x, e3z) + 0.11f,
+                int q3 = MB_Vert(&mb, e3x, JapShoulderY(e3x, e3z) + 0.11f,
                                  e3z, agua);
                 if (side < 0) {
                     MB_Tri(&mb, q0, q1, q2);
@@ -4807,7 +4996,7 @@ static bool BuildEarthworksChunk(int ci, int cj, Model *out)
             float off = h + 4.5f + r1 * 7.0f;
             float px = s_routeP[i].x + nx * off * side;
             float pz = s_routeP[i].y + nz * off * side;
-            float gy = JapHeightRaw(px, pz);
+            float gy = JapShoulderY(px, pz);
             float ry = s_routeY[i];
             float sA = JapHeightRaw(px + 3.0f, pz) - JapHeightRaw(px - 3.0f, pz);
             float sB = JapHeightRaw(px, pz + 3.0f) - JapHeightRaw(px, pz - 3.0f);
@@ -4875,7 +5064,7 @@ static bool BuildChevronsChunk(int ci, int cj, Model *out)
         float h = RouteHalfIdx(i, side);
         float px = s_routeP[i].x + nx * (h + 1.4f) * side;
         float pz = s_routeP[i].y + nz * (h + 1.4f) * side;
-        float gy = JapHeightRaw(px, pz);
+        float gy = JapShoulderY(px, pz);
         float tx = s_routeP[i + 1].x - s_routeP[i].x;
         float tz = s_routeP[i + 1].y - s_routeP[i].y;
         float ln = sqrtf(tx * tx + tz * tz);
@@ -4924,10 +5113,10 @@ static bool BuildHairpinBandsChunk(int ci, int cj, Model *out)
             float off = h + 0.55f;
             float dpx = s_routeP[i].x + nx * off * side;
             float dpz = s_routeP[i].y + nz * off * side;
-            float gy = JapHeightRaw(dpx, dpz);
-            MB_AddBox(&mb, dpx, gy + JPN_RIBBON_LIFT + 0.40f, dpz,
+            float gy = JapRoadSurf(dpx, dpz);
+            MB_AddBox(&mb, dpx, gy + 0.40f, dpz,
                       0.045f, 0.40f, 0.045f, 0.15625f, 0.546875f, wht);
-            MB_AddBox(&mb, dpx, gy + JPN_RIBBON_LIFT + 0.71f, dpz,
+            MB_AddBox(&mb, dpx, gy + 0.71f, dpz,
                       0.048f, 0.09f, 0.048f, 0.15625f, 0.546875f, red);
         }
         float nx2, nz2;
@@ -4964,10 +5153,10 @@ static bool BuildHairpinBandsChunk(int ci, int cj, Model *out)
                         float p2z = s_routeP[i + 1].y + nz2 * la[q][0] * side;
                         float p3x = s_routeP[i + 1].x + nx2 * la[q][1] * side;
                         float p3z = s_routeP[i + 1].y + nz2 * la[q][1] * side;
-                        float ym0 = JapHeightRaw(p0x, p0z) + JPN_RIBBON_LIFT + 0.02f;
-                        float ym1 = JapHeightRaw(p1x, p1z) + JPN_RIBBON_LIFT + 0.02f;
-                        float ym2 = JapHeightRaw(p2x, p2z) + JPN_RIBBON_LIFT + 0.02f;
-                        float ym3 = JapHeightRaw(p3x, p3z) + JPN_RIBBON_LIFT + 0.02f;
+                        float ym0 = JapRoadSurf(p0x, p0z) + 0.02f;
+                        float ym1 = JapRoadSurf(p1x, p1z) + 0.02f;
+                        float ym2 = JapRoadSurf(p2x, p2z) + 0.02f;
+                        float ym3 = JapRoadSurf(p3x, p3z) + 0.02f;
                         int w0 = MB_VertUV(&mb, p0x, ym0, p0z, 0.15625f, 0.546875f, skid);
                         int w1 = MB_VertUV(&mb, p1x, ym1, p1z, 0.15625f, 0.546875f, skid);
                         int w2 = MB_VertUV(&mb, p2x, ym2, p2z, 0.15625f, 0.546875f, skid);
@@ -4993,8 +5182,8 @@ static bool BuildHairpinBandsChunk(int ci, int cj, Model *out)
                     tx3 /= tl3;
                     tz3 /= tl3;
                     float lsc = RouteHalfAtS(s_routeS[i], 0) * (1.0f / 4.0f);
-                    float ay = JapHeightRaw(s_routeP[i].x, s_routeP[i].y) +
-                               JPN_RIBBON_LIFT + 0.05f;
+                    float ay = JapRoadSurf(s_routeP[i].x, s_routeP[i].y) +
+                               0.05f;
                     for (int d = 1; d >= -1; d -= 2) {
                         float ux = tx3 * (float)d, uz = tz3 * (float)d;
                         float ox = s_routeP[i].x + tz3 * (float)d * 1.9f * lsc;
@@ -5064,8 +5253,8 @@ static bool BuildHairpinBandsChunk(int ci, int cj, Model *out)
                     float q1x = pax + nax * hal, q1z = paz + naz * hal;
                     float q2x = pbx + nbx * hbl, q2z = pbz + nbz * hbl;
                     float q3x = pbx - nbx * hbl, q3z = pbz - nbz * hbl;
-                    float ya = JapHeightRaw(pax, paz) + JPN_RIBBON_LIFT + 0.045f;
-                    float yb = JapHeightRaw(pbx, pbz) + JPN_RIBBON_LIFT + 0.045f;
+                    float ya = JapRoadSurf(pax, paz) + 0.045f;
+                    float yb = JapRoadSurf(pbx, pbz) + 0.045f;
                     int z0 = MB_VertUV(&mb, q0x, ya, q0z, 0.15625f, 0.546875f, zeb);
                     int z1 = MB_VertUV(&mb, q1x, ya, q1z, 0.15625f, 0.546875f, zeb);
                     int z2 = MB_VertUV(&mb, q2x, yb, q2z, 0.15625f, 0.546875f, zeb);
@@ -5103,10 +5292,10 @@ static bool BuildHairpinBandsChunk(int ci, int cj, Model *out)
                     float w4z = cz4 + tz4 * pa4 + nz * pb4;
                     float x4x = cx4 - tx4 * pa4 + nx * pb4;
                     float x4z = cz4 - tz4 * pa4 + nz * pb4;
-                    float y4a = JapHeightRaw(u4x, u4z) + JPN_RIBBON_LIFT + 0.03f;
-                    float y4b = JapHeightRaw(v4x, v4z) + JPN_RIBBON_LIFT + 0.03f;
-                    float y4c = JapHeightRaw(w4x, w4z) + JPN_RIBBON_LIFT + 0.03f;
-                    float y4d = JapHeightRaw(x4x, x4z) + JPN_RIBBON_LIFT + 0.03f;
+                    float y4a = JapRoadSurf(u4x, u4z) + 0.03f;
+                    float y4b = JapRoadSurf(v4x, v4z) + 0.03f;
+                    float y4c = JapRoadSurf(w4x, w4z) + 0.03f;
+                    float y4d = JapRoadSurf(x4x, x4z) + 0.03f;
                     int t0 = MB_VertUV(&mb, u4x, y4a, u4z, 0.15625f, 0.546875f, tar);
                     int t1 = MB_VertUV(&mb, v4x, y4b, v4z, 0.15625f, 0.546875f, tar);
                     int t2 = MB_VertUV(&mb, w4x, y4c, w4z, 0.15625f, 0.546875f, tar);
@@ -5156,13 +5345,13 @@ static bool BuildHairpinBandsChunk(int ci, int cj, Model *out)
                         float w5z = qz + tz5 * la + nz * lb;
                         float x5x = qx - tx5 * la + nx * lb;
                         float x5z = qz - tz5 * la + nz * lb;
-                        float y5a = JapHeightRaw(u5x, u5z) + JPN_RIBBON_LIFT +
+                        float y5a = JapRoadSurf(u5x, u5z) +
                                     0.055f;
-                        float y5b = JapHeightRaw(v5x, v5z) + JPN_RIBBON_LIFT +
+                        float y5b = JapRoadSurf(v5x, v5z) +
                                     0.055f;
-                        float y5c = JapHeightRaw(w5x, w5z) + JPN_RIBBON_LIFT +
+                        float y5c = JapRoadSurf(w5x, w5z) +
                                     0.055f;
-                        float y5d = JapHeightRaw(x5x, x5z) + JPN_RIBBON_LIFT +
+                        float y5d = JapRoadSurf(x5x, x5z) +
                                     0.055f;
                         int p0 = MB_VertUV(&mb, u5x, y5a, u5z, 0.15625f,
                                            0.546875f, pud);
@@ -5193,7 +5382,7 @@ static bool BuildHairpinBandsChunk(int ci, int cj, Model *out)
             float offp = hp + 1.6f;
             float ppx = s_routeP[i].x + nx * offp * ps;
             float ppz = s_routeP[i].y + nz * offp * ps;
-            float gyp = JapHeightRaw(ppx, ppz);
+            float gyp = JapShoulderY(ppx, ppz);
             MB_AddBox(&mb, ppx, gyp + 2.6f, ppz, 0.09f, 2.6f, 0.09f,
                       0.15625f, 0.546875f, wood);
             for (int o = -1; o <= 1; o++) {
@@ -5214,14 +5403,14 @@ static bool BuildHairpinBandsChunk(int ci, int cj, Model *out)
             for (int sp = -1; sp <= 1; sp += 2) {
                 float tpx = mx + nx * hsp * (float)sp;
                 float tpz = mz + nz * hsp * (float)sp;
-                float typ = JapHeightRaw(tpx, tpz);
+                float typ = JapShoulderY(tpx, tpz);
                 MB_AddBox(&mb, tpx, typ + 2.7f, tpz, 0.20f, 2.7f, 0.20f,
                           0.15625f, 0.546875f, verm);
             }
             float bl = hsp + 0.5f;
             for (float bt = -bl; bt <= bl; bt += 0.8f) {
                 float btx = mx + nx * bt, btz = mz + nz * bt;
-                float bty = JapHeightRaw(btx, btz);
+                float bty = JapShoulderY(btx, btz);
                 MB_AddBox(&mb, btx, bty + 5.05f, btz, 0.42f, 0.20f, 0.42f,
                           0.15625f, 0.546875f, verm);
                 MB_AddBox(&mb, btx, bty + 5.42f, btz, 0.50f, 0.16f, 0.50f,
@@ -5266,8 +5455,8 @@ static bool BuildHairpinBandsChunk(int ci, int cj, Model *out)
                     Color water = { 66, 92, 104, 255 };
                     float dy[4];
                     for (int c2 = 0; c2 < 4; c2++)
-                        dy[c2] = JapHeightRaw(c[c2][0], c[c2][1]) +
-                                 JPN_RIBBON_LIFT + 0.06f;
+                        dy[c2] = JapRoadSurf(c[c2][0], c[c2][1]) +
+                                 0.06f;
                     int d0 = MB_VertUV(&mb, c[0][0], dy[0], c[0][1], 0.15625f, 0.546875f, dike);
                     int d1 = MB_VertUV(&mb, c[1][0], dy[1], c[1][1], 0.15625f, 0.546875f, dike);
                     int d2 = MB_VertUV(&mb, c[2][0], dy[2], c[2][1], 0.15625f, 0.546875f, dike);
@@ -5283,7 +5472,7 @@ static bool BuildHairpinBandsChunk(int ci, int cj, Model *out)
                         wq[c2][0] = pcx + tx5 * wq2 - nx * wq3 * ps2;
                         wq[c2][1] = pcz + tz5 * wq2 - nz * wq3 * ps2;
                     }
-                    float wy = JapHeightRaw(pcx, pcz) + JPN_RIBBON_LIFT + 0.07f;
+                    float wy = JapRoadSurf(pcx, pcz) + 0.07f;
                     int e0 = MB_VertUV(&mb, wq[0][0], wy, wq[0][1], 0.15625f, 0.546875f, water);
                     int e1 = MB_VertUV(&mb, wq[1][0], wy, wq[1][1], 0.15625f, 0.546875f, water);
                     int e2 = MB_VertUV(&mb, wq[2][0], wy, wq[2][1], 0.15625f, 0.546875f, water);
@@ -5308,10 +5497,10 @@ static bool BuildHairpinBandsChunk(int ci, int cj, Model *out)
         float p3x = s_routeP[i + 1].x + nx2 * m0 * side;
         float p3z = s_routeP[i + 1].y + nz2 * m0 * side;
         float u = 0.15625f, v = 0.546875f;
-        int b0 = MB_VertUV(&mb, p0x, JapHeightRaw(p0x, p0z) + JPN_RIBBON_LIFT + 0.06f, p0z, u, v, col);
-        int b1 = MB_VertUV(&mb, p1x, JapHeightRaw(p1x, p1z) + JPN_RIBBON_LIFT + 0.06f, p1z, u, v, col);
-        int b2 = MB_VertUV(&mb, p2x, JapHeightRaw(p2x, p2z) + JPN_RIBBON_LIFT + 0.06f, p2z, u, v, col);
-        int b3 = MB_VertUV(&mb, p3x, JapHeightRaw(p3x, p3z) + JPN_RIBBON_LIFT + 0.06f, p3z, u, v, col);
+        int b0 = MB_VertUV(&mb, p0x, JapRoadSurf(p0x, p0z) + 0.06f, p0z, u, v, col);
+        int b1 = MB_VertUV(&mb, p1x, JapRoadSurf(p1x, p1z) + 0.06f, p1z, u, v, col);
+        int b2 = MB_VertUV(&mb, p2x, JapRoadSurf(p2x, p2z) + 0.06f, p2z, u, v, col);
+        int b3 = MB_VertUV(&mb, p3x, JapRoadSurf(p3x, p3z) + 0.06f, p3z, u, v, col);
         if (side > 0) {
             MB_Tri(&mb, b0, b1, b2);
             MB_Tri(&mb, b0, b2, b3);
@@ -6025,7 +6214,7 @@ static void BuildFences3D(int slot, float ox, float oz)
             hp ^= hp >> 13; hp *= 1274126177u; hp ^= hp >> 16;
             Tree3DInst *fi = &s_fences3d[slot][s_fence3dN[slot]];
             fi->x = px;
-            fi->y = JapHeightRaw(px, pz);
+            fi->y = JapShoulderY(px, pz);
             fi->z = pz;
             fi->scale = 0.90f + (float)(hp & 0xFF) / 255.0f * 0.25f;
             fi->yaw = yaw;
@@ -6072,7 +6261,7 @@ static void BuildFields3D(int slot, float ox, float oz)
             if (sqrtf(sA * sA + sB * sB) / 8.0f > 0.30f) continue;
             Tree3DInst *fi = &s_fields3d[slot][s_field3dN[slot]];
             fi->x = cx;
-            fi->y = JapHeightRaw(cx, cz);
+            fi->y = JapShoulderY(cx, cz);
             fi->z = cz;
             fi->scale = 0.90f + (float)((h >> 8) & 0xFF) / 255.0f * 0.70f;
             fi->yaw = (float)((h >> 16) & 0xFF) / 255.0f * 6.2831f;
@@ -6217,6 +6406,16 @@ static bool BuildChunk(int ci, int cj, int lod)
             /* B4/#27: el terreno de lod1/lod2 acompana el peralte para que
              * la costura de lod junto a la via no muestre un escalon */
             if (lod != 0) y += JapRoadDelta(x, z);
+            /* criterio (b) C3: saturacion bajo la calzada disenada en TODOS
+             * los lods (margen = paso de rejilla + 1, para cubrir los nodos
+             * que influyen en la calzada; pad > amplitud de ruido + error
+             * de interpolacion del asfalto => poke imposible) */
+            float pad = (stepF < 0.75f) ? 0.35f
+                      : (stepF < 1.5f) ? 0.60f
+                      : (stepF < 3.0f) ? 1.20f : 1.30f;
+            y = JapTerrainClamp(x, z, y,
+                                JPN_STEP * stepF * 1.5f + 1.0f,
+                                pad);
             if (y < mnY) mnY = y;
             if (y > mxY) mxY = y;
             mesh.vertices[v * 3 + 0] = x;
@@ -7243,7 +7442,10 @@ void JaponUnload(void)
 float JaponHeightAt(float x, float z)
 {
     double t0 = GetTime();
-    float h = JapHeightRaw(x, z);
+    /* criterio (b) C3: el lecho fisico es la superficie disenada de la
+     * via (routeY + peralte + lift = el asfalto renderizado) dentro del
+     * corredor; fuera, el campo raw */
+    float h = JapGroundY(x, z);
     s_perfHmMs += PerfMsSince(t0);
     return h;
 }
@@ -7254,10 +7456,10 @@ void JaponSlopeAt(float x, float z, float *sX, float *sZ)
     *sZ = 0.0f;
     if (!s_dataLoaded) return;
     float e = 0.6f;
-    float hx1 = JapHeightRaw(x + e, z);
-    float hx0 = JapHeightRaw(x - e, z);
-    float hz1 = JapHeightRaw(x, z + e);
-    float hz0 = JapHeightRaw(x, z - e);
+    float hx1 = JapGroundY(x + e, z);
+    float hx0 = JapGroundY(x - e, z);
+    float hz1 = JapGroundY(x, z + e);
+    float hz0 = JapGroundY(x, z - e);
     *sX = (hx1 - hx0) / (2.0f * e);
     *sZ = (hz1 - hz0) / (2.0f * e);
 }
@@ -7438,7 +7640,7 @@ Vector3 JaponRespawnNearest(float x, float z, float *yawOut)
     int i = hit.idx;
     out.x = s_routeP[i].x;
     out.z = s_routeP[i].y;
-    out.y = JapHeightRaw(out.x, out.z) + 0.5f;
+    out.y = JapGroundY(out.x, out.z) + 0.5f;
     if (yawOut) {
         int a = i > 0 ? i - 1 : i;
         int b = i < s_routeN - 1 ? i + 1 : i;
@@ -7459,7 +7661,7 @@ Vector3 JaponRoutePoint(int i)
     if (!s_dataLoaded || i < 0 || i >= s_routeN) return out;
     out.x = s_routeP[i].x;
     out.z = s_routeP[i].y;
-    out.y = JapHeightRaw(out.x, out.z);
+    out.y = JapGroundY(out.x, out.z);
     return out;
 }
 
@@ -7545,18 +7747,23 @@ int JaponTriangleCount(void)
 /* Altura Y de la malla de terreno RENDERIZADA en (x,z) para un paso de
  * rejilla dado, replicando la triangulacion de BuildChunk (diagonal
  * v1-v2: triangulos (v0,v2,v1) y (v1,v2,v3)). raw=true replica el
- * lod0-fine (vertices cada 4 m con JapHeightRaw); si no, los vertices
- * son HmNode (o JapHeightBase en modo multi) cada 'step' metros, y
- * delta=true suma JapRoadDelta por vertice (lod1/lod2). */
-static float WalkCornerY(float px, float pz, bool raw, bool delta)
+ * lod0-fine (vertices cada 4 m con JapHeightRaw + JapTerrainClamp); si no,
+ * los vertices son JapHeightBase cada 'step' metros, y delta=true suma
+ * JapRoadDelta por vertice (lod1/lod2). */
+static float WalkCornerY(float px, float pz, bool raw, bool delta,
+                         float margin, float pad)
 {
-    if (raw) return JapHeightRaw(px, pz);
-    float y = JapHeightBase(px, pz);
-    if (delta) y += JapRoadDelta(px, pz);
-    return y;
+    float y;
+    if (raw) y = JapHeightRaw(px, pz);
+    else {
+        y = JapHeightBase(px, pz);
+        if (delta) y += JapRoadDelta(px, pz);
+    }
+    return JapTerrainClamp(px, pz, y, margin, pad);
 }
 
-static float WalkTerrainHeight(float x, float z, float step, bool raw, bool delta)
+static float WalkTerrainHeight(float x, float z, float step, bool raw,
+                               bool delta, float margin, float pad)
 {
     float u = (x - JPN_WIN_X0) / step;
     float w = (z - JPN_WIN_Z0) / step;
@@ -7564,10 +7771,10 @@ static float WalkTerrainHeight(float x, float z, float step, bool raw, bool delt
     float tx = u - (float)ix, tz = w - (float)iz;
     float x0 = JPN_WIN_X0 + (float)ix * step, z0 = JPN_WIN_Z0 + (float)iz * step;
     float x1 = x0 + step, z1 = z0 + step;
-    float y00 = WalkCornerY(x0, z0, raw, delta);
-    float y10 = WalkCornerY(x1, z0, raw, delta);
-    float y01 = WalkCornerY(x0, z1, raw, delta);
-    float y11 = WalkCornerY(x1, z1, raw, delta);
+    float y00 = WalkCornerY(x0, z0, raw, delta, margin, pad);
+    float y10 = WalkCornerY(x1, z0, raw, delta, margin, pad);
+    float y01 = WalkCornerY(x0, z1, raw, delta, margin, pad);
+    float y11 = WalkCornerY(x1, z1, raw, delta, margin, pad);
     if (tx + tz <= 1.0f)
         return y00 + (y10 - y00) * tx + (y01 - y00) * tz;
     return y11 + (y01 - y11) * (1.0f - tx) + (y10 - y11) * (1.0f - tz);
@@ -7577,35 +7784,40 @@ static int s_walkFailsByLod[4];
 static float s_walkWorstByLod[4];
 static bool s_walkDbg;
 /* histograma de violaciones por distancia al borde de la calzada
- * (diagnostico: <0.75 = franja del guardarraya, >3 = interior) */
+ * (<0.75 = franja del guardarraya) y por magnitud de penetracion */
 static int s_walkEdgeBucket[4][4];
-/* histograma de magnitudes de penetracion (m): <1cm, 1-5cm, 5-20cm, >20cm */
 static int s_walkMagBucket[4][4];
 
 /* desglose del peor caso por lod (diagnostico JPN_WALKTEST_DEBUG) */
 typedef struct WalkWorstInfo {
-    float x, z, t, clear, base, fine, road, meshY, roadY;
+    float x, z, t, clear, meshY, roadY;
     int idx, lod;
-    bool sec;
 } WalkWorstInfo;
 static WalkWorstInfo s_walkWorstInfo[4];
 
 static int WalkSweep(float px, float pz, float nx, float nz, float half,
-                     int idx, bool sec, int *fails, float *worst, int *worstLod)
+                     int idx, int *fails, float *worst, int *worstLod)
 {
     int local = 0;
     for (float t = -half; t <= half; t += 0.25f) {
         float sx = px + nx * t;
         float sz = pz + nz * t;
-        float roadY = JapHeightRaw(sx, sz) + JPN_RIBBON_LIFT;
-        /* li 0 = lod0-fine (4 m, raw); 1 = lod0 normal (8 m, nodos);
-         * 2 = lod1 (16 m, +delta); 3 = lod2 (32 m, +delta). worstLod:
-         * -1 = fine, 0 = lod0 normal, 1/2 = lod1/lod2 */
+        float roadY = JapRoadSurfMax(sx, sz);
+        /* li 0 = lod0-fine (4 m, el que renderiza junto a la ruta);
+         * 1 = lod0 normal (8 m); 2 = lod1 (16 m, +delta); 3 = lod2
+         * (32 m, +delta). worstLod: -1 = fine, 0/1/2 = lod0/1/2 */
         static const float steps[4] = { 4.0f, 8.0f, 16.0f, 32.0f };
         static const bool raws[4] = { true, false, false, false };
         static const bool deltas[4] = { false, false, true, true };
+        /* mismos margen/pad que BuildChunk: margin = 1.5*paso + 1
+         * (el bilinear alcanza nodos a sqrt(2)*paso en diagonal); pad >
+         * error de interpolacion del bound (kinks de routeY ~ Dpaso/2)
+         * + amplitud del ruido (0.047) + error del asfalto (0.047) */
+        static const float margins[4] = { 7.0f, 13.0f, 25.0f, 49.0f };
+        static const float pads[4] = { 0.35f, 0.60f, 1.20f, 1.30f };
         for (int li = 0; li < 4; li++) {
-            float ty = WalkTerrainHeight(sx, sz, steps[li], raws[li], deltas[li]);
+            float ty = WalkTerrainHeight(sx, sz, steps[li], raws[li],
+                                         deltas[li], margins[li], pads[li]);
             float clear = roadY - ty;
             if (clear < *worst) {
                 *worst = clear;
@@ -7616,12 +7828,8 @@ static int WalkSweep(float px, float pz, float nx, float nz, float half,
                 if (s_walkDbg) {
                     WalkWorstInfo *w = &s_walkWorstInfo[li];
                     w->x = sx; w->z = sz; w->t = t; w->clear = clear;
-                    w->base = JapHeightBase(sx, sz);
-                    w->fine = JapFineDelta(sx, sz);
-                    w->road = JapRoadDelta(sx, sz);
                     w->meshY = ty; w->roadY = roadY;
                     w->idx = idx; w->lod = (li == 0) ? -1 : (li - 1);
-                    w->sec = sec;
                 }
             }
             if (clear < 0.0f) {
@@ -7643,14 +7851,15 @@ static int WalkSweep(float px, float pz, float nx, float nz, float half,
 }
 
 /* Criterio (b) de C3 (orden BRAVO 2026-12-09): cero mallas de terreno
- * atravesando la calzada en TODAS las trazadas. Recorre la ruta principal
- * y todas las vias secundarias, muestreando a cada lateral la altura de
- * la calzada (JapHeightRaw + JPN_RIBBON_LIFT, la superficie del ribbon)
- * contra la malla de terreno renderizada (lod0 normal 8 m, lod0-fine 4 m,
- * lod1 16 m, lod2 32 m, con la triangulacion exacta de BuildChunk).
- * Devuelve el numero de muestras con holgura < 0 (tolerancia 0);
- * worstOut = peor holgura en m (negativa = penetracion), worstLodOut =
- * lod del peor caso (-1 = lod0-fine). */
+ * atravesando la calzada. Recorre la ruta principal comparando la
+ * superficie EXACTA del asfalto renderizado (JapRoadSurf: ribbon
+ * subdividido anclado a la superficie disenada) contra las mallas de terreno
+ * renderizables (lod0-fine 4 m = el campo compartido, lod0 8 m,
+ * lod1 16 m, lod2 32 m). Las vias secundarias no tienen asfalto propio
+ * (solo guardarraya W-beam sobre terreno): ahi la superficie rodable ES
+ * la malla y el criterio no aplica. Devuelve el numero de muestras con
+ * holgura < 0 (tolerancia 0); worstOut = peor holgura en m (negativa =
+ * penetracion), worstLodOut = lod del peor caso (-1 = lod0-fine). */
 int JaponWalktestCalzada(float *worstOut, int *worstLodOut)
 {
     if (worstOut) *worstOut = 1e9f;
@@ -7676,67 +7885,42 @@ int JaponWalktestCalzada(float *worstOut, int *worstLodOut)
         SideNormal(i, &nx, &nz);
         float hl = RouteHalfIdx(i, -1), hr = RouteHalfIdx(i, 1);
         WalkSweep(s_routeP[i].x, s_routeP[i].y, nx, nz, fminf(hl, hr),
-                  i, false, &fails, &worst, &worstLod);
-    }
-    for (int r = 0; r < s_secRoadN; r++) {
-        int s0 = s_secRoadStart[r], s1 = s_secRoadStart[r + 1];
-        for (int i = s0; i < s1; i++) {
-            float nx, nz;
-            SecNormal(i, s0, s1, &nx, &nz);
-            WalkSweep(s_secP[i].x, s_secP[i].y, nx, nz, s_secHalf[r],
-                      i, true, &fails, &worst, &worstLod);
-        }
+                  i, &fails, &worst, &worstLod);
     }
     if (worstOut) *worstOut = worst;
     if (worstLodOut) *worstLodOut = worstLod;
-    if (getenv("JPN_WALKTEST_DEBUG")) {
+    if (s_walkDbg) {
+        /* verificacion del swap a superficie disenada: fidelidad de
+         * routeY al campo raw en el eje y en el borde del corredor */
+        float maxAx = 0.0f, maxEdge = 0.0f;
+        int nAx = 0, nEdge = 0;
+        for (int i = 0; i < s_routeN; i++) {
+            float dAx = fabsf(s_routeY[i] -
+                              JapHeightRaw(s_routeP[i].x, s_routeP[i].y));
+            if (dAx > maxAx) maxAx = dAx;
+            if (dAx > 0.3f) nAx++;
+            float dnx, dnz;
+            SideNormal(i, &dnx, &dnz);
+            float dh = s_routeHalfL[i] > s_routeHalfR[i]
+                ? s_routeHalfL[i] : s_routeHalfR[i];
+            for (int sd = -1; sd <= 1; sd += 2) {
+                float ex = s_routeP[i].x + dnx * (dh + 0.5f) * (float)sd;
+                float ez = s_routeP[i].y + dnz * (dh + 0.5f) * (float)sd;
+                RoadHit rh;
+                RoadQuery(ex, ez, &rh);
+                if (rh.idx < 0) continue;
+                float dE = fabsf(JapRoadYHit(&rh) - JapHeightRaw(ex, ez));
+                if (dE > maxEdge) maxEdge = dE;
+                if (dE > 0.5f) nEdge++;
+            }
+        }
+        fprintf(stderr,
+                "[walktest-fidelidad] routeY-vs-raw eje: max=%.3f m "
+                ">30cm=%d/%d | borde(+0.5m): max=%.3f m >50cm=%d/%d\n",
+                maxAx, nAx, s_routeN, maxEdge, nEdge, 2 * s_routeN);
         static const char *lodName[4] = {
             "lod0-fine (4 m)", "lod0 (8 m)", "lod1 (16 m)", "lod2 (32 m)"
         };
-        if (getenv("JPN_WALKTEST_DEBUG") &&
-            strcmp(getenv("JPN_WALKTEST_DEBUG"), "2") == 0) {
-            const WalkWorstInfo *w8 = &s_walkWorstInfo[1];
-            fprintf(stderr, "[esquinas] punto (%.2f, %.2f) base=%.3f mesh8=%.3f\n",
-                    w8->x, w8->z, JapHeightBase(w8->x, w8->z), w8->meshY);
-            for (int cz = 0; cz < 2; cz++) {
-                for (int cx = 0; cx < 2; cx++) {
-                    float cxw = JPN_WIN_X0 +
-                        (floorf((w8->x - JPN_WIN_X0) / 8.0f) + (float)cx) * 8.0f;
-                    float czw = JPN_WIN_Z0 +
-                        (floorf((w8->z - JPN_WIN_Z0) / 8.0f) + (float)cz) * 8.0f;
-                    int gxn = (int)floorf((cxw - JPN_WIN_X0) / 8.0f + 0.5f);
-                    int gzn = (int)floorf((czw - JPN_WIN_Z0) / 8.0f + 0.5f);
-                    fprintf(stderr, "[esquinas] corner (%.1f, %.1f) base=%.3f idx=(%d,%d)\n",
-                            cxw, czw, JapHeightBase(cxw, czw), gxn, gzn);
-                    fprintf(stderr, "[esquinas] HmNode(%d,%d)=%.3f nodo@corner=%d\n",
-                            gxn, gzn, HmNode(gxn, gzn),
-                            (int)floorf((cxw - JPN_WIN_X0) / 8.0f));
-                }
-            }
-            const WalkWorstInfo *w = &s_walkWorstInfo[0];
-            float px = w->sec ? s_secP[w->idx].x : s_routeP[w->idx].x;
-            float pz = w->sec ? s_secP[w->idx].y : s_routeP[w->idx].y;
-            float nx, nz;
-            if (w->sec) {
-                int r = 0;
-                while (r < s_secRoadN && !(w->idx >= s_secRoadStart[r] &&
-                       w->idx < s_secRoadStart[r + 1])) r++;
-                SecNormal(w->idx, s_secRoadStart[r], s_secRoadStart[r + 1], &nx, &nz);
-            } else {
-                SideNormal(w->idx, &nx, &nz);
-            }
-            fprintf(stderr, "[perfil] idx=%d t=%c%.2f\n", w->idx,
-                    (w->t >= 0) ? '+' : '-', fabsf(w->t));
-            for (float tt = -12.0f; tt <= 12.0f; tt += 0.5f) {
-                float qx = px + nx * tt, qz = pz + nz * tt;
-                float m4 = WalkTerrainHeight(qx, qz, 4.0f, true, false);
-                fprintf(stderr,
-                        "[perfil] t=%+.1f raw=%.3f base=%.3f fine=%+.3f road=%+.3f mesh4=%.3f dev=%+.3f\n",
-                        tt, JapHeightRaw(qx, qz), JapHeightBase(qx, qz),
-                        JapFineDelta(qx, qz), JapRoadDelta(qx, qz),
-                        m4, m4 - JapHeightRaw(qx, qz));
-            }
-        }
         for (int li = 0; li < 4; li++) {
             fprintf(stderr,
                     "[walktest-bordes] lod=%d: <0.75m=%d 0.75-1.5=%d "
@@ -7750,12 +7934,29 @@ int JaponWalktestCalzada(float *worstOut, int *worstLodOut)
         for (int li = 0; li < 4; li++) {
             const WalkWorstInfo *w = &s_walkWorstInfo[li];
             fprintf(stderr,
-                    "[walktest] %s: violaciones=%d peor=%.3f m | %s idx=%d "
-                    "(x=%.1f z=%.1f t=%.2f) base=%.2f fine=%.2f road=%.2f "
-                    "meshY=%.2f roadY=%.2f\n",
+                    "[walktest] %s: violaciones=%d peor=%.3f m | ruta idx=%d "
+                    "(x=%.1f z=%.1f t=%.2f) meshY=%.2f roadY=%.2f\n",
                     lodName[li], s_walkFailsByLod[li], s_walkWorstByLod[li],
-                    w->sec ? "sec" : "ruta", w->idx, w->x, w->z, w->t,
-                    w->base, w->fine, w->road, w->meshY, w->roadY);
+                    w->idx, w->x, w->z, w->t, w->meshY, w->roadY);
+        }
+        if (getenv("JPN_WALKTEST_DEBUG") &&
+            strcmp(getenv("JPN_WALKTEST_DEBUG"), "2") == 0) {
+            const WalkWorstInfo *w = &s_walkWorstInfo[0];
+            float px = s_routeP[w->idx].x, pz = s_routeP[w->idx].y;
+            float nx, nz;
+            SideNormal(w->idx, &nx, &nz);
+            fprintf(stderr, "[perfil] idx=%d t=%c%.2f\n", w->idx,
+                    (w->t >= 0) ? '+' : '-', fabsf(w->t));
+            for (float tt = -12.0f; tt <= 12.0f; tt += 0.5f) {
+                float qx = px + nx * tt, qz = pz + nz * tt;
+                float m4 = WalkTerrainHeight(qx, qz, 4.0f, true, false,
+                                             7.0f, 0.35f);
+                fprintf(stderr,
+                        "[perfil] t=%+.1f raw=%.3f surf=%.3f "
+                        "mesh4=%.3f dev=%+.3f\n",
+                        tt, JapHeightRaw(qx, qz),
+                        JapRoadSurf(qx, qz), m4, m4 - JapHeightRaw(qx, qz));
+            }
         }
     }
     return fails;
