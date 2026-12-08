@@ -1,3 +1,8 @@
+> **HISTORICO (triage 2026-12-05)**: solo como referencia. El feedback
+> vigente del admin es `ia-read/FEEDBACK-ADMIN-2026-12-08.md`; los items
+> marcados CERRADO aqui ya no mandan. No ejecute nada de esta lista sin
+> verificar vigencia.
+
 # BACKLOG calidad de juego — feedback del admin tras probar main (2026-12-05)
 
 Fuente: prueba real del admin en main `532a8a2` (mundo abierto, coche y

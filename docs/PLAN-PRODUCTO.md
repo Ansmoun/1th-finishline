@@ -1,3 +1,9 @@
+> **HISTORICO (v2, 2026-12-05)**: este plan esta superado. Los objetivos
+> vigentes son `ia-read/FEEDBACK-ADMIN-2026-12-08.md` (veredictos del admin,
+> plan de tandas) y `ia-read/ORDEN-ALFA-2026-12-09.md` /
+> `ia-read/ORDEN-BRAVO-2026-12-09.md`. Muchas tareas de aqui ya estan hechas
+> o descartadas; no ejecute nada de este archivo sin verificar vigencia.
+
 # PLAN-PRODUCTO — Todo lo que falta para el juego acabado (v2, 2026-12-05)
 
 Sustituye (y elimina) a la antigua `ia-read/ORDEN-7.5H-UI-Y-MUNDO.md`. Sin presupuestos de tiempo: la unidad es la

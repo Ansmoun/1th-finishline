@@ -1,3 +1,7 @@
+> **HISTORICO (sesion 2026-12-06)**: propuestas de ALFA aun no ejecutadas;
+> verificar vigencia antes de actuar. El tema del minimapa U13 ya esta
+> normalizado en `docs/CONTRATO-UI.md` (secciones 3-4).
+
 # NOTAS PARA BRAVO — hallazgos de ALFA que tocan archivos de BRAVO
 
 Recopilatorio de la sesión 2026-12-06 (vibe/alfa). Nada de esto fue tocado por
