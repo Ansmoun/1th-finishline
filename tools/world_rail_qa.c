@@ -20,15 +20,16 @@ static void Check(const char *name, bool ok, const char *detail)
 }
 
 static Vector3 *g_rp;
+static float *g_s;
 static int g_n;
 
 /* proyecta (x,z) sobre la polilinea LIMITADA a [g_wLo,g_wHi) (evita
  * proyectar sobre el corredor vecino en horquillas); devuelve dist
  * lateral con signo (positivo = izquierda del rumbo), y de calzada */
-static float ProjRoute(float x, float z, float *ryOut)
+static float ProjRoute(float x, float z, float *ryOut, float *sOut)
 {
     float bestScore = 1e30f;
-    float bestLat = 0.0f, bestY = 0.0f;
+    float bestLat = 0.0f, bestY = 0.0f, bestS = 0.0f;
     for (int i = 0; i + 1 < g_n; i++) {
         float ax = g_rp[i].x, az = g_rp[i].z;
         float bx = g_rp[i + 1].x, bz = g_rp[i + 1].z;
@@ -46,7 +47,9 @@ static float ProjRoute(float x, float z, float *ryOut)
          * (viga 4.562/4.600, poste 4.740); el segmento que mejor explica
          * al vertice es su dueno, aunque otro corredor este mas cerca */
         float l = sqrtf(el);
-        float txx = ez / l, tzz = -ex / l;
+        /* misma convencion que los builders de world.c: normal IZQUIERDA
+         * del rumbo n = (-ez, ex)/l, lat positivo = izquierda */
+        float txx = -ez / l, tzz = ex / l;
         float latHere = dx * txx + dz * tzz;
         float adHere = fabsf(latHere);
         float e1 = fabsf(adHere - 4.562f), e2 = fabsf(adHere - 4.600f);
@@ -67,9 +70,11 @@ static float ProjRoute(float x, float z, float *ryOut)
             bestScore = score;
             bestLat = latHere;
             bestY = g_rp[i].y + (g_rp[i + 1].y - g_rp[i].y) * t;
+            bestS = g_s[i] + (g_s[i + 1] - g_s[i]) * t;
         }
     }
     *ryOut = bestY;
+    if (sOut) *sOut = bestS;
     return bestLat;
 }
 
@@ -84,7 +89,11 @@ int main(void)
 
     g_n = WorldRouteCount();
     g_rp = (Vector3 *)malloc(sizeof(Vector3) * (size_t)g_n);
-    for (int i = 0; i < g_n; i++) g_rp[i] = WorldRoutePoint(i);
+    g_s = (float *)malloc(sizeof(float) * (size_t)g_n);
+    for (int i = 0; i < g_n; i++) {
+        g_rp[i] = WorldRoutePoint(i);
+        g_s[i] = WorldRouteSAt(i);
+    }
 
     int step = g_n > 600 ? g_n / 600 : 1;
     int bestI = -1;
@@ -115,18 +124,19 @@ int main(void)
     float beamYMin = 1e9f, beamYMax = -1e9f, postTopDelta = -1e9f;
     float dErrMax = 0.0f, yErrMax = 0.0f;
     for (int v = 0; v < cnt; v++) {
-        float ry;
-        float lat = ProjRoute(verts[v].x, verts[v].z, &ry);
+        float ry, sv;
+        float lat = ProjRoute(verts[v].x, verts[v].z, &ry, &sv);
         float ad = fabsf(lat);
         float e1 = fabsf(ad - 4.562f), e2 = fabsf(ad - 4.600f);
         float dB = e1 < e2 ? e1 : e2;
         float dP = fabsf(ad - 4.740f);
+        float bank = WorldBankY(sv, lat);
         if (dB < 0.012f) {
             if (lat < 0) beamL++; else beamR++;
             if (verts[v].y < beamYMin) beamYMin = verts[v].y;
             if (verts[v].y > beamYMax) beamYMax = verts[v].y;
             if (dB > dErrMax) dErrMax = dB;
-            float h = verts[v].y - ry;
+            float h = verts[v].y - ry - bank;
             float e;
             if (h < 0.45f) e = 0.45f - h;
             else if (h > 0.81f) e = h - 0.81f;
@@ -134,7 +144,7 @@ int main(void)
             if (e > yErrMax) yErrMax = e;
         } else if (dP < 0.012f) {
             posts++;
-            float pd = verts[v].y - ry;
+            float pd = verts[v].y - ry - bank;
             if (pd > postTopDelta) postTopDelta = pd;
         } else {
             otros++;
@@ -158,10 +168,10 @@ int main(void)
     int edgeL = 0, edgeR = 0, dash = 0;
     float lErrMax = 0.0f;
     for (int v = 0; v < lcnt; v++) {
-        float ry;
-        float lat = ProjRoute(lv[v].x, lv[v].z, &ry);
+        float ry, sv;
+        float lat = ProjRoute(lv[v].x, lv[v].z, &ry, &sv);
         float ad = fabsf(lat);
-        float h = lv[v].y - ry;
+        float h = lv[v].y - ry - WorldBankY(sv, lat);
         float off;
         if (fabsf(ad - 2.900f) < fabsf(ad - 3.050f)) off = fabsf(ad - 2.900f);
         else off = fabsf(ad - 3.050f);
@@ -182,12 +192,12 @@ int main(void)
     int curb = 0;
     float cErrMax = 0.0f;
     for (int v = 0; v < lcnt; v++) {
-        float ry;
-        float lat = ProjRoute(lv[v].x, lv[v].z, &ry);
+        float ry, sv;
+        float lat = ProjRoute(lv[v].x, lv[v].z, &ry, &sv);
         float ad = fabsf(lat);
         float off = fabsf(ad - 2.600f) < fabsf(ad - 3.450f)
                         ? fabsf(ad - 2.600f) : fabsf(ad - 3.450f);
-        float h = lv[v].y - ry;
+        float h = lv[v].y - ry - WorldBankY(sv, lat);
         if (off < 0.012f && h > -0.06f && h < 0.09f) {
             curb++;
             if (off > cErrMax) cErrMax = off;
@@ -206,17 +216,48 @@ int main(void)
         int qc = WorldRailVertsNear(q.x, q.z, 5.0f, qv, 8192);
         int ok = 0;
         for (int v = 0; v < qc; v++) {
-            float ry;
-            float lat = ProjRoute(qv[v].x, qv[v].z, &ry);
+            float ry, sv;
+            float lat = ProjRoute(qv[v].x, qv[v].z, &ry, &sv);
             float ad = fabsf(lat);
             float e1 = fabsf(ad - 4.562f), e2 = fabsf(ad - 4.600f);
             float dB = e1 < e2 ? e1 : e2;
-            if (dB < 0.012f && qv[v].y > ry + 0.45f && qv[v].y < ry + 0.81f) ok++;
+            float bank = WorldBankY(sv, lat);
+            if (dB < 0.012f && qv[v].y > ry + bank + 0.45f &&
+                qv[v].y < ry + bank + 0.81f) ok++;
         }
         if (ok > 10) segOK++;
     }
     snprintf(buf, sizeof(buf), "%d/5 muestras a lo largo de la curva con viga en 4.60 m", segOK);
     Check("el rail sigue la curva (continuidad)", segOK == 5, buf);
+
+    /* C6/Mundo: A/B del peralte en el apex. Antes la calzada era plana
+     * transversal (diferencia 0.0 m); ahora el borde exterior debe estar
+     * levantado ~2*amp*(3.2/3.5)^2 con amp = -K*k, K=14 */
+    {
+        Vector3 qa = g_rp[bestI - 6], qb = g_rp[bestI], qc = g_rp[bestI + 6];
+        float hh1 = atan2f(qb.x - qa.x, qb.z - qa.z);
+        float hh2 = atan2f(qc.x - qb.x, qc.z - qb.z);
+        float dk = hh2 - hh1;
+        if (dk > PI) dk -= 2.0f * PI;
+        if (dk < -PI) dk += 2.0f * PI;
+        float dsa = sqrtf((qc.x - qa.x) * (qc.x - qa.x) +
+                          (qc.z - qa.z) * (qc.z - qa.z));
+        float kap = dsa > 1e-4f ? dk / dsa : 0.0f;
+        float txa = qc.x - qa.x, tza = qc.z - qa.z;
+        float tla = sqrtf(txa * txa + tza * tza);
+        txa /= tla; tza /= tla;
+        float nxa = -tza, nza = txa;
+        float hIn = WorldHeightAt(qb.x + nxa * 3.2f, qb.z + nza * 3.2f);
+        float hOut = WorldHeightAt(qb.x - nxa * 3.2f, qb.z - nza * 3.2f);
+        float dIn = hIn - hOut;
+        float expected = 2.0f * 14.0f * kap * (3.2f / 3.5f) * (3.2f / 3.5f);
+        snprintf(buf, sizeof(buf),
+                 "interior-exterior = %+.3f m (esperado %+.3f, antes 0.000)",
+                 dIn, expected);
+        Check("peralte: exterior levantado en el apex",
+              dIn * expected > 0.0f && fabsf(dIn) > 0.10f &&
+              fabsf(dIn - expected) < 0.15f, buf);
+    }
 
     Camera3D cam = { 0 };
     Vector3 pa = g_rp[bestI - 3], pb = g_rp[bestI + 3];
@@ -243,6 +284,7 @@ int main(void)
     printf("CAPTURA: build/mundo_rail_qa.png\n");
 
     free(g_rp);
+    free(g_s);
     WorldUnload();
     CloseWindow();
     printf(g_fails == 0 ? "TODO OK\n" : "%d FALLOS\n", g_fails);

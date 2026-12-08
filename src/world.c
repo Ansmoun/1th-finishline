@@ -261,6 +261,8 @@ static void BuildRoadHash(void)
     free(cursor);
 }
 
+static void BuildBank(void); /* peralte: definido tras NearestSample */
+
 static void RouteBuild(void)
 {
     BuildRouteCtrl();
@@ -362,6 +364,87 @@ static void RouteBuild(void)
     }
     PrecomputeSampleCut();
     BuildRoadHash();
+    BuildBank();
+}
+
+/* C6/Mundo: peralte antisimetrico (patron touge japon.c): amplitud por
+ * curvatura con signo, maximo WR_BANK_MAX en horquillas, perfil lineal
+ * dentro de la calzada y rampa a 0 en WR_BANK_FADE m fuera del canto. */
+static float s_bankAmp[WR_SAMPLES_MAX];
+#define WR_BANK_MAX 0.45f
+#define WR_BANK_K 14.0f
+#define WR_BANK_FADE 8.0f
+
+static void BuildBank(void)
+{
+    int n = s_route.count;
+    if (n < 8) return;
+    for (int i = 0; i < n; i++) {
+        int a = i > 2 ? i - 2 : 0;
+        int b = i + 2 < n ? i + 2 : n - 1;
+        float h1 = atan2f(s_route.p[i].x - s_route.p[a].x,
+                          s_route.p[i].y - s_route.p[a].y);
+        float h2 = atan2f(s_route.p[b].x - s_route.p[i].x,
+                          s_route.p[b].y - s_route.p[i].y);
+        float d = h2 - h1;
+        if (d > PI) d -= 2.0f * PI;
+        if (d < -PI) d += 2.0f * PI;
+        float ds = s_route.s[b] - s_route.s[a];
+        float k = ds > 1e-4f ? d / ds : 0.0f;
+        float amp = -WR_BANK_K * k;
+        if (amp > WR_BANK_MAX) amp = WR_BANK_MAX;
+        if (amp < -WR_BANK_MAX) amp = -WR_BANK_MAX;
+        s_bankAmp[i] = amp;
+    }
+    for (int pass = 0; pass < 2; pass++) {
+        static float tmp[WR_SAMPLES_MAX];
+        for (int i = 0; i < n; i++) {
+            float acc = 0.0f;
+            int w = 0;
+            for (int k = -5; k <= 5; k++) {
+                int j = i + k;
+                if (j < 0 || j >= n) continue;
+                acc += s_bankAmp[j];
+                w++;
+            }
+            tmp[i] = acc / (float)(w > 0 ? w : 1);
+        }
+        for (int i = 0; i < n; i++) s_bankAmp[i] = tmp[i];
+    }
+}
+
+static float BankAmpAt(float s)
+{
+    if (s_route.count < 8) return 0.0f;
+    if (s <= s_route.s[0]) return s_bankAmp[0];
+    if (s >= s_route.s[s_route.count - 1])
+        return s_bankAmp[s_route.count - 1];
+    int lo = 0, hi = s_route.count - 1;
+    while (hi - lo > 1) {
+        int mid = (lo + hi) / 2;
+        if (s_route.s[mid] <= s) lo = mid;
+        else hi = mid;
+    }
+    float ds = s_route.s[hi] - s_route.s[lo];
+    if (ds < 1e-6f) return s_bankAmp[hi];
+    float t = (s - s_route.s[lo]) / ds;
+    return s_bankAmp[lo] * (1.0f - t) + s_bankAmp[hi] * t;
+}
+
+/* offset de altura por peralte a una distancia lateral con signo
+ * (positivo = izquierda del rumbo); 0 en el eje */
+static float BankYAt(float s, float lat)
+{
+    if (s_route.count < 8) return 0.0f;
+    float ad = fabsf(lat);
+    float f;
+    if (ad <= WORLD_ROAD_HALF) {
+        f = ad / WORLD_ROAD_HALF;
+    } else {
+        f = 1.0f - (ad - WORLD_ROAD_HALF) / WR_BANK_FADE;
+        if (f < 0.0f) f = 0.0f;
+    }
+    return -BankAmpAt(s) * (lat / WORLD_ROAD_HALF) * f;
 }
 
 static int NearestSample(float x, float z, float *dist2Out)
@@ -437,8 +520,19 @@ static float WorldSurfaceY(float x, float z)
                     float dx = x - px, dz = z - pz;
                     float d = sqrtf(dx * dx + dz * dz);
                     float roadY = s_route.y[a] + (s_route.y[b] - s_route.y[a]) * t;
+                    float el = sqrtf(L2);
+                    float lat = 0.0f;
+                    if (el > 1e-6f) {
+                        float ltx = -ez / el, ltz = ex / el;
+                        lat = dx * ltx + dz * ltz;
+                    }
+                    float segS = s_route.s[a] + (s_route.s[b] - s_route.s[a]) * t;
                     if (d < WORLD_ROAD_HALF) {
-                        if (!anyRoad || d < bestRoadD) { bestRoadD = d; bestRoadY = roadY; anyRoad = 1; }
+                        if (!anyRoad || d < bestRoadD) {
+                            bestRoadD = d;
+                            bestRoadY = roadY + BankYAt(segS, lat);
+                            anyRoad = 1;
+                        }
                         continue;
                     }
                     float cut = s_sampleCut[a] + (s_sampleCut[b] - s_sampleCut[a]) * t;
@@ -450,7 +544,8 @@ static float WorldSurfaceY(float x, float z)
                     if (u > 1.0f) u = 1.0f;
                     float ss = u * u * (3.0f - 2.0f * u);
                     float w = (1.0f - ss) * (1.0f - ss) * (1.0f - ss);
-                    float hs = roadY + (natural - roadY) * ss;
+                    float edgeY = roadY + BankYAt(segS, lat);
+                    float hs = edgeY + (natural - edgeY) * ss;
                     hsum += hs * w;
                     wsum += w;
                 }
@@ -758,15 +853,13 @@ static bool BuildPostsMesh(void)
         float nx = -tz, nz = tx;
         float y = RoadYAtS(s_route.s[i]);
         for (int side = -1; side <= 1; side += 2) {
-            float px = s_route.p[i].x + nx * (WORLD_ROAD_HALF +
-                                              WORLD_WALL_MARGIN - 0.05f) *
-                       side;
-            float pz = s_route.p[i].y + nz * (WORLD_ROAD_HALF +
-                                              WORLD_WALL_MARGIN - 0.05f) *
-                       side;
-            MB_AddBox(&mb, px, y + 0.97f, pz, 0.07f, 0.45f, 0.07f,
+            float off = WORLD_ROAD_HALF + WORLD_WALL_MARGIN - 0.05f;
+            float px = s_route.p[i].x + nx * off * side;
+            float pz = s_route.p[i].y + nz * off * side;
+            float ys = y + BankYAt(s_route.s[i], off * side);
+            MB_AddBox(&mb, px, ys + 0.97f, pz, 0.07f, 0.45f, 0.07f,
                       (Color) { 168, 168, 172, 255 });
-            MB_AddBox(&mb, px, y + 1.22f, pz, 0.04f, 0.05f, 0.04f,
+            MB_AddBox(&mb, px, ys + 1.22f, pz, 0.04f, 0.05f, 0.04f,
                       (Color) { 200, 60, 50, 255 });
         }
     }
@@ -802,10 +895,14 @@ static bool BuildLinesMesh(void)
         for (int side = -1; side <= 1; side += 2) {
             float i0 = (WORLD_ROAD_HALF - 0.60f) * side;
             float i1 = (WORLD_ROAD_HALF - 0.45f) * side;
-            int v0 = MB_Vert(&mb, ax + nx * i0, ya, az + nz * i0, WHITE);
-            int v1 = MB_Vert(&mb, bx + nx * i0, yb, bz + nz * i0, WHITE);
-            int v2 = MB_Vert(&mb, bx + nx * i1, yb, bz + nz * i1, WHITE);
-            int v3 = MB_Vert(&mb, ax + nx * i1, ya, az + nz * i1, WHITE);
+            float ya0 = ya + BankYAt(s_route.s[i], i0);
+            float yb0 = yb + BankYAt(s_route.s[i + 1], i0);
+            float ya1 = ya + BankYAt(s_route.s[i], i1);
+            float yb1 = yb + BankYAt(s_route.s[i + 1], i1);
+            int v0 = MB_Vert(&mb, ax + nx * i0, ya0, az + nz * i0, WHITE);
+            int v1 = MB_Vert(&mb, bx + nx * i0, yb0, bz + nz * i0, WHITE);
+            int v2 = MB_Vert(&mb, bx + nx * i1, yb1, bz + nz * i1, WHITE);
+            int v3 = MB_Vert(&mb, ax + nx * i1, ya1, az + nz * i1, WHITE);
             MB_Tri(&mb, v0, v1, v2);
             MB_Tri(&mb, v0, v2, v3);
             MB_Tri(&mb, v0, v2, v1);
@@ -827,6 +924,10 @@ static bool BuildLinesMesh(void)
                     float sgn = (dn > 0.0f) ? -1.0f : 1.0f;
                     float inL = (WORLD_ROAD_HALF - 0.90f) * sgn;
                     float outL = (WORLD_ROAD_HALF - 0.05f) * sgn;
+                    float bi0 = BankYAt(s_route.s[i], inL);
+                    float bi1 = BankYAt(s_route.s[i + 1], inL);
+                    float bo0 = BankYAt(s_route.s[i], outL);
+                    float bo1 = BankYAt(s_route.s[i + 1], outL);
                     for (int k = 0; k < 4; k++) {
                         float t0 = (float)k / 4.0f;
                         float t1 = (float)(k + 1) / 4.0f;
@@ -834,18 +935,20 @@ static bool BuildLinesMesh(void)
                         float cz0 = az + (bz - az) * t0;
                         float cx1 = ax + (bx - ax) * t1;
                         float cz1 = az + (bz - az) * t1;
-                        float py0 = ya - 0.055f + 0.07f;
-                        float py1 = yb - 0.055f + 0.07f;
+                        float py0 = ya - 0.055f + 0.07f + bi0;
+                        float py1 = yb - 0.055f + 0.07f + bi1;
+                        float qy0 = ya - 0.055f + 0.07f + bo0;
+                        float qy1 = yb - 0.055f + 0.07f + bo1;
                         Color cc = ((i * 4 + k) & 1) ? (Color) { 198, 42, 42, 255 }
                                                      : (Color) { 232, 232, 232, 255 };
                         int v0 = MB_Vert(&mb, cx0 + nx * inL, py0, cz0 + nz * inL, cc);
                         int v1 = MB_Vert(&mb, cx1 + nx * inL, py1, cz1 + nz * inL, cc);
-                        int v2 = MB_Vert(&mb, cx1 + nx * outL, py1, cz1 + nz * outL, cc);
-                        int v3 = MB_Vert(&mb, cx0 + nx * outL, py0, cz0 + nz * outL, cc);
+                        int v2 = MB_Vert(&mb, cx1 + nx * outL, qy1, cz1 + nz * outL, cc);
+                        int v3 = MB_Vert(&mb, cx0 + nx * outL, qy0, cz0 + nz * outL, cc);
                         MB_Tri(&mb, v0, v1, v2);
                         MB_Tri(&mb, v0, v2, v3);
-                        int f0 = MB_Vert(&mb, cx0 + nx * outL, py0, cz0 + nz * outL, cc);
-                        int f1 = MB_Vert(&mb, cx1 + nx * outL, py1, cz1 + nz * outL, cc);
+                        int f0 = MB_Vert(&mb, cx0 + nx * outL, qy0, cz0 + nz * outL, cc);
+                        int f1 = MB_Vert(&mb, cx1 + nx * outL, qy1, cz1 + nz * outL, cc);
                         int f2 = MB_Vert(&mb, cx1 + nx * outL, py1 - 0.12f, cz1 + nz * outL, cc);
                         int f3 = MB_Vert(&mb, cx0 + nx * outL, py0 - 0.12f, cz0 + nz * outL, cc);
                         MB_Tri(&mb, f0, f1, f2);
@@ -868,12 +971,16 @@ static bool BuildLinesMesh(void)
             float t1 = (db - s_route.s[i]) / ds;
             float px0 = ax + (bx - ax) * t0, pz0 = az + (bz - az) * t0;
             float px1 = ax + (bx - ax) * t1, pz1 = az + (bz - az) * t1;
-            float py0 = ya + (yb - ya) * t0;
-            float py1 = ya + (yb - ya) * t1;
+            float sA0 = s_route.s[i] + (da - s_route.s[i]);
+            float sB0 = s_route.s[i] + (db - s_route.s[i]);
+            float py0 = ya + (yb - ya) * t0 + BankYAt(sA0, -0.075f);
+            float py1 = ya + (yb - ya) * t1 + BankYAt(sB0, -0.075f);
+            float py2 = ya + (yb - ya) * t1 + BankYAt(sB0, 0.075f);
+            float py3 = ya + (yb - ya) * t0 + BankYAt(sA0, 0.075f);
             int w0 = MB_Vert(&mb, px0 - nx * 0.075f, py0, pz0 - nz * 0.075f, WHITE);
             int w1 = MB_Vert(&mb, px1 - nx * 0.075f, py1, pz1 - nz * 0.075f, WHITE);
-            int w2 = MB_Vert(&mb, px1 + nx * 0.075f, py1, pz1 + nz * 0.075f, WHITE);
-            int w3 = MB_Vert(&mb, px0 + nx * 0.075f, py0, pz0 + nz * 0.075f, WHITE);
+            int w2 = MB_Vert(&mb, px1 + nx * 0.075f, py2, pz1 + nz * 0.075f, WHITE);
+            int w3 = MB_Vert(&mb, px0 + nx * 0.075f, py3, pz0 + nz * 0.075f, WHITE);
             MB_Tri(&mb, w0, w1, w2);
             MB_Tri(&mb, w0, w2, w3);
             MB_Tri(&mb, w0, w2, w1);
@@ -943,9 +1050,12 @@ static bool BuildRailsMesh(void)
         float ln = sqrtf(tx * tx + tz * tz);
         if (ln < 1e-6f) continue;
         float nx = -tz / ln, nz = tx / ln;
-        float yBase = RoadYAtS(s_route.s[i]) + 0.04f;
-        float yNext = RoadYAtS(s_route.s[i + 1]) + 0.04f;
         for (int side = -1; side <= 1; side += 2) {
+            float off = WORLD_ROAD_HALF + WORLD_WALL_MARGIN - 0.05f;
+            float yBase = RoadYAtS(s_route.s[i]) + 0.04f +
+                          BankYAt(s_route.s[i], off * side);
+            float yNext = RoadYAtS(s_route.s[i + 1]) + 0.04f +
+                          BankYAt(s_route.s[i + 1], off * side);
             int vA[WRL_PN], vB[WRL_PN];
             bool haveA = false;
             for (int k = 0; k <= sub; k++) {
@@ -1262,11 +1372,13 @@ static bool BuildAsphaltMesh(void)
         float vx0 = x - nx * WORLD_ROAD_HALF, vz0 = z - nz * WORLD_ROAD_HALF;
         float vx1 = x + nx * WORLD_ROAD_HALF, vz1 = z + nz * WORLD_ROAD_HALF;
 
+        float y0 = y + BankYAt(s_route.s[i], -WORLD_ROAD_HALF);
+        float y1 = y + BankYAt(s_route.s[i], WORLD_ROAD_HALF);
         mesh.vertices[i * 6 + 0] = vx0;
-        mesh.vertices[i * 6 + 1] = y;
+        mesh.vertices[i * 6 + 1] = y0;
         mesh.vertices[i * 6 + 2] = vz0;
         mesh.vertices[i * 6 + 3] = vx1;
-        mesh.vertices[i * 6 + 4] = y;
+        mesh.vertices[i * 6 + 4] = y1;
         mesh.vertices[i * 6 + 5] = vz1;
 
         mesh.texcoords[i * 4 + 0] = 0.0f;
@@ -1417,6 +1529,22 @@ float WorldHeightAt(float x, float z)
 {
     if (s_route.count < 2) return 0.0f;
     return WorldSurfaceY(x, z);
+}
+
+/* QA/API: offset de altura del peralte (banco) a una coordenada de arco
+ * s y distancia lateral con signo (positivo = izquierda del rumbo).
+ * Permite verificar geometricamente que la guardarraya, las lineas y los
+ * bordillos siguen el mismo banco que la calzada. */
+float WorldBankY(float s, float lat)
+{
+    return BankYAt(s, lat);
+}
+
+/* QA/API: coordenada de arco s del punto i de la polilinea de trazada. */
+float WorldRouteSAt(int i)
+{
+    if (i < 0 || i >= s_route.count) return 0.0f;
+    return s_route.s[i];
 }
 
 void WorldSlopeAt(float x, float z, float *sX, float *sZ)
