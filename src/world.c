@@ -49,6 +49,8 @@ static Model s_decor;
 static bool s_decorLoaded = false;
 static Model s_chev;
 static bool s_chevLoaded = false;
+static Model s_earth;
+static bool s_earthLoaded = false;
 static Texture2D s_terrainTex;
 static Texture2D s_roadTex;
 static bool s_terrainTexLoaded = false;
@@ -1262,6 +1264,99 @@ static bool BuildChevronsMesh(void)
     return ok;
 }
 
+/* B5/#28/Mundo: obra de tierra en cortes (patron touge japon.c
+ * BuildEarthworksChunk): donde el terreno natural corta la via, muro de
+ * contencion detras de la guardarraya (hormigon en cortes altos >=1.6 m,
+ * tierra marron en bajos) y cuneta sombreada pegada al pie en el mismo
+ * lado. El corte se mide contra TerrainNaturalY (el shoulder ya mezcla). */
+static bool BuildEarthworksMesh(void)
+{
+    int n = s_route.count;
+    if (n < 2) return false;
+    MeshBuilder mb;
+    MB_Init(&mb);
+    Color ditch = { 58, 55, 50, 255 };
+    float wallOff = WORLD_ROAD_HALF + WORLD_WALL_MARGIN + 0.20f;
+    float ditchIn = WORLD_ROAD_HALF + WORLD_WALL_MARGIN + 0.05f;
+    float ditchOut = WORLD_ROAD_HALF + WORLD_WALL_MARGIN + 0.70f;
+    for (int i = 0; i + 1 < n; i++) {
+        int ia = i > 0 ? i - 1 : 0;
+        int ib = i + 2 < n ? i + 2 : i + 1;
+        float tx = s_route.p[ib].x - s_route.p[ia].x;
+        float tz = s_route.p[ib].y - s_route.p[ia].y;
+        float ln = sqrtf(tx * tx + tz * tz);
+        if (ln < 1e-6f) continue;
+        tx /= ln; tz /= ln;
+        float nx = -tz, nz = tx;
+        int ja = i + 1 > 0 ? i : 0;
+        int jb = i + 2 < n ? i + 2 : i + 1;
+        float tx2 = s_route.p[jb].x - s_route.p[ja].x;
+        float tz2 = s_route.p[jb].y - s_route.p[ja].y;
+        float ln2 = sqrtf(tx2 * tx2 + tz2 * tz2);
+        if (ln2 < 1e-6f) continue;
+        tx2 /= ln2; tz2 /= ln2;
+        float nx2 = -tz2, nz2 = tx2;
+        float ry = RoadYAtS(s_route.s[i]);
+        float ry1 = RoadYAtS(s_route.s[i + 1]);
+        for (int side = -1; side <= 1; side += 2) {
+            float qx = s_route.p[i].x + nx * (wallOff + 1.0f) * side;
+            float qz = s_route.p[i].y + nz * (wallOff + 1.0f) * side;
+            float ty = TerrainNaturalY(qx, qz);
+            float diff = ty - ry;
+            if (diff < 0.55f) continue;
+            float wh = diff + 0.25f;
+            if (wh > 2.6f) wh = 2.6f;
+            float wx0 = s_route.p[i].x + nx * wallOff * side;
+            float wz0 = s_route.p[i].y + nz * wallOff * side;
+            float wx1 = s_route.p[i + 1].x + nx2 * wallOff * side;
+            float wz1 = s_route.p[i + 1].y + nz2 * wallOff * side;
+            Color wcol = { 196, 193, 188, 255 };
+            if (wh < 1.6f) {
+                unsigned int hsh = (unsigned int)i * 2654435761u;
+                hsh ^= hsh >> 13;
+                hsh *= 1274126177u;
+                int tt = (int)((hsh >> 7) & 7u);
+                wcol = (Color) { (unsigned char)(132 + tt * 4),
+                                 (unsigned char)(100 + tt * 3),
+                                 (unsigned char)(70 + tt * 2), 255 };
+            }
+            int w0 = MB_Vert(&mb, wx0, ry + 0.05f, wz0, wcol);
+            int w1 = MB_Vert(&mb, wx1, ry1 + 0.05f, wz1, wcol);
+            int w2 = MB_Vert(&mb, wx1, ry1 + 0.05f + wh, wz1, wcol);
+            int w3 = MB_Vert(&mb, wx0, ry + 0.05f + wh, wz0, wcol);
+            if (side < 0) {
+                MB_Tri(&mb, w0, w1, w2);
+                MB_Tri(&mb, w0, w2, w3);
+            } else {
+                MB_Tri(&mb, w1, w0, w3);
+                MB_Tri(&mb, w1, w3, w2);
+            }
+            float d0x = s_route.p[i].x + nx * ditchIn * side;
+            float d0z = s_route.p[i].y + nz * ditchIn * side;
+            float d1x = s_route.p[i].x + nx * ditchOut * side;
+            float d1z = s_route.p[i].y + nz * ditchOut * side;
+            float d2x = s_route.p[i + 1].x + nx2 * ditchOut * side;
+            float d2z = s_route.p[i + 1].y + nz2 * ditchOut * side;
+            float d3x = s_route.p[i + 1].x + nx2 * ditchIn * side;
+            float d3z = s_route.p[i + 1].y + nz2 * ditchIn * side;
+            int c0 = MB_Vert(&mb, d0x, ry + 0.03f, d0z, ditch);
+            int c1 = MB_Vert(&mb, d3x, ry1 + 0.03f, d3z, ditch);
+            int c2 = MB_Vert(&mb, d2x, WorldSurfaceY(d2x, d2z) + 0.06f, d2z, ditch);
+            int c3 = MB_Vert(&mb, d1x, WorldSurfaceY(d1x, d1z) + 0.06f, d1z, ditch);
+            if (side < 0) {
+                MB_Tri(&mb, c0, c1, c2);
+                MB_Tri(&mb, c0, c2, c3);
+            } else {
+                MB_Tri(&mb, c1, c0, c3);
+                MB_Tri(&mb, c1, c3, c2);
+            }
+        }
+    }
+    bool ok = MB_Build(&mb, &s_earth);
+    if (ok) s_earthLoaded = true;
+    return ok;
+}
+
 /* C4: true si (x,z) cae a menos de r metros de alguna cresta */
 static bool IsNearCrest(float x, float z, const Vector2 *crests, int n, float r)
 {
@@ -1578,6 +1673,7 @@ bool WorldBuild(void)
     BuildRailsMesh();
     BuildLinesMesh();
     BuildChevronsMesh();
+    BuildEarthworksMesh();
     BuildDecorMesh();
 
     float x0 = s_route.p[0].x, z0 = s_route.p[0].y;
@@ -1614,6 +1710,7 @@ void WorldDraw(void)
     if (s_postsLoaded) DrawModel(s_posts, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
     if (s_railsLoaded) DrawModel(s_rails, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
     if (s_chevLoaded) DrawModel(s_chev, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+    if (s_earthLoaded) DrawModel(s_earth, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
     if (s_decorLoaded) DrawModel(s_decor, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
 }
 
@@ -1640,6 +1737,10 @@ void WorldUnload(void)
     if (s_chevLoaded) {
         UnloadModel(s_chev);
         s_chevLoaded = false;
+    }
+    if (s_earthLoaded) {
+        UnloadModel(s_earth);
+        s_earthLoaded = false;
     }
     if (s_railsLoaded) {
         UnloadModel(s_rails);
@@ -1813,6 +1914,9 @@ int WorldTriangleCount(void)
     if (s_chevLoaded) {
         for (int m = 0; m < s_chev.meshCount; m++) tris += s_chev.meshes[m].triangleCount;
     }
+    if (s_earthLoaded) {
+        for (int m = 0; m < s_earth.meshCount; m++) tris += s_earth.meshes[m].triangleCount;
+    }
     if (s_decorLoaded) {
         for (int m = 0; m < s_decor.meshCount; m++) tris += s_decor.meshes[m].triangleCount;
     }
@@ -1883,6 +1987,14 @@ int WorldDecorVertsNear(float x, float z, float r, Vector3 *out, int maxOut)
             }
         }
     }
+    return cnt;
+}
+
+int WorldEarthworkVerts(void)
+{
+    if (!s_earthLoaded) return 0;
+    int cnt = 0;
+    for (int m = 0; m < s_earth.meshCount; m++) cnt += s_earth.meshes[m].vertexCount;
     return cnt;
 }
 
