@@ -729,6 +729,64 @@ int main(void)
               worstSag < 0.05f && nHairpin > 0, buf);
     }
 
+    /* C4: composicion por vista. (1) crestas con silencio: ninguna
+     * colocacion de arbol 3D en un anillo 12-45 m alrededor de cada
+     * cresta; (2) hitos fotograficos: >=5, cada uno a <30 m de la via y
+     * con arbol asegurado (TreeProbe=1 en su posicion); (3) densidad
+     * creciente cerca de la via: probe pareado en pares de puntos
+     * (mismo cluster, distancia 14 m vs 70 m del eje): cerca debe
+     * aceptarse mas que lejos. */
+    {
+        int crestN = JaponCrestCount();
+        int lmN = JaponLandmarkCount();
+        int crestOk = crestN >= 3;
+        for (int i = 0; crestOk && i < crestN; i++) {
+            Vector3 c = JaponCrestPos(i);
+            for (int k = 0; k < 16; k++) {
+                float a = 6.2831f * (float)k / 16.0f;
+                for (int rr = 12; rr <= 45; rr += 11) {
+                    float px = c.x + cosf(a) * (float)rr;
+                    float pz = c.z + sinf(a) * (float)rr;
+                    if (JaponTreeProbe(px, pz)) { crestOk = 0; break; }
+                }
+                if (!crestOk) break;
+            }
+        }
+        int lmOk = lmN >= 5;
+        for (int i = 0; lmOk && i < lmN; i++) {
+            Vector3 p = JaponLandmarkPos(i);
+            float dist = -1.0f;
+            JaponProgressAt(p.x, p.z, &dist);
+            if (dist < 0.0f || dist > 30.0f || !JaponTreeProbe(p.x, p.z))
+                lmOk = 0;
+        }
+        int nearN = 0, farN = 0;
+        int n = JaponRouteCount();
+        for (int i = 0; i < n; i += 577) {
+            Vector3 p = JaponRoutePoint(i);
+            Vector3 a = JaponRoutePoint(i > 0 ? i - 1 : 0);
+            Vector3 b = JaponRoutePoint(i + 1 < n ? i + 1 : i);
+            float tx = b.x - a.x, tz = b.z - a.z;
+            float tl = sqrtf(tx * tx + tz * tz);
+            if (tl < 1e-5f) continue;
+            float nx = -tz / tl, nz = tx / tl;
+            for (int side = 0; side < 2; side++) {
+                float sgn = side ? 1.0f : -1.0f;
+                if (JaponTreeProbe(p.x + nx * 14.0f * sgn,
+                                   p.z + nz * 14.0f * sgn))
+                    nearN++;
+                if (JaponTreeProbe(p.x + nx * 70.0f * sgn,
+                                   p.z + nz * 70.0f * sgn))
+                    farN++;
+            }
+        }
+        snprintf(buf, sizeof(buf),
+                 "crestas=%d silencio=%d hitos=%d onRoad+probe=%d near=%d far=%d",
+                 crestN, crestOk, lmN, lmOk, nearN, farN);
+        Check("composicion C4: crestas despejadas + hitos fotograficos + bosque apreta la via",
+              crestOk && lmOk && nearN > farN, buf);
+    }
+
     {
         Vector3 E = { rs[n - 1].x, 0.0f, rs[n - 1].z };
         float gdx = rs[n - 1].x - rs[n - 9].x;

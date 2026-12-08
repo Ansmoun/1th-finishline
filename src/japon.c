@@ -3873,6 +3873,9 @@ static void RouteResampleSec(void)
     printf("japon: vias secundarias remuestreadas C1: %d pts\n", m);
 }
 
+static void ComposeC4Build(void);
+static bool Tree3DCandidate(float x, float z, Tree3DInst *out);
+
 bool JaponLoadData(void)
 {
     if (s_dataLoaded) return true;
@@ -4128,6 +4131,7 @@ bool JaponLoadData(void)
     s_listener = s_start;
     s_dataLoaded = true;
     BankBuild();
+    ComposeC4Build();
     s_plazaY = JapHeightRaw(JPN_PLAZA_X, JPN_PLAZA_Z);
     UrbanBuild();
     BuildSigns();
@@ -6148,13 +6152,182 @@ static Color GroundColorH(float x, float z, float h, float slope)
 }
 
 /* B2/#21: candidato de arbol 3D en (x,z); todo data-driven del heightmap */
+/* ---- C4 (admin 2026-12-08): composicion por vista, no relleno.
+ * Referencia: fotos de touge real (Usui/Haruna) y Forza Horizon (vistas
+ * despejadas en cumbres, arbol solitario como hito en curva famosa):
+ * 1) densidad creciente cerca de la via (el bosque apreta el corredor);
+ * 2) silencio visual en crestas (radio 55 m sin vegetacion alta: el
+ *    mirador lee como panorama, no como tunel);
+ * 3) hitos fotograficos: arbol solitario grande en las horquillas mas
+ *    cerradas (una por horquilla, lado exterior, junto a la valla).
+ * Todo determinista en carga; telemetria y API QA en japon.h. */
+#define JPN_CREST_MAX 24
+#define JPN_CREST_R   55.0f
+#define JPN_LM_MAX    8
+static Vector2 s_crests[JPN_CREST_MAX];
+static int s_crestN = 0;
+static Vector2 s_landmarks[JPN_LM_MAX];
+static int s_lmN = 0;
+
+static bool ComposeC4Silence(float x, float z)
+{
+    for (int i = 0; i < s_crestN; i++) {
+        float dx = x - s_crests[i].x, dz = z - s_crests[i].y;
+        if (dx * dx + dz * dz < JPN_CREST_R * JPN_CREST_R) return true;
+    }
+    return false;
+}
+
+static void ComposeC4Build(void)
+{
+    int n = s_routeN;
+    if (n < 256) return;
+    float stepS = s_routeS[n - 1] / (float)(n - 1);
+    int w100 = (int)(150.0f / stepS + 0.5f);
+    if (w100 < 8) w100 = 8;
+    int wD = (int)(250.0f / stepS + 0.5f);
+    if (wD < 32) wD = 32;
+    /* crestas: maximo local del perfil (ventana +-150 m) con prominencia
+     * > 12 m (calibrado con el perfil real: +-100/25 da 0, +-150/15 da 5);
+     * separacion minima 250 m entre crestas */
+    s_crestN = 0;
+    float lastCrestS = -1e9f;
+    for (int i = w100; i + w100 < n; i++) {
+        float y = s_routeY[i];
+        bool isMax = true;
+        float ymin = 1e9f;
+        for (int j = i - w100; j <= i + w100; j++) {
+            if (j == i) continue;
+            if (s_routeY[j] >= y) { isMax = false; break; }
+            if (s_routeY[j] < ymin) ymin = s_routeY[j];
+        }
+        if (!isMax || y - ymin < 12.0f) continue;
+        if (s_routeS[i] - lastCrestS < 250.0f) continue;
+        lastCrestS = s_routeS[i];
+        if (s_crestN >= JPN_CREST_MAX) break;
+        s_crests[s_crestN].x = s_routeP[i].x;
+        s_crests[s_crestN].y = s_routeP[i].y;
+        s_crestN++;
+    }
+    /* hitos: horquillas mas cerradas (curvatura con la misma base en
+     * metros que BuildSigns), una por pico, separadas >= 400 m; el arbol
+     * va al LADO EXTERIOR (2*P[i]-P[i-1]-P[i+1] apunta al centro, el
+     * hito en la direccion contraria) a hl+14 m del eje */
+    s_lmN = 0;
+    int wH = (int)(8.0f / stepS + 0.5f);
+    int wC = (int)(16.0f / stepS + 0.5f);
+    if (wH < 1) wH = 1;
+    if (wC < 1) wC = 1;
+    float *kk = (float *)malloc(sizeof(float) * (size_t)n);
+    if (!kk) return;
+    for (int i = 0; i < n; i++) {
+        int a = i > wC ? i - wC : 0;
+        int b = i + wC < n ? i + wC : n - 1;
+        float dx = s_routeP[b].x - s_routeP[a].x;
+        float dz = s_routeP[b].y - s_routeP[a].y;
+        float ds = s_routeS[b] - s_routeS[a];
+        if (ds < 1.0f) { kk[i] = 0.0f; continue; }
+        int a2 = i > wH ? i - wH : 0;
+        int b2 = i + wH < n ? i + wH : n - 1;
+        float ang = atan2f(s_routeP[b2].x - s_routeP[a2].x,
+                           s_routeP[b2].y - s_routeP[a2].y) -
+                    atan2f(dx, dz);
+        while (ang > 3.14159f) ang -= 2.0f * 3.14159f;
+        while (ang < -3.14159f) ang += 2.0f * 3.14159f;
+        kk[i] = ang / ds;
+    }
+    float lastLmS = -1e9f;
+    for (int i = wC + wH; i + wC + wH < n; i++) {
+        float at = fabsf(kk[i]);
+        /* horquilla: r < 55 m y maximo local de la curvatura (la horquilla
+         * mas cerrada real de la ruta es r ~ 37 m) */
+        if (at < 1.0f / 55.0f) continue;
+        if (at < fabsf(kk[i - wH]) || at < fabsf(kk[i + wH])) continue;
+        if (s_routeS[i] - lastLmS < 400.0f) continue;
+        float ox = 2.0f * s_routeP[i].x - s_routeP[i - wH].x -
+                   s_routeP[i + wH].x;
+        float oz = 2.0f * s_routeP[i].y - s_routeP[i - wH].y -
+                   s_routeP[i + wH].y;
+        float ol = sqrtf(ox * ox + oz * oz);
+        if (ol < 1e-4f) continue;
+        ox /= ol;
+        oz /= ol;
+        float half = (s_routeHalfL[i] > s_routeHalfR[i]) ? s_routeHalfL[i]
+                                                         : s_routeHalfR[i];
+        float lx = s_routeP[i].x + ox * (half + 14.0f);
+        float lz = s_routeP[i].y + oz * (half + 14.0f);
+        /* si el lado exterior cae sobre otra pata de la horquilla
+         * (solape), probar el interior */
+        RoadHit hit;
+        RoadQuery(lx, lz, &hit);
+        if (hit.idx >= 0 && hit.dist < 12.0f) {
+            lx = s_routeP[i].x - ox * (half + 14.0f);
+            lz = s_routeP[i].y - oz * (half + 14.0f);
+            RoadQuery(lx, lz, &hit);
+            if (hit.idx >= 0 && hit.dist < 12.0f) continue;
+        }
+        lastLmS = s_routeS[i];
+        if (s_lmN >= JPN_LM_MAX) break;
+        s_landmarks[s_lmN].x = lx;
+        s_landmarks[s_lmN].y = lz;
+        s_lmN++;
+    }
+    free(kk);
+    printf("japon: composicion C4: %d crestas (silencio %.0f m), %d hitos "
+           "(arbol solitario en horquilla)\n", s_crestN, JPN_CREST_R,
+           s_lmN);
+}
+
+int JaponLandmarkCount(void)
+{
+    return s_lmN;
+}
+
+Vector3 JaponLandmarkPos(int i)
+{
+    Vector3 out = { 0.0f, 0.0f, 0.0f };
+    if (i < 0 || i >= s_lmN) return out;
+    out.x = s_landmarks[i].x;
+    out.z = s_landmarks[i].y;
+    out.y = JapHeightRaw(out.x, out.z);
+    return out;
+}
+
+int JaponCrestCount(void)
+{
+    return s_crestN;
+}
+
+Vector3 JaponCrestPos(int i)
+{
+    Vector3 out = { 0.0f, 0.0f, 0.0f };
+    if (i < 0 || i >= s_crestN) return out;
+    out.x = s_crests[i].x;
+    out.z = s_crests[i].y;
+    out.y = JapHeightRaw(out.x, out.z);
+    return out;
+}
+
+int JaponTreeProbe(float x, float z)
+{
+    Tree3DInst t;
+    return Tree3DCandidate(x, z, &t) ? 1 : 0;
+}
+
 static bool Tree3DCandidate(float x, float z, Tree3DInst *out)
 {
     float y = JapHeightRaw(x, z);
     if (y < 560.0f || y > 1520.0f) return false;
+    /* C4: el hito fotografico se coloca SIEMPRE (arbol solitario grande) */
+    bool landmark = false;
+    for (int i = 0; i < s_lmN; i++) {
+        float dx = x - s_landmarks[i].x, dz = z - s_landmarks[i].y;
+        if (dx * dx + dz * dz < 81.0f) { landmark = true; break; }
+    }
+    /* C4: silencio visual en crestas (mirador sin vegetacion alta) */
+    if (!landmark && ComposeC4Silence(x, z)) return false;
     /* manchas de bosque: ruido de baja frecuencia (clusters con sentido) */
     float cluster = GNoise2(x * 0.0045f + 91.7f, z * 0.0045f - 44.2f);
-    if (cluster < 0.56f) return false;
     float dxT = x - JPN_TOWN_X, dzT = z - JPN_TOWN_Z;
     if (dxT * dxT + dzT * dzT < JPN_TOWN_R * JPN_TOWN_R * 1.44f) return false;
     float dxT2 = x - JPN_TOWN2_X, dzT2 = z - JPN_TOWN2_Z;
@@ -6164,11 +6337,21 @@ static bool Tree3DCandidate(float x, float z, Tree3DInst *out)
     if (hit.idx >= 0) {
         if (hit.dist < 11.0f) return false;   /* nunca sobre el lecho */
         if (hit.dist > 80.0f) return false;   /* el bosque acompana la via */
+        /* C4: densidad creciente cerca de la via — el umbral de cluster
+         * baja junto al corredor (el bosque apreta la carretera: base
+         * 0.56, 0.44 a <30 m) y sube lejos (0.62 a >50 m) */
+        if (!landmark) {
+            float th = (hit.dist < 30.0f) ? 0.44f
+                     : (hit.dist < 50.0f) ? 0.56f : 0.62f;
+            if (cluster < th) return false;
+        }
+    } else if (!landmark && cluster < 0.56f) {
+        return false;
     }
     float sA = JapHeightRaw(x + 4.0f, z) - JapHeightRaw(x - 4.0f, z);
     float sB = JapHeightRaw(x, z + 4.0f) - JapHeightRaw(x, z - 4.0f);
     float slope = sqrtf(sA * sA + sB * sB) / 8.0f;
-    if (slope > 0.50f) return false;
+    if (slope > 0.50f && !landmark) return false;
 
     unsigned int h = (unsigned int)(x * 73.0f) * 374761393u ^
                      (unsigned int)(z * 73.0f) * 668265263u;
@@ -6193,6 +6376,13 @@ static bool Tree3DCandidate(float x, float z, Tree3DInst *out)
     out->scale = 0.85f + r1 * 0.5f;
     out->yaw = r0 * 6.2831f;
     out->model = (unsigned char)mi;
+    if (landmark) {
+        /* C4: hito fotografico = arbol solitario GRANDE (frondoso) */
+        out->scale = 2.1f + r1 * 0.4f;
+        out->model = (unsigned char)(5 + (int)(r0 * 3.0f) % 3);
+        if (out->model >= JPN_TREE3D_MODELS)
+            out->model = (unsigned char)(JPN_TREE3D_MODELS - 1);
+    }
     return true;
 }
 
@@ -6266,6 +6456,8 @@ static bool Bush3DCandidate(float x, float z, Tree3DInst *out)
     float dxT2 = x - JPN_TOWN2_X, dzT2 = z - JPN_TOWN2_Z;
     if (dxT2 * dxT2 + dzT2 * dzT2 < JPN_TOWN2_R * JPN_TOWN2_R * 0.30f)
         return false;
+    /* C4: silencio visual en crestas (los arbustos tapan el mirador) */
+    if (ComposeC4Silence(x, z)) return false;
     RoadHit hit;
     RoadQuery(x, z, &hit);
     float rd = -1.0f;
@@ -6783,12 +6975,19 @@ static bool BuildChunk(int ci, int cj, int lod)
         if (y < 620.0f) dens = 0.22f;
         else if (y < 1180.0f) dens = 0.72f;
         else if (y < 1480.0f) dens = 0.30f;
-        if (r2 > dens) continue;
         float dx = x - JPN_TOWN_X, dz = z - JPN_TOWN_Z;
         if (dx * dx + dz * dz < JPN_TOWN_R * JPN_TOWN_R) continue;
         RoadHit hit;
         RoadQuery(x, z, &hit);
         if (hit.idx >= 0 && hit.dist < 9.0f) continue;
+        /* C4: densidad creciente cerca de la via (x1.7 a <20 m, x0.45
+         * lejos) y silencio visual en crestas (mirador despejado) */
+        if (hit.idx >= 0) {
+            dens *= (hit.dist < 20.0f) ? 1.7f
+                  : (hit.dist < 45.0f) ? 1.0f : 0.45f;
+        }
+        if (ComposeC4Silence(x, z)) dens *= 0.15f;
+        if (r2 > dens) continue;
         float sA = JapHeightRaw(x + 4.0f, z) - JapHeightRaw(x - 4.0f, z);
         float sB = JapHeightRaw(x, z + 4.0f) - JapHeightRaw(x, z - 4.0f);
         float slope = sqrtf(sA * sA + sB * sB) / 8.0f;

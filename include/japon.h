@@ -33,6 +33,16 @@ Vector3 JaponRoutePoint(int i);
  * mascara de bits de valla del punto, hl/hr = semiancho lateral. */
 unsigned char JaponRouteWall(int i);
 void    JaponRouteHalves(int i, float *hlOut, float *hrOut);
+/* QA composicion C4: crestas con silencio visual (sin vegetacion alta en
+ * JPN_CREST_R = 55 m) y hitos fotograficos (arbol solitario grande junto
+ * a la horquilla). GANCHO QA/ALFA */
+int     JaponCrestCount(void);
+Vector3 JaponCrestPos(int i);
+int     JaponLandmarkCount(void);
+Vector3 JaponLandmarkPos(int i);
+/* QA C4: 1 si un arbol 3D se colocaria en (x,z) con las reglas vigentes
+ * (cluster + via + altitud + pendiente + crestas + hitos). */
+int     JaponTreeProbe(float x, float z);
 /* QA criterio (b) C3: walktest terreno-vs-calzada. Recorre la ruta
  * principal y todas las vias secundarias comparando la superficie de la
  * calzada (ribbon) contra las mallas de terreno renderizadas (lod0-fine
