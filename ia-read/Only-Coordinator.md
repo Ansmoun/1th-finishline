@@ -7,6 +7,33 @@ escrita. Última actualización: 2026-12-08.
 
 ---
 
+## 0.5. TIPO DE SESIÓN: ACTIVA vs PASIVA (obligatorio declarar)
+
+Toda instrucción/prompt a un agente DEBE declarar su tipo en la primera
+línea: `SESIÓN ACTIVA` o `SESIÓN PASIVA`. Son cosas distintas:
+
+- **SESIÓN ACTIVA** = jornada de trabajo real. El agente tiene orden
+  operativa, reloj de 7h30m corriendo, sandbox vivo y desarrolla:
+  edita código, compila, testa y hace commit+push cada 20 min. Aplican
+  TODAS las reglas de este documento (§2 completo, entregable al
+  cierre).
+
+- **SESIÓN PASIVA** = consulta/respuesta. El agente NO desarrolla:
+  responde preguntas, da updates, investiga, analiza o documenta
+  (análisis, informes, FEEDBACK, decisiones). Reglas:
+  - PROHIBIDO editar código, compilar cambios o pushear trabajo de
+    desarrollo. Solo se tocan documentos si el admin lo pidió
+    explícitamente (ej.: escribir un FEEDBACK o actualizar una orden).
+  - NO consume jornada de 7h30m: es respuesta única o breve conversación.
+  - No requiere clonar/compilar entorno, salvo que se pida verificar
+    algo del repo.
+  - Si de la consulta surge trabajo real, la coordinadora lo convierte
+    en una SESIÓN ACTIVA con orden formal, no lo cuela en la pasiva.
+
+Motivo: varias sesiones se quemaron mezclando "dame un update" con
+"aprovecha y arregla cosas", sin orden ni verificación. La pasiva es
+para pensar/responder; la activa, para construir. Nunca confundirlas.
+
 ## 1. Plantilla de orden (obligatoria)
 
 Toda orden de sesión se escribe en `ia-read/ORDEN-<AGENTE>-<FECHA>.md`
