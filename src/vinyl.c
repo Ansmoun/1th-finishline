@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "vinyl.h"
+#include "model.h"
 #include "save.h"
 #include <dirent.h>
 #include <math.h>
@@ -232,6 +233,7 @@ void VinylInit(VinylState *v)
 {
     memset(v, 0, sizeof(*v));
     v->decal = -1;
+    v->bodyMeshHint = -1;
     v->x = 0.5f;
     v->y = 0.5f;
     v->scale = 0.35f;
@@ -264,7 +266,19 @@ bool VinylEnsureBase(VinylState *v, Model *m)
     if (v->hasBase) return true;
     int best = -1, bestVerts = -1;
     int fallback = -1, fallbackVerts = -1;
-    for (int i = 0; i < m->meshCount; i++) {
+    /* B2: hint del mesh de carroceria por nombre de material GLB
+     * (ModelBodyMeshNamed, vive en v->bodyMeshHint); la heuristica
+     * antigua de "mesh mayor" elegia el interior en evo9 (12.6k tris)
+     * y el vinilo no se veia por fuera. */
+    if (v->bodyMeshHint >= 0 && v->bodyMeshHint < m->meshCount) {
+        int mi = m->meshMaterial[v->bodyMeshHint];
+        /* Sin exigir !TexIsFlat: la textura del body puede ser un color
+         * solido y el vinilo se hornea igual de bien sobre ella. */
+        if (mi >= 0 && mi < m->materialCount && m->materials[mi].maps != NULL
+            && m->materials[mi].maps[MATERIAL_MAP_ALBEDO].texture.id != 0)
+            best = mi;
+    }
+    for (int i = 0; best < 0 && i < m->meshCount; i++) {
         int mi = m->meshMaterial[i];
         if (mi < 0 || mi >= m->materialCount) continue;
         if (m->materials[mi].maps == NULL) continue;
@@ -297,10 +311,24 @@ static void VinylUpload(VinylState *v, Model *m)
     if (tex->format == v->canvas.format && tex->width == v->canvas.width
         && tex->height == v->canvas.height) {
         UpdateTexture(*tex, v->canvas.data);
-    } else {
-        UnloadTexture(*tex);
-        *tex = LoadTextureFromImage(v->canvas);
+        /* B2: verificar que el update llego al sampler. El renderer por
+         * software (RLSW) no lo refleja (UpdateTexture no-op, readback
+         * sigue devolviendo la base): recargar la textura entera. */
+        Image rb = LoadImageFromTexture(*tex);
+        if (rb.data != NULL) {
+            int n = GetPixelDataSize(rb.width, rb.height, rb.format);
+            int nc = GetPixelDataSize(v->canvas.width, v->canvas.height,
+                                      v->canvas.format);
+            bool ok = (n == nc)
+                   && (memcmp(rb.data, v->canvas.data, (size_t)n) == 0);
+            UnloadImage(rb);
+            if (ok) return;
+        } else {
+            return;
+        }
     }
+    UnloadTexture(*tex);
+    *tex = LoadTextureFromImage(v->canvas);
 }
 
 void VinylBake(VinylState *v, Model *m)
@@ -394,6 +422,7 @@ void VinylRestore(VinylState *v, Model *m, const char *carId)
     v->scale = (sc > 0.01f) ? sc : 0.35f;
     v->rotSteps = rot & 3;
     v->flipH = (flip != 0);
+    v->bodyMeshHint = ModelBodyMeshNamed(carId, m);
     if (VinylEnsureBase(v, m)) VinylBake(v, m);
 }
 

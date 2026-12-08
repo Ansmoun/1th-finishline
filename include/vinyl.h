@@ -20,6 +20,8 @@ typedef struct {
     Image  base;
     Image  canvas;
     int    bodyMat;      /* indice del material de carroceria */
+    int    bodyMeshHint; /* B2: mesh de carroceria (ModelBodyMeshNamed);
+                          * -1 = heuristica antigua de mesh mayor */
     int    decal;        /* indice en la carpeta escaneada; -1 = ninguno */
     float  x, y;         /* centro del decal en UV (0..1) */
     float  scale;        /* ancho del decal como fraccion del ancho del albedo */
