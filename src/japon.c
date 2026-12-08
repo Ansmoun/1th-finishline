@@ -6516,11 +6516,11 @@ static bool BuildChunk(int ci, int cj, int lod)
             float fh = 1.3f + r1 * 1.1f;
             float cy = y + fh * 0.5f;
             MB_AddFace(&mb, x, z, cy - fh * 0.5f, cy + fh * 0.5f, ya,
-                       fw * 0.5f, u0 + 0.005f, u0 + 0.455f, v0 + 0.005f,
-                       v0 + 0.455f, tint);
+                       fw * 0.5f, u0 + 0.005f, u0 + 0.455f, v0 + 0.455f,
+                       v0 + 0.005f, tint);
             MB_AddFace(&mb, x, z, cy - fh * 0.42f, cy + fh * 0.42f, ya + 1.5708f,
-                       fw * 0.42f, u0 + 0.005f, u0 + 0.455f, v0 + 0.005f,
-                       v0 + 0.455f, tint);
+                       fw * 0.42f, u0 + 0.005f, u0 + 0.455f, v0 + 0.455f,
+                       v0 + 0.005f, tint);
             continue;
         }
         float th = (q == 3) ? (1.6f + r3 * 1.6f) : (1.1f + r3 * 1.2f);
@@ -6540,11 +6540,11 @@ static bool BuildChunk(int ci, int cj, int lod)
         }
         float cy = y + th + fh * 0.42f;
         MB_AddFace(&mb, x, z, cy - fh * 0.5f, cy + fh * 0.5f, ya,
-                   fw * 0.5f, u0 + 0.005f, u0 + 0.455f, v0 + 0.005f,
-                   v0 + 0.455f, tint);
+                   fw * 0.5f, u0 + 0.005f, u0 + 0.455f, v0 + 0.455f,
+                   v0 + 0.005f, tint);
         MB_AddFace(&mb, x, z, cy - fh * 0.42f, cy + fh * 0.42f, ya + 1.5708f,
-                   fw * 0.42f, u0 + 0.005f, u0 + 0.455f, v0 + 0.005f,
-                   v0 + 0.455f, tint);
+                   fw * 0.42f, u0 + 0.005f, u0 + 0.455f, v0 + 0.455f,
+                   v0 + 0.005f, tint);
     }
     if (!MB_Build(&mb, &s_decor[slot])) {
         s_decor[slot] = (Model) { 0 };
