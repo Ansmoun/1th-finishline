@@ -35,13 +35,20 @@ int     JaponTriangleCount(void);
 int     JaponSignCount(void);
 void    JaponSetListener(Vector3 pos);
 void    JaponSetDrawDistance(float d);
-/* ciclo dia/noche (M5): horas 0-24; por defecto 20.5 (noche, identidad del
- * juego). JaponGetSkyColor es para que main.c lo use en ClearBackground;
+/* ciclo dia/noche (M5): horas 0-24; por defecto 15.0 (tarde clara) y el
+ * reloj AVANZA solo (JaponSetClockAuto, 1 h de juego cada 5 min reales).
+ * JaponGetSkyColor es para que main.c lo use en ClearBackground;
  * JaponSetTimeOfDay invalida chunks si cambia la franja de niebla */
 void    JaponSetTimeOfDay(float hours);
-/* avance del reloj del mundo (M5): llamar desde main.c cada frame con
- * dt*escala (p. ej. dt/60 = 1 min de juego por s real); GANCHO ALFA */
+/* avance manual del reloj del mundo (M5); el avance automatico por frame
+ * ya vive en JaponSetListener (TimeTick), este gancho queda para la
+ * carrera rapida (saltar a una hora concreta) y para tests; GANCHO ALFA */
 void    JaponAdvanceTime(float hoursDelta);
+/* progresion horaria automatica (C5): on por defecto. La carrera rapida
+ * puede fijar hora de salida (JaponSetTimeOfDay), clima (JaponSetRain /
+ * JaponSetRainAuto) y congelar o liberar la progresion aqui */
+void    JaponSetClockAuto(bool on);
+bool    JaponClockAuto(void);
 float   JaponGetTimeOfDay(void);
 void    JaponSkyPalette(float hours, Color *sky, Color *ambient, float *night);
 Color   JaponGetSkyColor(void);
