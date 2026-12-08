@@ -337,5 +337,5 @@ void EventosToastDraw(void)
     int y = (int)(40 * s);
     DrawRectangle(x - (int)(12 * s), y - (int)(6 * s), w + (int)(24 * s),
                   (int)(28 * s), Fade(BLACK, 0.75f));
-    UIText(s_toast, x, y, (int)(15 * s), GOLD);
+    UIText(s_toast, x, y, (int)(15 * s), UI_ACCENT);
 }

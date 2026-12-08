@@ -52,7 +52,7 @@ void DrawMoneyHud(int money)
     int h = (int)(32 * s);
     Panel((Rectangle){ (float)x - 6 * s, (float)y - 4 * s, (float)w, (float)h },
           (Color){ 90, 90, 110, 255 });
-    UIText(buf, x, y, fs, GOLD);
+    UIText(buf, x, y, fs, UI_ACCENT);
 
     /* Pulido (juice del cobro): al subir el dinero, "+$N" flotante que
        sube y se apaga (1.4 s); al gastar no se anuncia. */
@@ -115,7 +115,7 @@ void DrawLapHud(const LapHudInfo *info)
     UIText(TextFormat("ULTIMA %s", last), x + pad, y0 + (int)(38 * s),
            (int)(15 * s), LIGHTGRAY);
     UIText(TextFormat("MEJOR  %s", best), x + pad, y0 + (int)(56 * s),
-           (int)(15 * s), GOLD);
+           (int)(15 * s), UI_ACCENT);
 
     int cbSize = (int)(20 * s);
     int cbX = x + w - pad - 3 * (cbSize + (int)(6 * s)) + (int)(6 * s);
@@ -186,7 +186,7 @@ static void DrawSpeedoCode(const Car *car, int speedKmh, float cx, float cy,
     if (frac > 0.002f)
         DrawRing((Vector2){ cx, cy }, radius * 0.82f, radius, a0,
                  a0 + (a1 - a0) * frac, 48,
-                 frac > 0.85f ? RED : (frac > 0.65f ? GOLD : SKYBLUE));
+                 frac > 0.85f ? RED : (frac > 0.65f ? UI_ACCENT : SKYBLUE));
 
     for (int k = 0; k <= 12; k++) {
         float a = (a0 + (a1 - a0) * (float)k / 12.0f) * DEG2RAD;
@@ -226,7 +226,7 @@ static void DrawSpeedoCode(const Car *car, int speedKmh, float cx, float cy,
     float bw = radius * 1.1f, bh = 6.0f * s;
     float bx = cx - bw * 0.5f, by = cy + radius * 0.30f;
     DrawRectangle((int)bx, (int)by, (int)bw, (int)bh, (Color){ 40, 40, 48, 220 });
-    Color rc = rpmRatio > 0.85f ? RED : (rpmRatio > 0.65f ? GOLD : GREEN);
+    Color rc = rpmRatio > 0.85f ? RED : (rpmRatio > 0.65f ? UI_ACCENT : GREEN);
     DrawRectangle((int)bx, (int)by, (int)(bw * rpmRatio), (int)bh, rc);
 }
 
@@ -484,10 +484,10 @@ void DrawResultsHud(const ResultsInfo *info)
     int pad = (int)(14 * s);
     int yy = y + (int)(10 * s);
     UIText(info->sprint ? "SPRINT COMPLETADO" : "VUELTA COMPLETADA",
-           x + pad, yy, (int)(17 * s), GOLD);
+           x + pad, yy, (int)(17 * s), UI_ACCENT);
     yy += (int)(26 * s);
     int fs = (int)(30 * s);
-    UIText(t, x + pad, yy, fs, info->isRecord ? GOLD : RAYWHITE);
+    UIText(t, x + pad, yy, fs, info->isRecord ? UI_ACCENT : RAYWHITE);
     if (info->isRecord) {
         const char *rec = "NUEVO RECORD";
         int blink = (((int)(GetTime() * 4.0f)) % 2) == 0;
@@ -511,7 +511,7 @@ void DrawResultsHud(const ResultsInfo *info)
         FmtTime(ob, sizeof(ob), info->objetivo);
         if (info->evReward > 0)
             UIText(TextFormat("+ $ %d  RECOMPENSA DEL EVENTO", info->evReward),
-                   x + pad, yy, (int)(16 * s), GOLD);
+                   x + pad, yy, (int)(16 * s), UI_ACCENT);
         else
             UIText("SIN RECOMPENSA - objetivo no batido", x + pad, yy,
                    (int)(14 * s), ORANGE);
@@ -554,7 +554,7 @@ void DrawResultsHud(const ResultsInfo *info)
             }
             yy += (int)(18 * s);
         }
-        UIText(TextFormat("+ $ %d", pay->total), x + pad, yy, (int)(20 * s), GOLD);
+        UIText(TextFormat("+ $ %d", pay->total), x + pad, yy, (int)(20 * s), UI_ACCENT);
     }
 
     /* J1: sin rival (contrarreloj o pista sin rival) se deja claro el modo */
@@ -644,8 +644,8 @@ void DrawEventGoalHud(const Vector3 *player)
     int w = UIMeasureText(goal, fs) + (int)(18 * s);
     int h = (int)(24 * s);
     Panel((Rectangle){ (float)x - 6 * s, (float)y - 4 * s, (float)w, (float)h },
-          GOLD);
-    UIText(goal, x, y, fs, GOLD);
+          UI_ACCENT);
+    UIText(goal, x, y, fs, UI_ACCENT);
 }
 
 /* J3 (feedback TXR): aviso instantaneo al romperse una SP en el duelo;
@@ -694,7 +694,7 @@ void DrawMinimap(const Vector3 *player, float playerYaw)
                     if (myJ > 1.0f) myJ = 1.0f;
                     float jxJ = (float)GetScreenWidth() - 220.0f - 12.0f;
                     DrawCircleV((Vector2){ jxJ + 220.0f * mxJ, 12.0f + 220.0f * myJ },
-                                4.0f, GOLD);
+                                4.0f, UI_ACCENT);
                 }
             }
         }
@@ -776,7 +776,7 @@ void DrawMinimap(const Vector3 *player, float playerYaw)
                 int idxS = (int)(sev->meta * (float)nS) % nS;
                 Vector3 mp = TrackIsModelTrack() ? RoutePointAt(idxS)
                                                  : WorldRoutePoint(idxS);
-                DrawCircle((int)MMX(mp.x), (int)MMY(mp.z), 4.0f * s, GOLD);
+                DrawCircle((int)MMX(mp.x), (int)MMY(mp.z), 4.0f * s, UI_ACCENT);
             }
         }
     }

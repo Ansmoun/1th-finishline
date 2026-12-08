@@ -209,18 +209,18 @@ void DrawPauseState(void) {
     float ps = UIGetScale();
     int titleFS = (int)(40 * ps);
     UIText("PAUSA", sw / 2 - UIMeasureText("PAUSA", titleFS) / 2,
-           (int)(120 * ps), titleFS, GOLD);
+           (int)(120 * ps), titleFS, UI_ACCENT);
     UIPanel panel = { (Rectangle){ sw/2.0f - 140.0f * ps, 200.0f * ps,
                                    280.0f * ps, 190.0f * ps },
-                      Fade(BLACK, 0.75f), RED, 1.0f };
+                      Fade(BLACK, 0.75f), UI_ACCENT_DIM, 1.0f };
     UIDrawPanel(panel);
     const char *labels[] = { "CONTINUAR", "REINICIAR PISTA", "MENU PRINCIPAL" };
     int startY = (int)(220 * ps);
     for (int i = 0; i < PAUSE_MENU_COUNT; i++) {
-        Color textColor = (i == pauseLine) ? GOLD : LIGHTGRAY;
+        Color textColor = (i == pauseLine) ? UI_ACCENT : LIGHTGRAY;
         if (i == pauseLine)
             UIText(">>", sw/2 - (int)(120 * ps), startY + (int)(i * 44 * ps),
-                   (int)(20 * ps), GOLD);
+                   (int)(20 * ps), UI_ACCENT);
         UIText(labels[i], sw/2 - (int)(90 * ps), startY + (int)(i * 44 * ps),
                (int)(20 * ps), textColor);
     }
@@ -242,7 +242,7 @@ void DrawPauseState(void) {
             UIText(TextFormat("RETO ARMADO: %.32s - objetivo %d:%05.2f",
                               aev->desc[0] ? aev->desc : aev->id, mn, sc),
                    sw/2 - (int)(130 * ps), oy + (int)(20 * ps),
-                   (int)(13 * ps), GOLD);
+                   (int)(13 * ps), UI_ACCENT);
         }
     }
     /* cheat-sheet de controles (U2): fuera de carrera, vive en pausa */
@@ -510,14 +510,14 @@ void DrawExtrasState(void) {
         DrawRectangle(0, 0, sw, sh, (Color){ 8, 8, 12, 245 });
         UIText("TUTORIALES DE SISTEMAS",
                sw/2 - UIMeasureText("TUTORIALES DE SISTEMAS", (int)(26*s))/2,
-               (int)(20*s), (int)(26*s), GOLD);
+               (int)(20*s), (int)(26*s), UI_ACCENT);
         int y = (int)(90*s);
         for (int i = 0; i < 3; i++) {
             bool sel = (i == s_tutSel);
             if (sel)
-                UIText(">", (int)(90*s), y, (int)(18*s), GOLD);
+                UIText(">", (int)(90*s), y, (int)(18*s), UI_ACCENT);
             UIText(kTutNames[i], (int)(120*s), y, (int)(18*s),
-                   sel ? GOLD : RAYWHITE);
+                   sel ? UI_ACCENT : RAYWHITE);
             y += (int)(44*s);
         }
         y += (int)(20*s);
@@ -532,20 +532,20 @@ void DrawExtrasState(void) {
         DrawRectangle(0, 0, sw, sh, (Color){ 8, 8, 12, 245 });
         UIText("LIGA NOCTURNA",
                sw/2 - UIMeasureText("LIGA NOCTURNA", (int)(26*s))/2,
-               (int)(20*s), (int)(26*s), GOLD);
+               (int)(20*s), (int)(26*s), UI_ACCENT);
         int y = (int)(70*s);
         char buf[160];
         int n = LigaCount(), done = LigaDoneCount();
         snprintf(buf, sizeof(buf), "TEMPORADA: %d/%d rivales vencidos", done, n);
-        UIText(buf, (int)(24*s), y, (int)(18*s), done >= n && n > 0 ? LIME : GOLD);
+        UIText(buf, (int)(24*s), y, (int)(18*s), done >= n && n > 0 ? LIME : UI_ACCENT);
         y += (int)(36*s);
         for (int i = 0; i < n; i++) {
             const LigaEntry *e = LigaGet(i);
             if (i == s_ligaSel)
-                UIText(">", (int)(24*s), y, (int)(16*s), GOLD);
+                UIText(">", (int)(24*s), y, (int)(16*s), UI_ACCENT);
             snprintf(buf, sizeof(buf), "%d. %s", i + 1, e->nombre);
             UIText(buf, (int)(40*s), y, (int)(16*s),
-                   e->done ? LIME : (i == s_ligaSel ? GOLD : RAYWHITE));
+                   e->done ? LIME : (i == s_ligaSel ? UI_ACCENT : RAYWHITE));
             snprintf(buf, sizeof(buf), "%s", e->pista);
             UIText(buf, (int)(260*s), y, (int)(14*s), GRAY);
             float best = SaveGetBestRecordForTrack(e->pista);
@@ -574,7 +574,7 @@ void DrawExtrasState(void) {
         DrawRectangle(0, 0, sw, sh, (Color){ 8, 8, 12, 245 });
         UIText("ESTADISTICAS",
                sw/2 - UIMeasureText("ESTADISTICAS", (int)(26*s))/2,
-               (int)(20*s), (int)(26*s), GOLD);
+               (int)(20*s), (int)(26*s), UI_ACCENT);
         int y = (int)(70*s);
         char buf[160];
         int nev = EventosCount();
@@ -583,7 +583,7 @@ void DrawExtrasState(void) {
             if (EventosGet(i)->done) hev++;
         snprintf(buf, sizeof(buf), "Dinero: $%d    Slot: %d/%d",
                  SaveGetMoney(), SaveGetSlot() + 1, SaveSlotCount());
-        UIText(buf, (int)(24*s), y, (int)(18*s), GOLD);
+        UIText(buf, (int)(24*s), y, (int)(18*s), UI_ACCENT);
         y += (int)(30*s);
         snprintf(buf, sizeof(buf), "Vueltas totales: %d", CapitulosTotalLaps());
         UIText(buf, (int)(24*s), y, (int)(16*s), RAYWHITE);
@@ -620,7 +620,7 @@ void DrawExtrasState(void) {
         DrawRectangle(0, 0, sw, sh, (Color){ 8, 8, 12, 245 });
         UIText("EVENTOS SANDBOX",
                sw/2 - UIMeasureText("EVENTOS SANDBOX", (int)(26*s))/2,
-               (int)(20*s), (int)(26*s), GOLD);
+               (int)(20*s), (int)(26*s), UI_ACCENT);
         int y = (int)(70*s);
         int nev = EventosCount();
         if (nev <= 0) {
@@ -634,10 +634,10 @@ void DrawExtrasState(void) {
             if (!strcmp(ev->tipo, "duelo")) { tag = "DUELO"; tagCol = (Color){ 255, 120, 90, 255 }; }
             else if (!strcmp(ev->tipo, "tiempo")) { tag = "CRONO"; tagCol = SKYBLUE; }
             else if (!strcmp(ev->tipo, "entrega")) { tag = "ENTREGA"; tagCol = ORANGE; }
-            else if (!strcmp(ev->tipo, "sprint")) { tag = "SPRINT"; tagCol = GOLD; }
+            else if (!strcmp(ev->tipo, "sprint")) { tag = "SPRINT"; tagCol = UI_ACCENT; }
             Color col = ev->done ? GRAY : (i == s_eventosSel ? RAYWHITE : tagCol);
             char buf[192];
-            if (i == s_eventosSel) UIText(">", (int)(14*s), y, (int)(15*s), GOLD);
+            if (i == s_eventosSel) UIText(">", (int)(14*s), y, (int)(15*s), UI_ACCENT);
             snprintf(buf, sizeof(buf), "%s[%s]  %s  ($%d)",
                      ev->done ? "[HECHO] " : "", tag,
                      ev->desc[0] ? ev->desc : ev->id, ev->recompensa);
@@ -670,7 +670,7 @@ void DrawExtrasState(void) {
         DrawRectangle(0, 0, sw, sh, (Color){ 8, 8, 12, 245 });
         UIText("CREDITOS DE ASSETS",
                sw/2 - UIMeasureText("CREDITOS DE ASSETS", (int)(26*s))/2,
-               (int)(20*s), (int)(26*s), GOLD);
+               (int)(20*s), (int)(26*s), UI_ACCENT);
         int y = (int)(66*s);
         int lineH = (int)(21*s);
         int n = CreditsCount();
@@ -686,7 +686,7 @@ void DrawExtrasState(void) {
                 if (!txt) break;
                 bool hdr = CreditsLineIsHeader(idx);
                 int fs = (int)((hdr ? 16.0f : 14.0f) * s);
-                UIText(txt, (int)(24*s), y, fs, hdr ? GOLD : LIGHTGRAY);
+                UIText(txt, (int)(24*s), y, fs, hdr ? UI_ACCENT : LIGHTGRAY);
                 y += lineH + (hdr ? (int)(8*s) : 0);
             }
         }
@@ -695,12 +695,12 @@ void DrawExtrasState(void) {
     }
     UIDrawOptionsBackground();
     UIDrawTitle("EXTRAS", "Estadisticas, codigos y mas", 28, 14);
-    UIText("HISTORIA / CAMPANA - [ENTER] (repite la ultima intro)", 100, (int)(180*s), (int)(22*s), GOLD);
-    UIText("EVENTOS SANDBOX - [E]", 100, (int)(240*s), (int)(22*s), GOLD);
-    UIText("ESTADISTICAS - [S]", 100, (int)(270*s), (int)(22*s), GOLD);
-    UIText("LIGA NOCTURNA - [L]", 100, (int)(300*s), (int)(22*s), GOLD);
-    UIText("INGRESAR CODIGO - [G]", 100, (int)(330*s), (int)(22*s), GOLD);
-    UIText("TUTORIALES DE SISTEMAS - [T]", 100, (int)(360*s), (int)(22*s), GOLD);
+    UIText("HISTORIA / CAMPANA - [ENTER] (repite la ultima intro)", 100, (int)(180*s), (int)(22*s), UI_ACCENT);
+    UIText("EVENTOS SANDBOX - [E]", 100, (int)(240*s), (int)(22*s), UI_ACCENT);
+    UIText("ESTADISTICAS - [S]", 100, (int)(270*s), (int)(22*s), UI_ACCENT);
+    UIText("LIGA NOCTURNA - [L]", 100, (int)(300*s), (int)(22*s), UI_ACCENT);
+    UIText("INGRESAR CODIGO - [G]", 100, (int)(330*s), (int)(22*s), UI_ACCENT);
+    UIText("TUTORIALES DE SISTEMAS - [T]", 100, (int)(360*s), (int)(22*s), UI_ACCENT);
     UIText("CREDITOS DE ASSETS - [C]", 100, (int)(390*s), (int)(22*s), LIGHTGRAY);
     if (s_codeOpen) {
         int sw = GetScreenWidth();
@@ -708,11 +708,11 @@ void DrawExtrasState(void) {
         DrawRectangle(0, 0, sw, sh, (Color){ 8, 8, 12, 245 });
         UIText("INGRESAR CODIGO",
                sw/2 - UIMeasureText("INGRESAR CODIGO", (int)(26*s))/2,
-               (int)(20*s), (int)(26*s), GOLD);
+               (int)(20*s), (int)(26*s), UI_ACCENT);
         int y = (int)(110*s);
         UIText("Escribe el codigo (A-Z, 0-9):", (int)(24*s), y, (int)(16*s), LIGHTGRAY);
         y += (int)(34*s);
-        DrawRectangleLines((int)(24*s), y, (int)(420*s), (int)(40*s), GOLD);
+        DrawRectangleLines((int)(24*s), y, (int)(420*s), (int)(40*s), UI_ACCENT);
         float t = GetTime();
         char cursor[4];
         snprintf(cursor, sizeof(cursor), ((int)(t * 2.0f) % 2) ? "_" : " ");
@@ -734,7 +734,7 @@ void DrawExtrasState(void) {
         char buf[160];
         snprintf(buf, sizeof(buf), "CAMPANA: %d/%d capitulos",
                  CapitulosDoneCount(), CapitulosCount());
-        UIText(buf, 100, (int)(410*s), (int)(18*s), GOLD);
+        UIText(buf, 100, (int)(410*s), (int)(18*s), UI_ACCENT);
         if (cur) {
             snprintf(buf, sizeof(buf), "OBJETIVO ACTUAL: %s", cur->titulo);
             UIText(buf, 100, (int)(436*s), (int)(14*s), RAYWHITE);

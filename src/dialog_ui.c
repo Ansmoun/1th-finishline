@@ -259,7 +259,7 @@ void DrawDialogState(void)
     snprintf(speaker, sizeof(speaker), "%s",
              n->speaker[0] ? n->speaker : "(narrador)");
     speaker[0] = (char)toupper((unsigned char)speaker[0]);
-    UIText(speaker, textX, dy, (int)(18*s), GOLD);
+    UIText(speaker, textX, dy, (int)(18*s), UI_ACCENT);
     dy += (int)(30*s);
 
     /* texto parcialmente revelado (maquina de escribir) */
@@ -286,7 +286,7 @@ void DrawDialogState(void)
             snprintf(opt, sizeof(opt), "%d. %s", i + 1, n->options[i].label);
             bool sel = (i == s_dlg.selected);
             UIText(opt, textX + (sel ? (int)(10*s) : 0), dy, (int)(15*s),
-                   sel ? GOLD : LIGHTGRAY);
+                   sel ? UI_ACCENT : LIGHTGRAY);
             dy += (int)(22*s);
         }
     } else if (s_reveal >= target) {

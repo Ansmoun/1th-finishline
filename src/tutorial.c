@@ -136,7 +136,7 @@ void TutorialDraw(void)
     snprintf(title, sizeof(title), "TUTORIAL %d/%d: %s",
              s_step + 1, TUTORIAL_STEP_N, kSteps[s_step].text);
     UIText(title, sw / 2 - UIMeasureText(title, (int)(17 * s)) / 2,
-           y + (int)(10 * s), (int)(17 * s), GOLD);
+           y + (int)(10 * s), (int)(17 * s), UI_ACCENT);
     UIText(kSteps[s_step].hint,
            sw / 2 - UIMeasureText(kSteps[s_step].hint, (int)(13 * s)) / 2,
            y + (int)(36 * s), (int)(13 * s), RAYWHITE);

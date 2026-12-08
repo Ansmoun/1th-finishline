@@ -490,7 +490,7 @@ void DrawOptionsMenu(void) {
     int spacing = (int)(17 * s);   /* 24 filas caben en el panel de 420 */
 
     for (int i = 0; i < OPT_TOTAL_COUNT; i++) {
-        Color textColor = (i == currentLine) ? GOLD : LIGHTGRAY;
+        Color textColor = (i == currentLine) ? UI_ACCENT : LIGHTGRAY;
         char buffer[128];
 
         if (i == currentLine && isWaitingForKey) {
@@ -584,7 +584,7 @@ void DrawOptionsMenu(void) {
         }
 
         if (i == currentLine) {
-            UIText(">", (int)(70 * s), startY + (i * spacing), (int)(15 * s), GOLD);
+            UIText(">", (int)(70 * s), startY + (i * spacing), (int)(15 * s), UI_ACCENT);
         }
         UIText(buffer, (int)(100 * s), startY + (i * spacing), (int)(15 * s), textColor);
     }
