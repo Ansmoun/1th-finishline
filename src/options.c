@@ -73,8 +73,8 @@ static const char *kVrmSimNames[] = { "0 (OFF)", "1", "2", "3" };
 static int selectedVrmSimIdx = 2;
 
 /* D3: estilo de cluster de carrera (0 LFA digital, 1 analogico clasico). */
-#define CLUSTER_STYLE_N 2
-static const char *kClusterNames[] = { "LFA DIGITAL", "CLASICO" };
+#define CLUSTER_STYLE_N 3
+static const char *kClusterNames[] = { "LFA DIGITAL", "CLASICO", "MINIMAL" };
 static int selectedClusterIdx = 0;
 
 static const float kVolumeLevels[] = { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f };
