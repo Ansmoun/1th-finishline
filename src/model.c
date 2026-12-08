@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "model.h"
+#include "bajo.h"
 #include "interior.h"
 #include "model_vd.h"
 #include "paint.h"
@@ -559,6 +560,7 @@ void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint)
      * coches; el cristal translucido deja ver el hueco). ANTES de las
      * mallas: el cristal se dibuja despues y blendea encima; al reves el
      * depth test del cristal lo tapaba. */
+    BajoDrawPlate(slot);
     InteriorDrawMissing(slot);
     for (int i = 0; i < m->meshCount; i++) {
         if (slot->wheelMask != NULL && i < slot->wheelMaskCount
@@ -686,6 +688,44 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
         TuningResetWheels(slot);
         ModelSplitWheels(slot);
         ClassifyRegions(slot, g_modelPaths[i]);
+        /* E1: bbox de carroceria disponible siempre (la placa de bajo y
+           ModelDrawCarLights dependen de dims; antes solo se activaba con
+           spoiler). Una sola vez por carga. */
+        if (!slot->tuning.dimsValid) {
+            BoundingBox bb = GetModelBoundingBox(slot->model);
+            slot->tuning.bmin = bb.min;
+            slot->tuning.bmax = bb.max;
+            slot->tuning.len = bb.max.z - bb.min.z;
+            slot->tuning.wid = bb.max.x - bb.min.x;
+            slot->tuning.hgt = bb.max.y - bb.min.y;
+            slot->tuning.dimsValid = true;
+        }
+        /* E1: bbox SOLO carroceria (excluye mallas de rueda); la placa
+           de bajo lo usa para no colgar por debajo del cuerpo. NO toca
+           tuning.bmin/bmax (semantica de BRAVO para el spoiler). */
+        if (!slot->dimsBodyValid) {
+            bool first = true;
+            BoundingBox bb = { { 0, 0, 0 }, { 0, 0, 0 } };
+            for (int mi = 0; mi < slot->model.meshCount; mi++) {
+                if (slot->wheelMask != NULL && mi < slot->wheelMaskCount
+                    && slot->wheelMask[mi]) continue;
+                BoundingBox mb = GetMeshBoundingBox(slot->model.meshes[mi]);
+                if (first) { bb = mb; first = false; }
+                else {
+                    bb.min.x = bb.min.x < mb.min.x ? bb.min.x : mb.min.x;
+                    bb.min.y = bb.min.y < mb.min.y ? bb.min.y : mb.min.y;
+                    bb.min.z = bb.min.z < mb.min.z ? bb.min.z : mb.min.z;
+                    bb.max.x = bb.max.x > mb.max.x ? bb.max.x : mb.max.x;
+                    bb.max.y = bb.max.y > mb.max.y ? bb.max.y : mb.max.y;
+                    bb.max.z = bb.max.z > mb.max.z ? bb.max.z : mb.max.z;
+                }
+            }
+            if (!first) {
+                slot->bminBody = bb.min;
+                slot->bmaxBody = bb.max;
+                slot->dimsBodyValid = true;
+            }
+        }
         TuningRestore(slot, g_modelPaths[i]);
         VinylRestore(&slot->vinyl, &slot->model, g_modelPaths[i]);
         PaintRestoreSlot(slot, g_modelPaths[i]);
