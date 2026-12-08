@@ -11,6 +11,7 @@
 #include "ui_core.h"
 #include "audio_sys.h"
 #include <stdio.h>
+#include <stdlib.h>
 
 extern void SaveResetForTest(void);
 
@@ -29,7 +30,7 @@ static void Render(Camera3D cam, ModelSlot *sl, Vector3 off, const char *path)
 int main(int argc, char **argv)
 {
     if (argc < 5) {
-        printf("usage: %s <orig> <body> <interior> <reload>\n", argv[0]);
+        printf("usage: %s <orig> <body> <interior> <reload> [carIdx]\n", argv[0]);
         return 1;
     }
     SetTraceLogLevel(LOG_NONE);
@@ -42,6 +43,19 @@ int main(int argc, char **argv)
     ModelInitSlots(slots);
     int cur = -1;
     ModelLoadPreferred(slots, &cur);
+    /* Criterio B1: 2 coches de prueba; argv[5] fuerza el coche (loop de
+       verificacion: correr una vez por coche). */
+    int want = (argc > 5) ? atoi(argv[5]) : -1;
+    if (want >= 0 && want < MODEL_COUNT) {
+        ModelUnloadAll(slots);
+        ModelInitSlots(slots);
+        if (!ModelTryLoadRel(ModelPathOf(want), &slots[want].model)) {
+            printf("FAIL carga %s\n", ModelPathOf(want));
+            return 1;
+        }
+        slots[want].loaded = true;
+        cur = want;
+    }
     if (cur < 0 || !slots[cur].loaded) { printf("FAIL sin coche\n"); return 1; }
     ModelSlot *sl = &slots[cur];
     const char *carId = ModelPathOf(cur);

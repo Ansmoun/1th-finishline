@@ -25,7 +25,10 @@ static void Render(Camera3D cam, ModelSlot *sl, Vector3 off, const char *path)
 
 int main(int argc, char **argv)
 {
-    if (argc < 3) { printf("usage: %s <outA> <outB>\n", argv[0]); return 1; }
+    /* 4 salidas: garage A/B + carrera A/B (camara de persecucion trasera,
+       criterio B3: "cambiar de rin se ve en el coche en garage y en
+carrera"). */
+    if (argc < 5) { printf("usage: %s <garA> <garB> <carA> <carB>\n", argv[0]); return 1; }
     SetTraceLogLevel(LOG_NONE);
     InitWindow(640, 480, "rin_ab");
     UI_SetScale(1.0f);
@@ -52,6 +55,16 @@ int main(int argc, char **argv)
     Render(cam, sl, off, argv[1]);
     int okB = TuningApplyWheelSet(sl, 2);
     Render(cam, sl, off, argv[2]);
+
+    Camera3D chase = { 0 };
+    chase.position = (Vector3){ off.x + 5.5f, off.y + 2.6f, off.z - 7.5f };
+    chase.target = (Vector3){ off.x, off.y + 0.5f, off.z + 1.0f };
+    chase.up = (Vector3){ 0.0f, 1.0f, 0.0f };
+    chase.fovy = 50.0f;
+    TuningApplyWheelSet(sl, 0);
+    Render(chase, sl, off, argv[3]);
+    TuningApplyWheelSet(sl, 2);
+    Render(chase, sl, off, argv[4]);
     printf("okA=%d okB=%d setFinal=%d\n", okA, okB, sl->tuning.wheelSet);
     CloseWindow();
     return (okA && okB) ? 0 : 1;
