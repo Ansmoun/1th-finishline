@@ -23,6 +23,8 @@ enum {
     MODEL_REGION_INTERIOR,
     MODEL_REGION_GLASS,
     MODEL_REGION_WHEELS,
+    MODEL_REGION_LIGHTS,    /* E1/B1: faros y pilotos, intocables por el
+                               tinte de pintura */
     MODEL_REGION_COUNT
 };
 
