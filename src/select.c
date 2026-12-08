@@ -253,7 +253,7 @@ void DrawTrackSelectState(void)
                                  kHoras[SaveGetOptionInt("hora_sel", 0)].nombre,
                                  kClimas[SaveGetOptionInt("clima_sel", 0)].nombre);
     UIText(amb, sw/2 - UIMeasureText(amb, (int)(13*s))/2,
-           (int)(118*s), (int)(13*s), UI_ACCENT_DIM);
+           (int)(118*s), (int)(13*s), UI_ACCENT_SOFT);
 
     float pulse = UIGetPulse();
     int listX = (int)(60*s), listY = (int)(142*s);
