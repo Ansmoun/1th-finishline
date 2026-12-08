@@ -2631,6 +2631,7 @@ void WorldUnload(void)
         s_wtrafficMesh = false;
     }
     s_wtrafficOn = false;
+    s_wrainSeeded = false;
     if (s_terrainTexLoaded) {
         UnloadTexture(s_terrainTex);
         s_terrainTexLoaded = false;
