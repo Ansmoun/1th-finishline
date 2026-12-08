@@ -1,4 +1,5 @@
 #include "garage.h"
+#include "paint.h"
 #include "ui_core.h"
 #include "input.h"
 #include "parts.h"
@@ -167,35 +168,18 @@ static void MsgBad(const char *fmt, ...)
     s_msgBad = true;
 }
 
-/* A5 (#25): paleta de pintura por region. Indice 0 = original. BRAVO
-   aplicara el color con mascaras (ModelSetPaintRegion); hasta integracion
-   el stub solo lo registra y la UI lo mantiene persistido. */
-typedef struct { const char *nombre; Color c; } PaintOpt;
-static const PaintOpt kPaints[] = {
-    { "original",           { 0, 0, 0, 0 } },
-    { "rojo carrera",       { 200, 30, 40, 255 } },
-    { "naranja atardecer",  { 235, 120, 30, 255 } },
-    { "amarillo taxi",      { 240, 200, 40, 255 } },
-    { "verde lima",         { 120, 200, 60, 255 } },
-    { "cian neon",          { 60, 200, 220, 255 } },
-    { "azul medianoche",    { 40, 70, 160, 255 } },
-    { "violeta",            { 130, 70, 190, 255 } },
-    { "rosa fucsia",        { 220, 70, 150, 255 } },
-    { "blanco perla",       { 235, 235, 235, 255 } },
-    { "gris nardo",         { 130, 135, 140, 255 } },
-    { "negro onix",         { 25, 25, 28, 255 } },
-};
-#define PAINT_N ((int)(sizeof(kPaints) / sizeof(kPaints[0])))
+/* B1: la paleta de pintura vive ahora en src/paint.c (compartida con la
+   restauracion en carga); el garage solo cicla indices y aplica. */
 
 static void CyclePaint(int carIdx, int region, int dir)
 {
     const char *carId = CarIdOf(carIdx);
     int cur = SaveGetCarPaint(carId, region);
-    int nxt = (cur + dir + PAINT_N) % PAINT_N;
+    int nxt = (cur + dir + PaintCount()) % PaintCount();
     SaveSetCarPaint(carId, region, nxt);
-    ModelSetPaintRegion(carIdx, region, kPaints[nxt].c);
-    Msg("Pintura %s: %s (placeholder hasta integracion)",
-        region == 0 ? "del cuerpo" : "del interior", kPaints[nxt].nombre);
+    PaintApply(carIdx, region, nxt);
+    Msg("Pintura %s: %s",
+        region == 0 ? "del cuerpo" : "del interior", PaintName(nxt));
 }
 
 static void CycleWheelFrom(int carIdx, int dir)
@@ -760,12 +744,8 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
                      TuningSpoilerColorName(sl->tuning.colorIdx));
             int pb = SaveGetCarPaint(CarIdOf(carIdx), 0);
             int pi = SaveGetCarPaint(CarIdOf(carIdx), 1);
-            snprintf(vals[3], sizeof(vals[3]), "%s%s",
-                     kPaints[pb % PAINT_N].nombre,
-                     pb > 0 ? " (placeholder)" : "");
-            snprintf(vals[4], sizeof(vals[4]), "%s%s",
-                     kPaints[pi % PAINT_N].nombre,
-                     pi > 0 ? " (placeholder)" : "");
+            snprintf(vals[3], sizeof(vals[3]), "%s", PaintName(pb));
+            snprintf(vals[4], sizeof(vals[4]), "%s", PaintName(pi));
         } else {
             for (int i = 0; i < 5; i++) snprintf(vals[i], sizeof(vals[i]), "-");
         }

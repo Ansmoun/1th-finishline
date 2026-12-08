@@ -29,6 +29,7 @@ enum {
 /* Pinta una region con color propio (sin tintado global). BODY ademas
  * actualiza el tinte persistente del slot. */
 void ModelSetPaintRegion(int carId, int region, Color c);
+void ModelClearPaintRegion(int carId, int region);
 
 /* Hornea un vinilo (indice en la carpeta de vinilos) SOLO en la carroceria
  * via albedo del material body (vinyl.c). escala = ancho del decal como

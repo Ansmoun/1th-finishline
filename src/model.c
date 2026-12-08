@@ -2,6 +2,7 @@
 
 #include "model.h"
 #include "model_vd.h"
+#include "paint.h"
 #include "save.h"
 #include "raymath.h"
 #include "rlgl.h"
@@ -674,6 +675,7 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
         ClassifyRegions(slot, g_modelPaths[i]);
         TuningRestore(slot, g_modelPaths[i]);
         VinylRestore(&slot->vinyl, &slot->model, g_modelPaths[i]);
+        PaintRestoreSlot(slot, g_modelPaths[i]);
         return true;
     }
     snprintf(g_status, sizeof(g_status), "no encontrado: %s", g_modelPaths[i]);
@@ -1091,6 +1093,25 @@ void ModelSetPaintRegion(int carId, int region, Color c)
     }
     snprintf(g_status, sizeof(g_status), "Pintura region %d: (%d,%d,%d)",
              region, c.r, c.g, c.b);
+}
+
+/* B1: restaurar una region a su color/material original (la paleta usa
+ * indice 0 = "original", y tocar la region con un color ficticio la
+ * renderizaria mal: el color {0,0,0,0} de la paleta no es un color). */
+void ModelClearPaintRegion(int carId, int region)
+{
+    if (g_slots == NULL || carId < 0 || carId >= MODEL_COUNT) return;
+    ModelSlot *s = &g_slots[carId];
+    if (!s->loaded || region < 0 || region >= MODEL_REGION_COUNT) return;
+    s->regionCol[region] = WHITE;
+    s->regionTouched[region] = false;
+    if (region == MODEL_REGION_BODY) {
+        int ti = SaveGetCarColor(ModelPathOf(carId));
+        s->tint = (ti > 0 && ti < TINT_COUNT) ? kTints[ti] : WHITE;
+        snprintf(s->tintName, sizeof(s->tintName),
+                 (ti > 0 && ti < TINT_COUNT) ? kTintNames[ti] : "original");
+    }
+    snprintf(g_status, sizeof(g_status), "Pintura region %d: original", region);
 }
 
 int ModelApplyVinyl(int carId, int vinylId, float escala, int region)
