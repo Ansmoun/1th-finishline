@@ -144,6 +144,25 @@ int main(void) {
               && EventosIsDone("drift_mundo_pro") && SaveGetMoney() == 2300);
     }
 
+    /* F1: el armado de sprint/velocidad tambien respeta el requisito. */
+    SaveSetOptionInt("ev:sprint_mundo_mitad", 0);
+    EventosArm("sprint_mundo_pro");
+    Check("sprint encadenado bloqueado no se arma", EventosArmada() == NULL);
+    SaveSetOptionInt("ev:sprint_mundo_mitad", 1);
+    EventosArm("sprint_mundo_pro");
+    Check("sprint encadenado desbloqueado se arma",
+          EventosArmada() != NULL && strcmp(EventosArmada()->id, "sprint_mundo_pro") == 0);
+    EventosDisarm();
+
+    SaveSetOptionInt("ev:velocidad_akagi_mitad", 0);
+    EventosArm("velocidad_akagi_final");
+    Check("velocidad encadenada bloqueada no se arma", EventosArmada() == NULL);
+    SaveSetOptionInt("ev:velocidad_akagi_mitad", 1);
+    EventosArm("velocidad_akagi_final");
+    Check("velocidad encadenada desbloqueada se arma",
+          EventosArmada() != NULL && strcmp(EventosArmada()->id, "velocidad_akagi_final") == 0);
+    EventosDisarm();
+
     printf("eventos_test: %d fallos\n", g_fails);
     return g_fails == 0 ? 0 : 1;
 }
