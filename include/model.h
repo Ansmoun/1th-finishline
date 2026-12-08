@@ -102,6 +102,7 @@ void TuningCycleSpoilerColor(ModelSlot *slot);
 void TuningCycleWheels(ModelSlot *slot);
 void TuningResetWheels(ModelSlot *slot);
 void TuningRebakeWheels(ModelSlot *slot);
+int TuningApplyWheelSet(ModelSlot *slot, int set);
 void TuningRestore(ModelSlot *slot, const char *carId);
 void TuningDraw(const ModelSlot *slot);
 const char *TuningWheelName(int v);
