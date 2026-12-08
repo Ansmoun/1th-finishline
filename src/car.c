@@ -10,6 +10,7 @@
  * Convencion local: +x adelante, +y lateral derecha.
  */
 #include "car.h"
+#include "japon.h"
 #include "input.h"
 #include "rlgl.h"
 #include <math.h>
@@ -662,7 +663,12 @@ void CarDraw(const Car *car) {
     DrawCube((Vector3){0, 0,  len * 0.5f + 0.2f}, 0.3f, 0.3f, 0.3f, ORANGE);
 
     rlPopMatrix();
-    CarLightsDraw(car, 0.0f);
+    /* B8/#30: las luces del jugador se activaban con nightF=0 fijo
+     * (sistema implementado pero invisible, patron del FEEDBACK); ahora
+     * CarDraw deriva nightF de la hora de Japon como el resto de escenas */
+    float nightF = 0.0f;
+    JaponSkyPalette(JaponGetTimeOfDay(), NULL, NULL, &nightF);
+    CarLightsDraw(car, nightF);
 }
 
 /* B8/#30: emisivos freno/reversa + cono de luz de los faros de noche.
