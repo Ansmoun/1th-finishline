@@ -47,6 +47,8 @@ static Model s_rails;
 static bool s_railsLoaded = false;
 static Model s_decor;
 static bool s_decorLoaded = false;
+static Model s_chev;
+static bool s_chevLoaded = false;
 static Texture2D s_terrainTex;
 static Texture2D s_roadTex;
 static bool s_terrainTexLoaded = false;
@@ -1192,6 +1194,74 @@ static bool BuildRailsMesh(void)
     return ok;
 }
 
+/* B5/#28/Mundo: chevron amarillo/negro en horquillas (r < 30 m), patron
+ * touge japon.c EmitChevron/BuildChevronsChunk: 3 franjas verticales
+ * (amarillo-negro-amarillo) sobre poste, cara mirando al conductor que
+ * llega (normal = -tangente), colocadas en el EXTERIOR de la curva
+ * detras de la guardarraya (ROAD_HALF+1.4 = 4.9 m) */
+static void EmitChevronW(MeshBuilder *mb, float x, float z, float gy,
+                         float tx, float tz)
+{
+    Color yel = { 244, 196, 48, 255 };
+    Color blk = { 26, 24, 22, 255 };
+    MB_AddBox(mb, x, gy + 0.65f, z, 0.05f, 0.65f, 0.05f,
+              (Color) { 26, 24, 22, 255 });
+    float nx2 = -tz, nz2 = tx;
+    float rx = -nz2, rz = nx2;
+    float y0 = gy + 1.10f, y1 = gy + 1.86f;
+    for (int k = 0; k < 3; k++) {
+        float off = 0.40f * (float)(k - 1);
+        float cx = x + rx * off, cz = z + rz * off;
+        Color cc = (k == 1) ? blk : yel;
+        int a = MB_Vert(mb, cx - rx * 0.10f, y0, cz - rz * 0.10f, cc);
+        int b = MB_Vert(mb, cx + rx * 0.10f, y0, cz + rz * 0.10f, cc);
+        int c = MB_Vert(mb, cx + rx * 0.10f, y1, cz + rz * 0.10f, cc);
+        int d = MB_Vert(mb, cx - rx * 0.10f, y1, cz - rz * 0.10f, cc);
+        MB_Tri(mb, a, b, c);
+        MB_Tri(mb, a, c, d);
+        MB_Tri(mb, a, c, b);
+        MB_Tri(mb, a, d, c);
+    }
+}
+
+static bool BuildChevronsMesh(void)
+{
+    int n = s_route.count;
+    if (n < 8) return false;
+    MeshBuilder mb;
+    MB_Init(&mb);
+    for (int i = 2; i + 2 < n; i++) {
+        if ((i & 1) != 0) continue;
+        float ax = s_route.p[i - 2].x, az = s_route.p[i - 2].y;
+        float bx = s_route.p[i + 2].x, bz = s_route.p[i + 2].y;
+        float chL = sqrtf((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+        if (chL < 1e-4f) continue;
+        float Dx = s_route.p[i + 2].x - 2.0f * s_route.p[i].x + ax;
+        float Dz = s_route.p[i + 2].y - 2.0f * s_route.p[i].y + az;
+        float Dl = sqrtf(Dx * Dx + Dz * Dz);
+        if (Dl < 1e-5f) continue;
+        float r = chL * chL / (8.0f * Dl);
+        if (r > 30.0f) continue;
+        int ia = i > 0 ? i - 1 : 0;
+        int ib = i + 1 < n ? i + 1 : i;
+        float tx = s_route.p[ib].x - s_route.p[ia].x;
+        float tz = s_route.p[ib].y - s_route.p[ia].y;
+        float ln = sqrtf(tx * tx + tz * tz);
+        if (ln < 1e-6f) continue;
+        tx /= ln; tz /= ln;
+        float nx = -tz, nz = tx;
+        float dn = (Dx * nx + Dz * nz) / Dl;
+        int side = (dn > 0.0f) ? -1 : 1;
+        float px = s_route.p[i].x + nx * (WORLD_ROAD_HALF + 1.4f) * side;
+        float pz = s_route.p[i].y + nz * (WORLD_ROAD_HALF + 1.4f) * side;
+        float gy = WorldSurfaceY(px, pz);
+        EmitChevronW(&mb, px, pz, gy, tx, tz);
+    }
+    bool ok = MB_Build(&mb, &s_chev);
+    if (ok) s_chevLoaded = true;
+    return ok;
+}
+
 /* C4: true si (x,z) cae a menos de r metros de alguna cresta */
 static bool IsNearCrest(float x, float z, const Vector2 *crests, int n, float r)
 {
@@ -1507,6 +1577,7 @@ bool WorldBuild(void)
     BuildPostsMesh();
     BuildRailsMesh();
     BuildLinesMesh();
+    BuildChevronsMesh();
     BuildDecorMesh();
 
     float x0 = s_route.p[0].x, z0 = s_route.p[0].y;
@@ -1542,6 +1613,7 @@ void WorldDraw(void)
     if (s_linesLoaded) DrawModel(s_lines, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
     if (s_postsLoaded) DrawModel(s_posts, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
     if (s_railsLoaded) DrawModel(s_rails, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+    if (s_chevLoaded) DrawModel(s_chev, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
     if (s_decorLoaded) DrawModel(s_decor, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
 }
 
@@ -1564,6 +1636,10 @@ void WorldUnload(void)
     if (s_postsLoaded) {
         UnloadModel(s_posts);
         s_postsLoaded = false;
+    }
+    if (s_chevLoaded) {
+        UnloadModel(s_chev);
+        s_chevLoaded = false;
     }
     if (s_railsLoaded) {
         UnloadModel(s_rails);
@@ -1734,6 +1810,9 @@ int WorldTriangleCount(void)
     if (s_railsLoaded) {
         for (int m = 0; m < s_rails.meshCount; m++) tris += s_rails.meshes[m].triangleCount;
     }
+    if (s_chevLoaded) {
+        for (int m = 0; m < s_chev.meshCount; m++) tris += s_chev.meshes[m].triangleCount;
+    }
     if (s_decorLoaded) {
         for (int m = 0; m < s_decor.meshCount; m++) tris += s_decor.meshes[m].triangleCount;
     }
@@ -1792,6 +1871,28 @@ int WorldDecorVertsNear(float x, float z, float r, Vector3 *out, int maxOut)
     int cnt = 0;
     for (int m = 0; m < s_decor.meshCount && cnt < maxOut; m++) {
         const Mesh *mesh = &s_decor.meshes[m];
+        const float *vs = mesh->vertices;
+        for (int v = 0; v < mesh->vertexCount && cnt < maxOut; v++) {
+            float dx = vs[v * 3 + 0] - x;
+            float dz = vs[v * 3 + 2] - z;
+            if (dx * dx + dz * dz <= r2) {
+                out[cnt].x = vs[v * 3 + 0];
+                out[cnt].y = vs[v * 3 + 1];
+                out[cnt].z = vs[v * 3 + 2];
+                cnt++;
+            }
+        }
+    }
+    return cnt;
+}
+
+int WorldChevronVertsNear(float x, float z, float r, Vector3 *out, int maxOut)
+{
+    if (!s_chevLoaded || !out || maxOut <= 0) return 0;
+    float r2 = r * r;
+    int cnt = 0;
+    for (int m = 0; m < s_chev.meshCount && cnt < maxOut; m++) {
+        const Mesh *mesh = &s_chev.meshes[m];
         const float *vs = mesh->vertices;
         for (int v = 0; v < mesh->vertexCount && cnt < maxOut; v++) {
             float dx = vs[v * 3 + 0] - x;
