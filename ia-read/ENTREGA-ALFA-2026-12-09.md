@@ -785,3 +785,18 @@ Verificacion numerica (numpy, lote 16 coches pre/post, docs/verificacion/coches/
   [Y]/[C] del setup (unico "[C]" es CREDITOS DE ASSETS) -> no aplica
   anadir [V]; coherencia UI mantenida.
 - Commit `40286ef` (rebased sobre main de BRAVO y pusheado a las 08:00).
+
+## 29. F2 cerrado: E2E de trafico vivo + gancho TrackIsWorldTrack (08:03 UTC)
+
+- Nuevo `tools/trafico_test.c` (E2E sobre pista cargada, no solo
+  getters): flota 14 en touge; OFF -> ActiveCount 0; AUTO -> activos en
+  [4,14] con densidad -1.0 (por hora); LIGERO -> 4 activos (14*0.3);
+  DENSO -> 14; y movimiento vivo (pos0 desplaza 18.23 m tras 120 ticks
+  de JaponTrafficTick). **6/6 TODO OK**. Anadido a la bateria CI
+  (.github/workflows/ci.yml) -> 30 tests.
+- Adopcion del gancho de BRAVO `TrackIsWorldTrack()` (track.h:18,
+  expuesto tras pedirlo implicitamente en S27): hud.c ya no detecta el
+  Mundo con strncmp por nombre. Sin regresion (uisnap_hud 1280x720):
+  fill barra Mundo 954 px ACCENT / Japon 864 px; etiquetas SOFT 81 px
+  ("RUTA 50%") / 118 px ("SECCION n/6") en y[621,627].
+- Commits `00028b8` (gancho) y `9122590` (trafico_test + CI).
