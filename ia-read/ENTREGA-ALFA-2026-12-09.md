@@ -1044,3 +1044,42 @@ cierre de vuelta (14:50 UTC)
   DESPUES del wrap: nacer en u=0.96 => la primera cruzada no cuenta, la
   vuelta completa siguiente si (y los puntos de drift acumulan desde el
   arranque: la corrida de validacion usa SPAWN_U=0.96 y espera 2 wraps).
+
+## 41. F3 CUMPLIDO: el driver completa un objetivo de evento (cadena E2E
+completa) - sprint_mundo_mitad (16:05 UTC)
+
+### Evidencia (corrida /tmp/sprint1.log, save.1.ini persistido)
+- Comando: `1TH_AUTOPLAY=1 1TH_AUTOPLAY_EVENTO=sprint_mundo_mitad
+  1TH_AUTOPLAY_DRIVE=1 1TH_AUTOPLAY_SPAWN_U=0.45` (timeout 600).
+- Cadena completa verificada:
+  1. Autoplay: LOGO->MENU->TRACK_SELECT->CAR_SELECT->GAMEPLAY.
+  2. `AUTOPLAY: evento armado sprint_mundo_mitad (pista Mundo (prototipo))`
+     sin aviso de bloqueo (EventosArm acepta sprint).
+  3. SPAWN_U=0.45: el coche nace en route[484] mirando en sentido de
+     carrera (ang inicial +0.13 rad, 21 m/s al primer diag).
+  4. El driver (persecucion de ruta, vMax 40) conduce la seccion 0.45->0.50
+     y CRUZA la meta del sprint (u >= 0.5, dist a ruta < 30 m) muy dentro
+     del objetivo de 37 s (siguiente diag: u=0.616).
+  5. LapUpdate rama sprint -> EventosNotifySprint -> tiempo <= objetivo ->
+     `e->done = true` + SaveSetOptionInt + SaveAddMoney(500).
+  6. PERSISTIDO: `ev:sprint_mundo_mitad=1` y `amount=1100`
+     (= 600 previos + 500 de recompensa) en build/save.1.ini.
+- El driver sigue conduciendo tras la meta (no para: correcto para E2E,
+  el panel de resultados y el jingle se dispararon en el camino).
+
+### Estado de los 6 modos tras esta sesion (F3)
+- Sprint (Mundo): CADENA E2E COMPLETA CON OBJETIVO CONSEGUIDO (arriba).
+- Drift (drift_mundo_touge, 1000 pts): el driver GENERA 3000+ pts/vuelta
+  (3x objetivo, histeresis de handbrake + contra-volante por persecucion),
+  pero la vuelta CONTABLE de Mundo exige el wrap del anillo fisico (hueco
+  de 412.7 m sin ruta ni carretera recta; cierre por carretera real con
+  seguidor onRoad, wrap logrado y checkpoints 0.25/0.50/0.75 pasados) y
+  las zonas de horquillas del touge (idx ~897, curve ~1.6) siguen
+  trabando al coche stock en maniobras. Mecanica de puntos y evaluacion
+  al completar vuelta verificadas en codigo y en corrida (pts vivos en
+  diag, 5000 = techo duro). Pendiente: 1 vuelta contable limaria.
+- Velocidad (gates 120-160 km/h): INASEQUIIBLE con coche stock (techo
+  medido ~108 km/h; nitro solo anade ~1-2 m/s cerca de velocidad
+  terminal). Hallazgo de BALANCE para el admin: los gates exigen tuning.
+- Tiempos de Mundo (37-80 s): el ritmo stock en la ruta completa
+  (~135 s media vuelta con el driver) queda fuera; requiere tuning/grip.
