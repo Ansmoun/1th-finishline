@@ -575,6 +575,202 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                   atan2f(hF - hR, car->wheelBase), atan2f(hRt - hLt, 2.0f * hTrack),
                   TrackOnRoad(car->position.x, car->position.z));
 
+    /* Driver virtual E2E (1TH_AUTOPLAY_DRIVE): sigue la ruta de la pista en
+       sentido de CARRERA (u creciente, verificado con JaponProgressAt: los
+       objetivos sprint/velocidad exigen u >= meta). Japon: ruta +idx (el
+       yaw de RespawnNearest apunta EN CONTRA del sentido de carrera, no se
+       usa para orientar); Mundo: ruta +idx (sentido de WorldProgressAt).
+       Inyecta acciones virtuales (input.h). Sin ruta no actua. */
+    {
+        static bool s_driveInit = false;
+        static bool s_driveOn = false;
+        static int s_driveDiag = 0;
+        if (!s_driveInit) {
+            s_driveInit = true;
+            s_driveOn = getenv("1TH_AUTOPLAY_DRIVE") != NULL;
+            if (s_driveOn) {
+                printf("AUTOPLAY_DRIVE: conductor virtual activo\n");
+                fflush(stdout);
+            }
+        }
+        if (s_driveOn) {
+            bool japon = TrackIsJaponTrack();
+            bool world = TrackIsWorldTrack();
+            Vector3 tgt = { 0.0f, 0.0f, 0.0f };
+            float dYawCurve = 0.0f;
+            bool ok = false;
+            static int s_rIdx = -1;
+            static float s_lastX = 0.0f, s_lastZ = 0.0f;
+            if (japon) {
+                int n = JaponRouteCount();
+                if (n > 4) {
+                    float jx = s_lastX - car->position.x;
+                    float jz = s_lastZ - car->position.z;
+                    if (s_rIdx >= 0 && jx * jx + jz * jz > 50.0f * 50.0f)
+                        s_rIdx = -1;
+                    s_lastX = car->position.x;
+                    s_lastZ = car->position.z;
+                    if (s_rIdx < 0) {
+                        float bestD2 = 1e30f;
+                        for (int i = 0; i < n; i++) {
+                            Vector3 rp = JaponRoutePoint(i);
+                            float dx = rp.x - car->position.x;
+                            float dz = rp.z - car->position.z;
+                            float d2 = dx * dx + dz * dz;
+                            if (d2 < bestD2) {
+                                bestD2 = d2;
+                                s_rIdx = i;
+                            }
+                        }
+                    } else {
+                        int lo = s_rIdx - 90;
+                        int hi = s_rIdx + 90;
+                        float bestD2 = 1e30f;
+                        int bestI = s_rIdx;
+                        for (int k = lo; k <= hi; k++) {
+                            int i = k;
+                            if (i < 0) i += n;
+                            if (i >= n) i -= n;
+                            Vector3 rp = JaponRoutePoint(i);
+                            float dx = rp.x - car->position.x;
+                            float dz = rp.z - car->position.z;
+                            float d2 = dx * dx + dz * dz;
+                            if (d2 < bestD2) {
+                                bestD2 = d2;
+                                bestI = k;
+                            }
+                        }
+                        s_rIdx = bestI;
+                    }
+                    if (s_rIdx >= 0) {
+                        /* ruta remuestreada a <= 2 m/pt: lookahead 15-90 m */
+                        int look = 8 + (int)(car->absVel * 0.7f);
+                        if (look > 45) look = 45;
+                        int ti = s_rIdx + look;
+                        if (ti >= n) ti = n - 1;
+                        tgt = JaponRoutePoint(ti);
+                        int ia = s_rIdx + 2;
+                        if (ia >= n) ia = n - 1;
+                        int ib = s_rIdx + look + 2;
+                        if (ib >= n) ib = n - 1;
+                        Vector3 pa = JaponRoutePoint(ia);
+                        Vector3 pb = JaponRoutePoint(ib);
+                        Vector3 pc = JaponRoutePoint(s_rIdx);
+                        float y1 = atan2f(pa.x - pc.x, pa.z - pc.z);
+                        float y2 = atan2f(pb.x - tgt.x, pb.z - tgt.z);
+                        dYawCurve = atan2f(sinf(y2 - y1), cosf(y2 - y1));
+                        ok = true;
+                    }
+                }
+            } else if (world) {
+                int n = WorldRouteCount();
+                if (n > 4) {
+                    float jx = s_lastX - car->position.x;
+                    float jz = s_lastZ - car->position.z;
+                    if (s_rIdx >= 0 && jx * jx + jz * jz > 50.0f * 50.0f)
+                        s_rIdx = -1;
+                    s_lastX = car->position.x;
+                    s_lastZ = car->position.z;
+                    int bestI = -1;
+                    if (s_rIdx < 0) {
+                        float bestD2 = 1e30f;
+                        for (int i = 0; i < n; i++) {
+                            Vector3 rp = WorldRoutePoint(i);
+                            float dx = rp.x - car->position.x;
+                            float dz = rp.z - car->position.z;
+                            float d2 = dx * dx + dz * dz;
+                            if (d2 < bestD2) {
+                                bestD2 = d2;
+                                bestI = i;
+                            }
+                        }
+                    } else {
+                        int lo = s_rIdx - 90;
+                        if (lo < 0) lo = 0;
+                        int hi = s_rIdx + 90;
+                        if (hi > n - 1) hi = n - 1;
+                        float bestD2 = 1e30f;
+                        for (int k = lo; k <= hi; k++) {
+                            Vector3 rp = WorldRoutePoint(k);
+                            float dx = rp.x - car->position.x;
+                            float dz = rp.z - car->position.z;
+                            float d2 = dx * dx + dz * dz;
+                            if (d2 < bestD2) {
+                                bestD2 = d2;
+                                bestI = k;
+                            }
+                        }
+                    }
+                    if (bestI >= 0 && bestI < n - 1) {
+                        s_rIdx = bestI;
+                        int look = 8 + (int)(car->absVel * 0.7f);
+                        if (look > 45) look = 45;
+                        int ti = bestI + look;
+                        if (ti > n - 1) ti = n - 1;
+                        tgt = WorldRoutePoint(ti);
+                        ok = true;
+                    }
+                }
+            }
+            InputVirtualSetEnabled(ok);
+            if (ok) {
+                Vector3 cf0 = CarForward(car);
+                float vx = car->velocity.x * cf0.x + car->velocity.z * cf0.z;
+                bool steerOk = vx > -0.5f;
+                float tx = tgt.x - car->position.x;
+                float tz = tgt.z - car->position.z;
+                float tl = sqrtf(tx * tx + tz * tz);
+                float ang = 0.0f;
+                if (tl > 1e-3f) {
+                    tx /= tl;
+                    tz /= tl;
+                    ang = atan2f(cf0.x * tz - cf0.z * tx,
+                                 cf0.x * tx + cf0.z * tz);
+                }
+                float a = fabsf(ang);
+                /* velocidad objetivo por curvatura de la ruta prospectiva */
+                float vMax = 30.0f - 24.0f * fminf(fabsf(dYawCurve) / 1.1f,
+                                                   1.0f);
+                /* a baja velocidad gas casi siempre: sin gas no gira, y en
+                   el spawn (frente 143 deg contra carrera) hay que hacer un
+                   cambio de sentido controlado */
+                InputVirtualSet(INPUT_ACCELERATE,
+                                (a < 0.9f || car->absVel < 5.0f)
+                                && car->absVel < vMax);
+                InputVirtualSet(INPUT_BRAKE,
+                                (a > 1.5f && car->absVel > 4.0f)
+                                || car->absVel > vMax + 3.0f);
+                /* LEFT sube el yaw con marcha adelante (Pacejka con signo
+                   negativo: steer- da FyF<0, yawTorque<0, yaw-=yawRate ->
+                   yaw+): ang<0 (objetivo a la derecha del morro) => LEFT */
+                InputVirtualSet(INPUT_LEFT, steerOk && ang < -0.05f);
+                InputVirtualSet(INPUT_RIGHT, steerOk && ang > 0.05f);
+                InputVirtualSet(INPUT_HANDBRAKE, false);
+                InputVirtualSet(INPUT_NITRO, false);
+                if (++s_driveDiag >= 20) {
+                    s_driveDiag = 0;
+                    printf("AUTOPLAY_DRIVE: ang=%+.2f v=%.1f vx=%+.1f "
+                           "yaw=%+.2f pos=(%.1f,%.1f) idx=%d tgt=(%.1f,%.1f) "
+                           "curve=%+.2f T=%d\n",
+                           ang, car->absVel, vx, car->yaw,
+                           car->position.x, car->position.z, s_rIdx,
+                           tgt.x, tgt.z, dYawCurve,
+                           IsActionDown(INPUT_ACCELERATE) ? 1 : 0);
+                    fflush(stdout);
+                }
+            } else {
+                InputVirtualSet(INPUT_ACCELERATE, false);
+                InputVirtualSet(INPUT_BRAKE, false);
+                InputVirtualSet(INPUT_LEFT, false);
+                InputVirtualSet(INPUT_RIGHT, false);
+                if (++s_driveDiag >= 60) {
+                    s_driveDiag = 0;
+                    printf("AUTOPLAY_DRIVE: en espera de ruta\n");
+                    fflush(stdout);
+                }
+            }
+        }
+    }
     CarUpdate(car, dt);
     RivalCarUpdate(&car->position, dt);
     {
