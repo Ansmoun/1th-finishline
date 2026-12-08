@@ -598,6 +598,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
             bool world = TrackIsWorldTrack();
             Vector3 tgt = { 0.0f, 0.0f, 0.0f };
             float dYawCurve = 0.0f;
+            float uEst = 0.0f;
             bool ok = false;
             static int s_rIdx = -1;
             static float s_lastX = 0.0f, s_lastZ = 0.0f;
@@ -643,9 +644,10 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                         s_rIdx = bestI;
                     }
                     if (s_rIdx >= 0) {
-                        /* ruta remuestreada a <= 2 m/pt: lookahead 15-90 m */
-                        int look = 8 + (int)(car->absVel * 0.7f);
-                        if (look > 45) look = 45;
+                        /* ruta remuestreada a <= 2 m/pt: lookahead 60-150 m
+                           (corto = twitchy a alta velocidad: slide/spin) */
+                        int look = 30 + (int)(car->absVel * 1.5f);
+                        if (look > 75) look = 75;
                         int ti = s_rIdx + look;
                         if (ti >= n) ti = n - 1;
                         tgt = JaponRoutePoint(ti);
@@ -659,6 +661,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                         float y1 = atan2f(pa.x - pc.x, pa.z - pc.z);
                         float y2 = atan2f(pb.x - tgt.x, pb.z - tgt.z);
                         dYawCurve = atan2f(sinf(y2 - y1), cosf(y2 - y1));
+                        uEst = (float)s_rIdx / (float)n;
                         ok = true;
                     }
                 }
@@ -703,11 +706,22 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                     }
                     if (bestI >= 0 && bestI < n - 1) {
                         s_rIdx = bestI;
-                        int look = 8 + (int)(car->absVel * 0.7f);
-                        if (look > 45) look = 45;
+                        int look = 30 + (int)(car->absVel * 1.5f);
+                        if (look > 75) look = 75;
                         int ti = bestI + look;
                         if (ti > n - 1) ti = n - 1;
                         tgt = WorldRoutePoint(ti);
+                        int ia = bestI + 2;
+                        if (ia > n - 1) ia = n - 1;
+                        int ib = bestI + look + 2;
+                        if (ib > n - 1) ib = n - 1;
+                        Vector3 pa = WorldRoutePoint(ia);
+                        Vector3 pb = WorldRoutePoint(ib);
+                        Vector3 pc = WorldRoutePoint(bestI);
+                        float y1 = atan2f(pa.x - pc.x, pa.z - pc.z);
+                        float y2 = atan2f(pb.x - tgt.x, pb.z - tgt.z);
+                        dYawCurve = atan2f(sinf(y2 - y1), cosf(y2 - y1));
+                        uEst = (float)bestI / (float)n;
                         ok = true;
                     }
                 }
@@ -728,9 +742,16 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                                  cf0.x * tx + cf0.z * tz);
                 }
                 float a = fabsf(ang);
-                /* velocidad objetivo por curvatura de la ruta prospectiva */
-                float vMax = 30.0f - 24.0f * fminf(fabsf(dYawCurve) / 1.1f,
-                                                   1.0f);
+                /* deadband crece con la velocidad: a 30 m/s el morro no
+                   requiere correcciones de menos de ~0.17 rad */
+                float db = 0.05f + 0.004f * car->absVel;
+                /* velocidad objetivo por curvatura de la ruta prospectiva
+                   (techo 40 m/s = 144 km/h: los checkpoints de velocidad
+                   piden 120-160 km/h en un u dado; curvas suaves < 0.25
+                   rad no penalizan) */
+                float vMax = 40.0f - 32.0f
+                           * fminf(fmaxf(fabsf(dYawCurve) - 0.25f, 0.0f)
+                                   / 0.85f, 1.0f);
                 /* a baja velocidad gas casi siempre: sin gas no gira, y en
                    el spawn (frente 143 deg contra carrera) hay que hacer un
                    cambio de sentido controlado */
@@ -743,19 +764,37 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                 /* LEFT sube el yaw con marcha adelante (Pacejka con signo
                    negativo: steer- da FyF<0, yawTorque<0, yaw-=yawRate ->
                    yaw+): ang<0 (objetivo a la derecha del morro) => LEFT */
-                InputVirtualSet(INPUT_LEFT, steerOk && ang < -0.05f);
-                InputVirtualSet(INPUT_RIGHT, steerOk && ang > 0.05f);
+                InputVirtualSet(INPUT_LEFT, steerOk && ang < -db);
+                InputVirtualSet(INPUT_RIGHT, steerOk && ang > db);
                 InputVirtualSet(INPUT_HANDBRAKE, false);
-                InputVirtualSet(INPUT_NITRO, false);
+                /* nitro en recta (curvatura baja) para objetivos de
+                   velocidad: si hay checkpoint armado, se RESERVA hasta la
+                   zona del gate y ahi el vMax ignora la curvatura (el gate
+                   pide km/h en un u dado; al completarse el evento se
+                   desarma y el driver vuelve a frenar por curvatura) */
+                const EventoDef *dev = EventosArmada();
+                bool evVel = dev != NULL
+                             && strcmp(dev->tipo, "velocidad") == 0
+                             && dev->meta > 0.0f;
+                bool inGate = evVel && uEst >= dev->meta - 0.06f
+                              && uEst <= dev->meta + 0.02f;
+                if (inGate) vMax = 40.0f;
+                bool nitroGate = evVel
+                             ? (uEst >= dev->meta - 0.10f && a < 0.5f)
+                             : (a < 0.25f && fabsf(dYawCurve) < 0.25f);
+                InputVirtualSet(INPUT_NITRO,
+                                nitroGate && car->absVel > 10.0f);
                 if (++s_driveDiag >= 20) {
                     s_driveDiag = 0;
                     printf("AUTOPLAY_DRIVE: ang=%+.2f v=%.1f vx=%+.1f "
                            "yaw=%+.2f pos=(%.1f,%.1f) idx=%d tgt=(%.1f,%.1f) "
-                           "curve=%+.2f T=%d\n",
+                           "curve=%+.2f T=%d N=%d m=%.0f u=%.3f\n",
                            ang, car->absVel, vx, car->yaw,
                            car->position.x, car->position.z, s_rIdx,
                            tgt.x, tgt.z, dYawCurve,
-                           IsActionDown(INPUT_ACCELERATE) ? 1 : 0);
+                           IsActionDown(INPUT_ACCELERATE) ? 1 : 0,
+                           IsActionDown(INPUT_NITRO) ? 1 : 0, car->nitro,
+                           uEst);
                     fflush(stdout);
                 }
             } else {
@@ -913,7 +952,38 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     if (IsGameplayExitPressed()) *state = GAME_STATE_PAUSE;
 }
 
+#ifdef ALFA_WATCHDOG
+/* Diagnostico E2E: si el bucle principal no re-arma el temporizador en 20 s
+   (bucle infinito), vuelca el RIP al stderr y sale. Inerte sin -DALFA_WATCHDOG. */
+#define _POSIX_C_SOURCE 200809L
+#include <signal.h>
+#include <sys/ucontext.h>
+#include <unistd.h>
+static void AlfaWatchdogHandler(int sig, siginfo_t *si, void *uc)
+{
+    (void)sig;
+    (void)si;
+    ucontext_t *u = (ucontext_t *)uc;
+    void *rip = (void *)u->uc_mcontext.gregs[REG_RIP];
+    char buf[64];
+    int n = snprintf(buf, sizeof buf, "WATCHDOG_RIP=%p\n", rip);
+    ssize_t w = write(2, buf, n);
+    (void)w;
+    _exit(42);
+}
+#endif
+
 int main(void) {
+#ifdef ALFA_WATCHDOG
+    {
+        struct sigaction sa;
+        memset(&sa, 0, sizeof sa);
+        sa.sa_sigaction = AlfaWatchdogHandler;
+        sa.sa_flags = SA_SIGINFO;
+        sigaction(SIGALRM, &sa, NULL);
+        alarm(20);
+    }
+#endif
     const int W = 960, H = 540;
 
     SetConfigFlags(FLAG_MSAA_4X_HINT);
@@ -982,6 +1052,9 @@ int main(void) {
     bool restart = false;
 
     while (!WindowShouldClose() && state != GAME_STATE_QUIT) {
+#ifdef ALFA_WATCHDOG
+        alarm(20);
+#endif
         float dt = GetFrameTime();
         if (dt > 0.1f) dt = 0.1f;
 
