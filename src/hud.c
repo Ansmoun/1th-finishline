@@ -11,6 +11,7 @@
 #include "route.h"
 #include "world.h"
 #include "japon_debug.h"
+#include "japon.h"
 #include "rival_car.h"
 #include "portrait.h"
 #include "eventos.h"
@@ -495,6 +496,44 @@ void DrawCarHUD(const Car *car)
         snprintf(mult, sizeof(mult), "x%.1f", s_driftMultShown);
         UIText(mult, dx + pw - (int)(8 * s) - UIMeasureText(mult, fs), y2, fs,
                multCol);
+    }
+
+    /* C7 (API de BRAVO): barra de progreso de ruta con fronteras de
+       seccion, solo en el touge (TrackIsJaponTrack). Abajo-izquierda,
+       sobre el footer (CONTRATO-UI §4: sin solape con cluster/drift). */
+    if (TrackIsJaponTrack()) {
+        float L = JaponRouteLength();
+        if (L > 1.0f) {
+            float dist = 0.0f;
+            float prog = JaponProgressAt(car->position.x, car->position.z,
+                                         &dist);
+            if (prog < 0.0f) prog = 0.0f;
+            if (prog > 1.0f) prog = 1.0f;
+            int bx, by;
+            UIAnchor(0.0f, 1.0f, 12.0f, -64.0f, &bx, &by);
+            int bw = (int)(220 * s), bh = (int)(6 * s);
+            Rectangle rb = { (float)bx, (float)by, (float)bw, (float)bh };
+            DrawRectangleRec(rb, (Color){ 0, 0, 0, 190 });
+            DrawRectangleLinesEx(rb, 1.0f, UI_ACCENT_DIM);
+            Rectangle rf = { rb.x + 1.0f, rb.y + 1.0f,
+                             (rb.width - 2.0f) * prog, rb.height - 2.0f };
+            if (rf.width > 0.5f) DrawRectangleRec(rf, UI_ACCENT);
+            /* fronteras de seccion: raya blanca vertical (patron C8 del
+               minimapa de BRAVO) */
+            for (int si = 0; si < JaponSectionCount(); si++) {
+                float f = JaponSectionStart(si) / L;
+                if (f <= 0.0f || f >= 1.0f) continue;
+                int tx = (int)(rb.x + 1.0f + (rb.width - 2.0f) * f);
+                DrawRectangle(tx, (int)rb.y + 1, 1, bh - 2, RAYWHITE);
+            }
+            int secNow = JaponSectionAt(dist);
+            if (secNow >= 0 && JaponSectionCount() > 0) {
+                const char *lab = TextFormat("SECCION %d/%d", secNow + 1,
+                                             JaponSectionCount());
+                int lf = (int)(11 * s);
+                UIText(lab, bx, by - lf - 2 * (int)s, lf, UI_ACCENT_SOFT);
+            }
+        }
     }
 }
 

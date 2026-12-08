@@ -4,6 +4,7 @@
    uisnap_hud <w> <h> <out_prefix> */
 #include "raylib.h"
 #include "track.h"
+#include "japon.h"
 #include "model.h"
 #include "car.h"
 #include "camera.h"
@@ -54,6 +55,17 @@ int main(int argc, char **argv)
     CarInit(&car);
     car.position = TrackStartPos();
     car.yaw = TrackStartYaw();
+    /* verificacion de la barra de progreso C7: argv[6] = fraccion de
+       ruta 0..1; teleporta el coche al punto correspondiente. */
+    if (japonMode && argc > 6) {
+        float frac = (float)atof(argv[6]);
+        if (frac < 0.0f) frac = 0.0f;
+        if (frac > 1.0f) frac = 1.0f;
+        int idx = (int)(frac * (JaponRouteCount() - 1));
+        car.position = JaponRoutePoint(idx);
+        printf("progreso forzado %g -> punto %d (%.1f, %.1f)\n", frac, idx,
+               car.position.x, car.position.z);
+    }
     car.absVel = 33.0f;
     car.velocityLocal.x = 33.0f;
     car.rpm = 5200.0f;
