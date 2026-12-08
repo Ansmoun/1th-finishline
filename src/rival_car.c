@@ -3,6 +3,7 @@
    japon.h (Japon), track.h y model.h. TrackSample* esta sin implementar en
    track.c (stub de BRAVO), asi que cada tipo de pista aporta su centerline. */
 #include "rival_car.h"
+#include "car.h"
 #include "track.h"
 #include "route.h"
 #include "world.h"
@@ -396,6 +397,15 @@ void RivalCarDraw(void)
     rlScalef(s_slot.scale, s_slot.scale, s_slot.scale);
     ModelDrawBody(&s_slot, (Vector3){ s_slot.ox, s_slot.oy, s_slot.oz }, WHITE);
     rlPopMatrix();
+    /* B8/#30: pilotos y faros del rival de noche/lluvia (mismo trato que
+     * el jugador; sin ellos el duelo nocturno deja al rival en negro) */
+    float nightF = 0.0f;
+    JaponSkyPalette(JaponGetTimeOfDay(), NULL, NULL, &nightF);
+    Car lc;
+    memset(&lc, 0, sizeof(lc));
+    lc.position = s_rc.pos;
+    lc.yaw = s_rc.yaw;
+    CarLightsDraw(&lc, nightF);
 }
 
 void RivalCarUnload(void)
