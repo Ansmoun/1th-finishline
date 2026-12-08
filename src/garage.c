@@ -551,7 +551,6 @@ void DrawGarageScene(const ModelSlot *slots, int curSlot)
         ModelDrawBody(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, WHITE);
         ModelDrawWheels((ModelSlot *)sl, (Vector3){ sl->ox, sl->oy, sl->oz }, 0.0f, 0.0f);
         TuningDraw(sl);
-        ModelDrawCarLights(sl, false, false, true);
         rlPopMatrix();
     } else {
         DrawCube((Vector3){ 0, 0.55f, 0 }, 1.8f, 0.7f, 4.0f, GRAY);

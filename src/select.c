@@ -470,10 +470,6 @@ void DrawCarSelectScene(const ModelSlot *slots, int curSlot)
         ModelDrawBody(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, WHITE);
         ModelDrawWheels((ModelSlot *)sl, (Vector3){ sl->ox, sl->oy, sl->oz }, 0.0f, 0.0f);
         TuningDraw(sl);
-        /* QA 2026-12-11 (admin): coches sin meshes de luces en el GLB
-           (BRZ, Impreza 2004, Mazda 3) se veian sin faros en el selector;
-           el dibujo parametrico solo existia en gameplay. */
-        ModelDrawCarLights(sl, false, false, true);
         rlPopMatrix();
     } else {
         DrawCube((Vector3){ 0, 0.55f, 0 }, 1.8f, 0.7f, 4.0f, GRAY);
