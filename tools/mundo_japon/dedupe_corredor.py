@@ -29,6 +29,8 @@ D_DUP = 3.5      # umbral de corredor duplicado
 DY_DUP = 1.0
 RUN_MIN = 1      # pares minimos de la zona
 TAPER = 8        # puntos (64 m) de rampa a cada extremo del run
+PINCH_D = 10.2   # pases 2: lechos half 5+5 se tocan hasta 10.2 m de centros
+DOT_ANTI = -0.85  # tangentes anti-paralelas (pinch de corredor, no cruce)
 
 
 def load(path):
@@ -99,6 +101,91 @@ def find_zones(recs):
     if len(cur) >= RUN_MIN:
         zones.append(cur)
     return zones
+
+
+def find_pinch_zones(recs):
+    """pases 2: pinches anti-paralelos a misma cota con d < PINCH_D (lechos
+    que se tocan aunque el centro no llegue a D_DUP): transiciones de
+    rampa de los corredores duplicados. Devuelve zonas (lista de pares
+    (i, j, d)) para desplazar la vuelta a SEP_MIN."""
+    n = len(recs)
+    grid = defaultdict(list)
+    for i, r in enumerate(recs):
+        grid[(int(r[0] // 40.0), int(r[1] // 40.0))].append(i)
+
+    def tan(i):
+        a, b = max(0, i - 2), min(n - 1, i + 2)
+        return recs[b][0] - recs[a][0], recs[b][1] - recs[a][1]
+
+    pairs = []
+    for i in range(n):
+        x, z = recs[i][0], recs[i][1]
+        cx, cz = int(x // 40.0), int(z // 40.0)
+        t1x, t1z = tan(i)
+        l1 = math.hypot(t1x, t1z)
+        if l1 < 1e-6:
+            continue
+        for dx in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                for j in grid.get((cx + dx, cz + dz), ()):
+                    if j <= i + 2:
+                        continue
+                    d = math.hypot(x - recs[j][0], z - recs[j][1])
+                    if d >= PINCH_D:
+                        continue
+                    if abs(recs[i][2] - recs[j][2]) >= DY_DUP:
+                        continue
+                    t2x, t2z = tan(j)
+                    l2 = math.hypot(t2x, t2z)
+                    if l2 < 1e-6:
+                        continue
+                    dot = (t1x * t2x + t1z * t2z) / (l1 * l2)
+                    if dot > DOT_ANTI:
+                        continue
+                    pairs.append((i, j, d))
+    pairs.sort()
+    zones = []
+    cur = []
+    for p in pairs:
+        if cur and (p[0] - cur[-1][0] > 4 or abs(p[1] - cur[-1][1]) > 8):
+            zones.append(cur)
+            cur = []
+        cur.append(p)
+    if cur:
+        zones.append(cur)
+    return zones
+
+
+def displace_zone(recs, z, need):
+    """desplaza la pata de vuelta (indices mayores) de la zona 'need' m
+    con desplazamiento pleno dentro y rampa sinusoidal fuera (C0)."""
+    j0, j1 = min(p[1] for p in z), max(p[1] for p in z)
+    bm_idx = (j0 + j1) // 2
+    a_idx = max(0, bm_idx - 2)
+    b_idx = min(len(recs) - 1, bm_idx + 2)
+    tx = recs[a_idx][0] - recs[b_idx][0]
+    tz = recs[a_idx][1] - recs[b_idx][1]
+    tl = math.hypot(tx, tz)
+    if tl < 1e-6:
+        print("  AVISO: tangente nula, pinch saltado")
+        return 0
+    nx, nz = -tz / tl, tx / tl
+    i_mid = z[len(z) // 2][0]
+    ax, az = recs[i_mid][0], recs[i_mid][1]
+    bx, bz = recs[bm_idx][0], recs[bm_idx][1]
+    d0 = math.hypot(bx - ax, bz - az)
+    d1 = math.hypot(bx + nx - ax, bz + nz - az)
+    if d1 < d0:
+        nx, nz = -nx, -nz
+    moved = 0
+    lo, hi = j0 - TAPER, j1 + TAPER
+    for j in range(max(0, lo), min(len(recs) - 1, hi) + 1):
+        t = min(1.0, min(j - lo, hi - j) / float(TAPER))
+        s = math.sin(t * math.pi / 2.0)
+        recs[j][0] += nx * need * s
+        recs[j][1] += nz * need * s
+        moved += 1
+    return moved
 
 
 def overlap_scan(recs):
@@ -187,6 +274,29 @@ def main():
             continue
         print("  desplazada vuelta (%d pts) %.2f m (dir %.3f, %.3f), "
               "rampa %d pts" % (moved, need, nx, nz, TAPER))
+
+    # pase 2: pinches anti-paralelos (transiciones de rampa de los
+    # corredores ya separados: lechos half 5+5 se tocan hasta 10.2 m)
+    pinches = find_pinch_zones(recs)
+    for z in pinches:
+        dmin = min(p[2] for p in z)
+        need = SEP_MIN - dmin
+        if need <= 0.5:
+            continue
+        # gate: zonas multi-par o pinches profundos (dmin < 6). Un par
+        # solitario marginal (d 6-10.2) suele ser la vera de un cruce a
+        # nivel legitimo: moverlo distorsionaria el cruce.
+        if len(z) < 2 and dmin >= 6.0:
+            print("pinch marginal junto a cruce, sin cambio (d min %.2f m)"
+                  % dmin)
+            continue
+        i0, i1 = z[0][0], z[-1][0]
+        j0, j1 = min(p[1] for p in z), max(p[1] for p in z)
+        print("pinch anti-paralelo: ida [%d..%d] vuelta [%d..%d] "
+              "(%d pares, d min %.2f m)" % (i0, i1, j0, j1, len(z), dmin))
+        moved = displace_zone(recs, z, need)
+        print("  desplazada vuelta (%d pts) %.2f m, rampa %d pts"
+              % (moved, need, TAPER))
 
     for k in range(1, len(recs)):
         dx = recs[k][0] - recs[k - 1][0]
