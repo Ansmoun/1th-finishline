@@ -52,6 +52,32 @@ static void Shot(const char *path, Camera3D cam)
     UnloadImage(shot);
 }
 
+/* piezas M11 de detalle: metal de basura (74,80,88)->(88,80,74), marco
+   rojo (150,52,44)->(44,52,150), marco azul (44,74,118)->(118,74,44),
+   banco de marquesina (118,96,78)->(78,96,118) */
+static int CountExtras(const char *path)
+{
+    Image img = LoadImage(path);
+    if (img.data == NULL) return -1;
+    Color *px = LoadImageColors(img);
+    int n = img.width * img.height, hits = 0;
+    for (int i = 0; i < n; i++) {
+        bool metal = px[i].r > 76 && px[i].r < 100 && px[i].g > 68 &&
+                     px[i].g < 92 && px[i].b > 60 && px[i].b < 86 &&
+                     px[i].r > px[i].g && px[i].g > px[i].b;
+        bool marcoR = px[i].r > 32 && px[i].r < 58 && px[i].g > 40 &&
+                      px[i].g < 64 && px[i].b > 136 && px[i].b < 164;
+        bool marcoB = px[i].r > 104 && px[i].r < 132 && px[i].g > 62 &&
+                      px[i].g < 86 && px[i].b > 32 && px[i].b < 58;
+        bool banco = px[i].r > 66 && px[i].r < 90 && px[i].g > 84 &&
+                     px[i].g < 108 && px[i].b > 106 && px[i].b < 130;
+        if (metal || marcoR || marcoB || banco) hits++;
+    }
+    UnloadImageColors(px);
+    UnloadImage(img);
+    return hits;
+}
+
 /* ventanas calidas de noche: (255,214,130) -> almacenado (130,214,255) */
 static int CountWin(const char *path)
 {
@@ -111,6 +137,10 @@ int main(int argc, char **argv)
     int control = CountRoofs(fControl);
     printf("pixeles de tejado: pueblo=%d control-montana=%d\n",
            pueblo, control);
+    int extras = CountExtras(fPueblo);
+    int extrasCtrl = CountExtras(fControl);
+    printf("piezas M11 (metal/marco/banco): pueblo=%d control=%d\n",
+           extras, extrasCtrl);
 
     /* noche: ventanas del pueblo iluminadas; camara en la via alineada
      * a la casa k=1 (a 12-16 m) mirando a las ventanas a 1.35 m */
@@ -145,6 +175,10 @@ int main(int argc, char **argv)
     printf("%s: pueblo del pie visible desde la via (>40 px y >=3x control)\n",
            ok ? "OK  " : "FAIL");
     if (!ok) fails++;
+    bool okExtra = extras > 8 && extras > extrasCtrl * 3;
+    printf("%s: detalle urbano M11 visible (>8 px y >=3x control)\n",
+           okExtra ? "OK  " : "FAIL");
+    if (!okExtra) fails++;
     bool okWin = winNoche > 20 && winNoche > winDia * 3;
     printf("%s: ventanas del pueblo iluminadas de noche (>20 px y >=3x dia)\n",
            okWin ? "OK  " : "FAIL");
