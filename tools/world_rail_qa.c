@@ -52,7 +52,13 @@ static float ProjRoute(float x, float z, float *ryOut)
         float e1 = fabsf(adHere - 4.562f), e2 = fabsf(adHere - 4.600f);
         float dBHere = e1 < e2 ? e1 : e2;
         float dPHere = fabsf(adHere - 4.740f);
+        float dL0 = fabsf(adHere - 0.075f);
+        float dL1 = fabsf(adHere - 2.900f);
+        float dL2 = fabsf(adHere - 3.050f);
         float score = dBHere < dPHere ? dBHere : dPHere;
+        if (dL0 < score) score = dL0;
+        if (dL1 < score) score = dL1;
+        if (dL2 < score) score = dL2;
         if (score < bestScore) {
             bestScore = score;
             bestLat = latHere;
@@ -141,6 +147,32 @@ int main(void)
     snprintf(buf, sizeof(buf), "%d verts de poste, tope sobre calzada +%.2f (esperado ~+0.62)",
              posts, postTopDelta);
     Check("postes detras de la viga", posts > 8 && fabsf(postTopDelta - 0.62f) < 0.12f, buf);
+
+    /* C3/Mundo: marcas viales en GEOMETRIA (antes solo textura) */
+    static Vector3 lv[16384];
+    int lcnt = WorldLineVertsNear(p.x, p.z, 9.0f, lv, 16384);
+    int edgeL = 0, edgeR = 0, dash = 0;
+    float lErrMax = 0.0f;
+    for (int v = 0; v < lcnt; v++) {
+        float ry;
+        float lat = ProjRoute(lv[v].x, lv[v].z, &ry);
+        float ad = fabsf(lat);
+        float h = lv[v].y - ry;
+        float off;
+        if (fabsf(ad - 2.900f) < fabsf(ad - 3.050f)) off = fabsf(ad - 2.900f);
+        else off = fabsf(ad - 3.050f);
+        if (off < 0.012f && h > 0.035f && h < 0.075f) {
+            if (lat < 0) edgeL++; else edgeR++;
+            if (off > lErrMax) lErrMax = off;
+        } else if (ad < 0.087f && h > 0.035f && h < 0.075f) {
+            dash++;
+        }
+    }
+    snprintf(buf, sizeof(buf), "%d verts de linea; borde L=%d R=%d (desvio max %.4f m), central %d",
+             lcnt, edgeL, edgeR, lErrMax, dash);
+    Check("lineas de borde en geometria a ambos lados",
+          edgeL > 10 && edgeR > 10 && edgeL + edgeR >= 30 && lErrMax < 0.012f, buf);
+    Check("linea central discontinua en geometria", dash > 4, buf);
 
     int segOK = 0;
     const int offs[5] = { -8, -4, 0, 4, 8 };
