@@ -746,10 +746,15 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                         /* la ruta de Mundo es ABIERTA (hueco de 412.7 m
                            seg n-1->0, route_probe): ventana SIN envolver;
                            tras cruzar la linea el salto > 50 m reinicia la
-                           busqueda completa y recaptura en idx 0.. */
-                        int lo = s_rIdx - 90;
+                           busqueda completa y recaptura en idx 0..
+                           EXCEPCION closing: la ruta VUELVE a pasar junto
+                           a p0 hacia idx ~1007 (medido en drift20: coche a
+                           2 m de route[0] con nearest clavado en 1007
+                           porque la ventana no ve los idx 0..): busqueda
+                           COMPLETA para que el u haga wrap */
+                        int lo = s_closing ? 0 : s_rIdx - 90;
                         if (lo < 0) lo = 0;
-                        int hi = s_rIdx + 90;
+                        int hi = s_closing ? n - 1 : s_rIdx + 90;
                         if (hi > n - 1) hi = n - 1;
                         float bestD2 = 1e30f;
                         for (int k = lo; k <= hi; k++) {
