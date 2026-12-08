@@ -80,12 +80,13 @@ static int selectedSfxIdx = 4;
 static int selectedAmbIdx = 3;   /* A5: volumen ambiente 75% por defecto */
 static int selectedMusicaIdx = 4;
 
-/* A1(b)/A2: pieza musical de menu y de carrera. 0 original, 1..3 Bach,
-   4..9 generos del catalogo A2, 10 rotacion por carrera. Piezas distintas
-   posibles para menu/carrera. */
+/* A1(c) 2026-12-09: pieza musical de menu y de carrera. 0 original,
+   1..9 piezas OpenGameArt (ver assets/audio/LICENSES.md), 10 rotacion por
+   carrera. Piezas distintas posibles para menu/carrera. */
 static const char *kMusicPieceNames[] = {
-    "ORIGINAL", "MINUET", "TOCATA", "BADINERIE",
-    "EUROBEAT", "J-RAVE", "PHONK", "FUNK", "HOUSE", "RALLY-HOUSE", "ROTACION"
+    "ORIGINAL", "FEVER", "CLIMAX", "EUROPOP",
+    "TECNODRIVE", "NIGHTDRIVE", "CHILLWAVE", "ARCADE", "HYPERFLIGHT",
+    "FUNKY-HOUSE", "ROTACION"
 };
 #define MUSIC_PIECE_N ((int)(sizeof(kMusicPieceNames) / sizeof(kMusicPieceNames[0])))
 static int selectedMusicMenuIdx = 0;

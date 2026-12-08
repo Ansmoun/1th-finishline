@@ -1,26 +1,34 @@
 # assets/audio — Música y SFX
 
-Todo el audio de este directorio es obra propia generada por código del
-repositorio, sin material de terceros.
+Catálogo musical A1(c) (2026-12-09): piezas nuevas desde OpenGameArt,
+adaptadas a loop de juego (90-120 s, 22050 Hz mono 16-bit, costura
+crossfade cola→pre-roll). La música generada por código anterior fue
+rechazada por el admin y retirada de la rotación.
+
+Adaptación propia (recorte alineado a compás, loop con crossfade,
+remuestreo, mezcla a mono, normalización RMS): no altera la licencia del
+origen. Atribución obligatoria para CC-BY (la CI la verifica con
+`gen_creditos`).
 
 | Archivo       | Origen                                          | Licencia |
 |---------------|-------------------------------------------------|----------|
-| menu_loop.wav | Generado por `tools/gen_music.py` (96 BPM, 20 s)| CC0 1.0  |
-| race_loop.wav | Generado por `tools/gen_music.py` (128 BPM, 15 s)| CC0 1.0 |
-| race_minuet.wav | Generado por `tools/gen_music_bach.py`: melodía de J.S. Bach (m. 1750, dominio público) + arreglo/síntesis propios | CC0 1.0 |
-| race_toccata.wav | Generado por `tools/gen_music_bach.py`: melodía de J.S. Bach (m. 1750, dominio público) + arreglo/síntesis propios | CC0 1.0 |
-| race_badinerie.wav | Generado por `tools/gen_music_bach.py`: melodía de J.S. Bach (m. 1750, dominio público) + arreglo/síntesis propios | CC0 1.0 |
-| race_eurobeat_grieg.wav | Generado por `tools/gen_music_generos.py`: melodía de E. Grieg (dominio público) + arreglo eurobeat/síntesis propios | CC0 1.0 |
-| race_jrave_vivaldi.wav | Generado por `tools/gen_music_generos.py`: melodía de A. Vivaldi (dominio público) + arreglo j-rave/síntesis propios | CC0 1.0 |
-| race_phonk_mozart.wav | Generado por `tools/gen_music_generos.py`: melodía de W.A. Mozart (dominio público) + arreglo phonk/síntesis propios | CC0 1.0 |
-| race_funk_joplin.wav | Generado por `tools/gen_music_generos.py`: melodía de S. Joplin (dominio público) + arreglo funk/síntesis propios | CC0 1.0 |
-| race_house_satie.wav | Generado por `tools/gen_music_generos.py`: melodía de E. Satie (dominio público) + arreglo house/síntesis propios | CC0 1.0 |
-| race_rallyhouse_beethoven.wav | Generado por `tools/gen_music_generos.py`: melodía de L. v. Beethoven (dominio público) + arreglo rally-house/síntesis propios | CC0 1.0 |
-| candidatos/*.wav | Generado por `tools/gen_music_generos.py`: melodías de dominio público (Grieg/Vivaldi/Mozart/Joplin/Satie/Beethoven) + síntesis propia por género | CC0 1.0 |
+| menu_loop.wav | OpenGameArt: "Retroracing Menu (Synthwave)" de bogart-vgm — https://opengameart.org/content/retroracing-menu-synthwave (adaptado: loop 21.5 s) | CC-BY 4.0 |
+| race_loop.wav | Generado por `tools/gen_music.py` (128 BPM, 15 s) — pieza ORIGINAL (fallback) | CC0 1.0 |
+| race_eurobeat_fever.wav | OpenGameArt: "Fever Stadium" de mintodog — https://opengameart.org/content/fever-stadium (adaptado: loop 90.7 s) | CC0 1.0 |
+| race_eurobeat_climax.wav | OpenGameArt: "Fever Stadium" (climax BPM 180) de mintodog — https://opengameart.org/content/fever-stadium (adaptado: loop 91.0 s) | CC0 1.0 |
+| race_europop_tecnomania.wav | OpenGameArt: "Technomania101 - 2000's europop electronic dance music" de fupi — https://opengameart.org/content/technomania101-2000s-europop-electronic-dance-music (adaptado: loop 90.3 s) | CC0 1.0 |
+| race_techno_drive.wav | OpenGameArt: "Techno DRIVE!!!" de centurionofwar — https://opengameart.org/content/techno-drive (adaptado: loop 90.7 s) | CC-BY 4.0 |
+| race_nightdrive.wav | OpenGameArt: "Long Night Drive" de Alexandr Zhelanov — https://opengameart.org/content/long-night-drive (adaptado: loop 91.0 s) | CC-BY 4.0 |
+| race_chillwave_night.wav | OpenGameArt: "Chillwave Nightdrive" de bogart-vgm — https://opengameart.org/content/chillwave-nightdrive (adaptado: loop 91.8 s) | CC-BY 3.0 |
+| race_arcade_tune.wav | OpenGameArt: "Arcade Racing Tune" de rezoner — https://opengameart.org/content/arcade-racing-tune (adaptado: loop 91.0 s) | CC-BY 3.0 |
+| race_hyperflight.wav | OpenGameArt: "Hyperflight Racing" de cynicmusic — https://opengameart.org/content/hyperflight-racing (adaptado: loop 90.0 s) | CC0 1.0 |
+| race_funky_house.wav | OpenGameArt: "Funky House" de Of Far Different Nature — https://opengameart.org/content/funky-house (adaptado: loop 91.0 s) | CC0 1.0 |
 | sfx/*.wav | Generado por `tools/gen_sfx.py` (derrape/viento/lluvia/choques, loops y golpes) | CC0 1.0 |
 
-Regenerables en cualquier momento (síntesis pura, sin samples externos).
-Estado: A1 integrado en el juego (selector de música en OPCIONES);
-catálogo A2 integrado en el selector (DECISIÓN SIN VEREDICTO 2026-12-07:
-los 6 géneros entran como elección opcional, default sigue siendo ORIGINAL;
-veredicto del admin pendiente para convertirlos en default o retirarlos).
+Fuentes de verificación (página del asset, licencia y archivo original):
+`docs/verificacion/musica/`.
+
+Regenerables: race_loop.wav y sfx/ se regeneran con los scripts
+`tools/gen_music.py` y `tools/gen_sfx.py`; las piezas OGA provienen de los
+archivos originales guardados en `docs/verificacion/musica/` (adaptación
+documentada en `docs/verificacion/musica/README.md`).

@@ -1,0 +1,70 @@
+# Verificación musical A1(c) — catálogo OpenGameArt (2026-12-09)
+
+## Qué es
+
+Candidatos de música seleccionados, descargados y adaptados como loops de
+juego (90-120 s, 22050 Hz mono 16-bit, costura perfecta). El catálogo
+integrado vive en `assets/audio/` (ver `assets/audio/LICENSES.md`); aquí se
+guardan los archivos ORIGINALES de OpenGameArt para auditar licencias y
+permitir regenerar las adaptaciones.
+
+## Patrón de referencia (productos terminados)
+
+Estética objetivo: bandas sonoras de Initial D Arcade Stage, Tokyo Xtreme
+Racer y Wangan Midnight (el PATRÓN, no los assets): eurobeat/dance/techno
+con energía sostenida, BPM alto (120-185), synthesized, nocturno. Los
+candidatos OGA se eligieron por género y tempo, no por parecido literal.
+
+## Selección e integración (9 piezas de rotación + menú)
+
+| Pieza integrada (assets/audio) | Candidato (este directorio) | Página OGA | Autor | Licencia | Duración loop |
+|---|---|---|---|---|---|
+| race_eurobeat_fever.wav | candidato_fever_stadium.ogg | /content/fever-stadium | mintodog | CC0 | 90.7 s |
+| race_eurobeat_climax.wav | candidato_fever_stadium_climax.ogg | /content/fever-stadium | mintodog | CC0 | 91.0 s |
+| race_europop_tecnomania.wav | candidato_technomania101.ogg | /content/technomania101-2000s-europop-electronic-dance-music | fupi | CC0 | 90.3 s |
+| race_techno_drive.wav | candidato_techno_drive.ogg | /content/techno-drive | centurionofwar | CC-BY 4.0 | 90.7 s |
+| race_nightdrive.wav | candidato_long_night_drive_EXTRACTO.wav | /content/long-night-drive | alexandr-zhelanov | CC-BY 4.0 | 91.0 s |
+| race_chillwave_night.wav | candidato_chillwave_nightdrive.mp3 | /content/chillwave-nightdrive | bogart-vgm | CC-BY 3.0 | 91.8 s |
+| race_arcade_tune.wav | candidato_arcade_racing.mp3 | /content/arcade-racing-tune | rezoner | CC-BY 3.0 | 91.0 s |
+| race_hyperflight.wav | candidato_hyperflight_EXTRACTO.wav | /content/hyperflight-racing | cynicmusic | CC0 | 90.0 s |
+| race_funky_house.wav | candidato_funky_house_EXTRACTO.wav | /content/funky-house | of-far-different-nature | CC0 | 91.0 s |
+| menu_loop.wav | candidato_retroracing_menu.mp3 | /content/retroracing-menu-synthwave | bogart-vgm | CC-BY 4.0 | 21.5 s |
+
+Pieza ORIGINAL (race_loop.wav, fallback en OPCIONES): sigue siendo la
+generada por `tools/gen_music.py` (CC0, obra propia).
+
+Los archivos `_EXTRACTO.wav` son extractos mono 22050 Hz para documentación
+(los originales pesaban >10 MB); la fuente completa es la URL de la tabla.
+
+## Adaptación (pipeline documentado)
+
+1. Descarga con Python `urllib` + User-Agent de navegador (curl bloqueado
+   en el sandbox); verificación de licencia en la página del asset
+   (campo "License(s)").
+2. Mezcla a mono + remuestreo a 22050 Hz (`scipy.signal.resample_poly`).
+3. Estimación de BPM por autocorrelación de envolvente de onsets.
+4. Corte alineado a compás (múltiplo de 4 beats dentro de 90-120 s;
+   menú 20-90 s), punto de inicio A en zona de energía (score
+   `min(energía región, 2.5·energía pre-roll)`).
+5. Costura perfecta: la cola se mezcla con el PRE-ROLL `x[A-f:A]`
+   (f = 1.2 s, ventana coseno elevado). Al dar la vuelta,
+   `S[L-1] ≈ x[A-1]` sigue naturalmente en `S[0] = x[A]`: continuidad
+   de forma de onda garantizada por construcción.
+6. Normalización RMS a -15 dBFS con limitador de pico a -0.7 dBFS.
+7. Verificación numérica: `tools/verifica_loops.py` (RMS de costura vs
+   interior y salto de muestra en la costura).
+
+## Descarte de candidatos
+
+- "06-06-19 Synthwave" (CC-BY-SA): licencia ShareAlike NO permitida por la
+  norma del repo (solo CC0/CC-BY).
+- "Fast fun action techno loop 1" (CC0): 6.1 s, demasiado corto para
+  extender a 90 s sin repetición audible.
+- Música generada por código (Bach/grieg/etc. de la sesión anterior):
+  rechazada por el admin, retirada de la rotación y de `assets/audio/`.
+
+## Historial (anterior)
+
+`poc_eurobeat_game.ogg` y `loop90_eurobeat_game.ogg`: prototipos generados
+por código de la sesión 2026-12-08 (obra propia, CC0). Se conservan como
+historial de verificación; NO están integrados en el juego.
