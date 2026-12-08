@@ -28,6 +28,8 @@ int     WorldEarthworkVerts(void); /* QA: verts de obra de tierra (muros de cort
 int     WorldHairpinVertsNear(float x, float z, float r, Vector3 *out, int maxOut); /* QA: verts de senalizacion de horquillas (bandas/skids/flechas) */
 float   WorldBankY(float s, float lat); /* QA: offset de altura del peralte a arco s y lateral lat (positivo = izquierda) */
 float   WorldRouteSAt(int i); /* QA: coordenada de arco s del punto i de la trazada */
+int     WorldTownHouseCount(void); /* QA/API: casas del pueblo del pie (0 si no hay nucleo) */
+Vector3 WorldTownHousePos(int k); /* QA/API: posicion base de la casa k del pueblo ({0} si k invalido) */
 float   WorldTerrainNodeY(float x, float z); /* altura EXACTA de nodo del terreno renderizado (WorldSurfaceY + saturacion bajo calzada) */
 void    WorldSetListener(Vector3 pos);
 Vector3 WorldRoutePoint(int i);

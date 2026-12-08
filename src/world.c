@@ -1597,6 +1597,82 @@ static bool IsNearCrest(float x, float z, const Vector2 *crests, int n, float r)
     return false;
 }
 
+/* C4/Mundo fase 2: colocacion determinista de la casa k del pueblo del
+ * pie (valle = segmento de menor altitud). Compartida por el horneado
+ * (BuildDecorMesh) y el glow nocturno (WTownGlowDraw). */
+#define WTOWN_HOUSE_N 19
+
+static bool WTownHouse(int k, Vector3 *pos, float *w, float *dep, float *h,
+                       float *r1out)
+{
+    int nT = s_route.count;
+    if (nT < 16 || k < 0 || k >= WTOWN_HOUSE_N) return false;
+    int townI = 0;
+    float townY = 1e9f;
+    for (int i = 4; i + 4 < nT; i++) {
+        float y = RoadYAtS(s_route.s[i]);
+        if (y < townY) { townY = y; townI = i; }
+    }
+    int i = townI + 2 + k * 3;
+    if (i < 2 || i + 2 >= nT) return false;
+    unsigned tseed = 4242u;
+    float r0 = 0.0f, r1 = 0.0f, r2 = 0.0f;
+    for (int j = 0; j <= k; j++) {
+        tseed = tseed * 1664525u + 1013904223u;
+        r0 = (float)((tseed >> 8) & 0xFFFF) / 65535.0f;
+        tseed = tseed * 1664525u + 1013904223u;
+        r1 = (float)((tseed >> 8) & 0xFFFF) / 65535.0f;
+        tseed = tseed * 1664525u + 1013904223u;
+        r2 = (float)((tseed >> 8) & 0xFFFF) / 65535.0f;
+    }
+    int ia = i > 0 ? i - 1 : 0;
+    int ib = i + 1 < nT ? i + 1 : nT - 1;
+    float tvx = s_route.p[ib].x - s_route.p[ia].x;
+    float tvz = s_route.p[ib].y - s_route.p[ia].y;
+    float tvl = sqrtf(tvx * tvx + tvz * tvz);
+    if (tvl < 1e-5f) return false;
+    tvx /= tvl; tvz /= tvl;
+    float nvx = -tvz, nvz = tvx;
+    int tside = (k % 2 == 0) ? -1 : 1;
+    float lat = 12.0f + r0 * 4.0f;
+    float px = s_route.p[i].x + nvx * lat * (float)tside;
+    float pz = s_route.p[i].y + nvz * lat * (float)tside;
+    float d2;
+    NearestSample(px, pz, &d2);
+    if (d2 < 12.0f * 12.0f) return false;
+    float py = WorldSurfaceY(px, pz);
+    float sA = WorldSurfaceY(px + 3.0f, pz) - WorldSurfaceY(px - 3.0f, pz);
+    float sB = WorldSurfaceY(px, pz + 3.0f) - WorldSurfaceY(px, pz - 3.0f);
+    float slope = sqrtf(sA * sA + sB * sB) / 6.0f;
+    if (slope > 0.30f) return false;
+    pos->x = px; pos->y = py; pos->z = pz;
+    *w = 4.5f + r1 * 2.5f;
+    *dep = 3.5f + r2 * 2.0f;
+    *h = 2.6f + r0 * 1.2f;
+    *r1out = r1;
+    return true;
+}
+
+int WorldTownHouseCount(void)
+{
+    if (s_route.count < 16) return 0;
+    int cnt = 0;
+    for (int k = 0; k < WTOWN_HOUSE_N; k++) {
+        Vector3 hp;
+        float w, dep, h, r1;
+        if (WTownHouse(k, &hp, &w, &dep, &h, &r1)) cnt++;
+    }
+    return cnt;
+}
+
+Vector3 WorldTownHousePos(int k)
+{
+    Vector3 out = { 0.0f, 0.0f, 0.0f };
+    float w, dep, h, r1;
+    WTownHouse(k, &out, &w, &dep, &h, &r1);
+    return out;
+}
+
 static bool BuildDecorMesh(void)
 {
     MeshBuilder mb;
@@ -1801,66 +1877,31 @@ static bool BuildDecorMesh(void)
      * japon.c:3504: nucleo urbano en el valle, piezas a lo largo de la
      * ruta dentro del nucleo). Casas con tejado a dos aguas horneadas
      * en vertex color; el valle es el segmento de menor altitud. */
-    {
-        int nT = s_route.count;
-        int townI = 0;
-        float townY = 1e9f;
-        for (int i = 4; i + 4 < nT; i++) {
-            float y = RoadYAtS(s_route.s[i]);
-            if (y < townY) { townY = y; townI = i; }
-        }
-        int pieces = 0;
+    int pieces = 0;
+    for (int k = 0; k < WTOWN_HOUSE_N; k++) {
+        Vector3 hp;
+        float w, dep, h, r1;
+        if (!WTownHouse(k, &hp, &w, &dep, &h, &r1)) continue;
         unsigned tseed = 4242u;
-        int tside = 1;
-        for (int k = 0; k < 19; k++) {
-            int i = townI + 2 + k * 3;
-            if (i < 2 || i + 2 >= nT) continue;
+        for (int j = 0; j <= k; j++) {
             tseed = tseed * 1664525u + 1013904223u;
-            float r0 = (float)((tseed >> 8) & 0xFFFF) / 65535.0f;
             tseed = tseed * 1664525u + 1013904223u;
-            float r1 = (float)((tseed >> 8) & 0xFFFF) / 65535.0f;
             tseed = tseed * 1664525u + 1013904223u;
-            float r2 = (float)((tseed >> 8) & 0xFFFF) / 65535.0f;
-            int ia = i > 0 ? i - 1 : 0;
-            int ib = i + 1 < nT ? i + 1 : nT - 1;
-            float tvx = s_route.p[ib].x - s_route.p[ia].x;
-            float tvz = s_route.p[ib].y - s_route.p[ia].y;
-            float tvl = sqrtf(tvx * tvx + tvz * tvz);
-            if (tvl < 1e-5f) continue;
-            tvx /= tvl; tvz /= tvl;
-            float nvx = -tvz, nvz = tvx;
-            tside = -tside;
-            float lat = 12.0f + r0 * 4.0f;
-            float px = s_route.p[i].x + nvx * lat * (float)tside;
-            float pz = s_route.p[i].y + nvz * lat * (float)tside;
-            float d2;
-            NearestSample(px, pz, &d2);
-            if (d2 < 12.0f * 12.0f) continue;
-            float py = WorldSurfaceY(px, pz);
-            float sA = WorldSurfaceY(px + 3.0f, pz) -
-                       WorldSurfaceY(px - 3.0f, pz);
-            float sB = WorldSurfaceY(px, pz + 3.0f) -
-                       WorldSurfaceY(px, pz - 3.0f);
-            float slope = sqrtf(sA * sA + sB * sB) / 6.0f;
-            if (slope > 0.30f) continue;
-            float w = 4.5f + r1 * 2.5f;
-            float dep = 3.5f + r2 * 2.0f;
-            float h = 2.6f + r0 * 1.2f;
-            Color walls[4] = {
-                { 222, 214, 198, 255 }, { 208, 196, 178, 255 },
-                { 196, 186, 168, 255 }, { 226, 206, 178, 255 }
-            };
-            MB_AddBox(&mb, px, py + h * 0.5f, pz, w, h, dep,
-                      walls[(int)((tseed >> 5) & 3)]);
-            float rw = (w > dep ? w : dep) * 0.72f;
-            Color roof = ((tseed >> 9) & 1) ? (Color) { 150, 72, 58, 255 }
-                                            : (Color) { 74, 70, 76, 255 };
-            MB_AddPyramid(&mb, px, py + h, pz, rw, 1.6f + r1 * 1.2f, roof);
-            pieces++;
         }
-        if (pieces > 0)
-            printf("world: pueblo del pie %d casas\n", pieces);
+        Color walls[4] = {
+            { 222, 214, 198, 255 }, { 208, 196, 178, 255 },
+            { 196, 186, 168, 255 }, { 226, 206, 178, 255 }
+        };
+        MB_AddBox(&mb, hp.x, hp.y + h * 0.5f, hp.z, w * 0.5f, h * 0.5f,
+                  dep * 0.5f, walls[(int)((tseed >> 5) & 3)]);
+        float rw = (w > dep ? w : dep) * 0.575f;
+        Color roof = ((tseed >> 9) & 1) ? (Color) { 150, 72, 58, 255 }
+                                        : (Color) { 74, 70, 76, 255 };
+        MB_AddPyramid(&mb, hp.x, hp.y + h, hp.z, rw, 1.6f + r1 * 1.2f, roof);
+        pieces++;
     }
+    if (pieces > 0)
+        printf("world: pueblo del pie %d casas\n", pieces);
     bool ok = MB_Build(&mb, &s_decor);
     if (ok) s_decorLoaded = true;
     return ok;
@@ -2490,6 +2531,7 @@ static void WRainTick(float dt);
 static void WRainDraw(void);
 static void WStudsDraw(void);
 static void WLampGlowDraw(void);
+static void WTownGlowDraw(void);
 
 void WorldSetListener(Vector3 pos)
 {
@@ -2598,6 +2640,37 @@ static void WLampGlowDraw(void)
     }
 }
 
+/* C4/Mundo fase 2: ventanas del pueblo iluminadas de noche/lluvia
+ * (mismo onF que farolas; posiciones deterministas de WTownHouse) */
+static void WTownGlowDraw(void)
+{
+    if (s_route.count < 16) return;
+    float nightF = 0.0f;
+    JaponSkyPalette(JaponGetTimeOfDay(), NULL, NULL, &nightF);
+    float onF = nightF;
+    if (JaponRainLevel() > 0.55f && onF < 0.55f) onF = 0.55f;
+    if (onF <= 0.35f) return;
+    Color win = { 255, 214, 130, 255 };
+    for (int k = 0; k < WTOWN_HOUSE_N; k++) {
+        Vector3 hp;
+        float w, dep, h, r1;
+        if (!WTownHouse(k, &hp, &w, &dep, &h, &r1)) continue;
+        float dx = hp.x - s_listener.x;
+        float dz = hp.z - s_listener.z;
+        if (dx * dx + dz * dz > 300.0f * 300.0f) continue;
+        DrawCube((Vector3) { hp.x, hp.y + 1.35f,
+                             hp.z - dep * 0.5f - 0.04f },
+                 w * 0.22f, 0.5f, 0.08f, win);
+        DrawCube((Vector3) { hp.x, hp.y + 1.35f,
+                             hp.z + dep * 0.5f + 0.04f },
+                 w * 0.22f, 0.5f, 0.08f, win);
+        DrawCube((Vector3) { hp.x - w * 0.5f - 0.04f, hp.y + 1.35f, hp.z },
+                 0.08f, 0.5f, dep * 0.22f, win);
+        DrawCube((Vector3) { hp.x + w * 0.5f + 0.04f, hp.y + 1.35f, hp.z },
+                 0.08f, 0.5f, dep * 0.22f, win);
+    }
+}
+
 /* B7: reflectantes de la linea central (cat's eyes; patron StudsDraw de
  * japon.c: solo de noche/lluvia, cada 20 m de arco, cerca del oyente;
  * hacen legible el trazado a faros) */
@@ -2651,6 +2724,7 @@ void WorldDraw(void)
     WRainDraw();
     WStudsDraw();
     WLampGlowDraw();
+    WTownGlowDraw();
 }
 
 void WorldUnload(void)
