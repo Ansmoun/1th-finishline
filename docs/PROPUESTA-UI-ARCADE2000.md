@@ -28,6 +28,13 @@ respetar estas reglas. Norma padre: `docs/CONTRATO-UI.md`.
 Regla CONTRATO-UI §6: máx 2 acentos; el rojo nunca es decorativo.
 Texto normal `#D9D9DE`, atenuado `#8A8A90` (~35% de énfasis al degradar).
 
+### Colores semánticos funcionales (no cuentan como acento decorativo)
+
+| Color | Semántica fija | Regla |
+|---|---|---|
+| `SKYBLUE` (raylib) | NITRO / estado frío / modo CONTRARRELOJ | solo junto a texto o forma (§6: el color nunca es único canal). Nunca para títulos ni decoración |
+| `UI_DANGER` (rojo) | peligro / salida / zona roja | exclusivamente peligro |
+
 ## Tipografía (jerarquía de 4 niveles, CONTRATO-UI §1.5)
 
 | Nivel | Fuente | Tamaño (base 960x540, escala `UIHudS`) |
