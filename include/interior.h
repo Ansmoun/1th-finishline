@@ -9,7 +9,7 @@
  * interior (9/16: evo9, sr_sz, sr_s8, sr_fn, sr_lk4, sr_y7, sr_3S,
  * sr_N1, sr_S1). Con el cristal translucido (fix_glass.py) el hueco se
  * ve atravesado: esto lo rellena sin tocar los GLB. Geometria en espacio
- * GLB (forward = -Z, igual que ModelDrawCarLights) derivada del bbox de
+ * GLB (forward = -Z) derivada del bbox de
  * las mallas de carroceria; cacheada por dimensiones. */
 
 /* true si el slot no tiene ningun mesh clasificado INTERIOR. */

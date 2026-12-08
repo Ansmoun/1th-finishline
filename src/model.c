@@ -620,45 +620,6 @@ void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint)
 }
 
 
-/* C5: luces emisivas del coche. Se llama DENTRO de la transformacion del
- * coche (igual que ModelDrawBody) desde DrawCarSlot de main.c:
- *   ModelDrawCarLights(s, car->brakeInput > 0.5f, car->reversing,
- *                      JaponIsNight());
- * Convencion: forward = -Z -> cola en +Z (bmax.z), faros en -Z (bmin.z). */
-void ModelDrawCarLights(const ModelSlot *slot, bool braking, bool reversing,
-                        bool headlights)
-{
-    if (slot == 0 || !slot->loaded || !slot->tuning.dimsValid) return;
-    const Vector3 bmin = slot->tuning.bmin;
-    const Vector3 bmax = slot->tuning.bmax;
-    float halfX = 0.5f * (bmax.x - bmin.x);
-    float hgt = bmax.y - bmin.y;
-    float zr = bmax.z + 0.01f;
-    float zf = bmin.z - 0.01f;
-    float lx = 0.52f * halfX;
-    float y = bmin.y + 0.70f * hgt;
-    Color tail = reversing ? (Color) { 250, 250, 240, 255 }
-                           : (braking ? (Color) { 255, 36, 26, 255 }
-                                      : (Color) { 130, 22, 18, 255 });
-    float lw = braking || reversing ? 0.30f : 0.26f;
-    DrawCube((Vector3) { lx, y, zr }, lw, 0.10f, 0.04f, tail);
-    DrawCube((Vector3) { -lx, y, zr }, lw, 0.10f, 0.04f, tail);
-    /* B4: halo emisivo barato de noche con freno/reversa (cubo mayor
-     * detras de la luz, sin shader) */
-    if (headlights && (braking || reversing)) {
-        Color halo = reversing ? (Color) { 148, 148, 138, 255 }
-                               : (Color) { 164, 40, 32, 255 };
-        DrawCube((Vector3) { lx, y, zr + 0.03f }, lw + 0.12f, 0.17f, 0.02f,
-                 halo);
-        DrawCube((Vector3) { -lx, y, zr + 0.03f }, lw + 0.12f, 0.17f, 0.02f,
-                 halo);
-    }
-    if (headlights) {
-        Color beam = { 255, 244, 200, 255 };
-        DrawCube((Vector3) { lx, y, zf }, 0.26f, 0.09f, 0.04f, beam);
-        DrawCube((Vector3) { -lx, y, zf }, 0.26f, 0.09f, 0.04f, beam);
-    }
-}
 
 void ModelDrawWheels(ModelSlot *slot, Vector3 offset, float steerAngle, float spinAngle)
 {
@@ -728,9 +689,9 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
         TuningResetWheels(slot);
         ModelSplitWheels(slot);
         ClassifyRegions(slot, g_modelPaths[i]);
-        /* E1: bbox de carroceria disponible siempre (la placa de bajo y
-           ModelDrawCarLights dependen de dims; antes solo se activaba con
-           spoiler). Una sola vez por carga. */
+        /* E1: bbox de carroceria disponible siempre (la placa de bajo
+           depende de dims; antes solo se activaba con spoiler). Una sola
+           vez por carga. */
         if (!slot->tuning.dimsValid) {
             BoundingBox bb = GetModelBoundingBox(slot->model);
             slot->tuning.bmin = bb.min;
@@ -1332,7 +1293,7 @@ int ModelSetWheelFrom(int carId, int srcCarId, int wheelSet)
  * cola +Z (ModelSplitWheels clasifica wheelFront con cz<0), ancho X, alto Y.
  * No tocan geometria; el receptor de piezas del admin coloca cada modelo
  * en pos con su normal outward y la transformacion mundial la pone el
- * draw del coche (main.c), igual que ModelDrawCarLights. */
+ * draw del coche (main.c). */
 const char *ModelAnchorName(int anchor)
 {
     switch (anchor) {
