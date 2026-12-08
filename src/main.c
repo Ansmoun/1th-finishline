@@ -734,15 +734,17 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                             }
                         }
                     } else {
-                        /* la ruta de Mundo es CERRADA: la ventana envuelve
-                           (si no, al llegar a la meta el nearest clava en
-                           n-1, ok=false y el driver queda inerto sin cruzar
-                           la linea: vuelta nunca contada) */
+                        /* la ruta de Mundo es ABIERTA (hueco de 412.7 m
+                           seg n-1->0, route_probe): ventana SIN envolver;
+                           tras cruzar la linea el salto > 50 m reinicia la
+                           busqueda completa y recaptura en idx 0.. */
+                        int lo = s_rIdx - 90;
+                        if (lo < 0) lo = 0;
+                        int hi = s_rIdx + 90;
+                        if (hi > n - 1) hi = n - 1;
                         float bestD2 = 1e30f;
-                        for (int k = s_rIdx - 90; k <= s_rIdx + 90; k++) {
-                            int i = k % n;
-                            if (i < 0) i += n;
-                            Vector3 rp = WorldRoutePoint(i);
+                        for (int k = lo; k <= hi; k++) {
+                            Vector3 rp = WorldRoutePoint(k);
                             float dx = rp.x - car->position.x;
                             float dz = rp.z - car->position.z;
                             float d2 = dx * dx + dz * dz;
@@ -756,22 +758,27 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                         while (bestI < 0) bestI += n;
                         while (bestI >= n) bestI -= n;
                         s_rIdx = bestI;
-                        /* la ruta de Mundo es ABIERTA: hueco de 412.7 m
-                           entre el ultimo punto y el 0 (route_probe). El
-                           anillo fisico cierra; en el tramo final el
-                           objetivo es el punto 0 (se cruza la linea por
-                           la carretera real, no por la ruta) */
-                        bool nearEnd = bestI >= n - 15;
+                        /* ruta ABIERTA: clamp al final; solo en los
+                           ultimos ~50 m (12 seg de ~4.3 m) el objetivo
+                           pasa al punto 0 para cruzar la linea por la
+                           carretera fisica que cierra el anillo */
+                        bool nearEnd = bestI >= n - 12;
                         int look = 30 + (int)(car->absVel * 1.5f);
                         if (look > 75) look = 75;
                         if (fabsf(s_lookCurve) > 2.2f) look = 10;
                         else if (fabsf(s_lookCurve) > 1.2f) look = 18;
+                        int ti = bestI + look;
+                        if (ti > n - 1) ti = n - 1;
                         tgt = nearEnd ? WorldRoutePoint(0)
-                                      : WorldRoutePoint((bestI + look) % n);
+                                      : WorldRoutePoint(ti);
+                        int in8 = bestI + 8;
+                        if (in8 > n - 1) in8 = n - 1;
                         tgtN = nearEnd ? WorldRoutePoint(0)
-                                       : WorldRoutePoint((bestI + 8) % n);
-                        int ia = (bestI + 2) % n;
-                        int ib = (bestI + look + 2) % n;
+                                       : WorldRoutePoint(in8);
+                        int ia = bestI + 2;
+                        if (ia > n - 1) ia = n - 1;
+                        int ib = bestI + look + 2;
+                        if (ib > n - 1) ib = n - 1;
                         Vector3 pa = WorldRoutePoint(ia);
                         Vector3 pb = WorldRoutePoint(ib);
                         Vector3 pc = WorldRoutePoint(bestI);
