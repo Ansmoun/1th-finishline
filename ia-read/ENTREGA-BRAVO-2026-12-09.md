@@ -646,3 +646,28 @@ terreno ya acompana; el cielo estatico se nota sobre todo de noche).
 Regresion: bateria 32/32 (incluidos world_test de geometria y walktest,
 traffic QA 11/11, atmo QA), smoke 25 s rc=124, E2E duelo_rin_mundo
 rc=124 + evento armado.
+
+Presupuesto: el rehornedo por presupuesto anade <= ~8 ms CPU al peor
+frame (3 unidades; medido por diferencia contra el baseline de draw
+RLSW 47.95 -> 53.19 ms con unidades pendientes). El draw RLSW headless
+no es representativo del in-game GL; el coste CPU del rebake si lo es.
+
+## 19. M10 en el Mundo — faros y pilotos del trafico NPC — COMPLETO
+
+De noche/lluvia los coches NPC eran siluetas apagadas. Patron
+LampGlowDraw de japon.c (nightF de JaponSkyPalette + umbral 0.35 +
+lluvia >0.55 enciende igual): 2 cubos calidos (faros, local -z) y 2
+rojos (pilotos, local +z) por coche ACTIVO, dentro del mismo
+rlPushMatrix (0 draws extra de modelo).
+
+A/B numerico (tools/world_lights_qa; cuenta de pixeles con el swap R/B
+del screenshot RLSW documentado en el propio harness):
+
+| toma | pixeles pilotos | pixeles faros |
+|---|---|---|
+| dia 12h | 0 | 0 |
+| noche 22h | 90 | 122 |
+
+Capturas: docs/verificacion/mundo/luces_dia.png / luces_noche.png.
+Regresion: 12/12 (traffic + mundo + fisica + modos + QA nuevos), smoke
+rc=124.
