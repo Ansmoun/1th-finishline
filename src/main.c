@@ -525,6 +525,39 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
     }
     car->position = TrackStartPos();
     car->yaw = TrackStartYaw();
+    /* F3 (E2E): 1TH_AUTOPLAY_SPAWN_U=<u> nace sobre la ruta en ese
+       progreso (0..1) mirando en sentido de carrera: valida el cierre
+       de un objetivo (meta en u dado) sin una vuelta completa. Inerte
+       sin la variable. */
+    {
+        const char *su = getenv("1TH_AUTOPLAY_SPAWN_U");
+        if (su != NULL && su[0] != '\0') {
+            float uSpawn = (float)atof(su);
+            Vector3 rp = { 0.0f, 0.0f, 0.0f };
+            Vector3 rn = { 0.0f, 0.0f, 0.0f };
+            if (uSpawn > 0.001f && uSpawn < 0.999f
+                && TrackIsWorldTrack() && WorldRouteCount() > 8) {
+                int n = WorldRouteCount();
+                int si = (int)(uSpawn * (float)n);
+                rp = WorldRoutePoint(si);
+                rn = WorldRoutePoint((si + 4) % n);
+            } else if (uSpawn > 0.001f && uSpawn < 0.999f
+                       && TrackIsJaponTrack() && JaponRouteCount() > 8) {
+                int n = JaponRouteCount();
+                int si = (int)(uSpawn * (float)n);
+                if (si > n - 5) si = n - 5;
+                rp = JaponRoutePoint(si);
+                rn = JaponRoutePoint(si + 4);
+            }
+            if (rn.x != 0.0f || rn.z != 0.0f) {
+                car->position.x = rp.x;
+                car->position.z = rp.z;
+                car->position.y = TrackHeightAt(rp.x, rp.z) + 0.5f;
+                /* forward = (-sin(yaw), -cos(yaw)) => yaw = atan2(-dx,-dz) */
+                car->yaw = atan2f(-(rn.x - rp.x), -(rn.z - rp.z));
+            }
+        }
+    }
     /* J1: modo contrarreloj (opcion "modo" = 1, toggle en seleccion de
        pista) corre sin rival: solo el cronometro y el record. */
     bool crono = SaveGetOptionInt("modo", 0) == 1;
