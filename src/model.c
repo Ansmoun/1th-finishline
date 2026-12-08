@@ -49,6 +49,12 @@ static int RegionOfName(const char *n)
     if (strstr(n, "interior") || strstr(n, "seat") || strstr(n, "dash")
         || strstr(n, "cabin"))
         return MODEL_REGION_INTERIOR;
+    /* QA admin: los submeshes _exterior (SX_exterior del BRZ) son trim con
+     * arte propio (pilotos rojos, molduras): teñirlos con la pintura del
+     * jugador mataba el rojo de los pilotos (rojo x azul = oscuro). Sin
+     * tinte, igual que el interior. */
+    if (strstr(n, "exterior"))
+        return MODEL_REGION_INTERIOR;
     if (strstr(n, "body") || strstr(n, "carpaint") || strstr(n, "paint"))
         return MODEL_REGION_BODY;
     return -1;

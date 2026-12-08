@@ -25,9 +25,9 @@ def has_alpha(path):
     return im.mode in ('RGBA', 'LA', 'PA') or (im.mode == 'P' and 'transparency' in im.info)
 
 def smoked_texbuf():
-    # cristal ahumado opaco: la textura de vidrio de SR/VDrift es transparente
-    # al 100% con RGB negro y a traves del coche se ve la carretera
-    im = Image.new('RGBA', (4, 4), (28, 32, 40, 255))
+    # cristal translucido (alpha 107 = 0.42, igual que fix_glass.py): con
+    # alpha 255 queda opaco y no se ve el interior a traves de las ventanas
+    im = Image.new('RGBA', (4, 4), (28, 32, 40, 107))
     buf = io.BytesIO()
     im.save(buf, 'PNG', optimize=True)
     buf.seek(0)
@@ -650,6 +650,7 @@ def conv_sr_cardir(cardir, code, name):
             'interior': [f'{code}_interior.png', 'interior.png'],
             'wheel': [f'{code}_wheel.png', 'wheel.png', f'{code}_Tire.png', 'Tire.png'],
             'brake': [f'{code}_Brake.png', f'{code}_brake.png', f'{code}_brake.jpg', f'{code}_wheel.png', 'wheel.png', f'{code}_Tire.png', 'Tire.png'],
+            'lights': [f'{code}_lights.png', f'{code}_light.png'],
             'driver': [f'{code}_driver.png', 'driver.png'],
         }
         for c in extra + cands.get(role, []) + [f'{matname}.png', f'{matname}.jpg']:
@@ -782,6 +783,23 @@ def conv_sr_cardir(cardir, code, name):
         _brighten_cache[path] = buf
         return buf
 
+    def tint_texbuf(path, rgb):
+        import numpy as np
+        im = Image.open(path).convert('RGB')
+        a = np.asarray(im).astype(np.float32)
+        a = a * np.array(rgb, dtype=np.float32)
+        im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGB')
+        buf = io.BytesIO()
+        im.save(buf, 'PNG', optimize=True)
+        buf.seek(0)
+        return buf
+
+    def flat_texbuf(rgb):
+        buf = io.BytesIO()
+        Image.new('RGBA', (4, 4), tuple(rgb) + (255,)).save(buf, 'PNG', optimize=True)
+        buf.seek(0)
+        return buf
+
     # UV fuera de [0,1]: FN guarda el cuerpo con UV en [-1,1] y la mascara
     # body00_red tiene los shells de la carroceria centrados: el muestreo raw
     # pinta el 14% de los vertices (coche negro) y con shift +0.5,+0.5 el 52%
@@ -849,6 +867,12 @@ def conv_sr_cardir(cardir, code, name):
         frole = role_of_file(fn)
         for s in parse_ogre_any(path):
             role = frole if frole else role_of(s['name'])
+            if 'light' in s['name'].lower():
+                # S8_rear_lights: submesh propio de pilotos. El rol por fichero
+                # daria 'interior' (S8_interior.mesh) y su textura oscura; en
+                # SR el material car.mat lleva diffuse 1.0 0.2 0.2 (rojo) sobre
+                # S8_rear_lights.png (gris). Rol 'lights' + texbuf tintado.
+                role = 'lights'
             if role == 'driver':
                 tex = None
                 for c in (f'{code}_driver.png', 'driver.png'):
@@ -903,6 +927,14 @@ def conv_sr_cardir(cardir, code, name):
                 # muy oscura, brillo medio 22/255, y sin env-map de SR se ve vacio)
                 part['ds'] = True
                 part['texbuf'] = brighten_texbuf(tex, None)
+            if role == 'lights':
+                # doble cara y tinte rojo del material SR (car.mat diffuse
+                # 1.0 0.2 0.2); sin textura, rojo plano
+                part['ds'] = True
+                if tex:
+                    part['texbuf'] = tint_texbuf(tex, (1.0, 0.2, 0.2))
+                else:
+                    part['texbuf'] = flat_texbuf((224, 40, 36))
             parts.append(part)
 
     # Carroceria mal etiquetada en el fuente de SR (caso HR): HR_body.mesh
@@ -951,6 +983,79 @@ def conv_sr_cardir(cardir, code, name):
         brake_parts = [remap[pi] for pi in brake_parts if pi in remap]
     if nrem:
         print(f'  zfight: {nrem} tris coplanares eliminados entre piezas')
+
+    # --- faros/pilotos horneados -------------------------------------------
+    # En SR las luces son ARTE de la textura body00_add (shader main.shader:
+    # albedo = lerp(diffuse, red.r*carColour, 1-diffuse.a)). Los coches cuya
+    # body00_add esta VACIA (alpha max 0, verificado PNG para SX y S8) no
+    # tienen nada: el shader los deja igual a la pintura y en el GLB se ve el
+    # hueco. Se hornean quads finos (malla propia, material *_lights => region
+    # LIGHTS en model.c, se dibujan sin tinte y con su color) pegados al skin
+    # del body: 2 quads curvados (grid 3x3 por lado) muestreando la superficie.
+    # Banda frontal del BRZ: cluster geometrico (morro -2.14, y hasta 0.20).
+    # Banda trasera del BRZ: arte rojo real medido en SX_exterior.png via UV
+    #   (lentes x +-0.76..0.84, y 0.04..0.26, z 1.67..1.78, enterradas bajo el
+    #   skin que llega a z 1.87: los quads van por FUERA, z = max local +0.012).
+    # Impreza 2008 (S8): solo faros; los pilotos ya son S8_rear_lights.
+    LIGHT_BAKE = {
+        'SX': {'front': ((0.46, 0.84), (0.02, 0.20)),
+               'rear':  ((0.70, 0.90), (0.02, 0.26))},
+        'S8':  {'front': ((0.45, 0.87), (-0.25, 0.03))},
+    }
+    def add_light_quads(parts, code):
+        spec = LIGHT_BAKE.get(code)
+        if not spec:
+            return
+        import numpy as np
+        addp = os.path.join(texdir, code + '_body00_add.png')
+        if os.path.exists(addp):
+            im = Image.open(addp)
+            if im.mode in ('RGBA', 'LA') or (im.mode == 'P' and 'transparency' in im.info):
+                if im.convert('RGBA').getchannel('A').getextrema()[1] > 0:
+                    print(f'  luces: {code}_body00_add tiene arte, sin quads')
+                    return
+        # superficie: body + trim exterior (el parachoques de SX_exterior
+        # llega mas lejos que el skin del body y taparia el quad en angulo)
+        skin = [p for p in parts if p.get('role') == 'body'
+                or 'exterior' in p['name'].lower()]
+        B = np.array([v[0] for p in skin for v in p['verts']], dtype=np.float64)
+        if len(B) == 0:
+            return
+        zmin, zmax = B[:, 2].min(), B[:, 2].max()
+        zmid = 0.5 * (zmin + zmax)
+        for kind, (xband, yband) in spec.items():
+            front = kind == 'front'
+            verts, idx = [], []
+            for sx in (1.0, -1.0):
+                xs = [sx * (xband[0] + (xband[1] - xband[0]) * t) for t in (0, 0.5, 1)]
+                ys = [yband[0] + (yband[1] - yband[0]) * t for t in (0, 0.5, 1)]
+                base = len(verts)
+                for yi, yy in enumerate(ys):
+                    for xi, xx in enumerate(xs):
+                        d2 = (B[:, 0] - xx) ** 2 + (B[:, 1] - yy) ** 2
+                        nb = B[(d2 < 0.09 ** 2)
+                               & ((B[:, 2] < zmid) if front else (B[:, 2] > zmid))]
+                        if len(nb):
+                            zz = (nb[:, 2].min() if front else nb[:, 2].max())
+                        else:
+                            zz = zmin if front else zmax
+                        zz += -0.02 if front else 0.02
+                        verts.append(((xx, yy, zz), (xi / 2.0, 1.0 - yi / 2.0)))
+                for yi in range(2):
+                    for xi in range(2):
+                        a = base + yi * 3 + xi
+                        # ambos windings: raylib cullea backfaces (ignora
+                        # doubleSided del glTF) y el lado espejado invierte
+                        idx += [a, a + 3, a + 1, a + 1, a + 3, a + 4,
+                                a + 1, a + 3, a, a + 4, a + 3, a + 1]
+            color = (218, 224, 235) if front else (186, 22, 20)
+            parts.append({'name': f'{code}_{kind}_lights', 'verts': verts,
+                          'idx': idx, 'texpath': None, 'alpha': False,
+                          'role': 'lights', 'texbuf': flat_texbuf(color),
+                          'ds': True})
+            print(f'  luces horneadas: {code}_{kind}_lights '
+                  f'({len(idx) // 3} tris)')
+    add_light_quads(parts, code)
 
     # no wheel mesh in this car? borrow ES's
     if not wheel_parts:
