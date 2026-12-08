@@ -927,7 +927,11 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                     else s_stuckT = 0.0f;
                     if (s_stuckT > 1.2f) {
                         s_revMode = true;
-                        s_revClock = 2.5f;
+                        /* mas morro fuera de sitio => mas maniobra
+                           (horquillas 180 en carretera estrecha) */
+                        float need = 1.5f + 2.0f * aN;
+                        if (need > 4.5f) need = 4.5f;
+                        s_revClock = need;
                         s_revCount++;
                     }
                 } else {
