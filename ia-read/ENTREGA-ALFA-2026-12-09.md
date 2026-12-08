@@ -800,3 +800,24 @@ Verificacion numerica (numpy, lote 16 coches pre/post, docs/verificacion/coches/
   fill barra Mundo 954 px ACCENT / Japon 864 px; etiquetas SOFT 81 px
   ("RUTA 50%") / 118 px ("SECCION n/6") en y[621,627].
 - Commits `00028b8` (gancho) y `9122590` (trafico_test + CI).
+
+## 30. QA de superposiciones y multi-resolucion (CONTRATO-UI §4) (08:10 UTC)
+
+- Objetivo auto-impuesto: auditar la linea de setup de carrera rapida
+  (ahora con TRAFICO) en las 3 resoluciones soportadas y en estado con
+  evento armado (uisnap_select "fichas" arma sprint_alpina1_mitad).
+- Resultado (medicion numerica PIL sobre capturas):
+  - Centrado exacto: centro de la linea 480/640/960 px en 960x540,
+    1280x720 y 1920x1080 = centro de pantalla en las tres.
+  - Ancho proporcional 268/352/538 px; sin recorte (x max 614/816/1229).
+  - Sin solape: borde DIM del panel superior en y=118 (540p), glifos
+    desde y=121 (gap 3 px constante); lista de pistas desde y>=134/179:
+    sin contacto.
+  - Color SOFT exacto en las tres; ACCENT_DIM solo en bordes.
+- Style-guide (docs/PROPUESTA-UI-ARCADE2000.md) actualizado: paleta
+  incorpora UI_ACCENT_SOFT (#B4821E, texto secundario 5.8:1) y la regla
+  "ACCENT_DIM JAMAS texto". Evidencia anexada a
+  docs/verificacion/ui/CONTRASTE.md.
+- CI: todos los pushes de la sesion verdes (trafico_test incluido en la
+  bateria, run 48015629070 success).
+- Commit `4a0273d`.
