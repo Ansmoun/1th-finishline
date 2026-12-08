@@ -503,3 +503,36 @@ void JaponTrafficSetDensity(float d);  /* 0..1 multiplicador sobre la
 Cuando BRAVO exponga esas firmas, la fila `TRAFICO: <AUTO|OFF|LIGERO|DENSO>`
 en la seleccion de pista es un cambio de 20 lineas en select.c/main.c
 (mismo patron que hora/clima de la seccion 12).
+
+## 18. F1: encadenamiento de eventos por `requisito` (06:35 UTC)
+
+**Que**: la ORDEN (§6) pide eventos "instanciables y encadenables en
+tablon/lista. Sin narrativa". Hasta ahora no existia encadenamiento.
+Implementado el campo `requisito = <id>` en la plantilla del catalogo:
+un evento con requisito no completado queda BLOQUEADO: no se evalua en
+ningun Notify, no se puede armar y se muestra gris con `[BLOQUEADO]` y
+la linea `requiere: <id>` en el navegador de EXTRAS.
+
+**Cambios**:
+- `include/eventos.h`: `char req[EVENTO_ID_MAX]` en `EventoDef` +
+  `bool EventosReqCumplido(const EventoDef *e)`.
+- `src/eventos.c`: parser de la clave `requisito`; helper `ReqOk`
+  (sin requisito o requisito completado = OK); guardas en
+  `EventosNotifyLap`, `EventosNotifySpeed`, `EventosNotifyDrift`,
+  `EventosNotifyDuel`, `EventosNotifySprint` y `EventosArm`.
+- `src/menu.c` (navegador EVENTOS SANDBOX): eventos bloqueados en GRAY,
+  prefijo `[BLOQUEADO]`, sin marcador `>` ni acento, linea
+  `requiere: <id>` bajo el detalle.
+- `assets/data/eventos.txt`: evento ejemplo `[drift_mundo_pro]`
+  (drift, Mundo (prototipo), 1800 pts, $1400) con
+  `requisito = drift_mundo_touge` (evento existente en el catalogo).
+- `tools/eventos_test.c`: 4 checks nuevos (parse del requisito,
+  bloqueado no completa ni paga aunque los puntos alcancen,
+  req cumplido tras completar el touge, desbloqueado completa y paga
+  $1400; el total del save refleja tambien los $900 del touge que se
+  completa en la misma vuelta).
+
+**Evidencia**: `eventos_test: 0 fallos` (23 checks); build.sh 0
+warnings; smoke 25 s exit 124; batería de CI completa re-ejecutada
+(ver resultado abajo); commit `2743220` (rebased sobre el C4 de BRAVO
+`03cf1da`, sin conflictos).
