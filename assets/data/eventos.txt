@@ -72,3 +72,37 @@ pista = Japon (Akagi)
 objetivo = 85.0
 recompensa = 800
 desc = Reto cronometrado en Akagi: baja completa en 85 s
+
+# H6: checkpoint de velocidad (gate en vivo a progreso "meta" con
+# "objetivo" en km/h; se arma desde el navegador de EXTRAS) y drift
+# (puntos de derrape en una vuelta, "objetivo" en puntos).
+
+[velocidad_akagi_mitad]
+tipo = velocidad
+pista = Japon (Akagi)
+meta = 0.45
+objetivo = 140
+recompensa = 800
+desc = Checkpoint de velocidad: cruza la mitad de la bajada a 140 km/h
+
+[velocidad_mundo_recta]
+tipo = velocidad
+pista = Mundo (prototipo)
+meta = 0.60
+objetivo = 120
+recompensa = 600
+desc = Checkpoint de velocidad: 120 km/h en la recta trasera
+
+[drift_mundo_touge]
+tipo = drift
+pista = Mundo (prototipo)
+objetivo = 1000
+recompensa = 900
+desc = Drift: acumula 1000 puntos de derrape en una vuelta
+
+[drift_alpina1]
+tipo = drift
+pista = Alpina 1 (TORCS)
+objetivo = 800
+recompensa = 700
+desc = Drift: 800 puntos de derrape en una vuelta en Alpina 1
