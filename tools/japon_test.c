@@ -426,6 +426,24 @@ int main(void)
               buf);
     }
 
+    {
+        /* C5: el reloj AVANZA solo cada frame (TimeTick en JaponSetListener);
+         * congelable para la carrera rapida con JaponSetClockAuto(false) */
+        bool defOn = JaponClockAuto();
+        float h0 = JaponGetTimeOfDay();
+        JaponSetClockAuto(false);
+        Vector3 lp = JaponRoutePoint(0);
+        JaponSetListener(lp);
+        bool frozen = fabsf(JaponGetTimeOfDay() - h0) < 0.0001f;
+        JaponSetClockAuto(true);
+        JaponSetListener(lp);
+        bool ticked = JaponGetTimeOfDay() != h0;
+        JaponSetTimeOfDay(h0);
+        JaponSetClockAuto(defOn);
+        Check("reloj automatico (C5)", defOn && frozen && ticked,
+              "default on, congelado off, avanza on");
+    }
+
     int signN = JaponSignCount();
     snprintf(buf, sizeof(buf), "%d senales (chev+flecha+espejo, tope 512)", signN);
     Check("senales recalibradas (R<80/130/50)",

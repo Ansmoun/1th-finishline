@@ -293,7 +293,7 @@ static float s_chunkBakeZ[JPN_SLOT_N];
 static int *s_bldChunkStart = NULL;
 static int *s_bldChunkItems = NULL;
 static float s_drawDist = 1200.0f;
-static float s_fogDist = 900.0f;
+static float s_fogDist = 750.0f;
 static float s_frustum[6][4];
 static float s_plazaY = 0.0f;
 static Texture2D s_groundTex;
@@ -327,6 +327,13 @@ static int s_bldNightLoc = -1;
  * Por defecto tarde clara (15h): paleta dia, fogDist completo y la
  * transicion a tarde/noche queda como progresion, no como base. */
 static float s_timeOfDay = 15.0f;
+/* el reloj del mundo AVANZA solo (1 h de juego cada 5 min reales, 12x):
+ * estaba congelado porque nadie llamaba JaponAdvanceTime en partida y el
+ * admin leia "siempre es de dia" (C5). Con 15h de salida, una corrida de
+ * 30-50 min atraviesa tarde dorada -> anochecer -> noche: progresion
+ * perceptible sin empezar de noche (veredicto "noche perpetua" #20).
+ * La carrera rapida puede congelarlo con JaponSetClockAuto(false). */
+static bool s_clockAuto = true;
 static unsigned int s_envVersion = 1u;
 static unsigned int s_chunkEnvVer[JPN_SLOT_N];
 
@@ -1056,6 +1063,7 @@ static void RivalInit(void);
 static void RivalTick(float dt);
 static float SpWrapGap(float playerS, float rivalS);
 static void RainTick(float dt);
+static void TimeTick(float dt);
 static void SprintGateDraw(void);
 static void SignalDraw(void);
 static void LampGlowDraw(void);
@@ -1443,6 +1451,7 @@ void JaponTrafficTick(float dt)
     PedsTick(dt);
     EffectsTick(dt);
     RivalTick(dt);
+    TimeTick(dt);
     RainTick(dt);
     if (s_rivalOn && s_dataLoaded) {
         RoadHit spq;
@@ -2157,6 +2166,12 @@ float JaponRainLevel(void)
     return s_rainLevel;
 }
 
+static void TimeTick(float dt)
+{
+    if (!s_clockAuto || !s_dataLoaded) return;
+    JaponSetTimeOfDay(s_timeOfDay + dt * (1.0f / 300.0f));
+}
+
 static void RainTick(float dt)
 {
     /* ciclo automatico: cada 70-160 s cambia entre seco/ligero/medio con
@@ -2720,6 +2735,16 @@ void JaponSetTimeOfDay(float hours)
 void JaponAdvanceTime(float hoursDelta)
 {
     JaponSetTimeOfDay(s_timeOfDay + hoursDelta);
+}
+
+void JaponSetClockAuto(bool on)
+{
+    s_clockAuto = on;
+}
+
+bool JaponClockAuto(void)
+{
+    return s_clockAuto;
 }
 
 Color JaponGetSkyColor(void)
@@ -6850,7 +6875,10 @@ void JaponSetDrawDistance(float d)
     if (d < 600.0f) d = 600.0f;
     if (d > 2400.0f) d = 2400.0f;
     s_drawDist = d;
-    s_fogDist = d - 300.0f;
+    /* C5: la niebla cerraba a d-300 (900 m con el default 1200) y no se
+     * percibia; con d*0.62 el velo atmosferico empieza a notarse a mitad de
+     * camino y la bruma horneada se lee sin tapar el mundo */
+    s_fogDist = d * 0.45f;
     if (s_fogDist < 400.0f) s_fogDist = 400.0f;
 }
 
