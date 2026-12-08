@@ -5,6 +5,7 @@
 #include "raylib.h"
 #include "track.h"
 #include "japon.h"
+#include "world.h"
 #include "model.h"
 #include "car.h"
 #include "camera.h"
@@ -49,7 +50,9 @@ int main(int argc, char **argv)
 
     /* modo japon: pista Akagi con el minimapa enriquecido (A9) */
     const bool japonMode = (argc > 4 && !strcmp(argv[4], "japon"));
+    const bool mundoMode = (argc > 4 && !strcmp(argv[4], "mundo"));
     if (japonMode) TrackSelect(3);
+    else if (mundoMode) TrackSelect(2);
     else TrackBuild();
     Car car;
     CarInit(&car);
@@ -57,14 +60,16 @@ int main(int argc, char **argv)
     car.yaw = TrackStartYaw();
     /* verificacion de la barra de progreso C7: argv[6] = fraccion de
        ruta 0..1; teleporta el coche al punto correspondiente. */
-    if (japonMode && argc > 6) {
+    if ((japonMode || mundoMode) && argc > 6) {
         float frac = (float)atof(argv[6]);
         if (frac < 0.0f) frac = 0.0f;
         if (frac > 1.0f) frac = 1.0f;
-        int idx = (int)(frac * (JaponRouteCount() - 1));
-        car.position = JaponRoutePoint(idx);
-        printf("progreso forzado %g -> punto %d (%.1f, %.1f)\n", frac, idx,
-               car.position.x, car.position.z);
+        int n = japonMode ? JaponRouteCount() : WorldRouteCount();
+        int idx = (int)(frac * (n - 1));
+        car.position = japonMode ? JaponRoutePoint(idx)
+                                 : WorldRoutePoint(idx);
+        printf("progreso forzado %g -> punto %d/%d (%.1f, %.1f)\n", frac,
+               idx, n, car.position.x, car.position.z);
     }
     car.absVel = 33.0f;
     car.velocityLocal.x = 33.0f;
@@ -123,6 +128,8 @@ int main(int argc, char **argv)
             Economy_DriftTick(true, 0.1f, 220.0f);
     }
 
+    printf("diag: pista=%s idx=%d worldLen=%.1f\n", TrackName(TrackCurrent()),
+           TrackCurrent(), WorldRoadLength());
     BeginDrawing();
     ClearBackground((Color){ 12, 12, 18, 255 });
     BeginMode3D(cc.cam);

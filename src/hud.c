@@ -499,14 +499,22 @@ void DrawCarHUD(const Car *car)
     }
 
     /* C7 (API de BRAVO): barra de progreso de ruta con fronteras de
-       seccion, solo en el touge (TrackIsJaponTrack). Abajo-izquierda,
-       sobre el footer (CONTRATO-UI §4: sin solape con cluster/drift). */
-    if (TrackIsJaponTrack()) {
-        float L = JaponRouteLength();
+       seccion, solo en el touge (TrackIsJaponTrack). En el Mundo
+       (prototipo) misma barra sin secciones (API World, etiqueta %).
+       Abajo-izquierda, sobre el footer (CONTRATO-UI §4: sin solape con
+       cluster/drift). */
+    bool mundoTrack =
+        strncmp(TrackName(TrackCurrent()), "Mundo", 5) == 0;
+    if (TrackIsJaponTrack() || mundoTrack) {
+        float dist = 0.0f;
+        float prog = TrackIsJaponTrack()
+                         ? JaponProgressAt(car->position.x, car->position.z,
+                                           &dist)
+                         : WorldProgressAt(car->position.x, car->position.z,
+                                           &dist);
+        float L = TrackIsJaponTrack() ? JaponRouteLength()
+                                      : WorldRoadLength();
         if (L > 1.0f) {
-            float dist = 0.0f;
-            float prog = JaponProgressAt(car->position.x, car->position.z,
-                                         &dist);
             if (prog < 0.0f) prog = 0.0f;
             if (prog > 1.0f) prog = 1.0f;
             int bx, by;
@@ -519,17 +527,24 @@ void DrawCarHUD(const Car *car)
                              (rb.width - 2.0f) * prog, rb.height - 2.0f };
             if (rf.width > 0.5f) DrawRectangleRec(rf, UI_ACCENT);
             /* fronteras de seccion: raya blanca vertical (patron C8 del
-               minimapa de BRAVO) */
-            for (int si = 0; si < JaponSectionCount(); si++) {
-                float f = JaponSectionStart(si) / L;
-                if (f <= 0.0f || f >= 1.0f) continue;
-                int tx = (int)(rb.x + 1.0f + (rb.width - 2.0f) * f);
-                DrawRectangle(tx, (int)rb.y + 1, 1, bh - 2, RAYWHITE);
-            }
-            int secNow = JaponSectionAt(dist);
-            if (secNow >= 0 && JaponSectionCount() > 0) {
-                const char *lab = TextFormat("SECCION %d/%d", secNow + 1,
-                                             JaponSectionCount());
+               minimapa de BRAVO); solo el touge tiene secciones C7 */
+            if (TrackIsJaponTrack()) {
+                for (int si = 0; si < JaponSectionCount(); si++) {
+                    float f = JaponSectionStart(si) / L;
+                    if (f <= 0.0f || f >= 1.0f) continue;
+                    int tx = (int)(rb.x + 1.0f + (rb.width - 2.0f) * f);
+                    DrawRectangle(tx, (int)rb.y + 1, 1, bh - 2, RAYWHITE);
+                }
+                int secNow = JaponSectionAt(dist);
+                if (secNow >= 0 && JaponSectionCount() > 0) {
+                    const char *lab = TextFormat("SECCION %d/%d", secNow + 1,
+                                                 JaponSectionCount());
+                    int lf = (int)(11 * s);
+                    UIText(lab, bx, by - lf - 2 * (int)s, lf,
+                           UI_ACCENT_SOFT);
+                }
+            } else {
+                const char *lab = TextFormat("RUTA %.0f%%", prog * 100.0f);
                 int lf = (int)(11 * s);
                 UIText(lab, bx, by - lf - 2 * (int)s, lf, UI_ACCENT_SOFT);
             }
