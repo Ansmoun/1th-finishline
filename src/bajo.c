@@ -83,28 +83,17 @@ static void BajoTri(BajoBuf *b, float v[3][3], unsigned char r,
 static void BajoQuad2(BajoBuf *b, float v[4][3], unsigned char r,
                       unsigned char g, unsigned char bl)
 {
-    float rv[4][3];
-    for (int i = 0; i < 4; i++) {
-        rv[i][0] = v[3 - i][0];
-        rv[i][1] = v[3 - i][1];
-        rv[i][2] = v[3 - i][2];
-    }
     float a1[3][3] = { { v[0][0], v[0][1], v[0][2] },
                        { v[1][0], v[1][1], v[1][2] },
                        { v[2][0], v[2][1], v[2][2] } };
     float a2[3][3] = { { v[0][0], v[0][1], v[0][2] },
                        { v[2][0], v[2][1], v[2][2] },
                        { v[3][0], v[3][1], v[3][2] } };
-    float b1[3][3] = { { rv[0][0], rv[0][1], rv[0][2] },
-                       { rv[1][0], rv[1][1], rv[1][2] },
-                       { rv[2][0], rv[2][1], rv[2][2] } };
-    float b2[3][3] = { { rv[0][0], rv[0][1], rv[0][2] },
-                       { rv[2][0], rv[2][1], rv[2][2] },
-                       { rv[3][0], rv[3][1], rv[3][2] } };
+    /* Solo los tris con normal hacia abajo (la placa se ve desde abajo);
+       las copias invertidas z-fightean al mismo plano y renderizan
+       brillantes desde abajo (medido: 231 en sr_hi). */
     BajoTri(b, a1, r, g, bl);
     BajoTri(b, a2, r, g, bl);
-    BajoTri(b, b1, r, g, bl);
-    BajoTri(b, b2, r, g, bl);
 }
 
 void BajoDrawPlate(const ModelSlot *slot)
