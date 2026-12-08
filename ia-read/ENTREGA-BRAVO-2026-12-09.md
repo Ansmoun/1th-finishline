@@ -87,7 +87,7 @@ Commit `55125ce`.
 - Continuidad del taper (numpy sobre el asset): 3 runs desplazados
   (zona A+B 35 pts, max 9.07 m; corredor1 34 pts, max 1.46 m; descenso
   16 pts, max 1.87 m). Salto lateral maximo 1.70 m/pt = pico de derivada
-  del taper sinusoidal disañado (pi/2 * 9.07/8 = 1.78): rampa suave, sin
+  del taper sinusoidal diseniado (pi/2 * 9.07/8 = 1.78): rampa suave, sin
   discontinuidades (C0/C1). Mobiliario y senales se derivan de la ruta en
   runtime (FurnitureBuild usa s_routeP, solo nucleos urbanos) -> los
   desplazamientos no dejan props flotantes. A/B visual zona A (captura
