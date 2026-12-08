@@ -887,3 +887,13 @@ Verificacion numerica (numpy, lote 16 coches pre/post, docs/verificacion/coches/
   contacto con la barra (y=634) ni el footer (y=653); ui_test 0 fallos,
   sectors_test TODO OK, build 0 warnings.
 - Commit `e60901a`.
+
+## 35. Primera partida sin crash + etiqueta de seccion a 540p (08:30 UTC)
+
+- E2E de primera partida (sin build/save.ini previo, binario real):
+  40 s completos, RC=124 (timeout), sin crash. El save no se escribe si
+  nada cambia (autosave por dirty-flag: comportamiento correcto).
+  Sin tutorial duplicado a nivel de API (tutorial_test 2 sesiones).
+- Etiqueta de seccion con nombre (S34) verificada a 960x540: SOFT
+  82 px en y[465,471], gap 6 px con la barra (y[477,480]) y 19 px con
+  el footer (y>=490). Sin solapes en resolucion minima.
