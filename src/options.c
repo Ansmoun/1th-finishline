@@ -483,7 +483,7 @@ void DrawOptionsMenu(void) {
        lista quedaba fuera de pantalla) */
     float s = UIGetScale();
     UIPanel panel = { (Rectangle){ 60.0f * s, 85.0f * s, 500.0f * s, 420.0f * s },
-                      Fade(BLACK, 0.45f), RED, 1.0f };
+                      Fade(BLACK, 0.45f), UI_ACCENT_DIM, 1.0f };
     UIDrawPanel(panel);
 
     int startY = (int)(92 * s);
