@@ -145,7 +145,37 @@ Evidencia: eventos_test 19 OK 0 fallos, modos_test 18/18.
 build.sh sigue 0 warnings; compilación local con `-D_FORTIFY_SOURCE=2`:
 0 warnings en garage.c y model.c.
 
-### 4b.3 Taller: la galería de vinilos se salía del panel y de pantalla
+### 4b.3 Criterios sin test numérico: anclaje de alerones (B4) y costura de loops (música)
+
+La orden exige dos criterios que no tenían verificación automatizada;
+la jornada los cierra (0c15cd8):
+
+- **B4 anclaje**: la orden pide "sin flotar ni atravesar la carrocería en
+  los 14 coches (chequeo numérico de anclaje)" y hasta hoy solo había
+  diffs de píxeles en evo9. `tools/cars/spoiler_anclaje.c` NUEVO: recorre
+  los 16 coches x 4 variantes por la ruta real (save → TuningRestore →
+  bake) y verifica: mesh construido, cerca de la cola
+  (min.z ≥ bmax.z − 0.15·len), no flota (AABB del alerón solapa el AABB
+  del cuerpo en x/y/z — ducktail/lip pegan a cubierta, GT/biplano bajan
+  hasta deckY con sus soportes) y dentro de la anchura. **Resultado:
+  64/64 OK, 0 fallos.** Integrado a CI (paso nuevo) y a
+  build_harnesses.sh.
+- **Música, costura de loops**: la orden pide "LOOP perfecto (cola/inicio
+  sin click)" con "test numérico de continuidad RMS/waveform en la
+  costura" y no existía. `tools/music_loop_test.c` NUEVO: para los 11 WAV
+  mide duración, continuidad RMS de extremos y salto |s[0]−s[N−1]| ≤ 25%
+  del RMS de bloque. **Medición inicial: 9 fallos** (salto real hasta 3552
+  muestras ≈ 11% de escala en hyperflight: click audible). Fix por el
+  patrón del repo (gen_engine_wav ya usa crossfade de costura): crossfade
+  de 50-200 ms colocado en el punto de corte de MÍNIMA pendiente local
+  (búsqueda exhaustiva) en las 6 piezas con costura imperfecta → salto
+  final 0 muestras en todas; ratio RMS de race_loop 3.95 → 1.66.
+  menu_loop/race_loop quedan como legacy en la regla de duración
+  (los 90-120 s aplican a las piezas nuevas). music_audit sigue 0 fallos
+  y el guard `gen_creditos sin diff` no se altera (nombres intactos).
+  Integrado a CI (bucle de tests) y a build_harnesses.sh.
+
+### 4b.4 Taller: la galería de vinilos se salía del panel y de pantalla
 
 La galería de miniaturas de la pestaña VINILOS dibujaba hasta 7 miniaturas
 de 64+8 px (504 px) en una sola fila dentro de un panel de 300 px: se
