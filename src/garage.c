@@ -699,7 +699,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
                          1.5f, Fade(RED, 0.8f));
 
     int dy = py + (int)(12 * s);
-    char line[160];
+    char line[256];
 
     if (s_tab == GAR_TAB_RENDIMIENTO) {
         for (int i = 0; i < GAR_PERF_COUNT; i++) {
