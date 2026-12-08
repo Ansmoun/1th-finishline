@@ -9,6 +9,10 @@ static float s_driftPoints;
 static bool  s_cleanLap;
 static EconomyPayout s_lastPayout;
 
+/* A5 (FEEDBACK P0): los puntos de drift solo se convierten en dinero en
+   eventos de modo drift; el resto de modos los conserva como puntuacion. */
+static bool s_driftPays = false;
+
 /* A7 (#29): cadena de derrape. Tramos separados <=1 s encadenan y el
    multiplicador crece con el tiempo total de la cadena (x1 a x3 en 6 s). */
 static float s_driftChainTime;
@@ -34,6 +38,11 @@ int Economy_CleanBonus(void)
 int Economy_DriftPerPoint(void)
 {
     return (int)kDriftCreditsPerPoint;
+}
+
+void Economy_SetDriftPaysMoney(bool on)
+{
+    s_driftPays = on;
 }
 
 int Economy_PayoutForPosition(int position)
@@ -125,7 +134,7 @@ void Economy_OnLapComplete(float lapTime, int position)
     if (position > ECONOMY_POSITIONS) position = ECONOMY_POSITIONS;
     int posPay = Economy_PayoutForPosition(position);
     int clean = s_cleanLap ? Economy_CleanBonus() : 0;
-    int drift = (int)(s_driftPoints * kDriftCreditsPerPoint);
+    int drift = s_driftPays ? (int)(s_driftPoints * kDriftCreditsPerPoint) : 0;
     int total = Economy_LapBase() + posPay + clean + drift;
     s_lastPayout.base = Economy_LapBase();
     s_lastPayout.position = position;

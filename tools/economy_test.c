@@ -45,16 +45,27 @@ int main(void)
 
     Economy_NoteWallHit();
     Economy_OnLapComplete(64.5f, 1);
-    Check("vuelta sucia: base+p1+drift", SaveGetMoney(), 870);
+    /* A5: el drift NO paga fuera del modo drift (los 10 pts se pierden
+       como dinero y quedan solo en puntuacion). base 100 + p1 500. */
+    Check("vuelta sucia: base+p1 sin pago drift", SaveGetMoney(), 850);
     Check("drift se liquida al completar", (int)Economy_DriftPending(), 0);
 
     Economy_AddDrift(5.0f);
     Economy_OnLapComplete(58.0f, 3);
-    Check("vuelta limpia: base+p3+bonus+drift", SaveGetMoney(), 1230);
+    Check("vuelta limpia: base+p3+bonus sin pago drift", SaveGetMoney(), 1200);
 
     Economy_ResetLap();
     Economy_OnLapComplete(70.0f, 1);
-    Check("vuelta limpia sin drift", SaveGetMoney(), 1880);
+    Check("vuelta limpia sin drift", SaveGetMoney(), 1850);
+
+    /* A5: solo con el evento drift armado el drift convierte en dinero
+       ($2/pt como siempre). 100+500+50+10*2 = 670. */
+    Economy_SetDriftPaysMoney(true);
+    Economy_ResetLap();
+    Economy_AddDrift(10.0f);
+    Economy_OnLapComplete(60.0f, 1);
+    Check("modo drift: base+p1+bonus+drift paga", SaveGetMoney(), 2520);
+    Economy_SetDriftPaysMoney(false);
 
     /* H4: techo duro de puntos de drift por vuelta (5000) - a $2/pt son
        $10.000 en una vuelta: el agujero documentado en PROPUESTA-H4-ECONOMIA */

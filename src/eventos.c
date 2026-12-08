@@ -242,6 +242,15 @@ bool EventosSprintActivo(const char *trackName)
         && trackName != NULL && strcmp(e->pista, trackName) == 0;
 }
 
+/* A5 (FEEDBACK P0): solo el evento armado tipo drift activa el pago de
+   dinero por drift; en el resto de modos son solo puntuacion. */
+bool EventosDriftActivo(const char *trackName)
+{
+    const EventoDef *e = EventosArmada();
+    return e != NULL && strcmp(e->tipo, "drift") == 0
+        && trackName != NULL && strcmp(e->pista, trackName) == 0;
+}
+
 const EventoDef *EventosNotifySprint(const char *trackName, float time)
 {
     EventosLoad();

@@ -537,6 +537,8 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
     /* F2: hora/clima del setup de carrera rapida (antes solo
        JaponSetRainAuto(true) fijo; ahora respeta hora_sel/clima_sel). */
     SelectApplyRaceAmbience();
+    /* A5: el drift solo paga dinero en el evento de modo drift armado. */
+    Economy_SetDriftPaysMoney(EventosDriftActivo(TrackName(TrackCurrent())));
     bool sprint = EventosSprintActivo(TrackName(TrackCurrent()));
     RivalCarStart((crono || sprint) ? NULL : RivalForTrack(TrackName(TrackCurrent())));
     RivalCarReset();
