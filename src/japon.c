@@ -827,8 +827,11 @@ static void RoadQuery(float x, float z, RoadHit *out)
  * Ambos son terminos deterministas calculados desde roads.bin en carga
  * (sin regenerar el asset): el peralte es antisimetrico en el lateral y las
  * imperfecciones arrancan a 1.2 m del eje, asi que el lecho (t=0) conserva
- * la tautologia bit a bit. Replay offline numpy: k1<=0.22 y |delta borde|
- * <= 0.88 m (gate ribbon 1.0 m con margen). ---- */
+ * la tautologia bit a bit. Clamp +-0.22 DESPUES del suavizado (el apice de
+ * horquilla llega entero) y cap de borde 0.95/lat (delta de borde <= 0.95 m,
+ * gate ribbon 1.0 m con margen). FIX orden 2026-12-09: BankBuild se llamaba
+ * antes de s_dataLoaded (return temprano silencioso) y nunca se copiaba e[]
+ * a s_bank[]; el peralte llevaba meses inactivo. ---- */
 static float *s_bank = NULL;
 
 static float GNoise2(float x, float z);
@@ -879,8 +882,6 @@ static void BankBuild(void)
         if (v < 8.0f) v = 8.0f;
         if (v > 33.0f) v = 33.0f;
         e[i] = v * v * e[i] / 9.81f;
-        if (e[i] > 0.22f) e[i] = 0.22f;
-        if (e[i] < -0.22f) e[i] = -0.22f;
     }
     for (int i = 0; i < n; i++) {
         float acc = 0.0f;
@@ -895,9 +896,15 @@ static void BankBuild(void)
         if (e[i] < -0.22f) e[i] = -0.22f;
         float lat = s_routeHalfL[i] > s_routeHalfR[i] ? s_routeHalfL[i]
                                                       : s_routeHalfR[i];
-        float cap = 0.88f / (lat > 1.0f ? lat : 1.0f);
+        /* B4/#27 A/B (orden 2026-12-09): el clamp +-0.22 ANTES del suavizado
+         * aplastaba el apice de las horquillas (la meseta de e~0.35 se
+         * promediaba con las rectas vecinas); clampedo DESPUES el apice
+         * llega entero. Cap de borde 0.95 m: sigue bajo el gate ribbon
+         * de 1.0 m con margen. */
+        float cap = 0.95f / (lat > 1.0f ? lat : 1.0f);
         if (e[i] > cap) e[i] = cap;
         if (e[i] < -cap) e[i] = -cap;
+        s_bank[i] = e[i];
     }
     free(hd);
     free(kk);
@@ -3527,7 +3534,6 @@ bool JaponLoadData(void)
     fclose(f);
     s_routeLen = s_routeS[s_routeN - 1];
     BuildHash();
-    BankBuild();
     JaponFineLoad();
 
     snprintf(path, sizeof(path), JPN_ASSET_DIR "rails.bin");
@@ -3712,6 +3718,7 @@ bool JaponLoadData(void)
     s_progressHint = 0.0f;
     s_listener = s_start;
     s_dataLoaded = true;
+    BankBuild();
     s_plazaY = JapHeightRaw(JPN_PLAZA_X, JPN_PLAZA_Z);
     UrbanBuild();
     BuildSigns();
