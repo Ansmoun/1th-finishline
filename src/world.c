@@ -51,6 +51,8 @@ static Model s_chev;
 static bool s_chevLoaded = false;
 static Model s_earth;
 static bool s_earthLoaded = false;
+static Model s_hair;
+static bool s_hairLoaded = false;
 static Texture2D s_terrainTex;
 static Texture2D s_roadTex;
 static bool s_terrainTexLoaded = false;
@@ -1357,6 +1359,187 @@ static bool BuildEarthworksMesh(void)
     return ok;
 }
 
+/* B3+B7/Mundo: senalizacion de horquillas (patron touge japon.c
+ * BuildHairpinBandsChunk): bandas rojo/blancas de emergencia en el borde
+ * EXTERIOR (r<30, franjas de 2 m por arco), marcas de derrapaje oscuras
+ * en la aproximacion (curva r<25 mas adelante, intermitentes cada 16 m)
+ * y flechas blancas de carril (una cada ~48 m por sentido). Alturas
+ * relativas al asfalto con peralte via WorldHeightAt. */
+static float HairpinRadiusAt(int i, int *sideOut)
+{
+    int n = s_route.count;
+    int a = i - 2 > 0 ? i - 2 : 0;
+    int b = i + 2 < n ? i + 2 : n - 1;
+    float chL = sqrtf((s_route.p[b].x - s_route.p[a].x) *
+                          (s_route.p[b].x - s_route.p[a].x) +
+                      (s_route.p[b].y - s_route.p[a].y) *
+                          (s_route.p[b].y - s_route.p[a].y));
+    if (chL < 1e-4f) return 1e9f;
+    float Dx = s_route.p[b].x - 2.0f * s_route.p[i].x + s_route.p[a].x;
+    float Dz = s_route.p[b].y - 2.0f * s_route.p[i].y + s_route.p[a].y;
+    float Dl = sqrtf(Dx * Dx + Dz * Dz);
+    if (Dl < 1e-5f) return 1e9f;
+    int ia = i > 0 ? i - 1 : 0;
+    int ib = i + 1 < n ? i + 1 : i;
+    float tx = s_route.p[ib].x - s_route.p[ia].x;
+    float tz = s_route.p[ib].y - s_route.p[ia].y;
+    float ln = sqrtf(tx * tx + tz * tz);
+    if (ln < 1e-6f) return 1e9f;
+    tx /= ln; tz /= ln;
+    float dn = (Dx * (-tz) + Dz * tx) / Dl;
+    *sideOut = (dn > 0.0f) ? -1 : 1;
+    return chL * chL / (8.0f * Dl);
+}
+
+static void HairpinNormal(int i, float *nx, float *nz)
+{
+    int n = s_route.count;
+    int ia = i > 0 ? i - 1 : 0;
+    int ib = i + 1 < n ? i + 1 : i;
+    float tx = s_route.p[ib].x - s_route.p[ia].x;
+    float tz = s_route.p[ib].y - s_route.p[ia].y;
+    float ln = sqrtf(tx * tx + tz * tz);
+    if (ln < 1e-6f) { *nx = 1.0f; *nz = 0.0f; return; }
+    *nx = -tz / ln;
+    *nz = tx / ln;
+}
+
+static bool BuildHairpinMesh(void)
+{
+    int n = s_route.count;
+    if (n < 12) return false;
+    MeshBuilder mb;
+    MB_Init(&mb);
+    Color red = { 196, 38, 30, 255 };
+    Color wht = { 238, 235, 228, 255 };
+    Color skid = { 54, 52, 50, 255 };
+    Color arc = { 240, 238, 232, 255 };
+    for (int i = 2; i + 2 < n; i++) {
+        int side = 0;
+        float r = HairpinRadiusAt(i, &side);
+        /* B3: banda de emergencia en el borde exterior, franjas 2 m */
+        if (r < 30.0f) {
+            float nx, nz, nx2, nz2;
+            HairpinNormal(i, &nx, &nz);
+            HairpinNormal(i + 1, &nx2, &nz2);
+            Color col = (((int)(s_route.s[i] * 0.5f)) & 1) ? red : wht;
+            float l0 = (WORLD_ROAD_HALF - 0.65f) * side;
+            float l1 = WORLD_ROAD_HALF * side;
+            float p0x = s_route.p[i].x + nx * l0;
+            float p0z = s_route.p[i].y + nz * l0;
+            float p1x = s_route.p[i].x + nx * l1;
+            float p1z = s_route.p[i].y + nz * l1;
+            float p2x = s_route.p[i + 1].x + nx2 * l1;
+            float p2z = s_route.p[i + 1].y + nz2 * l1;
+            float p3x = s_route.p[i + 1].x + nx2 * l0;
+            float p3z = s_route.p[i + 1].y + nz2 * l0;
+            int b0 = MB_Vert(&mb, p0x, WorldHeightAt(p0x, p0z) + 0.06f, p0z, col);
+            int b1 = MB_Vert(&mb, p1x, WorldHeightAt(p1x, p1z) + 0.06f, p1z, col);
+            int b2 = MB_Vert(&mb, p2x, WorldHeightAt(p2x, p2z) + 0.06f, p2z, col);
+            int b3 = MB_Vert(&mb, p3x, WorldHeightAt(p3x, p3z) + 0.06f, p3z, col);
+            if (side > 0) {
+                MB_Tri(&mb, b0, b1, b2);
+                MB_Tri(&mb, b0, b2, b3);
+            } else {
+                MB_Tri(&mb, b1, b0, b3);
+                MB_Tri(&mb, b1, b3, b2);
+            }
+        }
+        /* B7: marcas de derrapaje en la aproximacion (curva cerrada
+         * r<25 a i+8), intermitentes cada 16 m */
+        {
+            int ja = i + 8 < n ? i + 8 : n - 1;
+            int jb = ja + 4 < n ? ja + 4 : n - 1;
+            int jc = ja - 4 > 0 ? ja - 4 : 0;
+            float ax2 = s_route.p[jb].x, az2 = s_route.p[jb].y;
+            float bx2 = s_route.p[jc].x, bz2 = s_route.p[jc].y;
+            float chL2 = sqrtf((bx2 - ax2) * (bx2 - ax2) +
+                               (bz2 - az2) * (bz2 - az2));
+            if (chL2 > 1e-4f) {
+                float Dx2 = bx2 - 2.0f * s_route.p[ja].x + ax2;
+                float Dz2 = bz2 - 2.0f * s_route.p[ja].y + az2;
+                float Dl2 = sqrtf(Dx2 * Dx2 + Dz2 * Dz2);
+                float r2 = (Dl2 > 1e-5f) ? chL2 * chL2 / (8.0f * Dl2) : 1e9f;
+                if (r2 < 25.0f && (((int)(s_route.s[i] / 16.0f)) & 1)) {
+                    float nx, nz, nx2, nz2;
+                    HairpinNormal(i, &nx, &nz);
+                    HairpinNormal(i + 1, &nx2, &nz2);
+                    float la[2][2] = {
+                        { (WORLD_ROAD_HALF - 0.85f) * side, (WORLD_ROAD_HALF - 1.15f) * side },
+                        { (WORLD_ROAD_HALF - 1.25f) * side, (WORLD_ROAD_HALF - 1.55f) * side }
+                    };
+                    for (int q = 0; q < 2; q++) {
+                        float p0x = s_route.p[i].x + nx * la[q][0];
+                        float p0z = s_route.p[i].y + nz * la[q][0];
+                        float p1x = s_route.p[i].x + nx * la[q][1];
+                        float p1z = s_route.p[i].y + nz * la[q][1];
+                        float p2x = s_route.p[i + 1].x + nx2 * la[q][0];
+                        float p2z = s_route.p[i + 1].y + nz2 * la[q][0];
+                        float p3x = s_route.p[i + 1].x + nx2 * la[q][1];
+                        float p3z = s_route.p[i + 1].y + nz2 * la[q][1];
+                        int w0 = MB_Vert(&mb, p0x, WorldHeightAt(p0x, p0z) + 0.02f, p0z, skid);
+                        int w1 = MB_Vert(&mb, p1x, WorldHeightAt(p1x, p1z) + 0.02f, p1z, skid);
+                        int w2 = MB_Vert(&mb, p2x, WorldHeightAt(p2x, p2z) + 0.02f, p2z, skid);
+                        int w3 = MB_Vert(&mb, p3x, WorldHeightAt(p3x, p3z) + 0.02f, p3z, skid);
+                        if (side > 0) {
+                            MB_Tri(&mb, w0, w3, w2);
+                            MB_Tri(&mb, w0, w2, w1);
+                        } else {
+                            MB_Tri(&mb, w0, w1, w2);
+                            MB_Tri(&mb, w0, w2, w3);
+                        }
+                    }
+                }
+                /* B7: flechas de carril antes de la horquilla, una cada
+                 * ~48 m por sentido */
+                if (r2 < 25.0f &&
+                    (int)(s_route.s[i] / 48.0f) != (int)(s_route.s[i - 1] / 48.0f)) {
+                    float tx3, tz3;
+                    HairpinNormal(i, &tx3, &tz3);
+                    float lsc = WORLD_ROAD_HALF * (1.0f / 4.0f);
+                    float ay0 = WorldHeightAt(s_route.p[i].x, s_route.p[i].y) + 0.05f;
+                    for (int d = 1; d >= -1; d -= 2) {
+                        float ux = -tz3 * (float)d, uz = tx3 * (float)d;
+                        float ox = s_route.p[i].x + tx3 * (float)d * 1.9f * lsc;
+                        float oz = s_route.p[i].y + tz3 * (float)d * 1.9f * lsc;
+                        float pxr = -uz, pzr = ux;
+                        float a0x = ox - ux * 0.75f + pxr * 0.10f;
+                        float a0z = oz - uz * 0.75f + pzr * 0.10f;
+                        float a1x = ox - ux * 0.75f - pxr * 0.10f;
+                        float a1z = oz - uz * 0.75f - pzr * 0.10f;
+                        float a2x = ox + ux * 0.15f - pxr * 0.10f;
+                        float a2z = oz + ux * 0.15f - pzr * 0.10f;
+                        float a3x = ox + ux * 0.15f + pxr * 0.10f;
+                        float a3z = oz + ux * 0.15f + pzr * 0.10f;
+                        int f0 = MB_Vert(&mb, a0x, ay0, a0z, arc);
+                        int f1 = MB_Vert(&mb, a1x, ay0, a1z, arc);
+                        int f2 = MB_Vert(&mb, a2x, ay0, a2z, arc);
+                        int f3 = MB_Vert(&mb, a3x, ay0, a3z, arc);
+                        MB_Tri(&mb, f0, f1, f2);
+                        MB_Tri(&mb, f0, f2, f3);
+                        MB_Tri(&mb, f0, f2, f1);
+                        MB_Tri(&mb, f0, f3, f2);
+                        float b0x = ox + ux * 0.15f + pxr * 0.30f;
+                        float b0z = oz + uz * 0.15f + pzr * 0.30f;
+                        float b1x = ox + ux * 0.15f - pxr * 0.30f;
+                        float b1z = oz + uz * 0.15f - pzr * 0.30f;
+                        float b2x = ox + ux * 0.60f;
+                        float b2z = oz + uz * 0.60f;
+                        int g0 = MB_Vert(&mb, b0x, ay0, b0z, arc);
+                        int g1 = MB_Vert(&mb, b1x, ay0, b1z, arc);
+                        int g2 = MB_Vert(&mb, b2x, ay0, b2z, arc);
+                        MB_Tri(&mb, g0, g1, g2);
+                        MB_Tri(&mb, g0, g2, g1);
+                    }
+                }
+            }
+        }
+    }
+    bool ok = MB_Build(&mb, &s_hair);
+    if (ok) s_hairLoaded = true;
+    return ok;
+}
+
 /* C4: true si (x,z) cae a menos de r metros de alguna cresta */
 static bool IsNearCrest(float x, float z, const Vector2 *crests, int n, float r)
 {
@@ -1674,6 +1857,7 @@ bool WorldBuild(void)
     BuildLinesMesh();
     BuildChevronsMesh();
     BuildEarthworksMesh();
+    BuildHairpinMesh();
     BuildDecorMesh();
 
     float x0 = s_route.p[0].x, z0 = s_route.p[0].y;
@@ -1711,6 +1895,7 @@ void WorldDraw(void)
     if (s_railsLoaded) DrawModel(s_rails, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
     if (s_chevLoaded) DrawModel(s_chev, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
     if (s_earthLoaded) DrawModel(s_earth, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+    if (s_hairLoaded) DrawModel(s_hair, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
     if (s_decorLoaded) DrawModel(s_decor, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
 }
 
@@ -1741,6 +1926,10 @@ void WorldUnload(void)
     if (s_earthLoaded) {
         UnloadModel(s_earth);
         s_earthLoaded = false;
+    }
+    if (s_hairLoaded) {
+        UnloadModel(s_hair);
+        s_hairLoaded = false;
     }
     if (s_railsLoaded) {
         UnloadModel(s_rails);
@@ -1917,6 +2106,9 @@ int WorldTriangleCount(void)
     if (s_earthLoaded) {
         for (int m = 0; m < s_earth.meshCount; m++) tris += s_earth.meshes[m].triangleCount;
     }
+    if (s_hairLoaded) {
+        for (int m = 0; m < s_hair.meshCount; m++) tris += s_hair.meshes[m].triangleCount;
+    }
     if (s_decorLoaded) {
         for (int m = 0; m < s_decor.meshCount; m++) tris += s_decor.meshes[m].triangleCount;
     }
@@ -1975,6 +2167,28 @@ int WorldDecorVertsNear(float x, float z, float r, Vector3 *out, int maxOut)
     int cnt = 0;
     for (int m = 0; m < s_decor.meshCount && cnt < maxOut; m++) {
         const Mesh *mesh = &s_decor.meshes[m];
+        const float *vs = mesh->vertices;
+        for (int v = 0; v < mesh->vertexCount && cnt < maxOut; v++) {
+            float dx = vs[v * 3 + 0] - x;
+            float dz = vs[v * 3 + 2] - z;
+            if (dx * dx + dz * dz <= r2) {
+                out[cnt].x = vs[v * 3 + 0];
+                out[cnt].y = vs[v * 3 + 1];
+                out[cnt].z = vs[v * 3 + 2];
+                cnt++;
+            }
+        }
+    }
+    return cnt;
+}
+
+int WorldHairpinVertsNear(float x, float z, float r, Vector3 *out, int maxOut)
+{
+    if (!s_hairLoaded || !out || maxOut <= 0) return 0;
+    float r2 = r * r;
+    int cnt = 0;
+    for (int m = 0; m < s_hair.meshCount && cnt < maxOut; m++) {
+        const Mesh *mesh = &s_hair.meshes[m];
         const float *vs = mesh->vertices;
         for (int v = 0; v < mesh->vertexCount && cnt < maxOut; v++) {
             float dx = vs[v * 3 + 0] - x;

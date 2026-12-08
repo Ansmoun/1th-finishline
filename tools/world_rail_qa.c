@@ -287,6 +287,27 @@ int main(void)
         Check("obra de tierra en cortes presente", ev > 200, buf);
     }
 
+    /* B3+B7/Mundo: bandas de emergencia rojo/blancas en el borde
+     * exterior de la horquilla (lat 2.85..3.5, +0.06 sobre calzada) */
+    {
+        static Vector3 hv[8192];
+        int hc = WorldHairpinVertsNear(p.x, p.z, 12.0f, hv, 8192);
+        int band = 0;
+        float bErr = 0.0f;
+        for (int v = 0; v < hc; v++) {
+            float ry, sv;
+            float lat = ProjRoute(hv[v].x, hv[v].z, &ry, &sv);
+            float ad = fabsf(lat);
+            float h = hv[v].y - ry - WorldBankY(sv, lat);
+            if (ad > 2.80f && ad < 3.55f && h > 0.045f && h < 0.075f) {
+                band++;
+                if (0.075f - h > bErr && h < 0.045f) bErr = 0.075f - h;
+            }
+        }
+        snprintf(buf, sizeof(buf), "%d verts de senalizacion a <12 m (banda de emergencia %d)", hc, band);
+        Check("bandas rojo/blancas en el borde exterior", hc > 16 && band > 8, buf);
+    }
+
     Camera3D cam = { 0 };
     Vector3 pa = g_rp[bestI - 3], pb = g_rp[bestI + 3];
     float tx = pb.x - pa.x, tz = pb.z - pa.z;

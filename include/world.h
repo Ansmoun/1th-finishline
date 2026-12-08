@@ -25,6 +25,7 @@ int     WorldLineVertsNear(float x, float z, float r, Vector3 *out, int maxOut);
 int     WorldDecorVertsNear(float x, float z, float r, Vector3 *out, int maxOut); /* QA: verts de decoracion cerca de un punto */
 int     WorldChevronVertsNear(float x, float z, float r, Vector3 *out, int maxOut); /* QA: verts de chevrones cerca de un punto */
 int     WorldEarthworkVerts(void); /* QA: verts de obra de tierra (muros de corte + cunetas) */
+int     WorldHairpinVertsNear(float x, float z, float r, Vector3 *out, int maxOut); /* QA: verts de senalizacion de horquillas (bandas/skids/flechas) */
 float   WorldBankY(float s, float lat); /* QA: offset de altura del peralte a arco s y lateral lat (positivo = izquierda) */
 float   WorldRouteSAt(int i); /* QA: coordenada de arco s del punto i de la trazada */
 float   WorldTerrainNodeY(float x, float z); /* altura EXACTA de nodo del terreno renderizado (WorldSurfaceY + saturacion bajo calzada) */
