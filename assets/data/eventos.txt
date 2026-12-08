@@ -114,3 +114,21 @@ objetivo = 1800
 recompensa = 1400
 requisito = drift_mundo_touge
 desc = Drift encadenado: 1800 puntos con el touge ya completado
+
+[sprint_mundo_pro]
+tipo = sprint
+pista = Mundo (prototipo)
+meta = 0.75
+objetivo = 75
+recompensa = 1200
+requisito = sprint_mundo_mitad
+desc = Sprint encadenado: hasta el 75% de la ruta en 75 s
+
+[velocidad_akagi_final]
+tipo = velocidad
+pista = Japon (Akagi)
+meta = 0.90
+objetivo = 160
+recompensa = 1100
+requisito = velocidad_akagi_mitad
+desc = Checkpoint encadenado: 160 km/h en el tramo final de Akagi

@@ -30,6 +30,13 @@ int main(int argc, char **argv)
     SetTraceLogLevel(LOG_NONE);
     InitWindow(w, h, "uisnap_extras");
     SaveInit();
+    /* F1: argv[4] = id de evento a marcar completado (para capturar el
+       navegador con ese eslabon desbloqueado). */
+    if (argc > 4 && argv[4][0]) {
+        char key[64];
+        snprintf(key, sizeof(key), "ev:%.47s", argv[4]);
+        SaveSetOptionInt(key, 1);
+    }
     OptionsApplyPersisted();
 
     /* U13: misma formula de escalado que main.c */

@@ -266,6 +266,7 @@ void DrawPauseState(void) {
 static bool s_creditsOpen = false;
 static bool s_eventosOpen = false;
 static int s_eventosSel = 0;
+static float s_eventosScroll = 0.0f;
 static bool s_statsOpen = false;
 static bool s_codeOpen = false;
 static char s_codeBuf[CODIGO_INPUT_MAX + 1];
@@ -311,6 +312,7 @@ void MenuExtrasSnapOpen(int screen, const char *codePrefill, bool codeOk)
     s_creditsOpen = s_eventosOpen = s_statsOpen = s_codeOpen = s_ligaOpen = false;
     s_tutOpen = false;
     s_eventosSel = 0;
+    s_eventosScroll = 0.0f;
     s_ligaSel = 0;
     switch (screen) {
     case 1: s_eventosOpen = true; break;
@@ -621,14 +623,37 @@ void DrawExtrasState(void) {
         UIText("EVENTOS SANDBOX",
                sw/2 - UIMeasureText("EVENTOS SANDBOX", (int)(26*s))/2,
                (int)(20*s), (int)(26*s), UI_ACCENT);
-        int y = (int)(70*s);
         int nev = EventosCount();
         if (nev <= 0) {
             UIText("no hay eventos (assets/data/eventos.txt)",
-                   (int)(24*s), y, (int)(14*s), GRAY);
+                   (int)(24*s), (int)(70*s), (int)(14*s), GRAY);
         }
-        for (int i = 0; i < nev; i++) {
+        /* F1: scroll auto-siguiente; con 16+ eventos la lista desborda la
+           pantalla y sin scroll los ultimos eslabones eran inalcanzables. */
+        float viewTop = 70.0f * s;
+        float viewBot = (float)sh - 40.0f * s;
+        float top[EVENTO_MAX];
+        float cy = 70.0f * s;
+        for (int i = 0; i < nev && i < EVENTO_MAX; i++) {
+            top[i] = cy;
+            cy += (44.0f + (!EventosReqCumplido(EventosGet(i)) ? 20.0f : 0.0f)) * s;
+        }
+        float hintY = cy + 10.0f * s;
+        float contentBot = hintY + 18.0f * s;
+        int sel = (s_eventosSel >= 0 && s_eventosSel < nev) ? s_eventosSel : 0;
+        if (top[sel] - s_eventosScroll < viewTop)
+            s_eventosScroll = top[sel] - viewTop;
+        if (top[sel] + 48.0f * s - s_eventosScroll > viewBot)
+            s_eventosScroll = top[sel] + 48.0f * s - viewBot;
+        float maxScroll = contentBot - viewBot;
+        if (maxScroll < 0.0f) maxScroll = 0.0f;
+        if (s_eventosScroll < 0.0f) s_eventosScroll = 0.0f;
+        if (s_eventosScroll > maxScroll) s_eventosScroll = maxScroll;
+        for (int i = 0; i < nev && i < EVENTO_MAX; i++) {
             const EventoDef *ev = EventosGet(i);
+            float ty = top[i] - s_eventosScroll;
+            if (ty > viewBot || ty + 64.0f * s < viewTop) continue;
+            int y = (int)ty;
             Color tagCol = LIGHTGRAY;
             const char *tag = ev->tipo;
             if (!strcmp(ev->tipo, "duelo")) { tag = "DUELO"; tagCol = (Color){ 255, 120, 90, 255 }; }
@@ -667,9 +692,8 @@ void DrawExtrasState(void) {
             }
             y += (int)(24*s);
         }
-        y += (int)(10*s);
         UIText("ENTER corre el evento en su pista (pasando por el garaje)",
-               (int)(24*s), y, (int)(13*s), SKYBLUE);
+               (int)(24*s), (int)(hintY - s_eventosScroll), (int)(13*s), SKYBLUE);
         UIDrawFooter("[ARRIBA/ABAJO] elegir   [ENTER] correr   [E/ESC] Volver");
         return;
     }
