@@ -234,6 +234,10 @@ Re-medido en HEAD con el roads.bin de pinches (`55125ce`):
 | 07:14 | c0489e1 | ENTREGA WIP + evidencia atmósfera |
 | 07:22 | 17ae0d5 | QA flota completa (16 GLB) |
 | 07:36 | 55125ce | C2 residual pinches + fix ghost_test |
+| 07:38 | f752ab8 | QA flota ruedas + interior |
+| 07:41 | fa84252 | C5 niebla vista larga (modo vista) |
+| 07:43 | 11cd487 | bench fresco HEAD |
+| 07:48 | e0de9cf | F2 API trafico + traffic_api_test |
 | cierre | (este commit) | ENTREGA |
 
 HEAD final: ver último commit en el push de cierre.
@@ -248,6 +252,19 @@ HEAD final: ver último commit en el push de cierre.
     QA de composición.
   - `JaponRoutePoint/Count/Wall/ProgressAt` (preexistentes) — polilínea
     para minimapa propio de ALFA si hiciera falta.
+- `include/japon.h` (F2, commit `e0de9cf`, firmas pedidas por ALFA §17
+  de su ENTREGA 2026-12-09):
+  - `JaponTrafficSetEnabled(bool)` / `JaponTrafficEnabled()` — OFF = sin
+    trafico NPC (ni en marcha ni aparcado; draw/luces/spray/colision
+    gated centralizado).
+  - `JaponTrafficSetDensity(float)` / `JaponTrafficDensity()` — 0..1
+    multiplicador manual; <0 = AUTO por hora (piso de 4 coches solo en
+    auto).
+  - `JaponTrafficActiveCount()` publicada (flota activa real).
+  - Con esto la fila `TRAFICO: <AUTO|OFF|LIGERO|DENSO>` del setup de
+    carrera rapida es un cambio de ~20 lineas en select.c/main.c
+    (territorio ALFA). Validado por `traffic_api_test` (en CI):
+    AUTO hora12=14, OFF=0, 0.5=7, 0=0, 1.5=14, -1 restaura AUTO.
 - `include/japon_debug.h`: `JaponDebugMinimapSetSize(px)` — tamaño del
   minimapa desde OPCIONES.
 
