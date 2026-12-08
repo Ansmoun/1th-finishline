@@ -28,6 +28,14 @@ void    JaponSetSectionFrac(float frac);
  * colocacion de rivales/eventos); y = altura del terreno en el punto */
 int     JaponRouteCount(void);
 Vector3 JaponRoutePoint(int i);
+/* QA criterio (b) C3: walktest terreno-vs-calzada. Recorre la ruta
+ * principal y todas las vias secundarias comparando la superficie de la
+ * calzada (ribbon) contra las mallas de terreno renderizadas (lod0-fine
+ * 4 m, lod0 8 m, lod1 16 m, lod2 32 m). Devuelve el numero de muestras
+ * con holgura < 0 (terreno atravesando la calzada, tolerancia 0);
+ * worstOut = peor holgura en m (negativa = penetracion), worstLodOut =
+ * lod del peor caso (-1 = lod0-fine). GANCHO QA/ALFA */
+int     JaponWalktestCalzada(float *worstOut, int *worstLodOut);
 float   JaponProgressAt(float x, float z, float *distOut);
 void    JaponProgressReset(void);
 float   JaponRoadLength(void);

@@ -667,6 +667,18 @@ int main(void)
     free(devs);
 
     {
+        float worst = 0.0f;
+        int wlod = -9;
+        int wfails = JaponWalktestCalzada(&worst, &wlod);
+        snprintf(buf, sizeof(buf),
+                 "violaciones=%d peor holgura=%.4f m lod=%d (-1 fine, 0 lod0, 1 lod1, 2 lod2); "
+                 "guarda de regresion: el criterio (b) C3 exige 0 y el fix del ribbon/terreno esta en curso",
+                 wfails, worst, wlod);
+        Check("walktest calzada (criterio b C3): no empeora el baseline medido 21235 (luego se aprieta a 0)",
+              wfails <= 21235, buf);
+    }
+
+    {
         Vector3 E = { rs[n - 1].x, 0.0f, rs[n - 1].z };
         float gdx = rs[n - 1].x - rs[n - 9].x;
         float gdz = rs[n - 1].z - rs[n - 9].z;
