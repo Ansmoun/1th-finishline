@@ -4030,7 +4030,10 @@ static void RibbonRow(MeshBuilder *mb, int i, float t, int *v0, int *v1)
     float nx, nz;
     SideNormal(i, &nx, &nz);
     float s = s_routeS[i] + (s_routeS[j] - s_routeS[i]) * t;
-    float vv = s / 10.0f;
+    /* C3: el asfalto usa la franja v[0,0.875) del atlas; la banda
+     * v[0.875,1] esta reservada para los parches planos (blanco/amarillo)
+     * que consumen las marcas viales geometricas */
+    float vv = (s / 10.0f) * 0.875f;
     float halfL = RouteHalfIP(i, j, t, -1);
     float halfR = RouteHalfIP(i, j, t, 1);
     float vx0 = x - nx * halfL, vz0 = z - nz * halfL;
@@ -4144,14 +4147,96 @@ static bool BuildRibbonChunk(int ci, int cj, Model *out)
                 float yw1 = JapHeightRaw(q1x, q1z) + JPN_RIBBON_LIFT + 0.015f;
                 float yw2 = JapHeightRaw(q2x, q2z) + JPN_RIBBON_LIFT + 0.015f;
                 float yw3 = JapHeightRaw(q3x, q3z) + JPN_RIBBON_LIFT + 0.015f;
-                int r0 = MB_VertUV(&mb, q0x, yw0, q0z, uu0, sw / 10.0f, k0);
-                int r1 = MB_VertUV(&mb, q1x, yw1, q1z, uu1, sw2 / 10.0f, k1);
-                int r2 = MB_VertUV(&mb, q2x, yw2, q2z, uu2, sw2 / 10.0f, k2);
-                int r3 = MB_VertUV(&mb, q3x, yw3, q3z, uu3, sw / 10.0f, k3);
+                int r0 = MB_VertUV(&mb, q0x, yw0, q0z, uu0, sw * 0.0875f, k0);
+                int r1 = MB_VertUV(&mb, q1x, yw1, q1z, uu1, sw2 * 0.0875f, k1);
+                int r2 = MB_VertUV(&mb, q2x, yw2, q2z, uu2, sw2 * 0.0875f, k2);
+                int r3 = MB_VertUV(&mb, q3x, yw3, q3z, uu3, sw * 0.0875f, k3);
                 MB_Tri(&mb, r0, r1, r2);
                 MB_Tri(&mb, r0, r2, r3);
                 MB_Tri(&mb, r0, r2, r1);
                 MB_Tri(&mb, r0, r3, r2);
+            }
+        }
+        /* C3 (admin 2026-12-08): marcas viales en GEOMETRIA, fuera del PNG
+         * (el atlas queda solo como asfalto base). Patron de referencia:
+         * carretera japonesa real (Usui/Myogi/Akagi) — linea de borde
+         * continua blanca a 0.45 m del canto y linea central discontinua
+         * de 5 m de trazo / 5 m de hueco, ancladas a la metrica s del
+         * ribbon (trazo constante en metros, no en UV). UV apuntan al
+         * parche plano blanco del atlas (v[0.875,1]); doble cara. */
+        {
+            int jn = i + 1 < s_routeN ? i + 1 : i;
+            float ds = s_routeS[jn] - s_routeS[i];
+            float nxI, nzI, nxJ, nzJ;
+            SideNormal(i, &nxI, &nzI);
+            SideNormal(jn, &nxJ, &nzJ);
+            for (int lsd = -1; lsd <= 1; lsd += 2) {
+                float hi = RouteHalfIdx(i, lsd) - 0.45f;
+                float hj = RouteHalfIdx(jn, lsd) - 0.45f;
+                if (hi < 0.6f || hj < 0.6f) continue;
+                float ax = s_routeP[i].x + nxI * hi * lsd;
+                float az = s_routeP[i].y + nzI * hi * lsd;
+                float bx = s_routeP[jn].x + nxJ * hj * lsd;
+                float bz = s_routeP[jn].y + nzJ * hj * lsd;
+                float cax = ax + nxI * 0.15f * lsd;
+                float caz = az + nzI * 0.15f * lsd;
+                float cbx = bx + nxJ * 0.15f * lsd;
+                float cbz = bz + nzJ * 0.15f * lsd;
+                float ay = JapHeightRaw(ax, az) + JPN_RIBBON_LIFT + 0.015f;
+                float by = JapHeightRaw(bx, bz) + JPN_RIBBON_LIFT + 0.015f;
+                int e0 = MB_VertUV(&mb, ax, ay, az, 0.24f, 0.93f, WHITE);
+                int e1 = MB_VertUV(&mb, bx, by, bz, 0.24f, 0.95f, WHITE);
+                int e2 = MB_VertUV(&mb, cbx, by, cbz, 0.26f, 0.95f, WHITE);
+                int e3 = MB_VertUV(&mb, cax, ay, caz, 0.26f, 0.93f, WHITE);
+                MB_Tri(&mb, e0, e1, e2);
+                MB_Tri(&mb, e0, e2, e3);
+                MB_Tri(&mb, e0, e2, e1);
+                MB_Tri(&mb, e0, e3, e2);
+            }
+            if (ds > 1e-4f) {
+                int k0 = (int)floorf(s_routeS[i] / 10.0f);
+                int k1 = (int)floorf(s_routeS[jn] / 10.0f);
+                for (int k = k0; k <= k1; k++) {
+                    float da = (float)k * 10.0f;
+                    float db = da + 5.0f;
+                    if (da < s_routeS[i]) da = s_routeS[i];
+                    if (db > s_routeS[jn]) db = s_routeS[jn];
+                    if (db - da < 0.4f) continue;
+                    float t0 = (da - s_routeS[i]) / ds;
+                    float t1 = (db - s_routeS[i]) / ds;
+                    float ax = s_routeP[i].x +
+                               (s_routeP[jn].x - s_routeP[i].x) * t0;
+                    float az = s_routeP[i].y +
+                               (s_routeP[jn].y - s_routeP[i].y) * t0;
+                    float bx = s_routeP[i].x +
+                               (s_routeP[jn].x - s_routeP[i].x) * t1;
+                    float bz = s_routeP[i].y +
+                               (s_routeP[jn].y - s_routeP[i].y) * t1;
+                    float n0x = nxI + (nxJ - nxI) * t0;
+                    float n0z = nzI + (nzJ - nzI) * t0;
+                    float n0l = sqrtf(n0x * n0x + n0z * n0z);
+                    if (n0l < 1e-5f) continue;
+                    n0x /= n0l; n0z /= n0l;
+                    float n1x = nxI + (nxJ - nxI) * t1;
+                    float n1z = nzI + (nzJ - nzI) * t1;
+                    float n1l = sqrtf(n1x * n1x + n1z * n1z);
+                    if (n1l < 1e-5f) continue;
+                    n1x /= n1l; n1z /= n1l;
+                    float cax = ax - n0x * 0.075f, caz = az - n0z * 0.075f;
+                    float dax = ax + n0x * 0.075f, daz = az + n0z * 0.075f;
+                    float cbx = bx - n1x * 0.075f, cbz = bz - n1z * 0.075f;
+                    float dbx = bx + n1x * 0.075f, dbz = bz + n1z * 0.075f;
+                    float ay = JapHeightRaw(ax, az) + JPN_RIBBON_LIFT + 0.015f;
+                    float by = JapHeightRaw(bx, bz) + JPN_RIBBON_LIFT + 0.015f;
+                    int e0 = MB_VertUV(&mb, cax, ay, caz, 0.24f, 0.93f, WHITE);
+                    int e1 = MB_VertUV(&mb, cbx, by, cbz, 0.24f, 0.95f, WHITE);
+                    int e2 = MB_VertUV(&mb, dbx, by, dbz, 0.26f, 0.95f, WHITE);
+                    int e3 = MB_VertUV(&mb, dax, ay, daz, 0.26f, 0.93f, WHITE);
+                    MB_Tri(&mb, e0, e1, e2);
+                    MB_Tri(&mb, e0, e2, e3);
+                    MB_Tri(&mb, e0, e2, e1);
+                    MB_Tri(&mb, e0, e3, e2);
+                }
             }
         }
     }
@@ -4160,6 +4245,94 @@ static bool BuildRibbonChunk(int ci, int cj, Model *out)
         return true;
     }
     return false;
+}
+
+/* C3 (admin 2026-12-08): guardarraya W-beam REAL. Referencias: perfil
+ * AASHTO M180 (viga ondulada de 0.31 m de canto, dos crestas hacia la
+ * calzada, montada con el canto superior a ~0.75 m) y fotos de touge
+ * japones (Usui/Myogi/Akagi): viga galvanizada con postes cada ~2 m
+ * pegada al canto de la calzada. Antes era un quad con el PNG; ahora el
+ * perfil 3D se EXTRUYE a lo largo del ribbon muestreando la altura con
+ * peralte en cada seccion, con subdivision adaptativa para que en
+ * horquillas la cuerda no corte la curva. */
+#define RAIL_PN 5
+static const float kRailT[RAIL_PN] = { 0.000f, 0.038f, 0.000f, 0.038f, 0.000f };
+static const float kRailY[RAIL_PN] = { 0.44f, 0.51f, 0.60f, 0.69f, 0.75f };
+static const unsigned char kRailShade[RAIL_PN] = { 255, 205, 235, 205, 255 };
+
+static Color RailSteel(int k)
+{
+    unsigned char s = kRailShade[k];
+    Color c = { (unsigned char)(150 * s / 255),
+                (unsigned char)(152 * s / 255),
+                (unsigned char)(156 * s / 255), 255 };
+    return c;
+}
+
+/* seccion transversal del W-beam en (cx,cz) con normal n; la cresta
+ * sobresale hacia la calzada (direccion -side*n) */
+static void RailCross(MeshBuilder *mb, float cx, float cz, float nx, float nz,
+                      int side, float u, int *vout)
+{
+    float g = JapHeightRaw(cx, cz) + JPN_RIBBON_LIFT;
+    for (int k = 0; k < RAIL_PN; k++) {
+        float x = cx - nx * (float)side * kRailT[k];
+        float z = cz - nz * (float)side * kRailT[k];
+        vout[k] = MB_VertUV(mb, x, g + kRailY[k], z, u,
+                            (float)k / (float)(RAIL_PN - 1), RailSteel(k));
+    }
+}
+
+static void RailBands(MeshBuilder *mb, const int *A, const int *B, int side)
+{
+    for (int k = 0; k + 1 < RAIL_PN; k++) {
+        if (side < 0) {
+            MB_Tri(mb, A[k], B[k], B[k + 1]);
+            MB_Tri(mb, A[k], B[k + 1], A[k + 1]);
+        } else {
+            MB_Tri(mb, B[k], A[k], A[k + 1]);
+            MB_Tri(mb, B[k], A[k + 1], B[k + 1]);
+        }
+    }
+    if (side < 0) {
+        MB_Tri(mb, A[0], B[RAIL_PN - 1], B[0]);
+        MB_Tri(mb, A[0], A[RAIL_PN - 1], B[RAIL_PN - 1]);
+    } else {
+        MB_Tri(mb, B[0], A[RAIL_PN - 1], A[0]);
+        MB_Tri(mb, B[0], B[RAIL_PN - 1], A[RAIL_PN - 1]);
+    }
+}
+
+/* numero de sub-secciones para que el error de cuerda baje de 5 cm
+ * (sagitta de cada sub-tramo: dev/n^2) */
+static int RailSubdiv(float ax, float az, float bx, float bz,
+                      float cx, float cz, float segLen)
+{
+    float dx1 = bx - ax, dz1 = bz - az;
+    float dx2 = cx - bx, dz2 = cz - bz;
+    float cross = dx1 * dz2 - dz1 * dx2;
+    float l1 = sqrtf(dx1 * dx1 + dz1 * dz1);
+    float l2 = sqrtf(dx2 * dx2 + dz2 * dz2);
+    if (l1 < 1e-4f || l2 < 1e-4f) return 1;
+    float r = l1 * l2 * (l1 + l2) * 0.5f / (2.0f * fabsf(cross) + 1e-9f);
+    if (r > 400.0f) return 1;
+    float half = segLen * 0.5f;
+    float disc = r * r - half * half;
+    float dev = (disc > 0.0f) ? r - sqrtf(disc) : half;
+    int n = (int)ceilf(sqrtf(dev * 20.0f));
+    if (n < 1) n = 1;
+    if (n > 6) n = 6;
+    return n;
+}
+
+static void RailPost(MeshBuilder *mb, float px, float pz, float nx, float nz,
+                     int side, float off)
+{
+    float gx = px + nx * (off + 0.14f) * side;
+    float gz = pz + nz * (off + 0.14f) * side;
+    float gy = JapHeightRaw(gx, gz);
+    MB_AddBox(mb, gx, gy + 0.26f, gz, 0.07f, 0.34f, 0.07f, 0.0f, 0.0f,
+              (Color) { 128, 130, 134, 255 });
 }
 
 static bool BuildRailsChunk(int ci, int cj, Model *out)
@@ -4176,36 +4349,54 @@ static bool BuildRailsChunk(int ci, int cj, Model *out)
         for (int side = -1; side <= 1; side += 2) {
             unsigned char bit = side < 0 ? 1u : 2u;
             if (!(s_routeWall[i] & bit) || !(s_routeWall[i + 1] & bit)) continue;
-            float h0 = RouteHalfIdx(i, side);
-            float h1 = RouteHalfIdx(i + 1, side);
-            float nx, nz, nx2, nz2;
-            SideNormal(i, &nx, &nz);
-            SideNormal(i + 1, &nx2, &nz2);
-            float ax = s_routeP[i].x + nx * h0 * side;
-            float az = s_routeP[i].y + nz * h0 * side;
-            float bx = s_routeP[i + 1].x + nx2 * h1 * side;
-            float bz = s_routeP[i + 1].y + nz2 * h1 * side;
-            float ga = JapHeightRaw(ax, az);
-            float gb = JapHeightRaw(bx, bz);
-            float p0 = s_routeS[i] * 0.5f;
-            float p1 = s_routeS[i + 1] * 0.5f;
-            int w0 = MB_VertUV(&mb, ax, ga + 0.40f, az, p0, 0.0f, WHITE);
-            int w1 = MB_VertUV(&mb, bx, gb + 0.40f, bz, p1, 0.0f, WHITE);
-            int w2 = MB_VertUV(&mb, bx, gb + 0.85f, bz, p1, 1.0f, WHITE);
-            int w3 = MB_VertUV(&mb, ax, ga + 0.85f, az, p0, 1.0f, WHITE);
-            if (side < 0) {
-                MB_Tri(&mb, w0, w1, w2);
-                MB_Tri(&mb, w0, w2, w3);
-            } else {
-                MB_Tri(&mb, w1, w0, w3);
-                MB_Tri(&mb, w1, w3, w2);
+            int ia = i > 0 ? i - 1 : i;
+            int ib = i + 1 < s_routeN - 1 ? i + 2 : i + 1;
+            int sub = RailSubdiv(s_routeP[ia].x, s_routeP[ia].y,
+                                 s_routeP[i + 1].x, s_routeP[i + 1].y,
+                                 s_routeP[ib].x, s_routeP[ib].y,
+                                 s_routeS[i + 1] - s_routeS[i]);
+            float nxI, nzI, nxJ, nzJ;
+            SideNormal(i, &nxI, &nzI);
+            SideNormal(i + 1, &nxJ, &nzJ);
+            int vA[RAIL_PN], vB[RAIL_PN];
+            float ds = s_routeS[i + 1] - s_routeS[i];
+            for (int k = 0; k <= sub; k++) {
+                float t = (float)k / (float)sub;
+                float cx = s_routeP[i].x +
+                           (s_routeP[i + 1].x - s_routeP[i].x) * t;
+                float cz = s_routeP[i].y +
+                           (s_routeP[i + 1].y - s_routeP[i].y) * t;
+                float nx = nxI + (nxJ - nxI) * t;
+                float nz = nzI + (nzJ - nzI) * t;
+                float nl = sqrtf(nx * nx + nz * nz);
+                if (nl < 1e-5f) { nx = nxI; nz = nzI; } else { nx /= nl; nz /= nl; }
+                float off = RouteHalfIP(i, i + 1, t, side);
+                cx += nx * off * side;
+                cz += nz * off * side;
+                float u = (s_routeS[i] + ds * t) * 0.5f;
+                RailCross(&mb, cx, cz, nx, nz, side, u, vB);
+                if (k > 0)
+                    RailBands(&mb, vA, vB, side);
+                memcpy(vA, vB, sizeof(int) * RAIL_PN);
             }
-            if ((i & 1) == 0) {
-                float gx = s_routeP[i].x + nx * (h0 + 0.65f) * side;
-                float gz = s_routeP[i].y + nz * (h0 + 0.65f) * side;
-                float gy = JapHeightRaw(gx, gz);
-                MB_AddBox(&mb, gx, gy + 0.375f, gz, 0.08f, 0.75f, 0.08f, 0.0f, 0.0f,
-                          (Color) { 150, 150, 154, 255 });
+            /* postes cada 4 m de arco (patron touge: postes regulares
+             * detras de la viga) */
+            int q0 = (int)(s_routeS[i] / 4.0f) + 1;
+            int q1 = (int)(s_routeS[i + 1] / 4.0f);
+            for (int q = q0; q <= q1; q++) {
+                float t = (float)q * 4.0f;
+                t = (t - s_routeS[i]) / ds;
+                if (t < 0.0f || t > 1.0f) continue;
+                float cx = s_routeP[i].x +
+                           (s_routeP[i + 1].x - s_routeP[i].x) * t;
+                float cz = s_routeP[i].y +
+                           (s_routeP[i + 1].y - s_routeP[i].y) * t;
+                float nx = nxI + (nxJ - nxI) * t;
+                float nz = nzI + (nzJ - nzI) * t;
+                float nl = sqrtf(nx * nx + nz * nz);
+                if (nl > 1e-5f) { nx /= nl; nz /= nl; }
+                RailPost(&mb, cx, cz, nx, nz, side,
+                         RouteHalfIP(i, i + 1, t, side));
             }
         }
     }
@@ -5301,30 +5492,37 @@ static bool BuildSecRailsChunk(int ci, int cj, Model *out)
                 unsigned char bit = sd ? 2 : 1;
                 int side = sd ? 1 : -1;
                 if (!(s_secMask[i] & bit)) continue;
+                if (i + 1 >= s1 || !(s_secMask[i + 1] & bit)) continue;
                 float nx, nz;
                 SecNormal(i, s0, s1, &nx, &nz);
-                float ax = px + nx * off * side;
-                float az = pz + nz * off * side;
-                float y0 = JapHeightRaw(ax, az);
-                if (i + 1 >= s1 || !(s_secMask[i + 1] & bit)) continue;
                 float nx2, nz2;
                 SecNormal(i + 1, s0, s1, &nx2, &nz2);
-                float bx = s_secP[i + 1].x + nx2 * off * side;
-                float bz = s_secP[i + 1].y + nz2 * off * side;
-                float y1 = JapHeightRaw(bx, bz);
-                float p0 = (float)(i - s0) * 3.0f;
-                float p1 = p0 + 3.0f;
-                int w0 = MB_VertUV(&mb, ax, y0, az, p0, 0.0f, WHITE);
-                int w1 = MB_VertUV(&mb, bx, y1, bz, p1, 0.0f, WHITE);
-                int w2 = MB_VertUV(&mb, bx, y1 + 0.85f, bz, p1, 1.0f, WHITE);
-                int w3 = MB_VertUV(&mb, ax, y0 + 0.85f, az, p0, 1.0f, WHITE);
-                if (side < 0) {
-                    MB_Tri(&mb, w0, w1, w2);
-                    MB_Tri(&mb, w0, w2, w3);
-                } else {
-                    MB_Tri(&mb, w1, w0, w3);
-                    MB_Tri(&mb, w1, w3, w2);
+                /* C3: mismo W-beam extruido que la via principal */
+                int sub = RailSubdiv(px, pz,
+                                     s_secP[i + 1].x, s_secP[i + 1].y,
+                                     i + 2 < s1 ? s_secP[i + 2].x : s_secP[i + 1].x,
+                                     i + 2 < s1 ? s_secP[i + 2].y : s_secP[i + 1].y,
+                                     3.0f);
+                int vA[RAIL_PN], vB[RAIL_PN];
+                for (int k = 0; k <= sub; k++) {
+                    float t = (float)k / (float)sub;
+                    float cx = px + (s_secP[i + 1].x - px) * t;
+                    float cz = pz + (s_secP[i + 1].y - pz) * t;
+                    float cnx = nx + (nx2 - nx) * t;
+                    float cnz = nz + (nz2 - nz) * t;
+                    float nl = sqrtf(cnx * cnx + cnz * cnz);
+                    if (nl < 1e-5f) { cnx = nx; cnz = nz; }
+                    else { cnx /= nl; cnz /= nl; }
+                    cx += cnx * off * side;
+                    cz += cnz * off * side;
+                    float u = (float)(i - s0) * 1.5f + 3.0f * t;
+                    RailCross(&mb, cx, cz, cnx, cnz, side, u, vB);
+                    if (k > 0)
+                        RailBands(&mb, vA, vB, side);
+                    memcpy(vA, vB, sizeof(int) * RAIL_PN);
                 }
+                if (((i - s0) & 1) == 0)
+                    RailPost(&mb, px, pz, nx, nz, side, off);
             }
         }
     }
