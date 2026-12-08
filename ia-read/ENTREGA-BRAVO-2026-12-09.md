@@ -1,0 +1,227 @@
+# ENTREGA BRAVO — sesión 2026-12-09 (jornada pasiva 7h30m)
+
+Ventana: inicio 06:16 UTC (continúa sesión abierta desde la madrugada),
+cierre 12:53 UTC 2026-12-08. HEAD final: ver §10.
+
+Previa obligatoria: clon actualizado (`git pull --rebase`), raylib
+compilada (`/workspace/raylib`), `build.sh` PLATFORM_MEMORY con **0
+warnings**, smoke 25 s (**exit 124**), batería de tests de CI **verde
+35/35** (los 4 harness de `tools/cars/` recompilados desde su ruta real
+tras un fallo de ruta de mi script, no del repo). Sin verde no se empezó.
+
+---
+
+## 1. C4 — Composición del mundo por vista (FEEDBACK C4) — COMPLETO
+
+Commit `03cf1da` (con WIP previo `73b4642`).
+
+- **Crestas (15 miradores)**: máximo local del perfil (ventana ±150 m,
+  prominencia 12 m, separación 250 m) con silencio visual de 55 m
+  (0 árboles 3D / bushes / billboards ×0.15 en el anillo 12-45 m: 16
+  sondas × 4 radios por cresta = **100 % despejadas**).
+- **Hitos fotográficos (8)**: árbol solitario grande (scale 2.1-2.5,
+  frondoso) en las horquillas más cerradas (r<70 m, ápice local no
+  estricto, sep 200 m), lado exterior a half+14 m. Verificación antes de
+  aceptar: `Tree3DCandidate()` (colocable) + `RoadQuery` (dist 12-30 m) y
+  nunca a <60 m de una cresta (el bypass de hito rompería el silencio).
+- **Bosque aprieta la vía**: near=38 > far=18 (probe pareado 14 m vs 70 m).
+- Causa raíz del fallo anterior (silencio=0): sondas a 34/45 m de la
+  cresta 4 caían a 5.5/8.6 m del hito 1 (<9 m, bypass del hito). Fix:
+  comparación de ápice no estricta con ventana de cresta, gates nuevos de
+  verificación, contadores de rechazo como telemetría (apex=44 rejTree=14
+  rejDist=0 rejCrest=1 → 8 hitos finales, todos probe=1).
+- Test C4 en `tools/japon_test.c`: **TODO OK — crestas=15 silencio=1
+  hitos=8 onRoad+probe=1 near=38>far=18**. Herramienta de diagnóstico
+  temporal `tools/c4_diag.c` borrada tras el hallazgo.
+
+## 2. C2 — "Trancón de barreras": causa raíz medida y arreglada — COMPLETO
+
+Commit `2ddaa9a`.
+
+- **No era el instanciador**: en `roads.bin` el bucle de la cima de Akagi
+  recorre dos corredores dos veces (carriageways paralelos de OSM: ida y
+  vuelta anti-paralelas a 0.9-1.6 m en XZ con dY<0.1 m, tramos de 168-232
+  m). Dos lechos de half=5 m se solapaban y los W-beam de ambas patas se
+  intercalaban. Diagnóstico con rejilla espacial: 394 puntos de ruta con
+  otra pata a <3 m (mín 0.02 m); 2 zonas verdaderamente duplicadas
+  (dot≈-1.0, d<3.5 m) frente a 13 cruces a nivel legítimos (dot med 0.42).
+- **Fix reproducible** (post-proceso del asset versionado):
+  `tools/mundo_japon/dedupe_corredor.py` — desplaza lateralmente la pata
+  de vuelta a separación 11 m (corredor bidireccional 5+5+1) con offset
+  pleno dentro de la zona y rampa sinusoidal de 64 m (TAPER=8 pts) en la
+  región divergente (C0 garantizado). Los cruces a nivel amplios se
+  conservan. Backup del original en /tmp antes de tocar.
+- **A/B**: pares anti-paralelos <9 m a misma cota **129 → 5** (residuo =
+  transiciones de rampa), pts con solape plano **108 → 22**, 71 pts
+  movidos (máx 10.10 m), s final +0.01 %.
+- Regresión: japon_test TODO OK (75; incluye walktest C3 revalidado sobre
+  los lechos movidos), phys_test OK, mundo_test OK, smoke 124.
+
+## 3. C7 — Secciones nombradas por hitos reales de Gunma — COMPLETO
+
+Commit `8584789`.
+
+- Boundaries derivados del perfil (no fracciones fijas): Pueblo de Ogo
+  [0, 0.7 km), Subida al Akagi [0.7, 11.4), **Cima del Akagi [11.4, 31.3)**
+  (macizo ≥1350 m, contiene el máximo real 1500 m en s=27.7 km), Bajada al
+  Onuma [31.3, 41.6), Orilla del Onuma [41.6, 50.3), Regreso a Ogo
+  [50.3, fin). Fallback genérico por tercios si no hay macizo.
+- **API para ALFA (GANCHO, include/japon.h)**: `JaponSectionCount()`,
+  `JaponSectionName(i)`, `JaponSectionStart(i)`, `JaponSectionAt(sM)`,
+  y (pulido posterior, `85117e0`) **`JaponRouteLength()`** para convertir
+  la fracción de `JaponProgressAt` a metros de sección.
+- Test nuevo en japon_test: contigüidad, nombres no vacíos, alt máxima
+  dentro de Cima, SectionAt en extremos. bench imprime las 6 secciones.
+  TODO OK (76).
+
+## 4. C8 — Minimapa rotativo centrado en el coche — COMPLETO + pulidos
+
+Commits `d10c16a`, `85117e0`, `a5af4b4` (hud.c/main.c sin tocar; misma
+firma `JaponDebugMinimapDraw`).
+
+- Vista local rotativa ±420 m (1 px ≈ 3.8 m) con recorte circular
+  (scissor + anillo), rumbo desde la tangente de la ruta (conservado si
+  el jugador está a >60 m de la vía), fondo preview.png con zoom+rotación
+  solidaria, trazada completa (base blanca 0.75) con tramo próximo de
+  400 m resaltado, GPS de próxima curva (primer pico r<120 m en 500 m)
+  con icono C + distancia sujeta al borde, POIs y mobiliario en vista,
+  triángulo del jugador fijo, N dinámica. Leyenda estática retirada.
+- **Verificación de rotación**: `minimap_snap` imprime phi y el delta
+  rotado a +200 m: u=0.336 phi=49.9° → (rx=96, ry=-9) — la ruta en las
+  horquillas gira a la derecha de verdad y el render coincide.
+- **Pulido 1** (`85117e0`): etiqueta de la sección actual bajo el anillo
+  (usa C7). A/B por captura+numpy: "Cima del Akagi" 201 px ancho 76;
+  "Subida al Akagi" 237 px ancho 82; mismo centro x=838.
+- **Pulido 2** (`a5af4b4`): severidad del GPS — horquilla ciega r<55 m =
+  RED semántico; 55-120 m = UI_ACCENT. A/B numérico: control u=0.45
+  (r=137.2 m, sin icono) **0 px rojos**; horquilla u=0.55 (r=42.4 m)
+  **126 px rojos**; horquillas u=0.085/0.116/0.339 → r=40.5/25.5/16.3 m
+  (ROJO, verificado con la réplica del bucle en minimap_snap).
+  Fronteras de sección: raya perpendicular blanca ENCIMA del resaltado
+  dorado; +25/+21 px blancos full-alpha con frontera en vista
+  (u=0.5915/0.5925).
+- **API para ALFA (GANCHO, include/japon_debug.h)**:
+  `JaponDebugMinimapSetSize(px)` (120-420, default 220).
+
+## 5. H2 — Adopción del acento unificado (patch de ALFA) — COMPLETO
+
+Commit `5da9701`. `GOLD` #FFD700 → `UI_ACCENT` #FFB300 en japon_debug.c
+(resaltado de tramo, GPS, marcador de taller) y pois.c (etiquetas de
+marcadores del mundo). Los `SKY_GOLD`/`AMB_GOLD` de japon.c son colores de
+cielo/ambiente, no de UI: sin cambio. RED reservado a peligro.
+Verificación por píxel (captura RLSW, R/B intercambiados): UI_ACCENT
+(0,179,255) = **412 px presentes**; GOLD viejo (0,215,255) = **0 px**.
+
+## 6. QA dirigido BRZ / BMW (objetivo autoimpuesto) — COMPLETO
+
+Commit `271873b`. Doc: `docs/verificacion/coches/QA-BRZ-BMW-BRAVO.md`.
+
+- **Luces**: los 3 GLB (brz/sr_xz/sr_lk4) no traen materiales de luz y es
+  por diseño — las luces son procedurales (`ModelDrawCarLights`,
+  model.c:593) posicionadas con la bbox real y `dimsValid` (brz 4.47 m,
+  sr_xz 4.75 m).
+- **Bajo**: cierre geométrico verificado parseando el binario del GLB
+  (caras normal.y<-0.7 en banda inferior del 8 % de altura): brz **226**,
+  sr_xz **95**, sr_lk4 **644** — ninguno es concha abierta.
+- **E2 Z-fighting de rines revalidado** (`rim_zprobe` recompilado):
+  sr_xz **3080→0**, sr_lk4 **3072→0** caras coplanares con el rin
+  procedural; flota 16/16 `ZFIX OK`; wheeltest 16/16.
+- **Quirk magenta sr_xz (94 px) diagnosticado**: speckle aislado del
+  sampler RLSW en costuras de caliper (NN mediana 1.0 px, densidad 0.004,
+  sin blobs, calipers rojos intercambiados (0,0,255)), no región de
+  textura faltante. Sin acción sobre asset ni render.
+
+## 7. Fixes confirmados del orden — verificados (preexistentes)
+
+- **C3 geometría real** (sesión anterior, criterios a/b/d): walktest
+  calzada **21234 → 0 violaciones** (`28561ce`); W-beam extruido sin
+  facetarse (criterio a, `1afad9b`); presupuesto bench no peor (§9).
+- **Llantas**: `wheelSpin +=` (fix del signo, CERRADO en backlog #7).
+- **Árboles GLB Kenney** y **niebla/noche defaults**: corregidos en
+  sesión anterior; F2 de ALFA (`ad2cfdb`) añade selectores de hora/clima
+  que consumen mis APIs `JaponSetTimeOfDay/ClockAuto/Rain/RainAuto`.
+  **Evidencia fresca de perceptibilidad** (captura_japon + numpy, vistas
+  town 960x540): noche 21.5 h vs atardecer 17.5 h → cielo 123.4→40.2 de
+  luz (−67 %), px oscuros (lum<40) 4304→93506 (**×21.7**), brillo medio
+  94.5→74.3 — la noche se percibe sin volver a la noche perpetua
+  rechazada. Lluvia 0.7 vs despejado → **40.00 % de px distintos**
+  (207368), brillo 94.5→102.6 (lavado atmosférico). La niebla de
+  distancia no se manifiesta en la vista corta del pueblo (contraste de
+  horizonte 7.36 vs 7.39) — validada en la sesión anterior desde
+  miradores de cota.
+- **Peralte en horquillas (C6)**: causa raíz medida (`19a00d9` — BankBuild
+  se llamaba antes de `s_dataLoaded` y `s_bank` sin copiar; clamp
+  ±0.22→0.26, `6646598`): probe en 242 horquillas, |delta9m| medio
+  **0.125→0.624 m (5.0×)**, sección en ápice i=2725: caída 2.44 m en 12 m.
+- **Peatones descartados**: commit `defa957`; stubs `JaponPedCount/Pos`
+  devuelven 0 por compatibilidad del gancho de ALFA.
+- **A3 suspensión quarter-car por eje** y **A1/A2 drift equilibrio
+  continuo + trail-braking + RWD/FWD/AWD**: preexistentes y verificados
+  (car.c:61, car.c:48 CAR_DRIFT_TRAIL_BR, factores power-over por
+  tracción; phys_test/drift_test verdes en la batería).
+- **B4 alerones**: spoiler_anclaje **64/64, 16 coches** (diseños
+  oem/ducktail/GT/biplano/lip).
+
+## 8. Infra de tests
+
+- **ghost_test #18**: métrica robusta (`03cf1da`) — p99<10 s +
+  outliers>5 s <1 % (med 0.033, p95 0.05, p99 0.05, outliers 3/13172;
+  |max| 34.5 s documentado como limitación de cruces a nivel agravada por
+  C1; ghost_test no es criterio de CI).
+- **ghost_test integrado a CI** (`cfa81c2`) + **fix de segfault en GL de
+  escritorio** (`1c5a136`): `JaponBuild` sube mallas a GL y el test no
+  creaba contexto (local PLATFORM_MEMORY no lo exige, Xvfb desktop sí →
+  exit 139). Fix con el patrón de minimap_align (InitWindow/CloseWindow).
+  Coste: 2 s de ejecución. **Nota coordinación**: el segfault mío en el
+  bucle compartido rompió también 2 runs de ALFA (07:06) hasta el fix;
+  reportado aquí.
+- Batería local completa: **35/35 verde** + car_audit 16/16 GLB + bench.
+
+## 9. Presupuesto de rendimiento (bench fresco en HEAD)
+
+- carga `JaponLoadData`: 34.6 ms (una vez por arranque)
+- frame sim+stream: avg 0.028 ms | p95 0.031 | max 0.341 (12000 frames)
+  → x4 Celeron 847: avg 0.11 ms | p95 0.13 ms
+- **spike de horneado (peor frame): 0.34 ms → x4 = 1.36 ms** << 33.3 ms
+  @30fps — presupuesto CUMPLE
+- `JaponHeightAt` 0.378 µs/consulta; `JaponProgressAt` 0.116 µs/consulta
+
+## 10. Commits de la jornada (rama main)
+
+| hora UTC | commit | tema |
+|---|---|---|
+| (previos) | 73b4642→03cf1da | C4 composición + ghost #18 |
+| 06:37 | 2ddaa9a | C2 trancón (dedupe corredor) |
+| 06:43 | 8584789 | C7 secciones + API |
+| 06:49 | d10c16a | C8 minimapa rotativo |
+| 06:56 | 5da9701 | H2 acento UI_ACCENT (patch ALFA) |
+| 06:58 | 271873b | QA BRZ/BMW (luces/bajo/E2/quirk) |
+| 07:03 | 85117e0 | C8 etiqueta de sección + JaponRouteLength |
+| 07:04 | cfa81c2 | ghost_test a CI + build_harnesses |
+| 07:10 | a5af4b4 | C8 severidad GPS + fronteras de sección |
+| 07:11 | 1c5a136 | CI fix ghost_test (contexto GL) |
+| cierre | (este commit) | ENTREGA |
+
+HEAD final: ver último commit en el push de cierre.
+
+## 11. APIs expuestas para ALFA (todas en include/*.h, territorio ALFA sin tocar)
+
+- `include/japon.h` (C7/C4/C8):
+  - `JaponSectionCount/Name/Start/At` + `JaponRouteLength()` — indicador
+    de sección en HUD (D1), barra de progreso con boundaries, colorear
+    trazada por sección.
+  - `JaponCrestCount/Pos`, `JaponLandmarkCount/Pos`, `JaponTreeProbe` —
+    QA de composición.
+  - `JaponRoutePoint/Count/Wall/ProgressAt` (preexistentes) — polilínea
+    para minimapa propio de ALFA si hiciera falta.
+- `include/japon_debug.h`: `JaponDebugMinimapSetSize(px)` — tamaño del
+  minimapa desde OPCIONES.
+
+## 12. Residuos conocidos (documentados, aceptables)
+
+- 5 pares anti-paralelos <9 m en roads.bin (transiciones de rampa,
+  requeridas por C0).
+- 22 puntos de solape plano = cruces a nivel legítimos de la ruta
+  consigo misma (dot med 0.42).
+- Quirk magenta sr_xz (~0.05 % del coche, speckle RLSW).
+- ghost_test |max| 34.5 s en cruces a nivel (métrica robusta en su lugar).
