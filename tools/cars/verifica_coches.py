@@ -27,7 +27,8 @@ with open(os.path.join(d, "audit.txt")) as f:
     for line in f:
         m = re.match(r"AUD (\d+) (\S+) body=(\d+) int=(\d+) glass=(\d+) "
                      r"wheels=(\d+) meshes=(\d+) trisInt=(\d+) trisGlass=(\d+) "
-                     r"trisBody=(\d+) glassCol=\((\d+),(\d+),(\d+),(\d+)\) "
+                     r"trisBody=(\d+) intParam=(\d+) "
+                     r"glassCol=\((\d+),(\d+),(\d+),(\d+)\) "
                      r"glassTex=(\d+) intCol=\((\d+),(\d+),(\d+),(\d+)\) "
                      r"intTex=(\d+)", line.strip())
         if m:
@@ -36,8 +37,9 @@ with open(os.path.join(d, "audit.txt")) as f:
                 "idx": int(g[0]), "glb": g[1], "body": int(g[2]),
                 "int": int(g[3]), "glass": int(g[4]), "wheels": int(g[5]),
                 "trisInt": int(g[7]), "trisGlass": int(g[8]),
-                "glassCol": tuple(int(x) for x in g[10:14]),
-                "glassTex": int(g[14]),
+                "intParam": int(g[10]),
+                "glassCol": tuple(int(x) for x in g[11:15]),
+                "glassTex": int(g[15]),
             })
 
 rows = []
@@ -51,7 +53,7 @@ for c in cars:
         "texturas": magenta == 0,
         "visible": carpx > 15000,
         "cristal": c["glass"] > 0,
-        "interior": c["int"] > 0,
+        "interior": c["int"] > 0 or c["intParam"] == 1,
         "ruedas": c["wheels"] >= 4,
     }
     c.update(magenta=magenta, carpx=carpx, checks=checks)
@@ -81,6 +83,8 @@ with open(os.path.join(d, "CHECKLIST-COCHES.md"), "w") as f:
         notas = []
         if not c["checks"]["interior"]:
             notas.append("sin interior")
+        elif c["int"] == 0 and c["intParam"] == 1:
+            notas.append("interior parametrico")
         if not c["checks"]["cristal"]:
             notas.append("sin cristal clasificado")
         gc = c["glassCol"]
