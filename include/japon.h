@@ -28,6 +28,11 @@ void    JaponSetSectionFrac(float frac);
  * colocacion de rivales/eventos); y = altura del terreno en el punto */
 int     JaponRouteCount(void);
 Vector3 JaponRoutePoint(int i);
+/* GANCHO QA: campos por punto de la trazada VIVA (remuestreada C1 a paso
+ * <= 2 m en carga; el indice vive en [0, JaponRouteCount())). wall =
+ * mascara de bits de valla del punto, hl/hr = semiancho lateral. */
+unsigned char JaponRouteWall(int i);
+void    JaponRouteHalves(int i, float *hlOut, float *hrOut);
 /* QA criterio (b) C3: walktest terreno-vs-calzada. Recorre la ruta
  * principal y todas las vias secundarias comparando la superficie de la
  * calzada (ribbon) contra las mallas de terreno renderizadas (lod0-fine
