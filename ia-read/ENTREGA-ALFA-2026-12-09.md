@@ -315,3 +315,40 @@ japon.c, japon_debug.c y pois.c todavia usan `GOLD` como acento (HUD
 in-race y marcadores del mundo). Mismo mecanico: `GOLD` -> `UI_ACCENT`
 (ui_core.h ya esta incluido en la mayoria); los marcadores de peligro
 reales deben pasar a `RED` semantico o `UI_ACCENT_DIM`.
+
+## 12. Reanudacion — F2: hora y clima en el setup de carrera rapida (05:57 UTC)
+
+La orden pide una carrera rapida que componga "modo + trazada + coche +
+clima/hora + trafico + rival". Con la API de hora/clima de BRAVO ya en
+include/japon.h (C5), el setup la consume desde territorio ALFA:
+
+**Cambio** (src/select.c, src/main.c, include/select.h):
+- Fila nueva en SELECCION DE PISTA: `HORA: <AUTO|MANANA|TARDE|NOCHE> [Y]
+  CLIMA: <AUTO|DESPEJADO|LLUVIA> [C]`, centrada bajo MODO, visible
+  tambien con evento armado (sprint).
+- Persistencia: opciones `hora_sel` (0..3) y `clima_sel` (0..2) via
+  SaveSetOptionInt (save_test ya cubre el mecanismo).
+- `SelectApplyRaceAmbience()` (publica): AUTO -> reloj automatico y
+  salida 17.5h (default disenado C5) + ciclo de clima; fijo ->
+  JaponSetClockAuto(false) + JaponSetTimeOfDay(h) / JaponSetRainAuto(false)
+  + JaponSetRain(nivel 0.7 para LLUVIA). Se llama en la confirmacion del
+  selector y en main.c al arrancar carrera (antes forzaba
+  JaponSetRainAuto(true) y pisaba la eleccion).
+- De paso: select.c sin rojo decorativo (titulos, highlight de fila y
+  bordes de panel -> UI_ACCENT/UI_ACCENT_DIM; DIFICIL conserva RED
+  semantico). GOLD=0 y RED decorativo=0 en 1920x1080.
+
+**Evidencia**:
+- Test numerico NUEVO `tools/select_setup_test.c` (8/8 TODO OK, en CI y
+  build_harnesses.sh): NOCHE congela reloj en 21.0h, MANANA 8.0h,
+  LLUVIA nivel 0.7, DESPEJADO 0.0, AUTO vuelve a 17.5h + reloj auto.
+- Captura `docs/verificacion/UISNAP-select-horaclima-1080.png`
+  (1920x1080): sin solapes (MODO y 208-224, HORA/CLIMA y 244-256,
+  lista desde y 268), verificado fila a fila y con analisis visual.
+- smoke 25 s exit 124; build.sh 0 warnings.
+- Commit: `ad2cfdb`.
+
+**Nota trafico**: la densidad de trafico ya la gobierna BRAVO por hora
+(TrafficDensityByHour, japon.c:1485) — elegir NOCHE baja el trafico solo,
+sin selector adicional. Rival/coche ya estaban en el flujo (ficha y
+seleccion de coche).
