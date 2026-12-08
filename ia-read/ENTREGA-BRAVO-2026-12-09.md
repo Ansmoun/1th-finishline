@@ -599,3 +599,50 @@ referencias) a `src/world.c`:
 - Puente en src/select.c SelectApplyRaceAmbience (no-prohibido):
   trafico_sel 1=OFF, 2..N=densidad manual, otro=AUTO, replicado en
   Mundo y Japon.
+
+## 18. M5/M12/C5 en el Mundo — hora+lluvia perceptibles + niebla del oyente — COMPLETO
+
+Hallazgo previo: la fila CLIMA y la hora del setup eran no-op visuales
+en el Mundo (niebla horneada con cielo fijo dia), y la niebla del Mundo
+ademas era radial desde el ORIGEN del mundo: a >600 m del origen (toda
+la mitad lejana de la etapa de 4.8 km) el terreno quedaba a color cielo
+plano.
+
+Implementacion (patron japon.c, producto terminado — REGLA de
+referencias):
+- FogColor reescrita: distancia relativa al OYENTE (no al origen),
+  objetivo de bruma sky*0.15+bruma*0.85 (patron bruma clara de japon
+  C5), factor de cierre por lluvia t *= 1+0.95·rain (M12) y AMBIENTE
+  horneado multiplicando el vertex color (JaponSkyPalette). El ambiente
+  se hornea ademas del tinte de material porque RLSW (renderer software
+  del sandbox) ignora colDiffuse; en GL real ambos caminos aplican.
+- Rehornedo por PRESUPUESTO (mismo camino que japon: s_envVersion +
+  franja de 15 min + lluvia + movimiento >256 m del oyente; 3
+  unidades/frame: 2 chunks de terreno o modelos de via + coches NPC).
+  45 unidades totales; transicion completa ~15 frames (~0.25 s).
+- El oyente se fija ANTES de hornear en WorldBuild (antes se fijaba al
+  final, con la niebla ya horneada respecto al origen).
+- Coches NPC: colores multiplicados por el ambiente en el bake y
+  rehornedos con el presupuesto (posiciones/marcha intactas).
+
+A/B numerico (tools/world_atmo_qa, brillo medio de la mitad inferior
+del frame — terreno; capturas en docs/verificacion/mundo/atmo_*.png):
+
+| toma | brillo medio | criterio |
+|---|---|---|
+| dia 12h | 95.5 | referencia |
+| noche 22h | 39.7 | -58 % → perceptible |
+| dia + lluvia 0.9 | 76.5 | -20 %, entre ambos → perceptible |
+
+Veredicto: HORA y CLIMA del setup de carrera rapida ya se PERCIBEN en
+el Mundo (progresion tarde dorada → anochecer → noche como en japon;
+la lluvia cierra la niebla y apaga el ambiente).
+
+**Patch sugerido para ALFA (territorio main.c, no tocado)**: en
+main.c:1141, ClearBackground(SKYBLUE) → ClearBackground(JaponGetSkyColor())
+para que el cielo acompanie a la hora/lluvia en TODAS las pistas (el
+terreno ya acompana; el cielo estatico se nota sobre todo de noche).
+
+Regresion: bateria 32/32 (incluidos world_test de geometria y walktest,
+traffic QA 11/11, atmo QA), smoke 25 s rc=124, E2E duelo_rin_mundo
+rc=124 + evento armado.
