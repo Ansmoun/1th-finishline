@@ -399,14 +399,25 @@ int main(void)
         bool nightOk = skyN.r < 40 && nf > 0.9f && amb.r < 150 && amb.r < ambD.r;
         JaponSkyPalette(18.0f, &skyD, &amb, &nf);
         bool duskOk = skyD.r > 200 && skyD.b < 140 && nf > 0.1f && nf < 0.6f;
-        /* M12/#20: default de hora 15.0 (tarde clara) sustituye al 20.5
-         * nocturno fijo; ver ENTREGA-BRAVO: decision reversible en 1 linea */
-        bool defAft = !JaponIsNight() && JaponGetTimeOfDay() >= 14.9f &&
-                      JaponGetTimeOfDay() <= 15.1f;
+        /* M5/B1: default de hora 17.5 (tarde dorada, nf ~0.23, tono
+         * calido perceptible desde el arranque) sustituye al 20.5 nocturno
+         * fijo y al 15.0 tarde clara de la v1; con reloj 12x la partida
+         * corta atraviesa dorado->anochecer->noche (C5). Decision
+         * reversible en 1 linea */
+        bool defAft = !JaponIsNight() && JaponGetTimeOfDay() >= 17.4f &&
+                      JaponGetTimeOfDay() <= 17.6f;
+        Color skyG, ambG;
+        float nfG = 0.0f;
+        JaponSkyPalette(17.5f, &skyG, &ambG, &nfG);
+        bool goldStart = skyG.r > 200 && nfG > 0.1f && nfG < 0.35f;
+        float nf195 = 0.0f;
+        JaponSkyPalette(19.5f, NULL, NULL, &nf195);
+        bool progOk = nf195 > 0.6f && nf195 < 1.0f;
         snprintf(buf, sizeof(buf), "dia nf=%.2f noche nf=%.2f dorado nf=%.2f default=%d",
-                 0.0f, 0.0f, 0.0f, (int)defAft);
-        Check("paleta dia/noche (M5)", dayOk && nightOk && duskOk && defAft,
-              "dia/noche/dorado/default-tarde");
+                 0.0f, 0.0f, 0.0f, (int)(defAft && goldStart && progOk));
+        Check("paleta dia/noche (M5)", dayOk && nightOk && duskOk && defAft &&
+              goldStart && progOk,
+              "dia/noche/dorado/default-dorada+progresion");
     }
 
     {
@@ -1100,7 +1111,7 @@ int main(void)
                  JaponRegionName(rStart), JaponRegionName(rMonte), rq, hora, ll);
         Check("region para ambiente sonoro (M11)",
               ok3 && rStart == 0 && rMonte == 1 && rq == 1 &&
-              hora >= 14.9f && hora <= 15.1f && ll == 0.0f, buf);
+              hora >= 17.4f && hora <= 17.6f && ll == 0.0f, buf);
     }
 
     {

@@ -324,15 +324,18 @@ static int s_bldNightLoc = -1;
 /* 20.5h = anochecer casi cerrado (nightF ~0.9): con la hora fija el juego
  * entero leia como noche perpetua con LOD nocturno — veredicto del admin
  * "mundo muerto / no hay niebla / la iluminacion no se percibe" (#20).
- * Por defecto tarde clara (15h): paleta dia, fogDist completo y la
- * transicion a tarde/noche queda como progresion, no como base. */
-static float s_timeOfDay = 15.0f;
+ * C5: partida corta siempre de dia con salida 15h. Salida 17.5h (tarde
+ * dorada, nightF ~0.23): el tono calido se percibe desde el arranque y con
+ * el reloj a 12x una corrida de 10-15 min atraviesa dorado -> anochecer ->
+ * noche (19.5h nf 0.80, 21h nf 1.0) sin empezar de noche. */
+static float s_timeOfDay = 17.5f;
 /* el reloj del mundo AVANZA solo (1 h de juego cada 5 min reales, 12x):
  * estaba congelado porque nadie llamaba JaponAdvanceTime en partida y el
- * admin leia "siempre es de dia" (C5). Con 15h de salida, una corrida de
- * 30-50 min atraviesa tarde dorada -> anochecer -> noche: progresion
+ * admin leia "siempre es de dia" (C5). Con 17.5h de salida, una corrida de
+ * 10-15 min atraviesa tarde dorada -> anochecer -> noche: progresion
  * perceptible sin empezar de noche (veredicto "noche perpetua" #20).
- * La carrera rapida puede congelarlo con JaponSetClockAuto(false). */
+ * La carrera rapida puede congelarlo con JaponSetClockAuto(false) o fijar
+ * hora con JaponSetTimeOfDay (API en include/japon.h). */
 static bool s_clockAuto = true;
 static unsigned int s_envVersion = 1u;
 static unsigned int s_chunkEnvVer[JPN_SLOT_N];
@@ -6927,8 +6930,9 @@ void JaponSetDrawDistance(float d)
     if (d > 2400.0f) d = 2400.0f;
     s_drawDist = d;
     /* C5: la niebla cerraba a d-300 (900 m con el default 1200) y no se
-     * percibia; con d*0.62 el velo atmosferico empieza a notarse a mitad de
-     * camino y la bruma horneada se lee sin tapar el mundo */
+     * percibia; con d*0.45 (540 m con dd 1200) el velo atmosferico empieza
+     * a notarse a mitad de camino y la bruma horneada se lee sin tapar el
+     * mundo */
     s_fogDist = d * 0.45f;
     if (s_fogDist < 400.0f) s_fogDist = 400.0f;
 }
