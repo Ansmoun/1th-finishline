@@ -26,6 +26,20 @@ int main(void)
                "dist(p0,pEnd)=%.1f m dist(p0,pEnd-30)=%.1f m\n",
                t == 0 ? "WORLD" : "JAPON", n, a.x, a.z, b.x, b.z, e.x, e.z,
                dEnd, d30);
+        /* segmentos consecutivos alrededor de la costura (longitud real
+           por indice: detecta zonas remuestreadas gruesas) */
+        if (t == 0) {
+            for (int i = n - 40; i < n + 14; i++) {
+                int i0 = (i % n + n) % n;
+                int i1 = (i0 + 1) % n;
+                Vector3 p = WorldRoutePoint(i0);
+                Vector3 q = WorldRoutePoint(i1);
+                float d = sqrtf((q.x - p.x) * (q.x - p.x)
+                              + (q.z - p.z) * (q.z - p.z));
+                printf("WORLD seg %4d->%4d d=%.1f m p=(%.1f,%.1f)\n",
+                       i0, i1, d, p.x, p.z);
+            }
+        }
     }
     CloseWindow();
     return 0;

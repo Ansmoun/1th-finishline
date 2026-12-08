@@ -756,12 +756,20 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                         while (bestI < 0) bestI += n;
                         while (bestI >= n) bestI -= n;
                         s_rIdx = bestI;
+                        /* la ruta de Mundo es ABIERTA: hueco de 412.7 m
+                           entre el ultimo punto y el 0 (route_probe). El
+                           anillo fisico cierra; en el tramo final el
+                           objetivo es el punto 0 (se cruza la linea por
+                           la carretera real, no por la ruta) */
+                        bool nearEnd = bestI >= n - 15;
                         int look = 30 + (int)(car->absVel * 1.5f);
                         if (look > 75) look = 75;
                         if (fabsf(s_lookCurve) > 2.2f) look = 10;
                         else if (fabsf(s_lookCurve) > 1.2f) look = 18;
-                        tgt = WorldRoutePoint((bestI + look) % n);
-                        tgtN = WorldRoutePoint((bestI + 8) % n);
+                        tgt = nearEnd ? WorldRoutePoint(0)
+                                      : WorldRoutePoint((bestI + look) % n);
+                        tgtN = nearEnd ? WorldRoutePoint(0)
+                                       : WorldRoutePoint((bestI + 8) % n);
                         int ia = (bestI + 2) % n;
                         int ib = (bestI + look + 2) % n;
                         Vector3 pa = WorldRoutePoint(ia);
