@@ -595,3 +595,29 @@ mano.
 
 **CI**: runs 48004678673 y 48004728260 (F1 mecanismo + ampliaci\u00f3n)
 VERDES.
+
+## 21. H2 cierre: ultimo borde decorativo rojo (OPCIONES) (07:05 UTC)
+
+**Que**: re-analisis numerico de la pantalla OPCIONES (uisnap_options,
+1180x560, mascaras swap-aware TECNICAS \u00a714.2) encontro el patron que la
+seccion 11 corrigio en PAUSA todavia vivo aqui: el borde del panel
+principal era `RED` decorativo (options.c:486).
+
+**Cambio**: `RED` -> `UI_ACCENT_DIM` en el UIPanel de DrawOptionsMenu.
+El `RED` de "grabando tecla" (isWaitingForKey) se conserva: es semantico
+(estado de alerta de rebindeo).
+
+**Numerico**: GOLD=0, ACCENT=2570 px, RED 2135 -> 300 px. Los 300 px
+restantes son el marcador UI_DANGER (6x50 px) de `UIDrawFooter`
+(ui_core.c:436), presente en TODAS las pantallas desde el commit H2
+`4bddd9c` como firma visual compartida; se documenta y se deja (cambiar
+el footer compartido alteraria todas las pantallas y es decision de
+diseno del admin). Captura for-added:
+`docs/verificacion/uisnap/uisnap_options_h2bordes_1180x560.png`.
+
+**Nota**: el conteo "GOLD 3399" de la sesion previa era con mascara sin
+swap (contaba el ACCENT #FFB300 como dorado); con mascara correcta el
+GOLD real de OPCIONES ya era 0.
+
+**Evidencia**: options_test 0 fallos; build.sh 0 warnings; smoke 25 s
+exit 124; commit `fb57379`.
