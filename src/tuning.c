@@ -23,7 +23,7 @@ static const Color kSpoilerCols[] = {
 static const char *kSpoilerColNames[] = { "carbono", "blanco", "rojo", "negro" };
 #define SPOILER_COL_COUNT ((int)(sizeof(kSpoilerCols) / sizeof(kSpoilerCols[0])))
 
-static const char *kSpoilerNames[] = { "oem", "ducktail", "GT", "biplano" };
+static const char *kSpoilerNames[] = { "oem", "ducktail", "GT", "biplano", "lip" };
 
 void TuningInit(TuningState *t)
 {
@@ -144,6 +144,13 @@ static void TuningBuildMesh(ModelSlot *slot)
         BuilderBox(&b,
                    (Vector3){ cx, deckY + 1.6f * wingThick, tailZ - 0.075f * t->len },
                    (Vector3){ 0.5f * wingW, wingThick, 0.065f * t->len }, -14.0f);
+    } else if (t->spoiler == 4) {
+        /* B4: lip - lamina fina pegada al canto de la cola, sin soportes
+           ni attack angle agresivo (estetica discreta) */
+        BuilderBox(&b,
+                   (Vector3){ cx, deckY + 0.8f * wingThick, tailZ - 0.018f * t->len },
+                   (Vector3){ 0.46f * wingW, 0.45f * wingThick, 0.030f * t->len },
+                   -6.0f);
     } else if (t->spoiler == 2 || t->spoiler == 3) {
         /* GT y biplano: plano elevado + 2 soportes inclinados */
         float wingY = deckY + 0.075f * t->len;

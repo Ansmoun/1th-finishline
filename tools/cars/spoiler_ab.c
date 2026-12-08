@@ -27,7 +27,7 @@ static void Render(Camera3D cam, ModelSlot *sl, const char *path)
 
 int main(int argc, char **argv)
 {
-    if (argc < 5) { printf("usage: %s <oem> <ducktail> <gt> <biplano>\n", argv[0]); return 1; }
+    if (argc < 6) { printf("usage: %s <oem> <ducktail> <gt> <biplano> <lip>\n", argv[0]); return 1; }
     SetTraceLogLevel(LOG_NONE);
     InitWindow(640, 480, "spoiler_ab");
     UI_SetScale(1.0f);
@@ -47,7 +47,7 @@ int main(int argc, char **argv)
     cam.up = (Vector3){ 0, 1, 0 };
     cam.fovy = 45.0f;
 
-    for (int s = 0; s <= 3; s++) {
+    for (int s = 0; s <= 4; s++) {
         while (sl->tuning.spoiler != s) TuningCycleSpoiler(sl);
         printf("estado=%d (%s)\n", sl->tuning.spoiler, TuningSpoilerName(sl->tuning.spoiler));
         Render(cam, sl, argv[s + 1]);
