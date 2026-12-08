@@ -707,6 +707,14 @@ void ModelInitSlots(ModelSlot *slots) {
     }
 }
 
+/* Carga un coche concreto por la ruta real (LoadSlotModel: shader,
+ * uvFlip, ClassifyRegions, Tuning/Vinyl/Paint restore). Para harnesses
+ * que fuerzan un coche distinto del preferente. */
+bool ModelLoadSlot(ModelSlot *slots, int i) {
+    if (i < 0 || i >= MODEL_COUNT) return false;
+    return LoadSlotModel(i, &slots[i]);
+}
+
 bool ModelLoadPreferred(ModelSlot *slots, int *curSlot) {
     for (int k = 0; k < PREF_COUNT; k++) {
         int i = g_prefs[k];
