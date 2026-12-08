@@ -467,8 +467,10 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
             if (IsMenuConfirmPressed() && s_item < lastItem) {
                 int idx = s_item;
                 if (GarageWsetOwned(carIdx, idx)) {
-                    sl->tuning.wheelSet = idx;
-                    TuningRebakeWheels(sl);
+                    if (!TuningApplyWheelSet(sl, idx)) {
+                        MsgBad("No se pudo montar el rin");
+                        break;
+                    }
                     PersistVisual(carIdx, sl);
                     Msg("Montadas las llantas %s", TuningWheelName(idx));
                 } else {
@@ -480,8 +482,10 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
                         SaveAddMoney(-precio);
                         AudioSysUiCash();
                         SaveSetOptionInt(WsetOwnKey(carIdx, idx), 1);
-                        sl->tuning.wheelSet = idx;
-                        TuningRebakeWheels(sl);
+                        if (!TuningApplyWheelSet(sl, idx)) {
+                            MsgBad("No se pudo montar el rin");
+                            break;
+                        }
                         PersistVisual(carIdx, sl);
                         Msg("Compradas las llantas %s (-%d)",
                             TuningWheelName(idx), precio);

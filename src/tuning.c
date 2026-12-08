@@ -547,3 +547,21 @@ void TuningRebakeWheels(ModelSlot *slot)
     t->wheelSet = 0;
     if (ApplyWheelSet(slot, set)) t->wheelSet = set;
 }
+
+/* B3: montar un set de rines/ruedas concreto desde la UI del garage.
+   A diferencia de asignar tuning.wheelSet + TuningRebakeWheels, esta API
+   mide las ruedas originales si el save era fresco (wheelSet=0 en carga
+   dejaba wheelOrigSaved=0 y el rebake era un no-op silencioso). */
+int TuningApplyWheelSet(ModelSlot *slot, int set)
+{
+    if (!slot->loaded || !slot->hasWheels || slot->wheelCount <= 0) return 0;
+    if (set < 0 || set > TuningWheelSetCount()) return 0;
+    MeasureWheels(slot);
+    if (slot->tuning.wheelSet != 0) FreeBakedWheels(slot);
+    memcpy(slot->wheelM, slot->wheelOrig, sizeof(Model) * slot->wheelCount);
+    slot->tuning.wheelSet = 0;
+    if (set == 0) return 1;
+    if (!ApplyWheelSet(slot, set)) return 0;
+    slot->tuning.wheelSet = set;
+    return 1;
+}
