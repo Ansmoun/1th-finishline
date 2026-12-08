@@ -397,13 +397,11 @@ void DrawCarHUD(const Car *car)
        la marca. */
     static float s_driftHold = 0.0f;
     static int s_driftShown = 0;
-    static float s_driftAngShown = 0.0f;
     static float s_driftMultShown = 1.0f;
     static int s_driftChainShown = 0;
     static float s_driftChainTShown = 0.0f;
     if (car->drifting) {
         s_driftShown = (int)Economy_DriftPending();
-        s_driftAngShown = fabsf(car->t_slipDeg);
         s_driftMultShown = Economy_DriftMult();
         s_driftChainShown = Economy_DriftChainSegs();
         s_driftChainTShown = Economy_DriftChainTime();
@@ -412,47 +410,45 @@ void DrawCarHUD(const Car *car)
         s_driftHold -= GetFrameTime();
     }
     if (car->drifting || s_driftHold > 0.0f) {
+        /* H5: indicador compacto de 2 filas (el panel de 3 filas 252x58
+           ocupaba media esquina y tapaba la carretera). Angulo y banco
+           quedan en el panel de resultados; aqui solo puntos, cadena y
+           multiplicador. Acento ambar (CONTRATO-UI s6); rojo solo cuando
+           el multiplicador maximo esta en peligro de perderse. */
         int dx, dy;
-        int pw = (int)(252 * s), ph = (int)(58 * s);
-        UIAnchor(1.0f, 1.0f, -266.0f, -196.0f, &dx, &dy);
-        Color bg = car->drifting
-            ? ((((int)(GetTime() * 5.0f)) % 2) == 0 ? (Color){ 96, 18, 18, 215 }
-                                                    : (Color){ 74, 14, 14, 215 })
-            : (Color){ 46, 22, 22, 200 };
-        DrawRectangle(dx, dy, pw, ph, bg);
+        int pw = (int)(168 * s), ph = (int)(40 * s);
+        UIAnchor(1.0f, 1.0f, -182.0f, -178.0f, &dx, &dy);
+        DrawRectangle(dx, dy, pw, ph, (Color){ 20, 18, 16, 200 });
+        Color borde = (car->drifting && s_driftMultShown >= 2.5f)
+                          ? RED
+                          : (Color){ 255, 179, 0, 230 };
         DrawRectangleLinesEx((Rectangle){ (float)dx, (float)dy, (float)pw,
                                           (float)ph },
-                             1.5f, RED);
-        int fs = (int)(12 * s);
-        int rowH = (int)(15 * s);
+                             1.5f, borde);
+        int fs = (int)(13 * s);
+        int rowH = (int)(17 * s);
         /* fila 1: DRIFT + puntos en vivo */
-        UIText("DRIFT", dx + (int)(8 * s), dy + (int)(4 * s), fs, RAYWHITE);
+        UIText("DRIFT", dx + (int)(8 * s), dy + (int)(4 * s), fs,
+               (Color){ 255, 179, 0, 255 });
         char pts[24];
         snprintf(pts, sizeof(pts), "%d pts", s_driftShown);
-        Color valCol = s_driftShown >= 1000 ? GOLD : RAYWHITE;
         UIText(pts, dx + pw - (int)(8 * s) - UIMeasureText(pts, fs),
-               dy + (int)(4 * s), fs, valCol);
-        /* fila 2: angulo + multiplicador de cadena (color segun nivel) */
+               dy + (int)(4 * s), fs, RAYWHITE);
+        /* fila 2: cadena + multiplicador (rojo solo a x2.5+) */
         int y2 = dy + (int)(4 * s) + rowH;
-        char ang[24];
-        snprintf(ang, sizeof(ang), "ANG %.0fdeg", s_driftAngShown);
-        UIText(ang, dx + (int)(8 * s), y2, fs, LIGHTGRAY);
-        Color multCol = s_driftMultShown >= 2.5f ? ORANGE
-                        : (s_driftMultShown >= 1.6f ? GOLD : RAYWHITE);
+        char cadena[32];
+        snprintf(cadena, sizeof(cadena), "CAD %d (%.0fs)", s_driftChainShown,
+                 s_driftChainTShown);
+        UIText(cadena, dx + (int)(8 * s), y2, fs, LIGHTGRAY);
+        Color multCol = s_driftMultShown >= 2.5f
+                            ? RED
+                            : (s_driftMultShown >= 1.6f
+                                   ? (Color){ 255, 179, 0, 255 }
+                                   : RAYWHITE);
         char mult[24];
         snprintf(mult, sizeof(mult), "x%.1f", s_driftMultShown);
         UIText(mult, dx + pw - (int)(8 * s) - UIMeasureText(mult, fs), y2, fs,
                multCol);
-        /* fila 3: cadena (tramos + segundos) + banco de creditos */
-        int y3 = y2 + rowH;
-        char cadena[40];
-        snprintf(cadena, sizeof(cadena), "CADENA %d (%.1fs)", s_driftChainShown,
-                 s_driftChainTShown);
-        UIText(cadena, dx + (int)(8 * s), y3, fs, LIGHTGRAY);
-        char banco[24];
-        snprintf(banco, sizeof(banco), "BANCO %d cr", Economy_DriftBanked());
-        UIText(banco, dx + pw - (int)(8 * s) - UIMeasureText(banco, fs), y3, fs,
-               GOLD);
     }
 }
 
