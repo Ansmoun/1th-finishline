@@ -724,3 +724,42 @@ pipeline de RLSW — hallazgo documentado en el harness — con swap R/B):
 
 Capturas: docs/verificacion/mundo/studs_dia.png / studs_noche.png.
 Regresion: 10/10 + smoke rc=124.
+
+## 22. M10 en el Mundo — farolas con glow nocturno — COMPLETO
+
+Farola cada 70 m de arco alternando lado (poste 0.09x5.2x0.9 @ y+2.6,
+brazo, cabeza luminaria 0.34x0.10x0.22 color 230,226,205), horneada en
+BuildPostsMesh via MB_Vert (recibe niebla x ambiente como el resto de la
+geometria). De noche/lluvia (onF>0.35) WLampGlowDraw superpone, con las
+mismas posiciones deterministicas: bulbo calido 0.52x0.22x0.52
+(255,240,190) y charco de luz en la via (cubo fino 13x0.02x13,
+(255,208,128) alfa 88*onF+24, centro a 1.2*off lateral).
+Patron LampGlowDraw de japon.c:3309 (bulbo GRANDE que envuelve la
+luminaria horneada; sin coplanaridad -> sin z-fighting).
+
+Hallazgos tecnicos documentados para futuros QA visuales:
+- El cubo glow debe SER superior en las 3 dimensiones a la pieza
+  horneada que envuelve: con 0.30 de X contra 0.34 de la cabeza, las
+  caras laterales quedaban dentro del volumen horneado y el z-test las
+  rechazaba (0 px).
+- DrawPlane NO renderiza en RLSW (renderer software): el charco se hace
+  con DrawCube fino horizontal (patron studs).
+- El bulbo calido se renderiza SIN atenuar cerca (190,240,255
+  almacenado) y el charco si mezcla con alfa: (74-76,103,122-123)
+  medidos sobre via nocturna, nucleo (116,130,147).
+
+A/B numerico (tools/world_studs_qa; camara anclada por longitud de arco
+a 15 m antes de la 2a farola, mirando al bulbo; ventanas estrechas
+medidas empiricamente con PIL sobre las capturas):
+
+| medida | dia 12h | noche 22h |
+|---|---|---|
+| reflectantes ambar (px) | 0 | 76 |
+| charco de farola (px) | 101 | 4959 (49x) |
+| bulbo calido (px) | 0 | 58 |
+
+Capturas: docs/verificacion/mundo/studs_dia.png / studs_noche.png
+(reencuadradas al emplazamiento de farola).
+Fix menor incluido: reset de s_wrainSeeded en WorldUnload (las gotas
+re-siembran al recargar pista).
+Regresion: baterias CI 30/30 + build 0 warnings + smoke rc=124.
