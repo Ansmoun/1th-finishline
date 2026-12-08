@@ -936,6 +936,8 @@ static bool BuildPostsMesh(void)
     MeshBuilder mb;
     MB_Init(&mb);
     float nextPost = 2.0f;
+    float nextLamp = 35.0f;
+    int lampSide = 1;
     for (int i = 0; i < s_route.count; i++) {
         if (s_route.s[i] < nextPost) continue;
         nextPost = s_route.s[i] + 8.0f;
@@ -957,6 +959,24 @@ static bool BuildPostsMesh(void)
                       (Color) { 168, 168, 172, 255 });
             MB_AddBox(&mb, px, ys + 1.22f, pz, 0.04f, 0.05f, 0.04f,
                       (Color) { 200, 60, 50, 255 });
+        }
+        /* M10: farola cada 70 m alternando lado (patron farolas de japon.c:
+         * horneada en vertex color, el glow nocturno la superpone) */
+        if (s_route.s[i] >= nextLamp) {
+            nextLamp = s_route.s[i] + 70.0f;
+            float off = WORLD_ROAD_HALF + WORLD_WALL_MARGIN + 0.7f;
+            float px = s_route.p[i].x + nx * off * lampSide;
+            float pz = s_route.p[i].y + nz * off * lampSide;
+            float ys = y + BankYAt(s_route.s[i], off * lampSide);
+            MB_AddBox(&mb, px, ys + 2.6f, pz, 0.09f, 5.2f, 0.09f,
+                      (Color) { 120, 122, 128, 255 });
+            MB_AddBox(&mb, px - nx * 0.55f * lampSide, ys + 5.15f,
+                      pz - nz * 0.55f * lampSide, 0.10f, 0.08f, 0.10f,
+                      (Color) { 140, 142, 148, 255 });
+            MB_AddBox(&mb, px - nx * 0.95f * lampSide, ys + 5.05f,
+                      pz - nz * 0.95f * lampSide, 0.34f, 0.10f, 0.22f,
+                      (Color) { 230, 226, 205, 255 });
+            lampSide = -lampSide;
         }
     }
     bool ok = MB_Build(&mb, &s_posts);
@@ -2402,6 +2422,7 @@ bool WorldBuild(void)
 static void WRainTick(float dt);
 static void WRainDraw(void);
 static void WStudsDraw(void);
+static void WLampGlowDraw(void);
 
 void WorldSetListener(Vector3 pos)
 {
@@ -2465,6 +2486,51 @@ static void WRainDraw(void)
     }
 }
 
+/* M10: brillo nocturno de las farolas del Mundo (patron LampGlowDraw de
+ * japon.c: bulbo horneado apagado por el ambiente; de noche/lluvia se
+ * superpone un cubo calido y un charco de luz en la via). Mismas
+ * posiciones deterministicas que el horneado en BuildPostsMesh. */
+static void WLampGlowDraw(void)
+{
+    if (s_route.count < 16) return;
+    float nightF = 0.0f;
+    JaponSkyPalette(JaponGetTimeOfDay(), NULL, NULL, &nightF);
+    float onF = nightF;
+    if (JaponRainLevel() > 0.55f && onF < 0.55f) onF = 0.55f;
+    if (onF <= 0.35f) return;
+    float nextLamp = 35.0f;
+    int lampSide = 1;
+    for (int i = 0; i < s_route.count; i++) {
+        if (s_route.s[i] < nextLamp) continue;
+        nextLamp = s_route.s[i] + 70.0f;
+        float dx = s_route.p[i].x - s_listener.x;
+        float dz = s_route.p[i].y - s_listener.z;
+        if (dx * dx + dz * dz > 300.0f * 300.0f) continue;
+        int a = i > 0 ? i - 1 : 0;
+        int b = i < s_route.count - 1 ? i + 1 : i;
+        float tx = s_route.p[b].x - s_route.p[a].x;
+        float tz = s_route.p[b].y - s_route.p[a].y;
+        float len = sqrtf(tx * tx + tz * tz);
+        if (len < 1e-6f) continue;
+        tx /= len; tz /= len;
+        float nx = -tz, nz = tx;
+        float off = WORLD_ROAD_HALF + WORLD_WALL_MARGIN + 0.7f;
+        float px = s_route.p[i].x + nx * off * lampSide;
+        float pz = s_route.p[i].y + nz * off * lampSide;
+        float y = RoadYAtS(s_route.s[i]) +
+                  BankYAt(s_route.s[i], off * lampSide);
+        DrawCube((Vector3) { px - nx * 0.95f * lampSide, y + 5.05f,
+                             pz - nz * 0.95f * lampSide },
+                 0.52f, 0.22f, 0.52f, (Color) { 255, 240, 190, 255 });
+        Color pool = { 255, 208, 128, (unsigned char)(88.0f * onF + 24.0f) };
+        DrawCube((Vector3) { s_route.p[i].x + nx * 1.2f * lampSide,
+                             y + 0.06f,
+                             s_route.p[i].y + nz * 1.2f * lampSide },
+                 13.0f, 0.02f, 13.0f, pool);
+        lampSide = -lampSide;
+    }
+}
+
 /* B7: reflectantes de la linea central (cat's eyes; patron StudsDraw de
  * japon.c: solo de noche/lluvia, cada 20 m de arco, cerca del oyente;
  * hacen legible el trazado a faros) */
@@ -2517,6 +2583,7 @@ void WorldDraw(void)
     WTrafficDraw();
     WRainDraw();
     WStudsDraw();
+    WLampGlowDraw();
 }
 
 void WorldUnload(void)
