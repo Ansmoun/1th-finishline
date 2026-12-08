@@ -1086,3 +1086,33 @@ admin, donde el shader estandar de raylib multiplica texel*colDiffuse*fragColor)
 En sandbox: validar con aserciones de datos (japon_test) y geometria.
 Las cubetas/planos SIN textura (DrawCube/DrawPlane de LampGlowDraw, luces
 de trafico) SI respetan su color en RLSW.
+
+## 14. RLSW: UpdateTexture es no-op, capturas BGR y patrón de captura 3D (2026-12-09)
+
+Hallazgos de B1/B2/B3 (pintura, vinilos, rines) verificados en el sandbox
+con el renderer software. Complementan §1 y §13.
+
+1. **`UpdateTexture` NO actualiza el sampler en RLSW.** Probado de dos
+   formas: (a) canvas completo magenta subido con UpdateTexture → 0 px
+   magenta muestreados; (b) sustituyendo el objeto `Texture2D`
+   (`UnloadTexture` + `LoadTextureFromImage`) → 39654 px magenta. Por eso
+   `VinylUpload` (src/vinyl.c) verifica la subida por readback y, si el
+   sampler no refleja el cambio, recarga el objeto textura. En GL real el
+   fast path (UpdateTexture) sigue intacto.
+2. **Los PNG exportados salen con canales BGR intercambiados.** Un ámbar
+   `#FFB300` se ve como (0,179,255) en la captura. Todo conteo de color
+   sobre capturas headless debe ser BGR-aware (los conteos ingenuos dan 0
+   aunque la UI esté bien).
+3. **`TakeScreenshot` va deferido un frame**: puede volcar el frame
+   ANTERIOR (dos capturas seguidas salen idénticas). Patrón correcto:
+   `EndDrawing()` → `Image img = LoadImageFromScreen();`
+   `ImageFlipVertical(&img); ExportImage(...)`.
+4. **`DrawModel` estándar con modelos horneados no renderiza como el
+   juego en RLSW.** Para A/B visuales de coches usar el patrón de
+   `tools/cars/wheeltest.c`: `BeginMode3D` +
+   `ModelDrawBody`+`ModelDrawWheels` (+`TuningDraw`) + `EndDrawing()` +
+   `LoadImageFromScreen`.
+5. **`LoadImageFromTexture` puede devolver datos stale** (la textura
+   base, no el contenido subido) — no usar como verificación de subidas;
+   usar readback del sampler vía `GetImageData` del frame o la recarga
+   del objeto textura.
