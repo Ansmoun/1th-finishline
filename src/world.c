@@ -2399,10 +2399,69 @@ bool WorldBuild(void)
     return true;
 }
 
+static void WRainTick(float dt);
+static void WRainDraw(void);
+
 void WorldSetListener(Vector3 pos)
 {
     s_listener = pos;
     WorldTrafficTick(GetFrameTime());
+    WRainTick(GetFrameTime());
+}
+
+/* ---- M12: lluvia ligera en el Mundo (patron RainTick/RainDraw de japon.c:
+ * particulas alrededor del oyente, reciclado bajo el suelo) ---- */
+#define WORLD_RAIN_N 560
+typedef struct {
+    float x, y, z, spd;
+} WRainDrop;
+static WRainDrop s_wrain[WORLD_RAIN_N];
+static bool s_wrainSeeded = false;
+
+static void WRainTick(float dt)
+{
+    if (JaponRainLevel() <= 0.01f || s_route.count < 2) return;
+    if (!s_wrainSeeded) {
+        for (int i = 0; i < WORLD_RAIN_N; i++) {
+            float a = (float)(i * 47) * 0.61f;
+            float r = 5.0f + (float)(i % 26);
+            s_wrain[i].x = s_listener.x + cosf(a) * r;
+            s_wrain[i].z = s_listener.z + sinf(a) * r;
+            s_wrain[i].y = WorldHeightAt(s_wrain[i].x, s_wrain[i].z) + 3.0f +
+                           (float)(i % 21);
+            s_wrain[i].spd = 9.0f + (float)(i % 5);
+        }
+        s_wrainSeeded = true;
+    }
+    for (int i = 0; i < WORLD_RAIN_N; i++) {
+        WRainDrop *d = &s_wrain[i];
+        d->y -= d->spd * dt;
+        d->x += 2.2f * dt;
+        float g = WorldHeightAt(d->x, d->z);
+        if (d->y < g) {
+            float a = (float)((i * 131 + (int)(d->x)) & 0x7F) / 127.0f *
+                      6.2831853f;
+            float r = 5.0f + (float)((i * 29 + (int)(d->z)) & 0x17);
+            d->x = s_listener.x + cosf(a) * r;
+            d->z = s_listener.z + sinf(a) * r;
+            d->y = g + 16.0f + 8.0f * (float)((i * 17) & 0xF) / 15.0f;
+        }
+    }
+}
+
+static void WRainDraw(void)
+{
+    float rl = JaponRainLevel();
+    if (rl <= 0.01f || !s_wrainSeeded) return;
+    unsigned char al = (unsigned char)(rl * 110.0f);
+    Color rain = { 188, 205, 230, al };
+    for (int i = 0; i < WORLD_RAIN_N; i++) {
+        WRainDrop *d = &s_wrain[i];
+        float dx = d->x - s_listener.x;
+        float dz = d->z - s_listener.z;
+        if (dx * dx + dz * dz > 34.0f * 34.0f) continue;
+        DrawCube((Vector3) { d->x, d->y, d->z }, 0.045f, 1.3f, 0.045f, rain);
+    }
 }
 
 void WorldDraw(void)
@@ -2430,6 +2489,7 @@ void WorldDraw(void)
     if (s_hairLoaded) DrawModel(s_hair, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, amb);
     if (s_decorLoaded) DrawModel(s_decor, (Vector3) { 0.0f, 0.0f, 0.0f }, 1.0f, amb);
     WTrafficDraw();
+    WRainDraw();
 }
 
 void WorldUnload(void)
