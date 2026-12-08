@@ -811,6 +811,49 @@ static bool BuildLinesMesh(void)
             MB_Tri(&mb, v0, v2, v1);
             MB_Tri(&mb, v0, v3, v2);
         }
+        /* bordillo rojo-blanco en el interior de segmentos de alta
+         * curvatura (patron touge japon.c BuildCurbsChunk): tira de
+         * 0.85 m en el canto (half-0.90..half-0.05), tope +0.07 sobre
+         * calzada, cara frontal 0.12 m, color alternado por cuad */
+        {
+            int a = i > 4 ? i - 4 : 0;
+            int b = i + 4 < n ? i + 4 : n - 1;
+            float Dx = s_route.p[b].x - 2.0f * s_route.p[i].x + s_route.p[a].x;
+            float Dz = s_route.p[b].y - 2.0f * s_route.p[i].y + s_route.p[a].y;
+            float Dl = sqrtf(Dx * Dx + Dz * Dz);
+            if (Dl > 0.55f) {
+                float dn = (Dx * nx + Dz * nz) / Dl;
+                if (fabsf(dn) > 0.30f) {
+                    float sgn = (dn > 0.0f) ? -1.0f : 1.0f;
+                    float inL = (WORLD_ROAD_HALF - 0.90f) * sgn;
+                    float outL = (WORLD_ROAD_HALF - 0.05f) * sgn;
+                    for (int k = 0; k < 4; k++) {
+                        float t0 = (float)k / 4.0f;
+                        float t1 = (float)(k + 1) / 4.0f;
+                        float cx0 = ax + (bx - ax) * t0;
+                        float cz0 = az + (bz - az) * t0;
+                        float cx1 = ax + (bx - ax) * t1;
+                        float cz1 = az + (bz - az) * t1;
+                        float py0 = ya - 0.055f + 0.07f;
+                        float py1 = yb - 0.055f + 0.07f;
+                        Color cc = ((i * 4 + k) & 1) ? (Color) { 198, 42, 42, 255 }
+                                                     : (Color) { 232, 232, 232, 255 };
+                        int v0 = MB_Vert(&mb, cx0 + nx * inL, py0, cz0 + nz * inL, cc);
+                        int v1 = MB_Vert(&mb, cx1 + nx * inL, py1, cz1 + nz * inL, cc);
+                        int v2 = MB_Vert(&mb, cx1 + nx * outL, py1, cz1 + nz * outL, cc);
+                        int v3 = MB_Vert(&mb, cx0 + nx * outL, py0, cz0 + nz * outL, cc);
+                        MB_Tri(&mb, v0, v1, v2);
+                        MB_Tri(&mb, v0, v2, v3);
+                        int f0 = MB_Vert(&mb, cx0 + nx * outL, py0, cz0 + nz * outL, cc);
+                        int f1 = MB_Vert(&mb, cx1 + nx * outL, py1, cz1 + nz * outL, cc);
+                        int f2 = MB_Vert(&mb, cx1 + nx * outL, py1 - 0.12f, cz1 + nz * outL, cc);
+                        int f3 = MB_Vert(&mb, cx0 + nx * outL, py0 - 0.12f, cz0 + nz * outL, cc);
+                        MB_Tri(&mb, f0, f1, f2);
+                        MB_Tri(&mb, f0, f2, f3);
+                    }
+                }
+            }
+        }
         float ds = s_route.s[i + 1] - s_route.s[i];
         if (ds < 1e-4f) continue;
         int k0 = (int)floorf(s_route.s[i] / 10.0f);
