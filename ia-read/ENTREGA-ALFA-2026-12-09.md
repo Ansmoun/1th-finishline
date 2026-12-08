@@ -1150,6 +1150,6 @@ completa) - sprint_mundo_mitad (16:05 UTC)
   forzar conteo cuando el cierre cruza con dist>30, o acercar el
   road-follower a la carretera real del pueblo del pie (BRAVO).
 - HEAD final de la jornada (tras integrar con la sesion activa paralela
-  del sistema de coches via rebase): 0e8dcee en main. Mi contribucion
+  del sistema de coches via rebase): 041b7fc en main (commit de esta seccion; 0e8dcee antes del sello). Mi contribucion
   F3: 0dd277c (drift driver completo + herramientas E2E + S39-S42).
 - Bateria 30/30 OK, smoke RC=124, CI verde al cierre. Todo pusheado.
