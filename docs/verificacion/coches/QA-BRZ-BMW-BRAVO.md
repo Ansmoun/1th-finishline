@@ -93,3 +93,44 @@ materiales BLEND (cristal) y materiales de luz/emisivos del GLB.
 Resultado: **16/16 con bajo cerrado y cristal BLEND**; los 5 GLB con
 materiales de luz propios se suman (no sustituyen) a las luces
 procedurales del motor. Flujo minimo de flota: 52 caras (evo9).
+
+## 7. Extension a la flota: ruedas + interior (16 coches)
+
+Parser GLB numpy sobre nodos con nombre de rueda (wheel|tire|brake, mismo
+clasificador que `ModelRegion`, model.c:44-57). Cuadrantes por signo de la
+traslacion (X = lado, Z = eje; forward = -Z).
+
+| coche | nodos rueda (FR/FL/RR/RL) | balance L/R | minY ruedas* | interior |
+|-------|---------------------------|-------------|--------------|----------|
+| brz   | 1/1/1/1  | OK | -0.73 | SX_interior (malla) |
+| evo9  | 1/1/1/1  | OK | -0.71 | ES_interior (malla) |
+| sr_360| 1/1/1/1  | OK | -0.74 | 360_interior (malla) |
+| sr_3S | 3/3/3/3  | OK | -0.83 | 3S_interior (malla) |
+| sr_CT | 1/1/1/1  | OK | -0.83 | CT_interior (malla) |
+| sr_FM | 3/3/3/3  | OK | -0.82 | FM_interior (malla) |
+| sr_N1 | 5/5/5/5  | OK | -0.83 | sin malla -> parametrico E1 |
+| sr_S1 | 3/3/3/3 (+1 UPG15000_tire centrada) | OK | -0.93 | sin malla -> parametrico E1 |
+| sr_TC6| 2/2/2/2  | OK | -0.83 | TC6_interior (malla) |
+| sr_fn | 1/1/1/1  | OK | -0.80 | FN_interior (malla) |
+| sr_hi | 1/1/1/1  | OK | -0.73 | HI_interior (malla) |
+| sr_lk4| 1/1/1/1  | OK | -1.02 | LK4_interior (malla) |
+| sr_s8 | 1/1/1/1  | OK | -0.93 | sin malla -> parametrico E1 |
+| sr_sz | 1/1/1/1  | OK | -0.74 | SZ_interior (malla) |
+| sr_xz | 1/1/1/1  | OK | -0.93 | XZ_interior (malla) |
+| sr_y7 | 1/1/1/1  | OK | -0.96 | Y7_interior (malla) |
+
+*minY del bbox local de las mallas de rueda: informativo, NO es la altura
+de rodadura renderizada — el motor excluye las mallas de rueda del draw del
+modelo (wheelMask) y las redibuja el sistema de tuning con ZFIX (wheeltest
+16/16, rim_zprobe 0 coplanares).
+
+- **Ruedas 16/16**: los 4 cuadrantes presentes en toda la flota y balance
+  L/R exacto (los multiples nodos por cuadrante son sub-mallas: discos,
+  calipers; siempre en numero par y simetrico, p. ej. sr_N1 5/5/5/5).
+- **Interior 16/16**: 13 con malla nombrada (`*_interior`); sr_N1, sr_S1 y
+  sr_s8 sin malla quedan cubiertos por el interior parametrico E1
+  (`InteriorDrawMissing`, model.c:559, dibujado ANTES de las mallas para
+  que el cristal BLEND blendea encima).
+
+Tabla combinada (criterios checklist E1): la flota completa CUMPLE
+cristal + interior + ruedas + luces + bajo + rines sin Z-fight.
