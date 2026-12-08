@@ -1199,6 +1199,20 @@ static void AlfaWatchdogHandler(int sig, siginfo_t *si, void *uc)
 }
 #endif
 
+/* 1TH_AUTOPLAY_CYCLE=<seg>: segundos extra ciclando coches en el selector
+   antes de saltar a GAMEPLAY (default 3 s = 9.0-6.0). E2E del crash del
+   selector: el admin cicla muchos mas coches de lo que 3 s cubren. */
+static float s_autoCycEnd(void)
+{
+    float extra = 3.0f;
+    const char *c = getenv("1TH_AUTOPLAY_CYCLE");
+    if (c) {
+        float v = (float)atof(c);
+        if (v > 0.0f && v < 3600.0f) extra = v;
+    }
+    return 6.0f + extra;
+}
+
 int main(void) {
 #ifdef ALFA_WATCHDOG
     {
@@ -1345,14 +1359,14 @@ int main(void) {
                     TrackSelect(3);
                 }
                 state = GAME_STATE_CAR_SELECT;
-            } else if (state == GAME_STATE_CAR_SELECT && autoT > 6.0f && autoT < 9.0f) {
+            } else if (state == GAME_STATE_CAR_SELECT && autoT > 6.0f && autoT < s_autoCycEnd()) {
                 static float cycT = 0.0f;
                 cycT += dt;
                 if (cycT > 0.7f) {
                     cycT = 0.0f;
                     ModelCycle(slots, &curSlot);
                 }
-            } else if (state == GAME_STATE_CAR_SELECT && autoT > 9.0f) {
+            } else if (state == GAME_STATE_CAR_SELECT && autoT > s_autoCycEnd()) {
                 state = GAME_STATE_GAMEPLAY;
             } else if (state == GAME_STATE_DIALOG) {
                 /* E2E: el dialogo de intro (post primera vuelta) espera

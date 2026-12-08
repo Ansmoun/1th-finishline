@@ -134,6 +134,13 @@ void BajoDrawPlate(const ModelSlot *slot)
             return;
         }
         if (s_built) UnloadMesh(s_mesh);
+        /* UnloadMesh deja vaoId/vboId STALE en el struct (libera la GPU y
+           el heap pero no los pone a cero): sin este memset, UploadMesh
+           aborta con "Trying to re-load an already loaded mesh", la placa
+           nueva nunca se sube, DrawMesh pinta un VAO borrado (reciclado:
+           corrompe meshes de otros coches) y el siguiente rebuild hace
+           RL_FREE del vboId ya liberado (double free del selector). */
+        memset(&s_mesh, 0, sizeof(Mesh));
         s_mesh.vertices = b.v;
         s_mesh.normals = b.n;
         s_mesh.colors = b.c;
