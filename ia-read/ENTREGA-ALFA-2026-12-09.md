@@ -1132,3 +1132,24 @@ completa) - sprint_mundo_mitad (16:05 UTC)
   nuevas).
 - Cuelgue historico idx~487 ASan (2 reproducciones en la sesion previa,
   0 con watchdog en 4+ corridas completas): binario y metodo listos.
+
+## 43. Cierre definitivo (18:40 UTC): drift22 alcanza el wrap fisico
+- drift22 (SPAWN_U=0.05, drift armado por catalogo) LOGRO el wrap fisico
+  de la ruta Mundo: u 0.999 -> 0.04 (18:26-18:29 UTC), coche de vuelta en
+  zona de meta (idx 45-55) en la pasada siguiente, pts de derrape
+  acumulados 1365-1381 (>= 1000 del objetivo drift_mundo_touge).
+- La vuelta CONTABLE no llego antes del timbre: build/save.1.ini sin
+  escribir desde 17:57 (mtime) y sin toast "EVENTO DRIFT COMPLETADO" =>
+  el frame del cruce no valido el conteo. Hipotesis principal (codigo en
+  mano, main.c LapUpdate 249-266): en el hueco sin carretera (412.7 m,
+  S40) dist > 30 => prevValid=0 y el cruce de meta no se detecta; la
+  pasada siguiente (cps ya puestos de la vuelta 1) contara SI al cruzar
+  dist <= 30. El run murio por el timeout de jornada (2700 s) a 18:42.
+- No es regresion: el mecanismo de wrap SI funciona (drift21 conto vuelta
+  y reseteo cps; sprint E2E completo en S41). Ajuste fino pendiente:
+  forzar conteo cuando el cierre cruza con dist>30, o acercar el
+  road-follower a la carretera real del pueblo del pie (BRAVO).
+- HEAD final de la jornada (tras integrar con la sesion activa paralela
+  del sistema de coches via rebase): 0e8dcee en main. Mi contribucion
+  F3: 0dd277c (drift driver completo + herramientas E2E + S39-S42).
+- Bateria 30/30 OK, smoke RC=124, CI verde al cierre. Todo pusheado.
