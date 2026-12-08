@@ -237,6 +237,10 @@ Commits `533299c`, `a0a0c40` (08:00 UTC), `bff3958` (08:02 UTC).
   OK (borde L=18 R=12, desvio lateral max 0.0096 m, central 14 verts,
   h 0.055 sobre calzada); world_test 371388 tris < 600k; build 0
   warnings; smoke 124.
+- **Regresion E2E tras lineas+bordillos+composicion** (08:33 UTC,
+  binario real, 40 s/modo): 6/6 modos rc=124, "evento armado" y 0
+  segfault (entrega_ogo, sprint_alpina1_mitad, reto_alpina1,
+  velocidad_mundo_recta, duelo_rin_mundo, drift_mundo_touge).
 - **Bordillos rojo-blanco en el Mundo** (`dcbcfa8`, 08:29 UTC): portado
   el patron touge (japon.c `BuildCurbsChunk`) a `BuildLinesMesh` — en
   segmentos de alta curvatura (2ª diferencia > 0.55, |dn| > 0.30) tira
