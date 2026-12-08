@@ -92,6 +92,10 @@ Commit `55125ce`.
   runtime (FurnitureBuild usa s_routeP, solo nucleos urbanos) -> los
   desplazamientos no dejan props flotantes. A/B visual zona A (captura
   punto 9657,4525, asset viejo vs nuevo): 73.0 % px distintos.
+- Revalidación C8 sobre el asset con pinches (minimap_snap): u=0.55 ->
+  r=42.4 m ROJO (997 px del icono en captura), u=0.085 -> r=40.5 ROJO
+  (1049 px), u=0.45 -> r=113.7 acento; rotación activa (phi 185/257/240
+  grados). GPS y secciones íntegros tras el +1.1 m de ruta.
 
 ## 3. C7 — Secciones nombradas por hitos reales de Gunma — COMPLETO
 
