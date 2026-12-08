@@ -808,10 +808,29 @@ int main(void) {
             } else if (state == GAME_STATE_TRACK_SELECT && autoT > 5.5f) {
                 /* Con 1TH_AUTOPLAY_SPRINT arma un sprint (valida el bucle
                    del evento: recordatorio en seleccion, HUD de objetivo en
-                   carrera y panel de resultados con recompensa). */
+                   carrera y panel de resultados con recompensa).
+                   1TH_AUTOPLAY_EVENTO=<id> arma CUALQUIER evento del
+                   catalogo y salta a su pista (H6: evidencia de arranque
+                   de cada modo sin crash). */
                 if (getenv("1TH_AUTOPLAY_SPRINT")) {
                     TrackSelect(0);
                     EventosArm("sprint_alpina1_mitad");
+                } else if (getenv("1TH_AUTOPLAY_EVENTO")) {
+                    const char *evId = getenv("1TH_AUTOPLAY_EVENTO");
+                    int trackIdx = 0;
+                    for (int ti = 0; ti < TrackCount(); ti++) {
+                        for (int ei = 0; ei < EventosCount(); ei++) {
+                            const EventoDef *ev = EventosGet(ei);
+                            if (strcmp(ev->id, evId) == 0
+                                && strcmp(ev->pista, TrackName(ti)) == 0)
+                                trackIdx = ti;
+                        }
+                    }
+                    TrackSelect(trackIdx);
+                    EventosArm(evId);
+                    printf("AUTOPLAY: evento armado %s (pista %s)\n",
+                           evId, TrackName(trackIdx));
+                    fflush(stdout);
                 } else {
                     TrackSelect(3);
                 }
