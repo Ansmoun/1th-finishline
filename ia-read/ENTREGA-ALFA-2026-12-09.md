@@ -477,3 +477,29 @@ elegir entre 2-3 estilos (analogico, digital, minimal) en opciones". Habia
   ni texto cortado (verificacion visual + numerica).
 - options_test OK (persistencia/fuera de rango), 29 tests OK, build 0
   warnings, smoke 25 s exit 124. Commit: `e15fbd7`.
+
+## 17. Verificacion multi-res del cluster minimal + F2 trafico: API sugerida a BRAVO (06:30 UTC)
+
+**Cluster minimal multi-resolucion** (CONTRATO-UI escala): capturas
+`uisnap_hud` con estilo 2 en 1280x720, 1366x768 y 800x600; el panel esta
+presente y escala con la UI (px de panel oscuro abajo-derecha: 15728 /
+18182 / 5846, coherente con el escalado 0.55..1.0). Sin verificacion
+numerica de solapes pendiente.
+
+**F2 (trafico off/ligero/denso en la carrera rapida) - bloqueado por API**:
+la densidad de trafico la decide BRAVO por hora (`TrafficDensityByHour`,
+japon.c:1487) y la unica palanca publica es `JaponTrafficSetGhost` (sin
+colision, sigue visible). No existe setter de densidad/on-off en
+`include/japon.h`; tocar japon.c es territorio BRAVO. **Patch sugerido a
+BRAVO** (2 funciones triviales sobre `s_trafficOn`/`TrafficActiveN`):
+
+```c
+/* include/japon.h (sugerencia BRAVO) */
+void JaponTrafficSetEnabled(bool on);   /* off = sin trafico */
+void JaponTrafficSetDensity(float d);  /* 0..1 multiplicador sobre la
+                                          densidad por hora; <0 = auto */
+```
+
+Cuando BRAVO exponga esas firmas, la fila `TRAFICO: <AUTO|OFF|LIGERO|DENSO>`
+en la seleccion de pista es un cambio de 20 lineas en select.c/main.c
+(mismo patron que hora/clima de la seccion 12).
