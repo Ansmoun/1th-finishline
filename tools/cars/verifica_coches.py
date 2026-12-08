@@ -26,7 +26,7 @@ cars = []
 with open(os.path.join(d, "audit.txt")) as f:
     for line in f:
         m = re.match(r"AUD (\d+) (\S+) body=(\d+) int=(\d+) glass=(\d+) "
-                     r"wheels=(\d+) meshes=(\d+) trisInt=(\d+) trisGlass=(\d+) "
+                     r"wheels=(\d+) lights=(\d+) meshes=(\d+) trisInt=(\d+) trisGlass=(\d+) "
                      r"trisBody=(\d+) intParam=(\d+) "
                      r"glassCol=\((\d+),(\d+),(\d+),(\d+)\) "
                      r"glassTex=(\d+) intCol=\((\d+),(\d+),(\d+),(\d+)\) "
@@ -36,8 +36,8 @@ with open(os.path.join(d, "audit.txt")) as f:
             cars.append({
                 "idx": int(g[0]), "glb": g[1], "body": int(g[2]),
                 "int": int(g[3]), "glass": int(g[4]), "wheels": int(g[5]),
-                "trisInt": int(g[7]), "trisGlass": int(g[8]),
-                "intParam": int(g[10]),
+                "lights": int(g[6]), "trisInt": int(g[8]), "trisGlass": int(g[9]),
+                "intParam": int(g[11]),
                 "glassCol": tuple(int(x) for x in g[11:15]),
                 "glassTex": int(g[15]),
             })
@@ -62,6 +62,7 @@ for c in cars:
     bad = [k for k, v in checks.items() if not v]
     print(f"{c['idx']:2d} {name:8s} magenta={magenta:5d} carpx={carpx:6d} "
           f"glass={c['glass']} int={c['int']} wheels={c['wheels']:2d} "
+          f"lights={c['lights']} "
           f"{'OK' if not bad else 'FALLA: ' + ','.join(bad)}")
 
 n_ok = sum(1 for c in rows if all(c["checks"].values()))
@@ -87,6 +88,10 @@ with open(os.path.join(d, "CHECKLIST-COCHES.md"), "w") as f:
             notas.append("interior parametrico")
         if not c["checks"]["cristal"]:
             notas.append("sin cristal clasificado")
+        if c["lights"] > 0:
+            notas.append("luces propias protegidas del tinte (reg lights)")
+        else:
+            notas.append("luces parametricas (ModelDrawCarLights)")
         gc = c["glassCol"]
         if c["checks"]["cristal"] and max(gc[:3]) > 0 and not c["glassTex"]:
             notas.append(f"cristal color {gc}")

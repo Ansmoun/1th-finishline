@@ -102,12 +102,13 @@ int main(int argc, char **argv)
     cam.position = (Vector3){ -4.5f, 2.0f, -4.0f };
     Render(cam, sl, off, argv[3]);
 
-    printf("AUD %d %s body=%d int=%d glass=%d wheels=%d meshes=%d "
+    printf("AUD %d %s body=%d int=%d glass=%d wheels=%d lights=%d meshes=%d "
            "trisInt=%d trisGlass=%d trisBody=%d intParam=%d "
            "glassCol=(%d,%d,%d,%d) glassTex=%d intCol=(%d,%d,%d,%d) intTex=%d\n",
            want, ModelPathOf(want),
            hist[MODEL_REGION_BODY], hist[MODEL_REGION_INTERIOR],
            hist[MODEL_REGION_GLASS], hist[MODEL_REGION_WHEELS],
+           hist[MODEL_REGION_LIGHTS],
            sl->meshRegionCount,
            tris[MODEL_REGION_INTERIOR], tris[MODEL_REGION_GLASS],
            tris[MODEL_REGION_BODY], InteriorFalta(sl) ? 1 : 0,

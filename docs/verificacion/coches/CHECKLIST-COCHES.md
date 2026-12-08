@@ -8,21 +8,21 @@ Criterios: texturas (0 px magenta), visible (>15k px), cristal
 
 | # | coche | texturas | visible | cristal | interior | ruedas | notas |
 |---|-------|---------|---------|---------|----------|--------|-------|
-| 0 | evo9 | Y | Y | Y | Y | Y | interior parametrico |
-| 1 | brz | Y | Y | Y | Y | Y | - |
-| 2 | sr_xz | N | Y | Y | Y | Y | magenta=94 px (quirk RLSW 15.1) |
-| 3 | sr_sz | Y | Y | Y | Y | Y | interior parametrico |
-| 4 | sr_s8 | Y | Y | Y | Y | Y | interior parametrico |
-| 5 | sr_fn | Y | Y | Y | Y | Y | interior parametrico |
-| 6 | sr_lk4 | Y | Y | Y | Y | Y | interior parametrico |
-| 7 | sr_hi | Y | Y | Y | Y | Y | - |
-| 8 | sr_y7 | Y | Y | Y | Y | Y | interior parametrico |
-| 9 | sr_360 | Y | Y | Y | Y | Y | - |
-| 10 | sr_3S | Y | Y | Y | Y | Y | interior parametrico |
-| 11 | sr_CT | Y | Y | Y | Y | Y | - |
-| 12 | sr_FM | Y | Y | Y | Y | Y | - |
-| 13 | sr_N1 | Y | Y | Y | Y | Y | interior parametrico |
-| 14 | sr_S1 | Y | Y | Y | Y | Y | interior parametrico |
-| 15 | sr_TC6 | Y | Y | Y | Y | Y | - |
+| 0 | evo9 | Y | Y | Y | Y | Y | interior parametrico; luces parametricas (ModelDrawCarLights) |
+| 1 | brz | Y | Y | Y | Y | Y | luces parametricas (ModelDrawCarLights) |
+| 2 | sr_xz | N | Y | Y | Y | Y | luces parametricas (ModelDrawCarLights); magenta=94 px (quirk RLSW 15.1) |
+| 3 | sr_sz | Y | Y | Y | Y | Y | interior parametrico; luces parametricas (ModelDrawCarLights) |
+| 4 | sr_s8 | Y | Y | Y | Y | Y | interior parametrico; luces propias protegidas del tinte (reg lights) |
+| 5 | sr_fn | Y | Y | Y | Y | Y | interior parametrico; luces parametricas (ModelDrawCarLights) |
+| 6 | sr_lk4 | Y | Y | Y | Y | Y | interior parametrico; luces parametricas (ModelDrawCarLights) |
+| 7 | sr_hi | Y | Y | Y | Y | Y | luces parametricas (ModelDrawCarLights) |
+| 8 | sr_y7 | Y | Y | Y | Y | Y | interior parametrico; luces parametricas (ModelDrawCarLights) |
+| 9 | sr_360 | Y | Y | Y | Y | Y | luces parametricas (ModelDrawCarLights) |
+| 10 | sr_3S | Y | Y | Y | Y | Y | interior parametrico; luces parametricas (ModelDrawCarLights) |
+| 11 | sr_CT | Y | Y | Y | Y | Y | luces parametricas (ModelDrawCarLights) |
+| 12 | sr_FM | Y | Y | Y | Y | Y | luces propias protegidas del tinte (reg lights) |
+| 13 | sr_N1 | Y | Y | Y | Y | Y | interior parametrico; luces propias protegidas del tinte (reg lights) |
+| 14 | sr_S1 | Y | Y | Y | Y | Y | interior parametrico; luces propias protegidas del tinte (reg lights) |
+| 15 | sr_TC6 | Y | Y | Y | Y | Y | luces parametricas (ModelDrawCarLights) |
 
 **Resultado: 15/16 cumplen los 5 criterios.**

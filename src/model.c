@@ -37,6 +37,10 @@ static ModelSlot *g_slots = NULL;
 static int RegionOfName(const char *n)
 {
     if (n == NULL || n[0] == '\0') return -1;
+    /* E1/B1: las luces van primero ("brakelight" contiene "brake"). */
+    if (strstr(n, "light") || strstr(n, "lamp") || strstr(n, "beam")
+        || strstr(n, "fog"))
+        return MODEL_REGION_LIGHTS;
     if (strstr(n, "glass") || strstr(n, "window") || strstr(n, "wind"))
         return MODEL_REGION_GLASS;
     if (strstr(n, "wheel") || strstr(n, "tire") || strstr(n, "brake"))
@@ -202,10 +206,11 @@ static void ClassifyRegions(ModelSlot *slot, const char *glbPath)
     int hist[MODEL_REGION_COUNT] = { 0 };
     for (int i = 0; i < m->meshCount; i++) hist[slot->meshRegion[i]]++;
     TraceLog(LOG_INFO,
-             "Regiones %s: body=%d interior=%d glass=%d wheels=%d (%d meshes)",
+             "Regiones %s: body=%d interior=%d glass=%d wheels=%d lights=%d (%d meshes)",
              GetFileName(glbPath), hist[MODEL_REGION_BODY],
              hist[MODEL_REGION_INTERIOR], hist[MODEL_REGION_GLASS],
-             hist[MODEL_REGION_WHEELS], m->meshCount);
+             hist[MODEL_REGION_WHEELS], hist[MODEL_REGION_LIGHTS],
+             m->meshCount);
 }
 
 static const char kCarVS[] =

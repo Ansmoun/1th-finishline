@@ -1,0 +1,33 @@
+INFO: RLSW: Software renderer initialized successfully
+AUD 0 assets/cars/evo9.glb body=2 int=0 glass=1 wheels=8 lights=0 meshes=11 trisInt=0 trisGlass=334 trisBody=18979 intParam=1 glassCol=(40,160,60,255) glassTex=1 intCol=(0,0,0,0) intTex=0
+INFO: RLSW: Software renderer initialized successfully
+AUD 1 assets/cars/brz.glb body=1 int=1 glass=1 wheels=4 lights=0 meshes=7 trisInt=8491 trisGlass=2764 trisBody=27313 intParam=0 glassCol=(255,255,255,255) glassTex=1 intCol=(255,255,255,255) intTex=1
+INFO: RLSW: Software renderer initialized successfully
+AUD 2 assets/cars/sr_xz.glb body=1 int=1 glass=1 wheels=8 lights=0 meshes=11 trisInt=6691 trisGlass=346 trisBody=7348 intParam=0 glassCol=(255,255,255,255) glassTex=1 intCol=(255,255,255,255) intTex=1
+INFO: RLSW: Software renderer initialized successfully
+AUD 3 assets/cars/sr_sz.glb body=2 int=0 glass=1 wheels=4 lights=0 meshes=7 trisInt=0 trisGlass=138 trisBody=15230 intParam=1 glassCol=(255,255,255,255) glassTex=1 intCol=(0,0,0,0) intTex=0
+INFO: RLSW: Software renderer initialized successfully
+AUD 4 assets/cars/sr_s8.glb body=1 int=0 glass=1 wheels=8 lights=1 meshes=11 trisInt=0 trisGlass=5522 trisBody=14328 intParam=1 glassCol=(255,255,255,255) glassTex=1 intCol=(0,0,0,0) intTex=0
+INFO: RLSW: Software renderer initialized successfully
+AUD 5 assets/cars/sr_fn.glb body=2 int=0 glass=1 wheels=8 lights=0 meshes=11 trisInt=0 trisGlass=812 trisBody=32668 intParam=1 glassCol=(255,255,255,255) glassTex=1 intCol=(0,0,0,0) intTex=0
+INFO: RLSW: Software renderer initialized successfully
+AUD 6 assets/cars/sr_lk4.glb body=2 int=0 glass=1 wheels=4 lights=0 meshes=7 trisInt=0 trisGlass=284 trisBody=22130 intParam=1 glassCol=(255,255,255,255) glassTex=1 intCol=(0,0,0,0) intTex=0
+INFO: RLSW: Software renderer initialized successfully
+AUD 7 assets/cars/sr_hi.glb body=1 int=1 glass=1 wheels=4 lights=0 meshes=7 trisInt=17400 trisGlass=1770 trisBody=24533 intParam=0 glassCol=(255,255,255,255) glassTex=1 intCol=(255,255,255,255) intTex=1
+INFO: RLSW: Software renderer initialized successfully
+AUD 8 assets/cars/sr_y7.glb body=2 int=0 glass=1 wheels=8 lights=0 meshes=11 trisInt=0 trisGlass=1720 trisBody=67466 intParam=1 glassCol=(255,255,255,255) glassTex=1 intCol=(0,0,0,0) intTex=0
+INFO: RLSW: Software renderer initialized successfully
+AUD 9 assets/cars/sr_360.glb body=1 int=1 glass=1 wheels=8 lights=0 meshes=11 trisInt=1729 trisGlass=556 trisBody=7678 intParam=0 glassCol=(255,255,255,255) glassTex=1 intCol=(255,255,255,255) intTex=1
+INFO: RLSW: Software renderer initialized successfully
+AUD 10 assets/cars/sr_3S.glb body=3 int=0 glass=1 wheels=15 lights=0 meshes=19 trisInt=0 trisGlass=398 trisBody=10598 intParam=1 glassCol=(255,255,255,255) glassTex=1 intCol=(0,0,0,0) intTex=0
+INFO: RLSW: Software renderer initialized successfully
+AUD 11 assets/cars/sr_CT.glb body=1 int=1 glass=1 wheels=4 lights=0 meshes=7 trisInt=3707 trisGlass=412 trisBody=12820 intParam=0 glassCol=(255,255,255,255) glassTex=1 intCol=(255,255,255,255) intTex=1
+INFO: RLSW: Software renderer initialized successfully
+AUD 12 assets/cars/sr_FM.glb body=6 int=1 glass=1 wheels=12 lights=2 meshes=22 trisInt=1320 trisGlass=144 trisBody=2358 intParam=0 glassCol=(255,255,255,255) glassTex=1 intCol=(255,255,255,255) intTex=1
+INFO: RLSW: Software renderer initialized successfully
+AUD 13 assets/cars/sr_N1.glb body=11 int=0 glass=1 wheels=18 lights=2 meshes=32 trisInt=0 trisGlass=181 trisBody=6654 intParam=1 glassCol=(255,255,255,255) glassTex=1 intCol=(0,0,0,0) intTex=0
+INFO: RLSW: Software renderer initialized successfully
+AUD 14 assets/cars/sr_S1.glb body=11 int=0 glass=1 wheels=16 lights=2 meshes=30 trisInt=0 trisGlass=152 trisBody=6244 intParam=1 glassCol=(255,255,255,255) glassTex=1 intCol=(0,0,0,0) intTex=0
+INFO: RLSW: Software renderer initialized successfully
+AUD 15 assets/cars/sr_TC6.glb body=1 int=1 glass=1 wheels=12 lights=0 meshes=15 trisInt=6373 trisGlass=970 trisBody=14795 intParam=0 glassCol=(255,255,255,255) glassTex=1 intCol=(255,255,255,255) intTex=1
+DONE
