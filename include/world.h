@@ -23,6 +23,8 @@ int     WorldRailVertsNear(float x, float z, float r, Vector3 *out, int maxOut);
 int     WorldLineTris(void); /* tris de las marcas viales en geometria (0 si no) */
 int     WorldLineVertsNear(float x, float z, float r, Vector3 *out, int maxOut); /* QA: verts de las marcas cerca de un punto */
 int     WorldDecorVertsNear(float x, float z, float r, Vector3 *out, int maxOut); /* QA: verts de decoracion cerca de un punto */
+float   WorldBankY(float s, float lat); /* QA: offset de altura del peralte a arco s y lateral lat (positivo = izquierda) */
+float   WorldRouteSAt(int i); /* QA: coordenada de arco s del punto i de la trazada */
 void    WorldSetListener(Vector3 pos);
 Vector3 WorldRoutePoint(int i);
 
