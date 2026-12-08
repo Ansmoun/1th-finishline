@@ -204,7 +204,7 @@ Commit `271873b`. Doc: `docs/verificacion/coches/QA-BRZ-BMW-BRAVO.md`.
 
 ## 7b. C3 Mundo — guardarraya W-beam REAL en la pista Mundo — COMPLETO
 
-Commits `533299c`, `a0a0c40` (08:00 UTC).
+Commits `533299c`, `a0a0c40` (08:00 UTC), `bff3958` (08:02 UTC).
 
 - **Hueco detectado**: la MÁXIMA PRIORIDAD pedía geometría real de
   carretera Y barrera en TODAS las trazadas; el touge lo tenía (C3 de
@@ -225,6 +225,13 @@ Commits `533299c`, `a0a0c40` (08:00 UTC).
   6/6 modos rc=124 sin segfault y evento armado (entrega_ogo,
   sprint_alpina1_mitad, reto_alpina1, velocidad_mundo_recta,
   duelo_rin_mundo, drift_mundo_touge).
+- **Alineacion rail-colision** (`bff3958`): detectado que `WorldWallHit`
+  colisiona a WORLD_ROAD_HALF+WORLD_WALL_MARGIN = 4.65 m mientras el rail
+  visual quedaba a 3.6 m (el coche atravesaria la viga 1.05 m). Fix: viga
+  a `WORLD_ROAD_HALF + WORLD_WALL_MARGIN - 0.05` (cara exterior 4.638 m <
+  muro 4.65: el coche para EN la viga), postes a +0.09 detras (4.74 m),
+  delineadores montados SOBRE la viga (patron touge real). world_test
+  TODO OK (muro 4.65 intacto, 16 impactos).
 - API nueva: `TrackIsWorldTrack()` (track.h; ALFA §27 lo sorteaba con
   strncmp por nombre) y `WorldRailsTris()` (world.h).
 
@@ -278,6 +285,7 @@ Re-medido en HEAD con el roads.bin de pinches (`55125ce`):
 | 07:48 | e0de9cf | F2 API trafico + traffic_api_test |
 | 07:54 | 533299c | API TrackIsWorldTrack |
 | 08:00 | a0a0c40 | C3 Mundo W-beam + E2E 6/6 |
+| 08:02 | bff3958 | C3 Mundo rail a linea de colision |
 | cierre | (este commit) | ENTREGA |
 
 HEAD final: ver último commit en el push de cierre.
