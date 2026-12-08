@@ -787,6 +787,58 @@ int main(void)
               crestOk && lmOk && nearN > farN, buf);
     }
 
+    /* C7: secciones nombradas por hitos reales de Gunma. Contiguidad:
+     * boundaries estrictamente crecientes con la primera seccion en s=0
+     * y cobertura completa hasta el final; nombres no vacios y unico el
+     * conjunto de boundaries; coherencia con el perfil: la cima contiene
+     * el punto de altitud maxima y Ogo contiene el arranque y el cierre. */
+    {
+        int sn = JaponSectionCount();
+        float sEnd = JaponRoadLength();
+        int ok = sn >= 5 && sn <= 8;
+        float prev = -1.0f;
+        int cimaIdx = -1, ogoStart = 0, ogoEnd = -1;
+        for (int i = 0; ok && i < sn; i++) {
+            const char *nm = JaponSectionName(i);
+            float s0 = JaponSectionStart(i);
+            if (nm == NULL || nm[0] == '\0') { ok = 0; break; }
+            if (s0 < 0.0f || s0 <= prev) { ok = 0; break; }
+            prev = s0;
+            if (strcmp(nm, "Cima del Akagi") == 0) cimaIdx = i;
+            if (strcmp(nm, "Pueblo de Ogo") == 0) {
+                if (s0 < 1.0f) ogoStart = 1;
+                ogoEnd = i;
+            }
+        }
+        if (ok && prev >= sEnd) ok = 0;
+        if (ok && JaponSectionAt(0.0f) != 0) ok = 0;
+        if (ok && JaponSectionAt(sEnd - 1.0f) != sn - 1) ok = 0;
+        if (ok && !ogoStart) ok = 0;
+        if (ok && ogoEnd < 0) ok = 0;
+        if (ok && cimaIdx < 0) ok = 0;
+        if (ok) {
+            /* la cima contiene el maximo de altitud de la ruta */
+            float sMax = 0.0f, yMax = -1e9f;
+            int rn = JaponRouteCount();
+            for (int i = 0; i < rn; i++) {
+                Vector3 p = JaponRoutePoint(i);
+                if (p.y > yMax) { yMax = p.y; sMax = (float)i / rn * sEnd; }
+            }
+            float c0 = JaponSectionStart(cimaIdx);
+            float c1 = (cimaIdx + 1 < sn) ? JaponSectionStart(cimaIdx + 1)
+                                          : sEnd;
+            if (sMax < c0 || sMax > c1) ok = 0;
+            snprintf(buf, sizeof(buf),
+                     "%d secciones, alt max %.0f m en s=%.1f km dentro de "
+                     "Cima [%.1f, %.1f km)", sn, yMax, sMax / 1000.0f,
+                     c0 / 1000.0f, c1 / 1000.0f);
+        } else {
+            snprintf(buf, sizeof(buf), "%d secciones (validacion fallo)", sn);
+        }
+        Check("secciones C7: nombres Gunma con boundaries del perfil", ok,
+              buf);
+    }
+
     {
         Vector3 E = { rs[n - 1].x, 0.0f, rs[n - 1].z };
         float gdx = rs[n - 1].x - rs[n - 9].x;
