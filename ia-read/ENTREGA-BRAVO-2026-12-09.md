@@ -707,3 +707,20 @@ drift_mundo_touge, sprint_mundo_pro).
 Nota de integracion: durante la sesion ALFA pusheo WIP del driver F3
 (19b9854, b1bd492); rebase limpio y re-verificacion completa en el
 nuevo HEAD (build 0 warnings, 10/10, smoke 124).
+
+## 21. B7 en el Mundo — reflectantes de linea central (cat's eyes) — COMPLETO
+
+Patron StudsDraw de japon.c: cubos ambar (0.10/0.20 m) cada 20 m de
+arco sobre el eje de la via, solo de noche/lluvia (onF>0.35), cull
+250 m. Hacen legible el trazado a faros como en japon.
+
+A/B numerico (tools/world_studs_qa; ambar atenuado ~25 % por el
+pipeline de RLSW — hallazgo documentado en el harness — con swap R/B):
+
+| toma | pixeles ambar |
+|---|---|
+| dia 12h | 0 |
+| noche 22h | 23 |
+
+Capturas: docs/verificacion/mundo/studs_dia.png / studs_noche.png.
+Regresion: 10/10 + smoke rc=124.
