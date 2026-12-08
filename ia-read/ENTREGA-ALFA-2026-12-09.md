@@ -871,3 +871,19 @@ Verificacion numerica (numpy, lote 16 coches pre/post, docs/verificacion/coches/
   data_check/save_q2/portrait/loop.
 - CI remota: pushes de la sesion todos success (ultimo verificado
   run 48015629070 trafico_test).
+
+## 34. QA 960x540 (sin recortes) + C7: nombre de seccion en el HUD (08:23 UTC)
+
+- QA de recortes a la resolucion minima (960x540) en 14 capturas
+  (options, garage, extras x10, selector x2): deteccion numerica de
+  pixeles de glifo (ACCENT/SOFT/blanco) a <=2 px de los bordes
+  izquierdo/derecho, excluyendo bandas de ancho completo intencionales
+  (marquesina/footer). **0 recortes en las 14 pantallas**.
+- C7 (queja del admin: nombres de seccion poco descriptivos): la
+  etiqueta de la barra de progreso del HUD ahora muestra el NOMBRE de
+  la seccion actual via JaponSectionName (API C7 de BRAVO), no solo el
+  indice: "2/6 Subida al Akagi". Verificacion (uisnap_hud japon,
+  fraccion 0.5): label SOFT 173 px en x[18,116] y[620,629] — sin
+  contacto con la barra (y=634) ni el footer (y=653); ui_test 0 fallos,
+  sectors_test TODO OK, build 0 warnings.
+- Commit `e60901a`.
