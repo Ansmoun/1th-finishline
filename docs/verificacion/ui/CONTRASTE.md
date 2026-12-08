@@ -43,3 +43,16 @@ Verificacion: ui_test 0 fallos, select_setup_test TODO OK, build.sh
   (antes: 0 por definicion; el texto era DIM).
 - ACCENT_DIM solo aparece en bordes de panel (661 px), como dicta
   la nueva regla.
+
+## QA multi-resolucion de la linea de setup con TRAFICO (F2, 08:15 UTC)
+
+- uisnap_select en 960x540, 1280x720 y 1920x1080 (estado fichas, evento
+  armado): la linea "HORA [Y] CLIMA [C] TRAFICO [V]" queda CENTRADA en
+  las tres (centro medido 480/640/960 = centro de pantalla), ancho
+  proporcional (268/352/538 px) y sin recorte (derecha a 614/816/1229).
+- Sin solape (CONTRATO-UI S4): el borde DIM del panel superior corre en
+  y=118 (540p) y los glifos empiezan en y=121: gap 3 px constante en las
+  tres resoluciones. La lista de pistas empieza en y>=134 (540p) /
+  y>=179 (720p): sin contacto.
+- Color de la linea: tono SOFT exacto (30,130,180 en captura RLSW);
+  ACCENT_DIM solo en bordes (regla S6/S24).
