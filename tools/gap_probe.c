@@ -5,6 +5,7 @@
 #include "world.h"
 #include <stdio.h>
 #include <math.h>
+#include <stdlib.h>
 
 int main(void)
 {
@@ -37,6 +38,33 @@ int main(void)
             }
         }
     }
+
+    {
+        const char *px = getenv("PX");
+        const char *pz = getenv("PZ");
+        if (px && pz) {
+            float x = (float)atof(px), z = (float)atof(pz);
+            float bd = 1e30f; int bi = -1;
+            for (int i = 0; i < n; i++) {
+                Vector3 r = WorldRoutePoint(i);
+                float dx = r.x - x, dz = r.z - z;
+                float d2 = dx*dx + dz*dz;
+                if (d2 < bd) { bd = d2; bi = i; }
+            }
+            printf("PROBE (%.1f,%.1f) onRoad=%d nearest=%d dist=%.1f pt=(%.1f,%.1f)\n",
+                   x, z, TrackOnRoad(x, z) ? 1 : 0, bi, sqrtf(bd),
+                   WorldRoutePoint(bi).x, WorldRoutePoint(bi).z);
+            for (int k = -3; k <= 3; k++) {
+                int i = bi + k;
+                if (i < 0 || i >= n) continue;
+                Vector3 r = WorldRoutePoint(i);
+                float dx = r.x - x, dz = r.z - z;
+                printf("  idx=%d d=%.1f pt=(%.1f,%.1f)\n", i,
+                       sqrtf(dx*dx + dz*dz), r.x, r.z);
+            }
+        }
+    }
     CloseWindow();
     return 0;
 }
+/* adjunto: sondeo arbitrario por PX/PZ (diagnostico charcos del driver) */
