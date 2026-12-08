@@ -30,6 +30,9 @@ static bool      s_lineCrossed = false;   /* el primer cruce de linea ARRANCA la
 #define RIVAL_APEX_R    45.0f   /* radio maximo al que se recorta el apex (m) */
 #define RIVAL_BRAKE_MGN 0.9f    /* margen sobre la distancia de frenada teorica */
 #define RIVAL_STANLEY   0.45f   /* ganancia cross-track del steering (1/m) */
+#define RIVAL_SEG_MAX   40.0f   /* segmento de ruta mas largo que esto = salto
+                                   (cierre fantasma del tramo abierto del Mundo:
+                                   P[1072]->P[0] mide 412.7 m), no navegable */
 
 static float s_ritmo = 1.0f;
 
@@ -65,24 +68,51 @@ static Vector3 RoutePtOf(int i)
 }
 
 /* Punto mas cercano de la carretera, su rumbo (yaw con la convencion
-   del coche: forward = -sin(yaw), -cos(yaw)) y su indice en la polilinea. */
+   del coche: forward = -sin(yaw), -cos(yaw)) y su indice en la polilinea.
+   Busqueda LOCAL con continuidad (+-60 muestras del ultimo indice): la
+   proyeccion global u puede saltar al cierre fantasma del tramo abierto
+   del Mundo cuando el rival se aleja unos metros de la via (en el A/B la
+   u saltaba a ~0.99x con el rival a 500 m de meta y arruinaba el frame). */
+static int s_lastNear = -1;
+
 static int CenterlineIndexNear(Vector3 pos, Vector3 *nearP, float *nearYaw)
 {
     int n = RouteCountOf();
     if (n < 2) return -1;
-    float d = 0.0f;
-    float u;
-    if (TrackIsJaponTrack())      u = JaponProgressAt(pos.x, pos.z, &d);
-    else if (TrackIsModelTrack()) u = RouteProgressAt(pos.x, pos.z, &d);
-    else                          u = WorldProgressAt(pos.x, pos.z, &d);
-    int i = (int)(u * (float)n + 0.5f);
-    i %= n;
-    if (i < 0) i += n;
-    Vector3 a = RoutePtOf(i);
-    Vector3 b = RoutePtOf(i + 1);
+    int iBest = -1;
+    float dBest = 1e9f;
+    if (s_lastNear >= 0) {
+        for (int k = -60; k <= 60; k++) {
+            int i = (s_lastNear + k) % n;
+            if (i < 0) i += n;
+            Vector3 p = RoutePtOf(i);
+            float dx = pos.x - p.x, dz = pos.z - p.z;
+            float d2 = dx * dx + dz * dz;
+            if (d2 < dBest) { dBest = d2; iBest = i; }
+        }
+    }
+    if (iBest < 0 || dBest > 900.0f) {
+        float d = 0.0f;
+        float u;
+        if (TrackIsJaponTrack())      u = JaponProgressAt(pos.x, pos.z, &d);
+        else if (TrackIsModelTrack()) u = RouteProgressAt(pos.x, pos.z, &d);
+        else                          u = WorldProgressAt(pos.x, pos.z, &d);
+        iBest = (int)(u * (float)n + 0.5f);
+        iBest %= n;
+        if (iBest < 0) iBest += n;
+    }
+    Vector3 a = RoutePtOf(iBest);
+    Vector3 b = RoutePtOf(iBest + 1);
+    float ex = b.x - a.x, ez = b.z - a.z;
+    if (sqrtf(ex * ex + ez * ez) > RIVAL_SEG_MAX) {
+        a = RoutePtOf(iBest - 1);
+        b = RoutePtOf(iBest);
+        ex = b.x - a.x; ez = b.z - a.z;
+    }
     *nearP = a;
-    *nearYaw = atan2f(-(b.x - a.x), -(b.z - a.z));
-    return i;
+    *nearYaw = atan2f(-ex, -ez);
+    s_lastNear = iBest;
+    return iBest;
 }
 
 /* Radio de curvatura en la muestra i (cuerda +-2: r = chL^2/(8*Dl)) y
@@ -116,14 +146,22 @@ static void CenterlineFrame(Vector3 pos, int i, float *latOut, float *yawOut)
     Vector3 b = RoutePtOf(i + 1);
     float ex = b.x - a.x, ez = b.z - a.z;
     float l2 = ex * ex + ez * ez;
+    bool jump = sqrtf(l2) > RIVAL_SEG_MAX;
     float t = 0.0f;
     if (l2 > 1e-6f) t = ((pos.x - a.x) * ex + (pos.z - a.z) * ez) / l2;
-    if (t < 0.0f) {
-        a = RoutePtOf(i - 1);
-        b = RoutePtOf(i);
-        ex = b.x - a.x; ez = b.z - a.z;
-        l2 = ex * ex + ez * ez;
-        t = (l2 > 1e-6f) ? ((pos.x - a.x) * ex + (pos.z - a.z) * ez) / l2 : 0.0f;
+    if (t < 0.0f && !jump) {
+        Vector3 a2 = RoutePtOf(i - 1);
+        Vector3 b2 = RoutePtOf(i);
+        float ex2 = b2.x - a2.x, ez2 = b2.z - a2.z;
+        float l22 = ex2 * ex2 + ez2 * ez2;
+        if (sqrtf(l22) <= RIVAL_SEG_MAX) {
+            a = a2; b = b2;
+            ex = ex2; ez = ez2;
+            l2 = l22;
+            t = (l2 > 1e-6f) ? ((pos.x - a.x) * ex + (pos.z - a.z) * ez) / l2 : 0.0f;
+        } else {
+            t = 0.0f;
+        }
     }
     if (t < 0.0f) t = 0.0f;
     if (t > 1.0f) t = 1.0f;
@@ -177,6 +215,11 @@ static float CenterlineU(Vector3 pos)
     return WorldProgressAt(pos.x, pos.z, &d);
 }
 
+#ifdef RIVAL_DEBUG
+static int s_dbgTick = 0;
+#include <stdio.h>
+#endif
+
 bool RivalCarStart(const RivalDef *rv)
 {
     s_rc.active = false;
@@ -226,6 +269,7 @@ void RivalCarReset(void)
     s_rc.lapTime = 0.0f;
     s_rc.lastLap = 0.0f;
     s_rc.laps = 0;
+    s_lastNear = -1;
     s_prevU = CenterlineU(s_rc.pos);
     s_rc.u = s_prevU;
     s_lineCrossed = false;
@@ -259,11 +303,20 @@ void RivalCarUpdate(const Vector3 *playerPos, float dt)
                 latTgt = off * (inApex.x * (-lez / ll) + inApex.y * (lex / ll));
         }
 
-        float corr = RIVAL_STANLEY * (lat - latTgt);
-        /* fuera de +-0.6 rad la correccion apunta hacia atras (wrap) y el
-           rival se pierde: clamp para reconducir desde el spawn separado */
-        if (corr > 0.6f) corr = 0.6f;
-        if (corr < -0.6f) corr = -0.6f;
+#ifdef RIVAL_DEBUG
+        if (s_dbgTick % 60 == 0)
+            printf("DBG t=%6.1f i=%4d lat=%7.2f yawPath=%7.3f yaw=%7.3f rMin=%7.1f dApex=%5.1f vCorner=%5.2f vAllow=%5.2f v=%5.2f latTgt=%6.2f\n",
+                   s_rc.lapTime, iNear, lat, yawPath, s_rc.yaw, rMin, dApex,
+                   (rMin < 1e8f) ? sqrtf(RIVAL_A_LAT * 0.943f * rMin) : -1.0f,
+                   (rMin < 1e8f) ? sqrtf(RIVAL_A_LAT * 0.943f * rMin + 2.0f * RIVAL_BRAKE_A * RIVAL_BRAKE_MGN * dApex) : -1.0f,
+                   s_rc.speed, latTgt);
+        s_dbgTick++;
+#endif
+        /* Stanley clasico: la correccion cross-track se escala con 1/v
+           (atan(k*e/v)); el A/B mostro que k*e a pelo a 20 m/s satura el
+           clamp y teje (oscilacion de +-0.5 rad en yaw, lat hasta 5 m) */
+        float vRef = (s_rc.speed > 3.0f) ? s_rc.speed : 3.0f;
+        float corr = atanf(RIVAL_STANLEY * (lat - latTgt) / vRef);
         float desired = yawPath + corr;
         float diff = WrapAngle(desired - s_rc.yaw);
         float maxSteer = 2.4f * dt;
@@ -300,7 +353,14 @@ void RivalCarUpdate(const Vector3 *playerPos, float dt)
         if (gY > -999.0f) s_rc.pos.y = gY + 0.5f;
 
         float u = CenterlineU(s_rc.pos);
-        if (s_prevU > 0.9f && u < 0.1f) {
+        /* tramo abierto: u se clava en 1.0 al llegar al final (no hay wrap
+           real), asi que la etapa termina tambien por u alto; evitar u>0.9986
+           (iNear=1072) donde el frame caeria en el cierre fantasma */
+        bool finEtapa = (u > 0.995f) && TrackIsWorldTrack();
+        Vector3 rp = RoutePtOf(iNear);
+        float dRuta = sqrtf((s_rc.pos.x - rp.x) * (s_rc.pos.x - rp.x)
+                          + (s_rc.pos.z - rp.z) * (s_rc.pos.z - rp.z));
+        if (s_prevU > 0.9f && dRuta < 15.0f && (u < 0.1f || finEtapa)) {
             if (s_lineCrossed) {
                 s_rc.laps++;
                 s_rc.lastLap = s_rc.lapTime;
@@ -318,6 +378,7 @@ void RivalCarUpdate(const Vector3 *playerPos, float dt)
                 s_rc.yaw = TrackStartYaw();
                 if (s_rc.speed > 10.0f) s_rc.speed = 10.0f;
                 u = 0.0f;
+                s_lastNear = 0;
             }
         }
         s_prevU = u;

@@ -44,14 +44,6 @@ static Vector3 RoutePt(int i)
     return WorldRoutePoint(i);
 }
 
-static float ProgressAt(float x, float z)
-{
-    float d = 0.0f;
-    if (TrackIsJaponTrack()) return JaponProgressAt(x, z, &d);
-    if (TrackIsModelTrack()) return RouteProgressAt(x, z, &d);
-    return WorldProgressAt(x, z, &d);
-}
-
 static float SDist(float a, float b, float len)
 {
     float d = a - b;
@@ -137,11 +129,22 @@ int main(int argc, char **argv)
     for (int st = 0; st < steps && nT < steps; st++) {
         RivalCarUpdate(NULL, 1.0f / 60.0f);
         const RivalCarState *rc = RivalCarGet();
-        float u = ProgressAt(rc->pos.x, rc->pos.z);
-        int i = (int)(u * (float)n + 0.5f) % n;
-        if (i < 0) i += n;
+        /* geometria pura: muestra mas cercana + normal del segmento real.
+           La proyeccion global u salta al cierre fantasma del tramo abierto
+           del Mundo cuando el rival se separa unos metros de la via, y
+           falseaba lat/s (crecimientos de 42 m/s imposibles a v=24.8). */
+        int i = 0;
+        float dBest = 1e9f;
+        for (int k = 0; k < n; k++) {
+            float dx = rc->pos.x - g_pts[k].x, dz = rc->pos.z - g_pts[k].z;
+            float d2 = dx * dx + dz * dz;
+            if (d2 < dBest) { dBest = d2; i = k; }
+        }
         int ip = (i + 1) % n, im = (i - 1 + n) % n;
-        float ex = g_pts[ip].x - g_pts[im].x, ez = g_pts[ip].z - g_pts[im].z;
+        float ex = g_pts[ip].x - g_pts[i].x, ez = g_pts[ip].z - g_pts[i].z;
+        if (sqrtf(ex * ex + ez * ez) > 50.0f) {
+            ex = g_pts[i].x - g_pts[im].x; ez = g_pts[i].z - g_pts[im].z;
+        }
         float l = sqrtf(ex * ex + ez * ez);
         if (l < 1e-5f) l = 1.0f;
         float nx = -ez / l, nz = ex / l; /* normal IZQUIERDA (convencion world.c) */
@@ -163,7 +166,9 @@ int main(int argc, char **argv)
 
     /* anticipacion de frenada por apex: desde el apex hacia atras la fase de
        frenado es monota creciente; el onset es donde deja de crecer */
-    printf("\n--- por apex ---\n");
+    printf("\n--- por apex (idx = muestra de ruta, s = arco m) ---\n");
+    for (int k = 0; k < nApex; k++)
+        printf("apex %d: idx=%d s=%.1f r=%.1f\n", k, apexes[k].idx, apexes[k].s, apexes[k].r);
     printf("apex  radio  v_apex  frenada_antes(m)  |lat|_ventana\n");
     float sumAnt = 0.0f;
     int   cntAnt = 0;
