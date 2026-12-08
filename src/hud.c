@@ -17,6 +17,7 @@
 #include "../assets/mundo_japon/japon_meta.h"
 #include "raylib.h"
 #include "economy.h"
+#include "options.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -229,6 +230,113 @@ static void DrawSpeedoCode(const Car *car, int speedKmh, float cx, float cy,
     DrawRectangle((int)bx, (int)by, (int)(bw * rpmRatio), (int)bh, rc);
 }
 
+
+/* D3: cluster digital estilo Lexus LFA (referencia declarada del admin en
+   docs/CONTRATO-UI.md §2): tacometro circular central de segmentos con
+   zona roja real del coche, velocidad grande, marcha display y shift-light
+   de LEDs. Renderizado a textura (recacheada al cambiar la escala) para
+   ser renderizable a cualquier resolucion. */
+static RenderTexture s_clusterTex = { 0 };
+static float s_clusterTexScale = -1.0f;
+static bool s_clusterTexBroken = false;
+
+static void DrawClusterLFAContent(const Car *car, int speedKmh, float w, float h, float s)
+{
+    const float cx = w * 0.5f, cy = h * 0.56f;
+    float radius = h * 0.36f;
+
+    /* marco: panel negro con borde duro ambar apagado */
+    DrawRectangle(0, 0, (int)w, (int)h, (Color){ 8, 8, 12, 215 });
+    DrawRectangleLinesEx((Rectangle){ 0.5f, 0.5f, w - 1.0f, h - 1.0f }, 2.0f, UI_ACCENT_DIM);
+    DrawRectangle(0, 0, (int)(4 * s), (int)h, UI_ACCENT);
+
+    /* shift-light: LEDS arriba, secuencia verde->ambar->rojo, parpadeo en corte */
+    float rpmRatio = car->spec.redline > 0.0f ? car->rpm / car->spec.redline : 0.0f;
+    if (rpmRatio < 0.0f) rpmRatio = 0.0f;
+    if (rpmRatio > 1.0f) rpmRatio = 1.0f;
+    const int leds = 8;
+    bool blink = (rpmRatio > 0.94f) && (((int)(GetTime() * 12.0f)) & 1);
+    for (int k = 0; k < leds; k++) {
+        float t = (float)k / (float)(leds - 1);
+        float lx = w * 0.5f + (t - 0.5f) * radius * 1.7f;
+        float ly = h * 0.10f;
+        float on = rpmRatio * 1.35f - t;
+        Color c = (t < 0.45f) ? (Color){ 60, 200, 90, 255 }
+                : (t < 0.75f) ? (Color){ 255, 179, 0, 255 }
+                              : (Color){ 235, 30, 20, 255 };
+        float lr = 3.4f * s;
+        if (on > 0.0f && !blink)
+            DrawCircle((int)lx, (int)ly, lr * 1.8f, Fade(c, 0.25f));
+        DrawCircle((int)lx, (int)ly, on > 0.0f ? lr : lr * 0.7f,
+                   (on > 0.0f && !blink) ? c : (Color){ 40, 40, 46, 255 });
+    }
+
+    /* tacometro circular: 24 segmentos, zona roja real del coche (>= 85%) */
+    const int segs = 24;
+    const float a0 = 145.0f, a1 = 395.0f;
+    for (int k = 0; k < segs; k++) {
+        float t0 = (float)k / segs, t1 = (float)(k + 1) / segs;
+        float f0 = a0 + (a1 - a0) * t0, f1 = a0 + (a1 - a0) * t1 - 2.5f;
+        bool redzone = t0 >= 0.85f;
+        bool lit = rpmRatio > t0 + 0.5f / segs;
+        Color c = redzone ? (Color){ 235, 30, 20, lit ? 255 : 70 }
+                          : (lit ? (Color){ 255, 179, 0, 255 }
+                                 : (Color){ 60, 60, 70, 255 });
+        DrawRing((Vector2){ cx, cy }, radius * 0.80f, radius * 0.94f, f0, f1, 6, c);
+    }
+
+    /* marchas + velocidad grandes en el centro (LFA: digital, alta jerarquia) */
+    char gearStr[2] = "N";
+    if (car->t_vF < -0.1f) gearStr[0] = 'R';
+    else {
+        int gear = car->gear;
+        if (gear < 1) gear = 1;
+        if (gear > car->spec.gearCount) gear = car->spec.gearCount;
+        gearStr[0] = (char)('1' + gear - 1);
+    }
+    int fsGear = (int)(40 * s);
+    int fsSpeed = (int)(30 * s);
+    Color gearCol = (rpmRatio > 0.92f && blink) ? (Color){ 235, 30, 20, 255 } : UI_ACCENT;
+    UITextDisplay(gearStr, (int)(cx - UIMeasureDisplay(gearStr, fsGear) * 0.5f - radius * 0.34f),
+                  (int)(cy - fsGear * 0.62f), fsGear, gearCol);
+    const char *spd = TextFormat("%d", speedKmh);
+    UITextDisplay(spd, (int)(cx + radius * 0.16f - UIMeasureDisplay(spd, fsSpeed) * 0.5f),
+                  (int)(cy - fsSpeed * 0.55f), fsSpeed, RAYWHITE);
+    const char *kmh = "km/h";
+    int fsKmh = (int)(12 * s);
+    UIText(kmh, (int)(cx + radius * 0.16f - UIMeasureText(kmh, fsKmh) * 0.5f),
+           (int)(cy + fsSpeed * 0.55f), fsKmh, LIGHTGRAY);
+    /* RPM textual compacto bajo el arco */
+    const char *rpmTxt = TextFormat("%d RPM", (int)car->rpm);
+    int fsRpm = (int)(11 * s);
+    UIText(rpmTxt, (int)(cx - UIMeasureText(rpmTxt, fsRpm) * 0.5f),
+           (int)(cy + radius * 0.62f), fsRpm, Fade(GRAY, 0.9f));
+}
+
+static void DrawClusterLFA(const Car *car, int speedKmh, float x, float y, float w, float h, float s)
+{
+    if (s_clusterTexBroken) {
+        DrawClusterLFAContent(car, speedKmh, w, h, s);
+        return;
+    }
+    if (s_clusterTex.id == 0 || s_clusterTexScale != s) {
+        if (s_clusterTex.id != 0) UnloadRenderTexture(s_clusterTex);
+        s_clusterTex = LoadRenderTexture((int)w, (int)h);
+        if (s_clusterTex.id == 0) {
+            s_clusterTexBroken = true;
+            DrawClusterLFAContent(car, speedKmh, w, h, s);
+            return;
+        }
+        s_clusterTexScale = s;
+    }
+    BeginTextureMode(s_clusterTex);
+    ClearBackground(BLANK);
+    DrawClusterLFAContent(car, speedKmh, w, h, s);
+    EndTextureMode();
+    DrawTextureRec(s_clusterTex.texture,
+                   (Rectangle){ 0, 0, w, -h }, (Vector2){ x, y }, WHITE);
+}
+
 void DrawCarHUD(const Car *car)
 {
     if (car == NULL) return;
@@ -242,17 +350,25 @@ void DrawCarHUD(const Car *car)
     gx = (float)ix;
     gy = (float)iy;
 
-    /* U3: velocimetro por codigo como UNICO (el PNG antiguo duplicaba la
-       velocidad en un panel separado y era de baja resolucion). La variante
-       PNG queda en assets/hud/ como arte alternativo, sin usarse. */
+    /* D3: cluster elegible en OPCIONES (0 LFA digital, 1 clasico). Ambos
+       estilos ocupan el mismo anclaje abajo-derecha (CONTRATO-UI §4). */
+    if (OptionsGetClusterStyle() == 0) {
+        float cw = 300.0f * s, ch = 160.0f * s;
+        DrawClusterLFA(car, speedKmh, gx - 150.0f * s, gy - 10.0f * s, cw, ch, s);
+    } else {
+        float radius = gs * 0.5f - 4.0f * s;
+        float ccx = gx + gs * 0.5f, ccy = gy + gs * 0.5f;
+        DrawSpeedoCode(car, speedKmh, ccx, ccy, radius, s);
+    }
+
+    /* nitro compacto: barra vertical junto al cluster (ambos estilos) */
     float radius = gs * 0.5f - 4.0f * s;
     float ccx = gx + gs * 0.5f, ccy = gy + gs * 0.5f;
-    DrawSpeedoCode(car, speedKmh, ccx, ccy, radius, s);
-
-    /* nitro compacto: barra vertical junto al velocimetro */
+    float clLeft = (OptionsGetClusterStyle() == 0) ? gx - 150.0f * s : ccx - radius;
+    float clMidY = (OptionsGetClusterStyle() == 0) ? gy + 70.0f * s : ccy;
     float nbw = 9.0f * s, nbh = radius * 1.1f;
-    float nbx = ccx - radius - 16.0f * s - nbw;
-    float nby = ccy - nbh * 0.5f;
+    float nbx = clLeft - 16.0f * s - nbw;
+    float nby = clMidY - nbh * 0.5f;
     Rectangle nb = { nbx, nby, nbw, nbh };
     DrawRectangleRec(nb, (Color){ 0, 0, 0, 190 });
     DrawRectangleLinesEx(nb, 1.0f, car->nitroActive ? SKYBLUE : RAYWHITE);

@@ -122,6 +122,17 @@ int main(void) {
     OptionsApplyPersisted();
     Check("vrm_sim vuelve a default 2", OptionsGetVrmSim() == 2);
 
+    /* D3: selector de cluster (0 LFA digital, 1 clasico) persistido */
+    SaveSetOptionInt("cluster_style", 999);
+    OptionsApplyPersisted();
+    Check("cluster fuera de rango no corrompe", OptionsGetClusterStyle() == 0);
+    SaveSetOptionInt("cluster_style", 1);
+    OptionsApplyPersisted();
+    Check("cluster_style 1 -> CLASICO", OptionsGetClusterStyle() == 1);
+    SaveSetOptionInt("cluster_style", 0);
+    OptionsApplyPersisted();
+    Check("cluster_style 0 -> LFA DIGITAL", OptionsGetClusterStyle() == 0);
+
     CloseWindow();
     printf("options_test: %d fallos\n", g_fails);
     return g_fails == 0 ? 0 : 1;

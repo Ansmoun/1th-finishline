@@ -39,6 +39,7 @@ typedef enum {
     OPT_DRAW_DIST,
     OPT_DECORQ,
     OPT_VRM_SIM,
+    OPT_CLUSTER,
     OPT_SAVE_SLOT,
     OPT_MAP_ACCEL,
     OPT_MAP_BRAKE,
@@ -70,6 +71,11 @@ static int selectedDecorQIdx = 2;
 #define VRM_SIM_N 4
 static const char *kVrmSimNames[] = { "0 (OFF)", "1", "2", "3" };
 static int selectedVrmSimIdx = 2;
+
+/* D3: estilo de cluster de carrera (0 LFA digital, 1 analogico clasico). */
+#define CLUSTER_STYLE_N 2
+static const char *kClusterNames[] = { "LFA DIGITAL", "CLASICO" };
+static int selectedClusterIdx = 0;
 
 static const float kVolumeLevels[] = { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f };
 static const char *kVolumeNames[] = { "0%", "25%", "50%", "75%", "100%" };
@@ -170,6 +176,8 @@ void OptionsApplyPersisted(void) {
     int dq = SaveGetOptionInt("decorq", 2);
     if (dq >= 0 && dq < DECORQ_N) selectedDecorQIdx = dq;
     int vsim = SaveGetOptionInt("vrm_sim", 2);
+    int clu = SaveGetOptionInt("cluster_style", 0);
+    if (clu >= 0 && clu < CLUSTER_STYLE_N) selectedClusterIdx = clu;
     if (vsim >= 0 && vsim < VRM_SIM_N) selectedVrmSimIdx = vsim;
     /* el presupuesto lo aplica main al entrar en carrera: en menus y
        dialogos los retratos van sin limite (las escenas los necesitan) */
@@ -376,6 +384,19 @@ void UpdateOptionsMenu(GameState *state) {
             }
             break;
 
+        case OPT_CLUSTER:
+            if (IsMenuRightPressed()) {
+                selectedClusterIdx = (selectedClusterIdx + 1) % CLUSTER_STYLE_N;
+                SaveSetOptionInt("cluster_style", selectedClusterIdx);
+                AudioSysUiNavigate();
+            }
+            if (IsMenuLeftPressed()) {
+                selectedClusterIdx = (selectedClusterIdx - 1 + CLUSTER_STYLE_N) % CLUSTER_STYLE_N;
+                SaveSetOptionInt("cluster_style", selectedClusterIdx);
+                AudioSysUiNavigate();
+            }
+            break;
+
         case OPT_SAVE_SLOT:
             if (IsMenuRightPressed()) {
                 int ns = SaveGetSlot() + 1;
@@ -447,6 +468,7 @@ void DrawOptionsMenu(void) {
         "Distancia de dibujo:",
         "Calidad de decorado:",
         "Personajes en carrera:",
+        "Cluster:",
         "Partida (slot):",
         "Acelerar:",
         "Frenar / Reversa:",
@@ -460,12 +482,12 @@ void DrawOptionsMenu(void) {
     /* U13: layout escalado (antes era fijo y a 640x360 la mitad de la
        lista quedaba fuera de pantalla) */
     float s = UIGetScale();
-    UIPanel panel = { (Rectangle){ 60.0f * s, 85.0f * s, 500.0f * s, 400.0f * s },
+    UIPanel panel = { (Rectangle){ 60.0f * s, 85.0f * s, 500.0f * s, 420.0f * s },
                       Fade(BLACK, 0.45f), RED, 1.0f };
     UIDrawPanel(panel);
 
     int startY = (int)(92 * s);
-    int spacing = (int)(17 * s);   /* 23 filas caben en el panel de 400 */
+    int spacing = (int)(17 * s);   /* 24 filas caben en el panel de 420 */
 
     for (int i = 0; i < OPT_TOTAL_COUNT; i++) {
         Color textColor = (i == currentLine) ? GOLD : LIGHTGRAY;
@@ -533,6 +555,10 @@ void DrawOptionsMenu(void) {
                 TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
                                             kVrmSimNames[selectedVrmSimIdx]));
                 break;
+            case OPT_CLUSTER:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kClusterNames[selectedClusterIdx]));
+                break;
             case OPT_SAVE_SLOT:
                 TextCopy(buffer, TextFormat("%s  < %d / %d >", labels[i],
                                             SaveGetSlot() + 1, SaveSlotCount()));
@@ -588,6 +614,12 @@ float OptionsGetMusicVolume(void)
 int OptionsGetVrmSim(void)
 {
     return selectedVrmSimIdx;
+}
+
+/* D3: estilo de cluster (0 LFA digital, 1 analogico clasico). */
+int OptionsGetClusterStyle(void)
+{
+    return selectedClusterIdx;
 }
 
 int OptionsGetMusicMenu(void)

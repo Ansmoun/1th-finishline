@@ -19,5 +19,7 @@ int  OptionsGetMusicMenu(void);
 int  OptionsGetMusicRace(void);
 /* A6: personajes 3D simultaneos en carrera (0..3, default 2). */
 int  OptionsGetVrmSim(void);
+/* D3: estilo de cluster de carrera (0 LFA digital, 1 analogico clasico). */
+int  OptionsGetClusterStyle(void);
 
 #endif
