@@ -926,3 +926,40 @@ Verificacion numerica (numpy, lote 16 coches pre/post, docs/verificacion/coches/
   ancho 704 px, sin recorte. La escala de UI (cap s) no rompe el
   layout en ninguna de las 4 resoluciones probadas hoy (960x540,
   1280x720, 1920x1080, 2560x1440).
+
+## 38. F3: autopiloto E2E (driver virtual) - el coche conduce (10:05 UTC)
+
+- **Objetivo**: cerrar la limitacion documentada en SS20/SS25/SS36 ("el
+  autoplay recorre menu->carrera pero no completa objetivos").
+- **Implementacion**:
+  - `include/input.h` + `src/input.c`: API de input virtual
+    (`InputVirtualSetEnabled/Set/Enabled`); `IsActionDown` la consulta
+    antes de teclado/gamepad. Sin driver activo, comportamiento identico.
+  - `src/main.c` (bloque driver, gate por env `1TH_AUTOPLAY_DRIVE`):
+    pure pursuit sobre la ruta en sentido de carrera, lookahead 16-90 m
+    proporcional a la velocidad, vMax por curvatura prospectiva (30 m/s
+    recta -> 6 m/s horquilla), U-turn inicial controlado.
+- **Hallazgos de terreno (harness tools/spawn_probe.c + tools/route_probe.c)**:
+  - El sentido de carrera es **u creciente** = +idx de la ruta
+    (verificado: JaponProgressAt(route[27319])=1.0000 ->
+    JaponProgressAt(route[27303])=0.9985; los eventos sprint/velocidad
+    exigen u >= meta, y LapUpdate usa RaceProgressAny creciente).
+  - El yaw de `JaponRespawnNearest` apunta EN CONTRA del sentido de
+    carrera (fw = -(tangente +idx)); hacia esa direccion NO hay carretera
+    (TrackOnRoad=0 a +10..+40 m del spawn). No se usa para orientar.
+  - La ruta de Japon es ABIERTA en la practica: route[0] y route[27319]
+    distan 47.7 m y el hueco NO tiene carretera (coherente con "Japon
+    queda sin vueltas (ruta abierta)" en main.c). Los objetivos Japon se
+    completan por u, no por vuelta.
+  - Fisica del steering verificada por lectura de car.c: PacejkaLateral
+    con signo negativo + `yaw -= yawRate*dt` => **LEFT sube el yaw con
+    marcha adelante**; con vx<0 el signo se invierte (dir*steerEff).
+  - El spawn de Japon (Pueblo de Ogo) mira 143 deg contra el sentido de
+    carrera: el driver ejecuta un cambio de sentido controlado al inicio.
+- **Resultado medido (binario real, 45 s, Japon)**: el coche arranca,
+  gira 143 deg, encadena la bajada del Akagi a hasta 29.4 m/s (106 km/h)
+  con angulo de error +-0.1 rad, frena antes de las curvas (v 18-19 m/s
+  en curvas), idx de ruta 0->284 sin salirse. En Mundo: crucero estable
+  a 24-30 m/s, idx 0->293 del anillo.
+- Estado: driver operativo en Japon y Mundo; validacion de completado de
+  objetivo de evento (sprint_mundo_mitad, meta=0.5) en curso.
