@@ -860,3 +860,14 @@ Verificacion numerica (numpy, lote 16 coches pre/post, docs/verificacion/coches/
 - Bateria completa relanzada en background tras los cambios de color
   (ui_core.c/menu.c); resultado pendiente, se registra en S33.
 - Commit base: `b200b4b`.
+
+## 33. Bateria completa verde tras los cambios de color (08:22 UTC)
+
+- Bateria local 30/30 tests OK (BATERIA_RC=0), primera corrida completa
+  despues del fix de rojo decorativo (b200b4b) y del trafico_test E2E.
+- Incluye: trafico_test (nuevo, 6/6), music_audit 11/11, tutorial_test,
+  vinyl/paint/garage/ui/input/drift/ghost/minimap_align/sectors/
+  sprint_meta/eventos/duelo/dialog/options/liga/codigos/capitulos/
+  data_check/save_q2/portrait/loop.
+- CI remota: pushes de la sesion todos success (ultimo verificado
+  run 48015629070 trafico_test).
