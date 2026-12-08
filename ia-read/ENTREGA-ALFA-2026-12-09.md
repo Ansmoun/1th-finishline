@@ -692,3 +692,22 @@ Verificacion numerica (numpy, lote 16 coches pre/post, docs/verificacion/coches/
   exit 124, build.sh 0 warnings.
 - Commits `a6a0187` (fix bbox), `aa96202` (toasts %.96s, warning
   -Wformat-truncation que la CI ve), `e32db86` (cierre + docs).
+
+## 24. Auditoria de contraste CONTRATO-UI §6/§7.3 (07:35 UTC)
+
+- `docs/verificacion/ui/CONTRASTE.md` (for-added; el .gitignore excluye
+  docs/verificacion/* y hubo que force-add, igual que las 16 capturas
+  <i>u.png del §23 que no entraron en e32db86).
+- Metodo: WCAG sobre la paleta real de ui_core.h, fondos peor caso
+  (menu 10,10,14; panel alpha 205 sobre mundo medio).
+- Resultado 7/10 pares OK; 2 hallazgos corregidos/documentados:
+  1. `select.c` texto "HORA/CLIMA" del setup en UI_ACCENT_DIM (2.74:1,
+     violacion) -> nuevo tono `UI_ACCENT_SOFT` (180,130,30; 5.79:1 /
+     5.38:1). ACCENT_DIM queda para bordes/lineas (sus otros usos).
+     Evidencia en captura: uisnap_select 1280x720, 212 px del tono
+     SOFT en y157-189, 0 px DIM como texto.
+  2. UI_DANGER: 0 usos como texto (solo marcador footer, §21).
+- Numeros criticos del HUD (RAYWHITE/ACCENT sobre negro): 11.7-17.7:1,
+  por encima del 7:1 exigido.
+- ui_test 0 fallos, select_setup_test TODO OK, build 0 warnings,
+  smoke 25 s exit 124. Commits `5895b0b`, `fef1af9`, capturas u.png.
