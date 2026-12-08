@@ -671,11 +671,10 @@ int main(void)
         int wlod = -9;
         int wfails = JaponWalktestCalzada(&worst, &wlod);
         snprintf(buf, sizeof(buf),
-                 "violaciones=%d peor holgura=%.4f m lod=%d (-1 fine, 0 lod0, 1 lod1, 2 lod2); "
-                 "guarda de regresion: el criterio (b) C3 exige 0 y el fix del ribbon/terreno esta en curso",
+                 "violaciones=%d peor holgura=%.4f m lod=%d; criterio (b) C3 tolerancia 0",
                  wfails, worst, wlod);
-        Check("walktest calzada (criterio b C3): no empeora el baseline medido 21235 (luego se aprieta a 0)",
-              wfails <= 21235, buf);
+        Check("walktest calzada (criterio b C3): cero mallas de terreno atravesando la calzada en los 4 lods",
+              wfails == 0, buf);
     }
 
     {
