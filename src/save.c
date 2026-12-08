@@ -670,7 +670,9 @@ void SavePersist(void) {
     const char *tmp = SlotTmpPath(s_slot);
     WriteIni(tmp);
     AppendChecksum(tmp);
-    remove(dst);
+    /* rename() reemplaza dst atomicamente en POSIX: con el remove()
+     * previo, un crash entre ambas llamadas borraba el save entero
+     * (progreso y tutorial_done perdidos, tutorial reaparecia). */
     if (rename(tmp, dst) != 0) {
         WriteIni(dst);
         AppendChecksum(dst);

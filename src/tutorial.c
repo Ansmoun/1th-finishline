@@ -146,4 +146,8 @@ void TutorialDraw(void)
         DrawCircle(sw / 2 + (i - TUTORIAL_STEP_N / 2) * (int)(16 * s),
                    y + h + (int)(10 * s), 3.0f * s, c);
     }
+
+    const char *skip = "T: saltar tutorial";
+    UIText(skip, sw / 2 - UIMeasureText(skip, (int)(11 * s)) / 2,
+           y + h + (int)(20 * s), (int)(11 * s), Fade(GRAY, 0.85f));
 }
