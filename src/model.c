@@ -1137,7 +1137,7 @@ void ModelClearPaintRegion(int carId, int region)
     if (region == MODEL_REGION_BODY) {
         int ti = SaveGetCarColor(ModelPathOf(carId));
         s->tint = (ti > 0 && ti < TINT_COUNT) ? kTints[ti] : WHITE;
-        snprintf(s->tintName, sizeof(s->tintName),
+        snprintf(s->tintName, sizeof(s->tintName), "%s",
                  (ti > 0 && ti < TINT_COUNT) ? kTintNames[ti] : "original");
     }
     snprintf(g_status, sizeof(g_status), "Pintura region %d: original", region);
