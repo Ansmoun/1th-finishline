@@ -536,8 +536,11 @@ void DrawCarHUD(const Car *car)
                 }
                 int secNow = JaponSectionAt(dist);
                 if (secNow >= 0 && JaponSectionCount() > 0) {
-                    const char *lab = TextFormat("SECCION %d/%d", secNow + 1,
-                                                 JaponSectionCount());
+                    /* C7: nombre descriptivo de la seccion, no solo el
+                       numero (queja del admin sobre nombres genericos) */
+                    const char *lab = TextFormat("%d/%d %s", secNow + 1,
+                                                 JaponSectionCount(),
+                                                 JaponSectionName(secNow));
                     int lf = (int)(11 * s);
                     UIText(lab, bx, by - lf - 2 * (int)s, lf,
                            UI_ACCENT_SOFT);
