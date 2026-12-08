@@ -91,8 +91,9 @@ int main(void) {
               EventosNotifyDrift("pista_que_no_existe", 99999.0f) == NULL);
         const EventoDef *okd = EventosNotifyDrift(drv->pista, drv->objetivo + 1.0f);
         Check("drift con puntos suficientes: completa", okd != NULL);
+        const EventoDef *again = EventosNotifyDrift(drv->pista, 99999.0f);
         Check("drift pagado una sola vez",
-              EventosNotifyDrift(drv->pista, 99999.0f) == NULL
+              (again == NULL || strcmp(again->id, drv->id) != 0)
               && EventosIsDone(drv->id));
     } else {
         Check("hay evento de drift en el catalogo", false);
