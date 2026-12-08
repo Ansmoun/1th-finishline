@@ -654,13 +654,13 @@ void ModelDrawWheels(ModelSlot *slot, Vector3 offset, float steerAngle, float sp
            ruedas prestadas conservan el pivote del src y se recolocan con
            wheelOff (dstCtr - srcCtr) al final. */
         Matrix t = MatrixTranslate(-ctr.x, -ctr.y, -ctr.z);
-        /* Signo de giro invertido respecto al matematico puro: veredicto
-           visual del admin (las llantas rodaban al reves de la marcha;
-           probablemente las mallas de rueda del pipeline VDrift quedan
-           espejadas). spinAngle positivo sigue siendo "avance". */
-        t = MatrixMultiply(t, MatrixRotateX(-spinAngle));
+        t = MatrixMultiply(t, MatrixRotateX(spinAngle));
         if (slot->wheelFront[k] && fabsf(steerAngle) > 0.0001f)
-            t = MatrixMultiply(t, MatrixRotateY(steerAngle));
+            /* Veredicto visual del admin: las ruedas apuntaban al lado
+               contrario del giro. steerAngle>0 = giro a derecha (car.c),
+               pero MatrixRotateY(+t) voltea el morro de la rueda hacia -X
+               (izquierda del coche): se niega aqui, unico punto de dibujo. */
+            t = MatrixMultiply(t, MatrixRotateY(-steerAngle));
         t = MatrixMultiply(t, MatrixTranslate(ctr.x, ctr.y, ctr.z));
         Vector3 off = slot->wheelOff[k];
         if (off.x != 0.0f || off.y != 0.0f || off.z != 0.0f)
