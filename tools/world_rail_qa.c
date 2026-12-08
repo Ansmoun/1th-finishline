@@ -259,6 +259,27 @@ int main(void)
               fabsf(dIn - expected) < 0.15f, buf);
     }
 
+    /* B5/#28/Mundo: chevrones amarillo/negro en horquillas, exterior,
+     * cara al conductor que llega; placa a +1.10..+1.86 sobre el suelo */
+    {
+        static Vector3 cv[4096];
+        int cc = WorldChevronVertsNear(p.x, p.z, 14.0f, cv, 4096);
+        int plate = 0;
+        float cErr = 0.0f;
+        for (int v = 0; v < cc; v++) {
+            float gy = WorldHeightAt(cv[v].x, cv[v].z);
+            float h = cv[v].y - gy;
+            if (h > 1.05f && h < 1.95f) {
+                plate++;
+                float e = fabsf(h - 1.10f) < fabsf(h - 1.86f)
+                              ? fabsf(h - 1.10f) : fabsf(h - 1.86f);
+                if (e > cErr) cErr = e;
+            }
+        }
+        snprintf(buf, sizeof(buf), "%d verts de chevron a <14 m (placa %d, error banda %.3f m)", cc, plate, cErr);
+        Check("chevrones en el exterior de la horquilla", cc > 20 && plate > 16, buf);
+    }
+
     Camera3D cam = { 0 };
     Vector3 pa = g_rp[bestI - 3], pb = g_rp[bestI + 3];
     float tx = pb.x - pa.x, tz = pb.z - pa.z;
