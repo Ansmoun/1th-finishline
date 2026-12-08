@@ -4,6 +4,7 @@
 #include "rlgl.h"
 #include "raymath.h"
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -1795,6 +1796,70 @@ static bool BuildDecorMesh(void)
                               (Color) { 46, 92, 54, 255 });
             }
         }
+    }
+    /* C4/Mundo fase 2: pueblo del pie (patron FurnitureBuild de
+     * japon.c:3504: nucleo urbano en el valle, piezas a lo largo de la
+     * ruta dentro del nucleo). Casas con tejado a dos aguas horneadas
+     * en vertex color; el valle es el segmento de menor altitud. */
+    {
+        int nT = s_route.count;
+        int townI = 0;
+        float townY = 1e9f;
+        for (int i = 4; i + 4 < nT; i++) {
+            float y = RoadYAtS(s_route.s[i]);
+            if (y < townY) { townY = y; townI = i; }
+        }
+        int pieces = 0;
+        unsigned tseed = 4242u;
+        int tside = 1;
+        for (int k = 0; k < 19; k++) {
+            int i = townI + 2 + k * 3;
+            if (i < 2 || i + 2 >= nT) continue;
+            tseed = tseed * 1664525u + 1013904223u;
+            float r0 = (float)((tseed >> 8) & 0xFFFF) / 65535.0f;
+            tseed = tseed * 1664525u + 1013904223u;
+            float r1 = (float)((tseed >> 8) & 0xFFFF) / 65535.0f;
+            tseed = tseed * 1664525u + 1013904223u;
+            float r2 = (float)((tseed >> 8) & 0xFFFF) / 65535.0f;
+            int ia = i > 0 ? i - 1 : 0;
+            int ib = i + 1 < nT ? i + 1 : nT - 1;
+            float tvx = s_route.p[ib].x - s_route.p[ia].x;
+            float tvz = s_route.p[ib].y - s_route.p[ia].y;
+            float tvl = sqrtf(tvx * tvx + tvz * tvz);
+            if (tvl < 1e-5f) continue;
+            tvx /= tvl; tvz /= tvl;
+            float nvx = -tvz, nvz = tvx;
+            tside = -tside;
+            float lat = 12.0f + r0 * 4.0f;
+            float px = s_route.p[i].x + nvx * lat * (float)tside;
+            float pz = s_route.p[i].y + nvz * lat * (float)tside;
+            float d2;
+            NearestSample(px, pz, &d2);
+            if (d2 < 12.0f * 12.0f) continue;
+            float py = WorldSurfaceY(px, pz);
+            float sA = WorldSurfaceY(px + 3.0f, pz) -
+                       WorldSurfaceY(px - 3.0f, pz);
+            float sB = WorldSurfaceY(px, pz + 3.0f) -
+                       WorldSurfaceY(px, pz - 3.0f);
+            float slope = sqrtf(sA * sA + sB * sB) / 6.0f;
+            if (slope > 0.30f) continue;
+            float w = 4.5f + r1 * 2.5f;
+            float dep = 3.5f + r2 * 2.0f;
+            float h = 2.6f + r0 * 1.2f;
+            Color walls[4] = {
+                { 222, 214, 198, 255 }, { 208, 196, 178, 255 },
+                { 196, 186, 168, 255 }, { 226, 206, 178, 255 }
+            };
+            MB_AddBox(&mb, px, py + h * 0.5f, pz, w, h, dep,
+                      walls[(int)((tseed >> 5) & 3)]);
+            float rw = (w > dep ? w : dep) * 0.72f;
+            Color roof = ((tseed >> 9) & 1) ? (Color) { 150, 72, 58, 255 }
+                                            : (Color) { 74, 70, 76, 255 };
+            MB_AddPyramid(&mb, px, py + h, pz, rw, 1.6f + r1 * 1.2f, roof);
+            pieces++;
+        }
+        if (pieces > 0)
+            printf("world: pueblo del pie %d casas\n", pieces);
     }
     bool ok = MB_Build(&mb, &s_decor);
     if (ok) s_decorLoaded = true;
