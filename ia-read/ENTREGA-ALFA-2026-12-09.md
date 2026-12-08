@@ -749,3 +749,16 @@ Verificacion numerica (numpy, lote 16 coches pre/post, docs/verificacion/coches/
 - ui_test 0 fallos, minimap_align OK, smoke 25 s exit 124, build 0
   warnings. Captura: docs/verificacion/hud_progreso_japon_1280x720.png.
 - Commits `cde98b6` (+ captura).
+
+## 27. Barra de progreso en el Mundo (prototipo) (07:55 UTC)
+
+- Misma barra del §26 extendida a la pista Mundo con la API World
+  (`WorldProgressAt/WorldRoadLength`): sin ticks de seccion (las
+  secciones C7 son del touge), etiqueta "RUTA n%" en UI_ACCENT_SOFT.
+- Deteccion de pista por nombre (`strncmp(TrackName, "Mundo", 5)`):
+  `IsWorldTrack` es static en track.c (territorio BRAVO, no expuesta).
+- uisnap_hud: modos japon/mundo + argv[6]=fraccion de ruta (teleport)
+  + linea diag. Verificacion numerica: mundo 0.5 -> fill 54.6%
+  (proyeccion por arco; la polilinea world no es arc-uniforme),
+  etiqueta presente; japon 50.2%/5 ticks (sin regresion).
+- Bateria 29/29 BATERIA_RC=0. Commit (ver git log).
