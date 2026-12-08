@@ -99,6 +99,28 @@ static void MinimapRouteDraw(Vector2 ctr, Vector3 player, float cs,
         DrawLineEx(prev, sp, 3.0f, Fade(UI_ACCENT, 0.95f));
         prev = sp;
     }
+    /* fronteras de seccion (C7) dentro de la vista: raya perpendicular
+     * ENCIMA del resaltado (una frontera a <400 m cae en el tramo dorado) */
+    int nSec = JaponSectionCount();
+    if (nSec > 1 && n > 1) {
+        float stepM = JaponRouteLength() / (float)(n - 1);
+        for (int sIdx = 1; sIdx < nSec; sIdx++) {
+            float sb = JaponSectionStart(sIdx);
+            int bi = (int)(sb / stepM);
+            if (bi < lo + step || bi > hi - step) continue;
+            Vector2 bp = MapWorldToScreen(JaponRoutePoint(bi), ctr, player,
+                                          cs, sn);
+            Vector2 b2 = MapWorldToScreen(JaponRoutePoint(bi + step), ctr,
+                                          player, cs, sn);
+            float tx = b2.x - bp.x, ty = b2.y - bp.y;
+            float tl = sqrtf(tx * tx + ty * ty);
+            if (tl < 1e-3f) continue;
+            float px2 = -ty / tl, py2 = tx / tl;
+            DrawLineEx((Vector2) { bp.x - px2 * 5.0f, bp.y - py2 * 5.0f },
+                       (Vector2) { bp.x + px2 * 5.0f, bp.y + py2 * 5.0f },
+                       2.5f, RAYWHITE);
+        }
+    }
 }
 
 /* GPS de proxima curva: primer pico de curvatura (r < 120 m) en los
@@ -129,6 +151,10 @@ static void MinimapCurveGps(Vector2 ctr, Vector3 player, float cs,
         }
     }
     if (bestI < 0 || bestK < 1.0f / 120.0f) return;
+    /* severidad: horquilla ciega (r < 55 m) = rojo semantico de peligro;
+     * curva rapida (55-120 m) = acento */
+    float rad = 1.0f / bestK;
+    Color acc = rad < 55.0f ? RED : UI_ACCENT;
     Vector3 cp = JaponRoutePoint(bestI);
     Vector2 sp = MapWorldToScreen(cp, ctr, player, cs, sn);
     float dx = sp.x - ctr.x, dy = sp.y - ctr.y;
@@ -139,13 +165,13 @@ static void MinimapCurveGps(Vector2 ctr, Vector3 player, float cs,
         sp.y = ctr.y + dy * k;
     }
     DrawCircleV(sp, 6.0f, Fade(BLACK, 0.55f));
-    DrawCircleLines((int)sp.x, (int)sp.y, 6.0f, UI_ACCENT);
-    DrawText("C", (int)sp.x - 4, (int)sp.y - 6, 10, UI_ACCENT);
+    DrawCircleLines((int)sp.x, (int)sp.y, 6.0f, acc);
+    DrawText("C", (int)sp.x - 4, (int)sp.y - 6, 10, acc);
     int distM = (int)((bestI - i0) * 2.0f);
     char buf[24];
     snprintf(buf, sizeof(buf), "%dm", distM);
     int tw = MeasureText(buf, 10);
-    DrawText(buf, (int)sp.x - tw / 2, (int)sp.y + 8, 10, UI_ACCENT);
+    DrawText(buf, (int)sp.x - tw / 2, (int)sp.y + 8, 10, acc);
 }
 
 static void MinimapPoisDraw(Vector2 ctr, Vector3 player, float cs,
