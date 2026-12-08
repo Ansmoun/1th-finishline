@@ -8,11 +8,12 @@ static float currentScale = 1.0f;
 static Font s_font;
 static bool s_fontTried = false;
 static bool s_fontOk = false;
+static Font s_fontDisplay;
+static bool s_fontDisplayTried = false;
+static bool s_fontDisplayOk = false;
 
-static void UIFontEnsure(void)
+static void UILoadFontEx(Font *out, bool *ok, const char *path)
 {
-    if (s_fontTried) return;
-    s_fontTried = true;
     static const int codepoints[] = {
         0x00BF, 0x00A1, 0x00B0, 0x00A9,
         0x00C1, 0x00C9, 0x00CD, 0x00D1, 0x00D3, 0x00DA, 0x00DC,
@@ -22,10 +23,91 @@ static void UIFontEnsure(void)
     int cps[128 + 19];
     for (int i = 0; i < 95; i++) cps[i] = 32 + i;
     for (int i = 0; i < 19; i++) cps[95 + i] = codepoints[i];
-    s_font = LoadFontEx("assets/fonts/Rajdhani-Bold.ttf", 64, cps, 95 + 19);
-    if (s_font.texture.id != 0) {
-        SetTextureFilter(s_font.texture, TEXTURE_FILTER_BILINEAR);
-        s_fontOk = true;
+    *out = LoadFontEx(path, 64, cps, 95 + 19);
+    if (out->texture.id != 0) {
+        SetTextureFilter(out->texture, TEXTURE_FILTER_BILINEAR);
+        *ok = true;
+    }
+}
+
+static void UIFontEnsure(void)
+{
+    if (s_fontTried) return;
+    s_fontTried = true;
+    UILoadFontEx(&s_font, &s_fontOk, "assets/fonts/Rajdhani-Bold.ttf");
+}
+
+static void UIDisplayEnsure(void)
+{
+    if (s_fontDisplayTried) return;
+    s_fontDisplayTried = true;
+    UIFontEnsure();
+    s_fontDisplay = LoadFontEx("assets/fonts/ChakraPetch-BoldItalic.ttf", 64, 0, 0);
+    if (s_fontDisplay.texture.id != 0) {
+        SetTextureFilter(s_fontDisplay.texture, TEXTURE_FILTER_BILINEAR);
+        s_fontDisplayOk = true;
+    } else {
+        s_fontDisplay = s_font;
+        s_fontDisplayOk = s_fontOk;
+    }
+}
+
+void UITextDisplay(const char *text, int x, int y, int fontSize, Color color)
+{
+    UIDisplayEnsure();
+    if (s_fontDisplayOk) {
+        DrawTextEx(s_fontDisplay, text, (Vector2){ (float)x, (float)y }, (float)fontSize,
+                   (float)fontSize / 12.0f, color);
+    } else {
+        UIText(text, x, y, fontSize, color);
+    }
+}
+
+int UIMeasureDisplay(const char *text, int fontSize)
+{
+    UIDisplayEnsure();
+    if (s_fontDisplayOk) {
+        Vector2 v = MeasureTextEx(s_fontDisplay, text, (float)fontSize, (float)fontSize / 12.0f);
+        return (int)v.x;
+    }
+    return UIMeasureText(text, fontSize);
+}
+
+void UIDrawLogo(const char *mainTitle, const char *subtitle, int cx, int y,
+                float titleSize, float subtitleSize)
+{
+    UIDisplayEnsure();
+    if (!s_fontDisplayOk) {
+        UIText(mainTitle, cx - UIMeasureText(mainTitle, (int)titleSize) / 2, (int)y,
+               (int)titleSize, UI_ACCENT);
+        if (subtitle && subtitleSize > 0.0f)
+            UIText(subtitle, cx - UIMeasureText(subtitle, (int)subtitleSize) / 2,
+                   (int)(y + titleSize + 6.0f), (int)subtitleSize, LIGHTGRAY);
+        return;
+    }
+    int tw = UIMeasureDisplay(mainTitle, (int)titleSize);
+    int x = cx - tw / 2;
+    Vector2 pos = { (float)x, y };
+    float spacing = titleSize / 12.0f;
+    /* sombra dura negra desplazada (estetica 2000s: borde duro, sin blur) */
+    DrawTextEx(s_fontDisplay, mainTitle, (Vector2){ pos.x + titleSize * 0.055f,
+               pos.y + titleSize * 0.055f }, titleSize, spacing, BLACK);
+    /* cuerpo dorado con núcleo claro arriba (gradiente de 2 pasos) */
+    DrawTextEx(s_fontDisplay, mainTitle, pos, titleSize, spacing, UI_ACCENT);
+    DrawTextEx(s_fontDisplay, mainTitle, (Vector2){ pos.x, pos.y - titleSize * 0.045f },
+               titleSize, spacing, UI_ACCENT_HI);
+    /* banda de acento con muesca bajo el titulo */
+    int bandY = (int)(y + titleSize * 1.02f);
+    int bandH = (int)(titleSize * 0.10f);
+    DrawRectangle(x, bandY, tw, bandH, UI_ACCENT);
+    DrawRectangle(x + tw - bandH * 3, bandY, bandH * 3, bandH, UI_DANGER);
+    DrawTriangle((Vector2){ (float)x + tw + bandH * 2.0f, (float)bandY },
+                 (Vector2){ (float)x + tw + bandH * 2.0f, (float)(bandY + bandH) },
+                 (Vector2){ (float)x + tw, (float)(bandY + bandH) }, UI_ACCENT);
+    if (subtitle && subtitleSize > 0.0f) {
+        int sw = UIMeasureDisplay(subtitle, (int)subtitleSize);
+        UITextDisplay(subtitle, cx - sw / 2, (int)(bandY + bandH + titleSize * 0.16f),
+                      (int)subtitleSize, Fade(RAYWHITE, 0.92f));
     }
 }
 
@@ -337,18 +419,21 @@ void UIDrawPanel(UIPanel panel) {
 
 void UIDrawTitle(const char *mainTitle, const char *subtitle, int titleFontSize, int subtitleFontSize) {
     float s = UIGetScale();
-    float pulse = UIGetPulse();
-    UIText(mainTitle, 34, 24, (int)(titleFontSize*s), BLACK);
-    Color tc = {(unsigned char)(220+pulse*35), (unsigned char)(40+pulse*30), (unsigned char)(40+pulse*20), 255};
-    UIText(mainTitle, 30, 20, (int)(titleFontSize*s), tc);
+    int tw = UIMeasureDisplay(mainTitle, (int)(titleFontSize*s));
+    int x = 30;
+    UITextDisplay(mainTitle, x + (int)(4*s), 24, (int)(titleFontSize*s), BLACK);
+    UITextDisplay(mainTitle, x, 20, (int)(titleFontSize*s), UI_ACCENT);
+    int bandY = 20 + (int)(titleFontSize*s*1.1f);
+    DrawRectangle(x, bandY, tw, (int)(4*s), UI_ACCENT);
     if (subtitle && subtitleFontSize > 0)
-        UIText(subtitle, 30, 20 + (int)(titleFontSize*s) + 8, (int)(subtitleFontSize*s), LIGHTGRAY);
+        UIText(subtitle, x, bandY + (int)(8*s), (int)(subtitleFontSize*s), LIGHTGRAY);
 }
 
 void UIDrawFooter(const char *helpText) {
     float s = UIGetScale();
     DrawRectangle(0, GetScreenHeight() - (int)(50*s), GetScreenWidth(), (int)(50*s), Fade(BLACK, 0.85f));
-    DrawLine(0, GetScreenHeight() - (int)(50*s), GetScreenWidth(), GetScreenHeight() - (int)(50*s), RED);
+    DrawLine(0, GetScreenHeight() - (int)(50*s), GetScreenWidth(), GetScreenHeight() - (int)(50*s), UI_ACCENT);
+    DrawRectangle(0, GetScreenHeight() - (int)(50*s), (int)(6*s), (int)(50*s), UI_DANGER);
     if (helpText)
         UIText(helpText, 30, GetScreenHeight() - (int)(32*s), (int)(13*s), LIGHTGRAY);
 }
@@ -356,20 +441,19 @@ void UIDrawFooter(const char *helpText) {
 void UIDrawOptionList(UIOption *options, int count, int selectedIndex, Rectangle area) {
     float s = UIGetScale();
     float pulse = UIGetPulse();
-    float time = (float)GetTime();
-    UIPanel panel = { area, Fade(BLACK, 0.60f), RED, 1.0f };
+    UIPanel panel = { area, UI_BG_PANEL, UI_ACCENT_DIM, 1.0f };
     UIDrawPanel(panel);
     int startY = area.y + (int)(30*s);
     int spacing = (int)(55*s);
     for (int i = 0; i < count; i++) {
         int optY = startY + i * spacing;
         if (i == selectedIndex) {
-            DrawRectangle(area.x + 10, optY - 5, area.width - 20, (int)(40*s), Fade(RED, 0.25f + pulse*0.15f));
-            DrawRectangleLines(area.x + 10, optY - 5, area.width - 20, (int)(40*s), RED);
-            int arrowOff = (int)(sinf(time * 6.0f) * 3.0f);
-            UIText(">>", area.x + 20 + arrowOff, optY, (int)(28*s), GOLD);
+            DrawRectangle(area.x + 10, optY - 5, area.width - 20, (int)(40*s), Fade(UI_ACCENT, 0.12f + pulse*0.08f));
+            DrawRectangle(area.x + 10, optY - 5, (int)(4*s), (int)(40*s), UI_ACCENT);
+            DrawRectangleLines(area.x + 10, optY - 5, area.width - 20, (int)(40*s), Fade(UI_ACCENT, 0.55f));
+            UIText(">>", area.x + (int)(22*s), optY, (int)(28*s), UI_ACCENT);
         }
-        Color tc = (i == selectedIndex) ? RAYWHITE : LIGHTGRAY;
+        Color tc = (i == selectedIndex) ? RAYWHITE : Fade(LIGHTGRAY, 0.75f);
         UIText(options[i].label, area.x + (int)(60*s), optY, (int)(24*s), tc);
         if (options[i].description)
             UIText(options[i].description, area.x + (int)(60*s), optY + (int)(22*s), (int)(11*s), Fade(GRAY, 0.7f));
