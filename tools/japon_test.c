@@ -1206,55 +1206,11 @@ int main(void)
               nR > 0 && med[0] > 20.0f && med[1] < med[0], buf);
     }
 
-    /* ---- M8: peatones NPC ---- */
+    /* ---- M8: peatones NPC (DESCARTADOS por orden 2026-12-09) ---- */
     {
         int nP = JaponPedCount();
-        snprintf(buf, sizeof(buf), "peatones activos=%d (urban zones > 0)", nP);
-        Check("peatones NPC activos (M8)", nP == 12, buf);
-        if (nP > 0) {
-            for (int k = 0; k < 300; k++) JaponTrafficTick(0.02f);
-            bool sidewalk = true;
-            int nearN = 0;
-            for (int i = 0; i < nP; i++) {
-                Vector3 p = JaponPedPos(i);
-                float lx = p.x - sp.x, lz = p.z - sp.z;
-                if (lx * lx + lz * lz > 1200.0f * 1200.0f) continue;
-                nearN++;
-                int bj = -1;
-                float best = 1e9f;
-                for (unsigned int j = 0; j < n; j++) {
-                    float ddx = p.x - rs[j].x, ddz = p.z - rs[j].z;
-                    float d = ddx * ddx + ddz * ddz;
-                    if (d < best) { best = d; bj = (int)j; }
-                }
-                /* distancia lateral real al segmento mas cercano: la acera
-                 * vive a half(del lado) + margen 0.9-2.0 m del eje */
-                float lat = sqrtf(best);
-                float side = 0.0f;
-                for (int k = bj - 1; k <= bj && k + 1 < (int)n; k++) {
-                    if (k < 0) continue;
-                    float ax = rs[k].x, az = rs[k].z;
-                    float ex = rs[k + 1].x - ax, ez = rs[k + 1].z - az;
-                    float l2 = ex * ex + ez * ez;
-                    if (l2 < 1e-9f) continue;
-                    float tt = ((p.x - ax) * ex + (p.z - az) * ez) / l2;
-                    tt = tt < 0.0f ? 0.0f : (tt > 1.0f ? 1.0f : tt);
-                    float cx2 = ax + ex * tt, cz2 = az + ez * tt;
-                    float dx2 = p.x - cx2, dz2 = p.z - cz2;
-                    float dl = sqrtf(dx2 * dx2 + dz2 * dz2);
-                    if (dl < lat) {
-                        lat = dl;
-                        float cr = ex * dz2 - ez * dx2;
-                        side = cr >= 0.0f ? 1.0f : -1.0f;
-                    }
-                }
-                float half = side > 0.0f ? rs[bj].halfR : rs[bj].halfL;
-                if (lat < half + 0.4f || lat > half + 2.6f) sidewalk = false;
-            }
-            snprintf(buf, sizeof(buf), "%d peatones cerca, acera %s",
-                     nearN, sidewalk ? "ok" : "MAL");
-            Check("peatones: solo en acera urbana (M8)", sidewalk, buf);
-        }
+        snprintf(buf, sizeof(buf), "peatones=%d (descartados, stub en 0)", nP);
+        Check("peatones descartados (M8 fuera)", nP == 0, buf);
     }
 
     /* ---- C6: efectos (marcas + polvo) ---- */

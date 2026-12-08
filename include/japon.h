@@ -65,8 +65,8 @@ void    JaponTrafficSetGhost(bool ghost);
 bool    JaponTrafficGhost(void);
 int     JaponTrafficCount(void);
 Vector3 JaponTrafficPos(int i);
-/* peatones NPC (M8): 12 figuras low-poly en nucleos urbanos (sin colision,
- * decoracion viva); se actualizan con JaponTrafficTick */
+/* peatones NPC (M8): DESCARTADOS por orden del admin 2026-12-09; quedan
+ * como stub (count 0, pos nula) para no romper el gancho ALFA */
 int     JaponPedCount(void);
 Vector3 JaponPedPos(int i);
 /* efectos C6: marcas de derrape (anillo 512, se desvanecen en 12 s) y
