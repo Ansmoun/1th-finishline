@@ -584,12 +584,15 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     {
         static bool s_driveInit = false;
         static bool s_driveOn = false;
+        static bool s_driveDrift = false;
         static int s_driveDiag = 0;
         if (!s_driveInit) {
             s_driveInit = true;
             s_driveOn = getenv("1TH_AUTOPLAY_DRIVE") != NULL;
+            s_driveDrift = getenv("1TH_AUTOPLAY_DRIFT") != NULL;
             if (s_driveOn) {
-                printf("AUTOPLAY_DRIVE: conductor virtual activo\n");
+                printf("AUTOPLAY_DRIVE: conductor virtual activo%s\n",
+                       s_driveDrift ? " (modo drift)" : "");
                 fflush(stdout);
             }
         }
@@ -755,18 +758,29 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                 /* a baja velocidad gas casi siempre: sin gas no gira, y en
                    el spawn (frente 143 deg contra carrera) hay que hacer un
                    cambio de sentido controlado */
+                /* F3: modo drift (1TH_AUTOPLAY_DRIFT): en curvas mantiene
+                   el freno de mano (agarre trasero 0.32 => slip trasero
+                   > 0.26 rad = drifting) con gas sostenido para sostener
+                   la derrapada; el persecutor de ruta apunta al lookahead
+                   y hace de contra-volante. Sin corte de gas por angulo
+                   y sin freno por angulo grande (solo exceso de v) para
+                   no matar la cadena de derrape. */
+                bool driftHold = s_driveDrift && car->absVel > 6.0f
+                                 && fabsf(dYawCurve) > 0.35f;
                 InputVirtualSet(INPUT_ACCELERATE,
-                                (a < 0.9f || car->absVel < 5.0f)
+                                (driftHold || a < 0.9f
+                                 || car->absVel < 5.0f)
                                 && car->absVel < vMax);
                 InputVirtualSet(INPUT_BRAKE,
-                                (a > 1.5f && car->absVel > 4.0f)
+                                (a > (driftHold ? 2.2f : 1.5f)
+                                 && car->absVel > 4.0f)
                                 || car->absVel > vMax + 3.0f);
                 /* LEFT sube el yaw con marcha adelante (Pacejka con signo
                    negativo: steer- da FyF<0, yawTorque<0, yaw-=yawRate ->
                    yaw+): ang<0 (objetivo a la derecha del morro) => LEFT */
                 InputVirtualSet(INPUT_LEFT, steerOk && ang < -db);
                 InputVirtualSet(INPUT_RIGHT, steerOk && ang > db);
-                InputVirtualSet(INPUT_HANDBRAKE, false);
+                InputVirtualSet(INPUT_HANDBRAKE, driftHold);
                 /* nitro en recta (curvatura baja) para objetivos de
                    velocidad: si hay checkpoint armado, se RESERVA hasta la
                    zona del gate y ahi el vMax ignora la curvatura (el gate
@@ -788,13 +802,15 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                     s_driveDiag = 0;
                     printf("AUTOPLAY_DRIVE: ang=%+.2f v=%.1f vx=%+.1f "
                            "yaw=%+.2f pos=(%.1f,%.1f) idx=%d tgt=(%.1f,%.1f) "
-                           "curve=%+.2f T=%d N=%d m=%.0f u=%.3f\n",
+                           "curve=%+.2f T=%d N=%d m=%.0f u=%.3f "
+                           "dr=%d da=%.2f pts=%.0f\n",
                            ang, car->absVel, vx, car->yaw,
                            car->position.x, car->position.z, s_rIdx,
                            tgt.x, tgt.z, dYawCurve,
                            IsActionDown(INPUT_ACCELERATE) ? 1 : 0,
                            IsActionDown(INPUT_NITRO) ? 1 : 0, car->nitro,
-                           uEst);
+                           uEst, car->drifting ? 1 : 0, car->driftAmount,
+                           Economy_DriftPending());
                     fflush(stdout);
                 }
             } else {
