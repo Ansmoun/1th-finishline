@@ -310,6 +310,79 @@ int main(int argc, char **argv)
               betaMin > 0.25f, buf);
     }
 
+    /* QUEJA ADMIN 2026-12-10: "una vez empieza a derrapar no existe forma
+       de maniobrar". Derrape asentado con gas + CONTRA-VOLANTE debe
+       recuperar el eje (beta bajando) en <=1.5 s; y levantando el pie
+       tambien. Estos checks codifican la queja como regresion. */
+    {
+        SetupCar(&c, carIdx);
+        c.velocity = (Vector3) { 0.0f, 0.0f, -20.0f };
+        bool csRecovered = false, liftRecovered = false;
+        float betaPeak = 0.0f, csTime = -1.0f, liftTime = -1.0f;
+        for (float t = 0.0f; t < 3.0f; t += 0.01f) {
+            float hb = (t < 0.5f) ? 1.0f : 0.0f;
+            /* 0..0.5 soltado con volante; 0.5..1.0 contra-volante a fondo
+               con gas sostenido; 1.0..2.0 contra-volante con gas mantenido
+               (busca recuperacion); 2.0..3.0 levantada parcial. */
+            float st = (t < 0.5f) ? 0.8f : -0.7f;
+            float th = (t >= 2.0f) ? 0.0f : 1.0f;
+            CarTestSetInputs(&c, st, th, 0.0f, hb);
+            CarTestStep(&c, 0.01f);
+            CarSetTerrain(&c, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
+            Vector3 fwd = CarForward(&c), rgt = CarRight(&c);
+            float lvx = c.velocity.x * fwd.x + c.velocity.z * fwd.z;
+            float lvy = c.velocity.x * rgt.x + c.velocity.z * rgt.z;
+            float beta = fabsf(atan2f(lvy, fmaxf(fabsf(lvx), 0.01f)));
+            if (t >= 0.6f && beta > betaPeak) betaPeak = beta;
+            if (!csRecovered && t >= 0.6f && beta < 0.30f) {
+                csRecovered = true; csTime = t;
+            }
+            if (!csRecovered) continue;
+            if (!liftRecovered && t >= 2.0f && beta < 0.12f) {
+                liftRecovered = true; liftTime = t;
+            }
+        }
+        snprintf(buf, sizeof(buf), "beta pico=%.0f deg; contra-volante recupera=%d (t=%.2f s)",
+                 betaPeak * 57.2957795f, csRecovered, csTime);
+        /* contra-volante empieza en t=0.5: <=0.9 s de contra-volante */
+        Check("derrape: contra-volante con gas recupera el eje en <=0.9 s",
+              csRecovered && csTime <= 1.4f, buf);
+        snprintf(buf, sizeof(buf), "levantada recupera=%d (t=%.2f s)",
+                 liftRecovered, liftTime);
+        Check("derrape: tras recuperar, levantada alinea el coche",
+              liftRecovered, buf);
+    }
+
+    /* QUEJA ADMIN 2: "el coche derrapa por todo": con gas PARCIAL (0.35)
+       en curva sostenida el drift NO debe auto-sostenerse (power-over solo
+       a partir de CAR_DRIFT_TH_MIN con margen). */
+    {
+        SetupCar(&c, carIdx);
+        c.velocity = (Vector3) { 0.0f, 0.0f, -20.0f };
+        float betaEnd = 0.0f;
+        int nEnd = 0;
+        for (float t = 0.0f; t < 2.0f; t += 0.01f) {
+            float hb = (t < 0.5f) ? 1.0f : 0.0f;
+            float st = (t < 0.5f) ? 0.8f : 0.5f;
+            CarTestSetInputs(&c, st, 0.35f, 0.0f, hb);
+            CarTestStep(&c, 0.01f);
+            CarSetTerrain(&c, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
+            if (t >= 1.4f) {
+                Vector3 fwd = CarForward(&c), rgt = CarRight(&c);
+                float lvx = c.velocity.x * fwd.x + c.velocity.z * fwd.z;
+                float lvy = c.velocity.x * rgt.x + c.velocity.z * rgt.z;
+                float beta = fabsf(atan2f(lvy, fmaxf(fabsf(lvx), 0.01f)));
+                betaEnd += beta;
+                nEnd++;
+            }
+        }
+        betaEnd /= (nEnd > 0 ? nEnd : 1);
+        snprintf(buf, sizeof(buf), "beta media final (1.4-2.0 s) con gas 0.35=%.0f deg",
+                 betaEnd * 57.2957795f);
+        Check("derrape: gas parcial (0.35) no sostiene el drift",
+              betaEnd < 0.32f, buf);
+    }
+
     /* A2: trail-braking. Entrada de curva a velocidad IGUALADA (20.5 m/s)
      * con y sin freno parcial: la carga delantera instantanea + soltado de
      * trasero deben dar MAS rotacion con freno. Se mide yawRate a 0.30 s
