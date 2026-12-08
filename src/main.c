@@ -497,7 +497,7 @@ static void DrawSprintMeta3D(void) {
     }
     DrawLine3D((Vector3){ p.x - nx * hw, gy + h, p.z - nz * hw },
                (Vector3){ p.x + nx * hw, gy + h, p.z + nz * hw },
-               Fade(GOLD, 0.85f));
+               Fade(UI_ACCENT, 0.85f));
 }
 
 static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const ModelSlot *slots) {

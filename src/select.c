@@ -104,7 +104,7 @@ static Color DiffColor(const char *diff)
     if (strstr(diff, "FACIL")) return LIME;
     if (strstr(diff, "MEDIA-ALTA")) return ORANGE;
     if (strstr(diff, "DIFICIL")) return RED;
-    return GOLD;
+    return UI_ACCENT;
 }
 
 static int s_scroll = 0;
@@ -193,12 +193,12 @@ void DrawTrackSelectState(void)
     if (sprintSel) {
         const char *mSprint = "MODO: SPRINT (evento armado, sin duelo SP)";
         UIText(mSprint, sw/2 - UIMeasureText(mSprint, (int)(16*s))/2,
-               (int)(100*s), (int)(16*s), GOLD);
+               (int)(100*s), (int)(16*s), UI_ACCENT);
     } else {
         UIText(TextFormat("MODO: %s  [T] cambiar", crono ? "CONTRARRELOJ" : "DUELO"),
                sw/2 - UIMeasureText(TextFormat("MODO: %s  [T] cambiar",
                                      crono ? "CONTRARRELOJ" : "DUELO"), (int)(16*s))/2,
-               (int)(100*s), (int)(16*s), crono ? SKYBLUE : GOLD);
+               (int)(100*s), (int)(16*s), crono ? SKYBLUE : UI_ACCENT);
     }
 
     float pulse = UIGetPulse();
@@ -219,7 +219,7 @@ void DrawTrackSelectState(void)
             DrawRectangleLinesEx((Rectangle){ (float)(listX - (int)(10*s)), (float)(y - (int)(8*s)),
                                                (float)(int)(360*s), (float)(int)(40*s) }, 1.5f, RED);
             UIText(">>", listX - (int)(52*s) + (int)(sinf((float)GetTime()*6.0f)*3.0f*s),
-                     y, (int)(22*s), GOLD);
+                     y, (int)(22*s), UI_ACCENT);
         }
         const Texture2D *mini = ThumbOf(i);
         int miniW = (int)(64*s), miniH = (int)(40*s);
@@ -271,7 +271,7 @@ void DrawTrackSelectState(void)
     for (int i = 0; i < 5; i++) {
         Color col = LIGHTGRAY;
         if (i == 0) col = SKYBLUE;
-        else if (i == 1) col = GOLD;
+        else if (i == 1) col = UI_ACCENT;
         else if (i == 3) col = ORANGE;
         UIText(c->data[i], panelX, dy, (int)(14*s), col);
         dy += (int)(20*s);
@@ -284,7 +284,7 @@ void DrawTrackSelectState(void)
     } else {
         snprintf(recBuf, sizeof(recBuf), "Record: --:--.--");
     }
-    DrawText(recBuf, panelX, dy, (int)(14*s), GOLD);
+    DrawText(recBuf, panelX, dy, (int)(14*s), UI_ACCENT);
     dy += (int)(20*s);
 
     /* P6/duelo: quien te espera en esta pista */
@@ -411,7 +411,7 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
         UIText(TextFormat("Evento armado: %s  -  objetivo %d:%05.2f", d, mn, sc),
                sw/2 - UIMeasureText(TextFormat("Evento armado: %s  -  objetivo %d:%05.2f", d, mn, sc),
                                    (int)(15*s))/2,
-               (int)(74*s), (int)(15*s), GOLD);
+               (int)(74*s), (int)(15*s), UI_ACCENT);
     }
 
     char name[160] = "cubo por defecto";
@@ -503,7 +503,7 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
                                    TuningSpoilerColorName(tu->colorIdx),
                                    TuningWheelName(tu->wheelSet)),
                                    (int)(14*s))/2,
-               sh - (int)(66*s), (int)(14*s), Fade(GOLD, 0.9f));
+               sh - (int)(66*s), (int)(14*s), Fade(UI_ACCENT, 0.9f));
     }
 
     if (curSlot >= 0 && PartsBuildFor(curSlot)) {
@@ -528,7 +528,7 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
 
         snprintf(line, sizeof(line), "Transmision: %s", PartsGearboxName(curSlot));
         UIText(line, px + (int)(14*s), dy, (int)(14*s),
-                 strcmp(PartsLayout(b), "AWD") == 0 ? SKYBLUE : GOLD);
+                 strcmp(PartsLayout(b), "AWD") == 0 ? SKYBLUE : UI_ACCENT);
         dy += (int)(24*s);
 
         snprintf(line, sizeof(line), "Chasis: %s", PartsChassisName(curSlot));
@@ -566,9 +566,9 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
         int bw = (int)(270*s), bh = (int)(150*s);
         DrawRectangle(bx, by, bw, bh, Fade(BLACK, 0.55f));
         DrawRectangleLinesEx((Rectangle){ (float)bx, (float)by,
-                              (float)bw, (float)bh }, 1.5f, Fade(GOLD, 0.8f));
+                              (float)bw, (float)bh }, 1.5f, Fade(UI_ACCENT, 0.8f));
         int dx = bx + (int)(12*s), dyy = by + (int)(10*s);
-        UIText("STATS (respecto a la flota)", dx, dyy, (int)(14*s), GOLD);
+        UIText("STATS (respecto a la flota)", dx, dyy, (int)(14*s), UI_ACCENT);
         dyy += (int)(24*s);
         const char *nombres[4] = { "Potencia", "Peso", "Agarre", "Kg/CV" };
         float vals[4], frac[4];
@@ -600,8 +600,8 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
             if (f < 0.02f) f = 0.02f;
             if (f > 1.0f) f = 1.0f;
             Color bc = lowerBetter[i]
-                     ? ((f < 0.5f) ? LIME : (f < 0.8f ? GOLD : ORANGE))
-                     : ((f > 0.8f) ? LIME : (f > 0.5f ? GOLD : ORANGE));
+                     ? ((f < 0.5f) ? LIME : (f < 0.8f ? UI_ACCENT : ORANGE))
+                     : ((f > 0.8f) ? LIME : (f > 0.5f ? UI_ACCENT : ORANGE));
             DrawRectangle(barX, dyy + 2, (int)(barW * f), (int)(10*s), bc);
             dyy += (int)(24*s);
         }

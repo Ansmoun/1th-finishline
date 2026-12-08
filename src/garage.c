@@ -579,7 +579,7 @@ static void DrawMoneyTag(float s, int x, int y)
     int w = UIMeasureText(buf, (int)(20 * s));
     DrawRectangle(x - w - (int)(24 * s), y, w + (int)(18 * s), (int)(30 * s),
                   Fade(BLACK, 0.6f));
-    UIText(buf, x - w - (int)(14 * s), y + (int)(5 * s), (int)(20 * s), GOLD);
+    UIText(buf, x - w - (int)(14 * s), y + (int)(5 * s), (int)(20 * s), UI_ACCENT);
 
     if (flashT > 0.0f) {
         float t = 1.0f - flashT / 0.9f;
@@ -627,9 +627,9 @@ static void DrawStatsPanel(float s, int x, int y, int carIdx)
     int pw = (int)(250 * s), ph = (int)(160 * s);
     DrawRectangle(x - pw, y, pw, ph, Fade(BLACK, 0.55f));
     DrawRectangleLinesEx((Rectangle){ (float)(x - pw), (float)y,
-                          (float)pw, (float)ph }, 1.5f, Fade(GOLD, 0.8f));
+                          (float)pw, (float)ph }, 1.5f, Fade(UI_ACCENT, 0.8f));
     int dx = x - pw + (int)(12 * s), dy = y + (int)(10 * s);
-    UIText("RENDIMIENTO", dx, dy, (int)(15 * s), GOLD);
+    UIText("RENDIMIENTO", dx, dy, (int)(15 * s), UI_ACCENT);
     dy += (int)(26 * s);
     char line[96];
     snprintf(line, sizeof(line), "Potencia  %d -> %d CV", (int)hpInst, (int)hpCand);
@@ -709,7 +709,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
                                    pw - (int)(12 * s), (int)(30 * s), Fade(UI_ACCENT, 0.22f));
             snprintf(line, sizeof(line), "%s", kPerfCat[i]);
             UIText(line, px + (int)(12 * s), dy, (int)(15 * s),
-                   sel ? GOLD : LIGHTGRAY);
+                   sel ? UI_ACCENT : LIGHTGRAY);
             dy += (int)(22 * s);
             int cand = s_perfCand[i];
             int coste = (cand > inst)
@@ -756,7 +756,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
             snprintf(line, sizeof(line), "%s%s: %s", sel ? "> " : "  ",
                      items[i], vals[i]);
             UIText(line, px + (int)(12 * s), dy, (int)(13 * s),
-                   sel ? GOLD : LIGHTGRAY);
+                   sel ? UI_ACCENT : LIGHTGRAY);
             dy += (int)(30 * s);
         }
         UIText("IZQ/DER: cambiar   (gratis)",
@@ -804,7 +804,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
             snprintf(line, sizeof(line), "%s%s: %s", sel ? "> " : "  ",
                      items[i], vals[i]);
             UIText(line, px + (int)(12 * s), dy, (int)(13 * s),
-                   sel ? GOLD : LIGHTGRAY);
+                   sel ? UI_ACCENT : LIGHTGRAY);
             dy += (int)(30 * s);
         }
         /* Galeria: miniaturas de la categoria con el decal marcado.
@@ -822,7 +822,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
                 Texture2D t = VinylGetTexture(gi);
                 bool cur = (k == s_vinSel && s_item <= 2);
                 DrawRectangle(gx - 2, dy - 2, gw + 4, gh + 4,
-                              cur ? Fade(GOLD, 0.85f) : Fade(BLACK, 0.5f));
+                              cur ? Fade(UI_ACCENT, 0.85f) : Fade(BLACK, 0.5f));
                 if (t.id != 0)
                     DrawTexturePro(t,
                                    (Rectangle){ 0, 0, (float)t.width, (float)t.height },
@@ -831,7 +831,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
                                    (Vector2){ 0, 0 }, 0.0f, WHITE);
                 if (VinylEsTienda(gi) && !VinylComprado(gi))
                     UIText("$", gx + gw - (int)(12 * s), dy + (int)(2 * s),
-                           (int)(11 * s), GOLD);
+                           (int)(11 * s), UI_ACCENT);
                 col++;
                 shown++;
                 if (col >= perRow) { col = 0; dy += gh + (int)(12 * s); }
@@ -873,7 +873,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
                      owned ? " (tuyas)" : TextFormat("  $ %d", kWsetPrecio[i]),
                      inst == i ? "  [montadas]" : "");
             UIText(line, px + (int)(12 * s), dy, (int)(13 * s),
-                   sel ? GOLD : (owned ? LIGHTGRAY : Fade(GRAY, 0.9f)));
+                   sel ? UI_ACCENT : (owned ? LIGHTGRAY : Fade(GRAY, 0.9f)));
             dy += (int)(26 * s);
         }
         /* A4: rines procedurales generados por codigo (sin GLB). */
@@ -889,7 +889,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
                      owned ? " (tuyos)" : TextFormat("  $ %d", kRimPrecio[r]),
                      inst == idx ? "  [montados]" : "");
             UIText(line, px + (int)(12 * s), dy, (int)(13 * s),
-                   sel ? GOLD : (owned ? LIGHTGRAY : Fade(GRAY, 0.9f)));
+                   sel ? UI_ACCENT : (owned ? LIGHTGRAY : Fade(GRAY, 0.9f)));
             dy += (int)(26 * s);
         }
         /* A5 (#26): selector de rin desde otro coche del catalogo. */
@@ -904,7 +904,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
                          ? ModelDisplayName(src) : "-",
                      src != 0 ? "  (placeholder)" : "  (propias)");
             UIText(line, px + (int)(12 * s), dy, (int)(13 * s),
-                   sel ? GOLD : LIGHTGRAY);
+                   sel ? UI_ACCENT : LIGHTGRAY);
             dy += (int)(26 * s);
         }
         UIText("ENTER: comprar o montar   IZQ/DER: elegir",
