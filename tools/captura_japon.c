@@ -248,6 +248,43 @@ int main(int argc, char **argv)
         printf("captura_japon OK\n");
         return 0;
     }
+    /* modo vista: camara en la cresta mas alta mirando ~350 m adelante por
+     * la trazada (QA de niebla en linea de vision larga: la bruma debe
+     * manifestarse en el valle, no solo en vista corta de pueblo) */
+    if (argc > 4 && strcmp(argv[4], "vista") == 0) {
+        int best = 0;
+        float bh = -1e9f;
+        for (int ci = 0; ci < JaponCrestCount(); ci++) {
+            Vector3 cp = JaponCrestPos(ci);
+            if (cp.y > bh) { bh = cp.y; best = ci; }
+        }
+        /* punto de ruta mas cercano a la cresta */
+        int ci0 = 0;
+        float cd = 1e18f;
+        for (int i = 0; i < n; i++) {
+            Vector3 p = JaponRoutePoint(i);
+            float dx = p.x - JaponCrestPos(best).x;
+            float dz = p.z - JaponCrestPos(best).z;
+            float d2 = dx * dx + dz * dz;
+            if (d2 < cd) { cd = d2; ci0 = i; }
+        }
+        int ahead = (ci0 + 44 < n) ? ci0 + 44 : n - 1;
+        Vector3 p = JaponRoutePoint(ci0);
+        Vector3 q = JaponRoutePoint(ahead);
+        Camera3D c7 = { 0 };
+        c7.fovy = 55.0f;
+        c7.projection = CAMERA_PERSPECTIVE;
+        c7.up = (Vector3) { 0, 1, 0 };
+        c7.position = (Vector3) { p.x, p.y + 1.6f, p.z };
+        c7.target = (Vector3) { q.x, q.y + 1.0f, q.z };
+        printf("vista: cresta %d y=%.1f | pt %d -> %d\n", best, bh, ci0,
+               ahead);
+        Shot(base, (argc > 7) ? argv[7] : "vista", c7, p);
+        JaponUnload();
+        CloseWindow();
+        printf("captura_japon OK\n");
+        return 0;
+    }
     /* modo horquilla: captura en la curva de radio minimo (chevrones B5) */
     if (argc > 4 && strcmp(argv[4], "horquilla") == 0) {
         int hi = -1;

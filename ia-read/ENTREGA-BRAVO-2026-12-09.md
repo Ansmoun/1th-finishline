@@ -255,5 +255,23 @@ HEAD final: ver último commit en el push de cierre.
   observable.
 - 20 puntos de solape plano = cruces a nivel legítimos de la ruta
   consigo misma (dot > -0.55).
+- Niebla de distancia: verificada en linea de vision LARGA (nuevo modo
+  `vista` de captura_japon: camara en la cresta mas alta, y=1473 m,
+  mirando 350 m adelante por la trazada). A/B numerico:
+  - despejado dd 2400 vs dd 800 (niebla escala con dd): 3.0 % px
+    distintos; valle brillo 85.0->91.7, horizonte 165.7->169.7, sat
+    valle +15 %: velo presente y en la direccion correcta (lejos si,
+    cerca no: franja cercana identica).
+  - lluvia 0.9 vs despejado: 43.2 % px distintos, sat total 51.4->30.3
+    (-41 %), cielo azul (128,200,232) -> bruma gris (144,176,192),
+    terreno cercano intacto (px oscuros identicos).
+  Conclusion: la niebla es un efecto de DISTANCIA y se manifiesta donde
+  debe; en vista corta de pueblo no es perceptible por diseño (residuo
+  anterior cuantificado y aceptado).
 - Quirk magenta sr_xz (~0.05 % del coche, speckle RLSW).
+- Pinch anti-paralelo marginal i2082/j2431 (dmin 8.08 m): analizado
+  punto a punto; los tramos anti-paralelos (dot -0.96..-0.99) tienen
+  dY 1.2-2.0 m (sin intercalado a misma cota) y donde dY < 0.5 el angulo
+  es perpendicular (dot -0.15..+0.21, cruce tipo interseccion). Riesgo
+  bajo, sin correccion.
 - ghost_test |max| 34.5 s en cruces a nivel (métrica robusta en su lugar).
