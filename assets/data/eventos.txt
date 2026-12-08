@@ -106,3 +106,11 @@ pista = Alpina 1 (TORCS)
 objetivo = 800
 recompensa = 700
 desc = Drift: 800 puntos de derrape en una vuelta en Alpina 1
+
+[drift_mundo_pro]
+tipo = drift
+pista = Mundo (prototipo)
+objetivo = 1800
+recompensa = 1400
+requisito = drift_mundo_touge
+desc = Drift encadenado: 1800 puntos con el touge ya completado

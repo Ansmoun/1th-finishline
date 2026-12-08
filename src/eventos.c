@@ -85,6 +85,8 @@ void EventosLoad(void)
                 cur->recompensa = atoi(val);
             else if (!strcmp(key, "meta"))
                 cur->meta = (float)atof(val);
+            else if (!strcmp(key, "requisito"))
+                snprintf(cur->req, sizeof(cur->req), "%.47s", val);
         }
     }
     fclose(f);
@@ -106,13 +108,25 @@ bool EventosIsDone(const char *id)
     return id && SaveGetOptionInt(SaveKey(id), 0) != 0;
 }
 
+/* F1: encadenamiento de eventos por requisito. */
+bool EventosReqCumplido(const EventoDef *e)
+{
+    if (e == NULL || e->req[0] == '\0') return true;
+    return EventosIsDone(e->req);
+}
+
+static bool ReqOk(const EventoDef *e)
+{
+    return EventosReqCumplido(e);
+}
+
 const EventoDef *EventosNotifyLap(const char *trackName, float lapTime, bool clean)
 {
     EventosLoad();
     if (!trackName || lapTime <= 0.0f) return NULL;
     for (int i = 0; i < s_count; i++) {
         EventoDef *e = &s_evts[i];
-        if (e->done || e->objetivo <= 0.0f) continue;
+        if (e->done || e->objetivo <= 0.0f || !ReqOk(e)) continue;
         if (strcmp(e->pista, trackName) != 0) continue;
         /* Solo los tipos evaluados por tiempo de vuelta viven aqui: duelo
            y sprint tienen su Notify, velocidad es un gate en vivo (km/h,
@@ -146,6 +160,7 @@ const EventoDef *EventosNotifySpeed(const char *trackName, float progress,
     if (!trackName || armed == NULL || strcmp(armed->tipo, "velocidad") != 0)
         return NULL;
     if (strcmp(armed->pista, trackName) != 0 || armed->done) return NULL;
+    if (!ReqOk(armed)) return NULL;
     if (armed->meta <= 0.0f || armed->meta > 1.0f) return NULL;
     if (progress < armed->meta || kmh < armed->objetivo) return NULL;
     EventoDef *e = NULL;
@@ -170,7 +185,7 @@ const EventoDef *EventosNotifyDrift(const char *trackName, float points)
     if (!trackName || points <= 0.0f) return NULL;
     for (int i = 0; i < s_count; i++) {
         EventoDef *e = &s_evts[i];
-        if (e->done || strcmp(e->tipo, "drift") != 0) continue;
+        if (e->done || strcmp(e->tipo, "drift") != 0 || !ReqOk(e)) continue;
         if (strcmp(e->pista, trackName) != 0) continue;
         if (points < e->objetivo) continue;
         e->done = true;
@@ -190,7 +205,7 @@ void EventosNotifyDuel(const char *trackName, bool won)
     if (!trackName || !won) return;
     for (int i = 0; i < s_count; i++) {
         EventoDef *e = &s_evts[i];
-        if (e->done || strcmp(e->tipo, "duelo") != 0) continue;
+        if (e->done || strcmp(e->tipo, "duelo") != 0 || !ReqOk(e)) continue;
         if (strcmp(e->pista, trackName) != 0) continue;
         e->done = true;
         SaveSetOptionInt(SaveKey(e->id), 1);
@@ -219,7 +234,8 @@ void EventosArm(const char *id)
         /* H6: ademas del sprint se puede armar un checkpoint de velocidad
            (gate en vivo a lo largo de la ruta). */
         if ((strcmp(s_evts[i].tipo, "sprint") != 0
-             && strcmp(s_evts[i].tipo, "velocidad") != 0) || s_evts[i].done) {
+             && strcmp(s_evts[i].tipo, "velocidad") != 0) || s_evts[i].done
+            || !ReqOk(&s_evts[i])) {
             s_armed = false;
             return;
         }
@@ -258,7 +274,7 @@ const EventoDef *EventosNotifySprint(const char *trackName, float time)
     if (!trackName || time <= 0.0f) return NULL;
     for (int i = 0; i < s_count; i++) {
         EventoDef *e = &s_evts[i];
-        if (e->done || strcmp(e->tipo, "sprint") != 0) continue;
+        if (e->done || strcmp(e->tipo, "sprint") != 0 || !ReqOk(e)) continue;
         if (strcmp(e->pista, trackName) != 0) continue;
         if (strcmp(e->id, s_armedId) != 0 && s_armedId[0] != '\0') continue;
         if (e->objetivo > 0.0f && time > e->objetivo) {

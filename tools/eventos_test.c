@@ -116,6 +116,34 @@ int main(void) {
     EventosDisarm();
     Check("disarm deja carrera libre", EventosArmada() == NULL);
 
+    /* F1: encadenamiento por requisito. drift_mundo_pro exige
+       drift_mundo_touge completado; bloqueado no se evalua ni paga. */
+    const EventoDef *pro = NULL;
+    SaveSetMoney(0);
+    for (int i = 0; i < EventosCount(); i++)
+        if (strcmp(EventosGet(i)->id, "drift_mundo_pro") == 0)
+            pro = EventosGet(i);
+    Check("evento encadenado existe con requisito",
+          pro != NULL && strcmp(pro->req, "drift_mundo_touge") == 0);
+    Check("req cumplido vacio = true",
+          pro != NULL && EventosIsDone("drift_mundo_touge") == false
+          && EventosReqCumplido(pro) == false);
+    /* 2000 puntos supera tambien el objetivo del touge (1000): el touge
+       se completa y paga 900, pero el encadenado sigue bloqueado. */
+    {
+        const EventoDef *touge = EventosNotifyDrift("Mundo (prototipo)", 2000.0f);
+        Check("bloqueado: no completa el encadenado",
+              touge != NULL && strcmp(touge->id, "drift_mundo_touge") == 0
+              && !EventosIsDone("drift_mundo_pro") && SaveGetMoney() == 900);
+    }
+    Check("req cumplido tras completar el touge", EventosReqCumplido(pro));
+    {
+        const EventoDef *won = EventosNotifyDrift("Mundo (prototipo)", 2000.0f);
+        Check("desbloqueado: drift alto completa y paga",
+              won != NULL && strcmp(won->id, "drift_mundo_pro") == 0
+              && EventosIsDone("drift_mundo_pro") && SaveGetMoney() == 2300);
+    }
+
     printf("eventos_test: %d fallos\n", g_fails);
     return g_fails == 0 ? 0 : 1;
 }
