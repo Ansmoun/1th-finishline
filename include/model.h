@@ -111,6 +111,7 @@ const char *TuningWheelName(int v);
 
 void ModelInitSlots(ModelSlot *slots);
 bool ModelLoadPreferred(ModelSlot *slots, int *curSlot);
+bool ModelLoadSlot(ModelSlot *slots, int i);
 void ModelCycle(ModelSlot *slots, int *curSlot);
 void ModelCycleBack(ModelSlot *slots, int *curSlot);
 const char *ModelPathOf(int i);

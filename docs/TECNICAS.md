@@ -1116,3 +1116,31 @@ con el renderer software. Complementan §1 y §13.
    base, no el contenido subido) — no usar como verificación de subidas;
    usar readback del sampler vía `GetImageData` del frame o la recarga
    del objeto textura.
+
+## 15. RLSW: el primer modelo cargado en el proceso puede renderizar una textura en magenta (2026-12-09)
+
+Hallazgo del cierre del bug sr_xz en paint_snap (B1). No es un bug de
+pintura: la restauracion via PaintRestoreSlot funciona (evidencia en
+`reload vs body = 0 px` en evo9). Es un quirk del renderer software:
+
+1. **Sintoma**: el PRIMER modelo cargado en el proceso renderiza UNA de
+   sus texturas (en sr_xz, el cristal) como magenta (255,0,253 en la
+   captura) en TODOS los frames de esa carga. Recargar el mismo coche
+   despues (nuevos handles de textura, ej. 9-15 vs 2-8) renderiza la
+   misma textura bien (cristal azul). No es colision de handle: la
+   textura 4 del cristal de evo9 funciona; la 4 de sr_xz no. Un
+   warm-up render ANTES no lo evita: dura toda la vida de esa carga.
+2. **Deteccion**: comparar renders directos vs reload da 94 px diff
+   (0.04% del coche); los píxeles difieren solo en magenta vs color
+   real. Umbral de evidencia B1 aceptado: reload vs body < 0.1%.
+3. **Workaround**: recargar el modelo (segunda LoadSlotModel) o ignorar
+   el residuo. En el juego el impacto es marginal: ModelLoadPreferred
+   carga evo9 primero (sin quirk) y el resto de coches entra por
+   ModelCycle con handles altos. Solo afectaria si sr_xz fuese el
+   PRIMER modelo del proceso (fallo de carga de los preferentes).
+4. **Nunca doble-cargar un slot sin UnloadAll**: LoadSlotModel NO es
+   idempotente — la segunda pasada ejecuta ApplyTint(slot->tint) y
+   bakea el tint en los albedo de TODAS las mallas texturizadas
+   (interior/cristal pintados del color de carroceria). Si hay que
+   forzar coche en un harness: array fresco + ModelLoadSlot (nuevo
+   accessor publico), nunca preferente + forzado encima.
