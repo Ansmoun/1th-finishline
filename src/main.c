@@ -600,9 +600,11 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
             bool japon = TrackIsJaponTrack();
             bool world = TrackIsWorldTrack();
             Vector3 tgt = { 0.0f, 0.0f, 0.0f };
+            Vector3 tgtN = { 0.0f, 0.0f, 0.0f };
             float dYawCurve = 0.0f;
             float uEst = 0.0f;
             bool ok = false;
+            static float s_lookCurve = 0.0f;
             static int s_rIdx = -1;
             static float s_lastX = 0.0f, s_lastZ = 0.0f;
             if (japon) {
@@ -651,9 +653,17 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                            (corto = twitchy a alta velocidad: slide/spin) */
                         int look = 30 + (int)(car->absVel * 1.5f);
                         if (look > 75) look = 75;
+                        /* horquilla ~180: el lookahead apunta al otro lado
+                           y el angulo global vale ~PI aunque el morro vaya
+                           bien: acortar con la curvatura del frame previo */
+                        if (fabsf(s_lookCurve) > 2.2f) look = 10;
+                        else if (fabsf(s_lookCurve) > 1.2f) look = 18;
                         int ti = s_rIdx + look;
                         if (ti >= n) ti = n - 1;
                         tgt = JaponRoutePoint(ti);
+                        int in8 = s_rIdx + 8;
+                        if (in8 >= n) in8 = n - 1;
+                        tgtN = JaponRoutePoint(in8);
                         int ia = s_rIdx + 2;
                         if (ia >= n) ia = n - 1;
                         int ib = s_rIdx + look + 2;
@@ -715,7 +725,10 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                         s_rIdx = bestI;
                         int look = 30 + (int)(car->absVel * 1.5f);
                         if (look > 75) look = 75;
+                        if (fabsf(s_lookCurve) > 2.2f) look = 10;
+                        else if (fabsf(s_lookCurve) > 1.2f) look = 18;
                         tgt = WorldRoutePoint((bestI + look) % n);
+                        tgtN = WorldRoutePoint((bestI + 8) % n);
                         int ia = (bestI + 2) % n;
                         int ib = (bestI + look + 2) % n;
                         Vector3 pa = WorldRoutePoint(ia);
@@ -745,6 +758,23 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                                  cf0.x * tx + cf0.z * tz);
                 }
                 float a = fabsf(ang);
+                /* angulo LOCAL (punto a ~16 m, idx+8): en horquillas el
+                   objetivo lejano queda del lado contrario y el angulo
+                   global vale ~PI aunque el morro vaya bien por la via;
+                   gas/freno/maniobra se rigen por el local */
+                float angN = 0.0f;
+                {
+                    float nx = tgtN.x - car->position.x;
+                    float nz = tgtN.z - car->position.z;
+                    float nl = sqrtf(nx * nx + nz * nz);
+                    if (nl > 1e-3f) {
+                        nx /= nl;
+                        nz /= nl;
+                        angN = atan2f(cf0.x * nz - cf0.z * nx,
+                                      cf0.x * nx + cf0.z * nz);
+                    }
+                }
+                float aN = fabsf(angN);
                 /* deadband crece con la velocidad: a 30 m/s el morro no
                    requiere correcciones de menos de ~0.17 rad */
                 float db = 0.05f + 0.004f * car->absVel;
@@ -775,7 +805,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                        (zona muerta medida: v=0.8 con ang=1.48 pegado
                        contra obstaculo en la costura de la meta) */
                     if (car->absVel < 1.0f
-                        || (fabsf(ang) > 1.2f && car->absVel < 8.0f))
+                        || (aN > 1.5f && car->absVel < 8.0f))
                         s_stuckT += dt;
                     else s_stuckT = 0.0f;
                     if (s_stuckT > 1.2f) {
@@ -801,16 +831,16 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                        objetivo (en marcha atras el steering se invierte) */
                     InputVirtualSet(INPUT_ACCELERATE, false);
                     InputVirtualSet(INPUT_BRAKE, true);
-                    InputVirtualSet(INPUT_LEFT, ang > db);
-                    InputVirtualSet(INPUT_RIGHT, ang < -db);
+                    InputVirtualSet(INPUT_LEFT, angN > db);
+                    InputVirtualSet(INPUT_RIGHT, angN < -db);
                     InputVirtualSet(INPUT_HANDBRAKE, false);
                 } else {
                 InputVirtualSet(INPUT_ACCELERATE,
-                                (driftHold || a < 0.9f
+                                (driftHold || aN < 0.9f
                                  || car->absVel < 5.0f)
                                 && car->absVel < vMax);
                 InputVirtualSet(INPUT_BRAKE,
-                                (a > (driftHold ? 2.2f : 1.5f)
+                                (aN > (driftHold ? 2.2f : 1.5f)
                                  && car->absVel > 4.0f)
                                 || car->absVel > vMax + 3.0f);
                 /* LEFT sube el yaw con marcha adelante (Pacejka con signo
@@ -833,10 +863,11 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                               && uEst <= dev->meta + 0.02f;
                 if (inGate) vMax = 40.0f;
                 bool nitroGate = evVel
-                             ? (uEst >= dev->meta - 0.10f && a < 0.5f)
-                             : (a < 0.25f && fabsf(dYawCurve) < 0.25f);
+                             ? (uEst >= dev->meta - 0.10f && aN < 0.5f)
+                             : (aN < 0.25f && fabsf(dYawCurve) < 0.25f);
                 InputVirtualSet(INPUT_NITRO,
                                 nitroGate && car->absVel > 10.0f);
+                s_lookCurve = dYawCurve;
                 if (++s_driveDiag >= 20) {
                     s_driveDiag = 0;
                     printf("AUTOPLAY_DRIVE: ang=%+.2f v=%.1f vx=%+.1f "
