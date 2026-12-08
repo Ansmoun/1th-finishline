@@ -237,6 +237,13 @@ Commits `533299c`, `a0a0c40` (08:00 UTC), `bff3958` (08:02 UTC).
   OK (borde L=18 R=12, desvio lateral max 0.0096 m, central 14 verts,
   h 0.055 sobre calzada); world_test 371388 tris < 600k; build 0
   warnings; smoke 124.
+- **Bordillos rojo-blanco en el Mundo** (`dcbcfa8`, 08:29 UTC): portado
+  el patron touge (japon.c `BuildCurbsChunk`) a `BuildLinesMesh` — en
+  segmentos de alta curvatura (2ª diferencia > 0.55, |dn| > 0.30) tira
+  rojo-blanca alternada de 0.85 m en el canto (half−0.90..half−0.05),
+  tope +0.07, cara frontal 0.12 m. world_rail_qa 10/10 TODO OK (33
+  verts de bordillo en el apex, desvio max 0.0109 m); world_test
+  387872 tris < 600k; build 0 warnings; smoke 124.
 - **C4 Mundo: composicion por vista** (`a777de1`, 08:26 UTC; feedback
   admin C4 "Mundo vacio, composicion mala"): POI fotografico en la
   horquilla de maxima curvatura (3 arboles grandes + valla de madera de
@@ -322,6 +329,7 @@ Re-medido en HEAD con el roads.bin de pinches (`55125ce`):
 | 08:16 | 9472018 | QA geometrico rail horquilla (world_rail_qa) |
 | 08:20 | 6084059 | C3 Mundo lineas viales en geometria |
 | 08:26 | a777de1 | C4 Mundo composicion por vista |
+| 08:29 | dcbcfa8 | C3/C4 Mundo bordillos rojo-blanco |
 | cierre | (este commit) | ENTREGA |
 
 HEAD final: ver último commit en el push de cierre.
