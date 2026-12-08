@@ -691,13 +691,15 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                             }
                         }
                     } else {
-                        int lo = s_rIdx - 90;
-                        if (lo < 0) lo = 0;
-                        int hi = s_rIdx + 90;
-                        if (hi > n - 1) hi = n - 1;
+                        /* la ruta de Mundo es CERRADA: la ventana envuelve
+                           (si no, al llegar a la meta el nearest clava en
+                           n-1, ok=false y el driver queda inerto sin cruzar
+                           la linea: vuelta nunca contada) */
                         float bestD2 = 1e30f;
-                        for (int k = lo; k <= hi; k++) {
-                            Vector3 rp = WorldRoutePoint(k);
+                        for (int k = s_rIdx - 90; k <= s_rIdx + 90; k++) {
+                            int i = k % n;
+                            if (i < 0) i += n;
+                            Vector3 rp = WorldRoutePoint(i);
                             float dx = rp.x - car->position.x;
                             float dz = rp.z - car->position.z;
                             float d2 = dx * dx + dz * dz;
@@ -707,17 +709,15 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                             }
                         }
                     }
-                    if (bestI >= 0 && bestI < n - 1) {
+                    if (bestI >= -90) {
+                        while (bestI < 0) bestI += n;
+                        while (bestI >= n) bestI -= n;
                         s_rIdx = bestI;
                         int look = 30 + (int)(car->absVel * 1.5f);
                         if (look > 75) look = 75;
-                        int ti = bestI + look;
-                        if (ti > n - 1) ti = n - 1;
-                        tgt = WorldRoutePoint(ti);
-                        int ia = bestI + 2;
-                        if (ia > n - 1) ia = n - 1;
-                        int ib = bestI + look + 2;
-                        if (ib > n - 1) ib = n - 1;
+                        tgt = WorldRoutePoint((bestI + look) % n);
+                        int ia = (bestI + 2) % n;
+                        int ib = (bestI + look + 2) % n;
                         Vector3 pa = WorldRoutePoint(ia);
                         Vector3 pb = WorldRoutePoint(ib);
                         Vector3 pc = WorldRoutePoint(bestI);
@@ -758,15 +758,47 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                 /* a baja velocidad gas casi siempre: sin gas no gira, y en
                    el spawn (frente 143 deg contra carrera) hay que hacer un
                    cambio de sentido controlado */
-                /* F3: modo drift (1TH_AUTOPLAY_DRIFT): en curvas mantiene
-                   el freno de mano (agarre trasero 0.32 => slip trasero
-                   > 0.26 rad = drifting) con gas sostenido para sostener
-                   la derrapada; el persecutor de ruta apunta al lookahead
-                   y hace de contra-volante. Sin corte de gas por angulo
-                   y sin freno por angulo grande (solo exceso de v) para
-                   no matar la cadena de derrape. */
-                bool driftHold = s_driveDrift && car->absVel > 6.0f
-                                 && fabsf(dYawCurve) > 0.35f;
+                /* F3: modo drift (1TH_AUTOPLAY_DRIFT): handbrake en curvas
+                   con histéresis (engancha con |ang|<0.6, suelta en >0.9
+                   para que el agarre trasero frene el giro antes del
+                   trompo), gas sostenido y el persecutor de ruta apuntando
+                   al lookahead hace de contra-volante. Sin corte de gas
+                   por angulo ni freno por angulo grande (solo exceso de
+                   v) para no matar la cadena de derrape. */
+                static bool s_hbOn = false;
+                static bool s_revMode = false;
+                static float s_revClock = 0.0f;
+                static float s_stuckT = 0.0f;
+                if (!s_revMode) {
+                    if (car->absVel < 0.7f) s_stuckT += dt;
+                    else s_stuckT = 0.0f;
+                    if (s_stuckT > 2.0f) {
+                        s_revMode = true;
+                        s_revClock = 2.0f;
+                    }
+                } else {
+                    s_revClock -= dt;
+                    if (s_revClock <= 0.0f) {
+                        s_revMode = false;
+                        s_stuckT = 0.0f;
+                    }
+                }
+                bool curveHB = s_driveDrift && vx > 8.0f
+                               && fabsf(dYawCurve) > 0.35f;
+                if (!curveHB) s_hbOn = false;
+                else if (!s_hbOn && fabsf(ang) < 0.6f) s_hbOn = true;
+                else if (s_hbOn && fabsf(ang) > 0.9f) s_hbOn = false;
+                bool driftHold = s_hbOn && !s_revMode;
+                if (s_revMode) {
+                    /* recuperacion: reversa (BRAKE sostenido activa
+                       reversing en car.c) girando el morro HACIA el
+                       objetivo (en marcha atras el steering se invierte) */
+                    InputVirtualSet(INPUT_ACCELERATE, false);
+                    InputVirtualSet(INPUT_BRAKE, true);
+                    InputVirtualSet(INPUT_LEFT, ang > db);
+                    InputVirtualSet(INPUT_RIGHT, ang < -db);
+                    InputVirtualSet(INPUT_HANDBRAKE, false);
+                } else {
                 InputVirtualSet(INPUT_ACCELERATE,
                                 (driftHold || a < 0.9f
                                  || car->absVel < 5.0f)
@@ -781,6 +813,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                 InputVirtualSet(INPUT_LEFT, steerOk && ang < -db);
                 InputVirtualSet(INPUT_RIGHT, steerOk && ang > db);
                 InputVirtualSet(INPUT_HANDBRAKE, driftHold);
+                }
                 /* nitro en recta (curvatura baja) para objetivos de
                    velocidad: si hay checkpoint armado, se RESERVA hasta la
                    zona del gate y ahi el vMax ignora la curvatura (el gate
