@@ -309,7 +309,109 @@ static float MeshWidth(const Mesh *m)
     return bb.max.x - bb.min.x;
 }
 
-static bool BakeWheel(const Model *base, float scale, float wclamp, Color tint, Model *out)
+/* E2: Z-fighting de rines. El rin procedural (ModelRimBuildMesh) pone su
+ * cara/radios en los planos laterales X = +-hw (RimFace/RimBand a +-hw,
+ * hub/radios a +-0.95hw): exactamente los planos de las caras del GLB
+ * (medido: caras GLB en +-0.94..1.00*hw). Se descartan solo las caras
+ * AXIALES coplanares con esos planos (|nx|>0.85 y centroide a <0.06*wid
+ * de +-hw): el rin procedural queda sin geometria coplanar debajo y el
+ * resto del neumatico (barril/hombros, no coplanar) se conserva. Guard:
+ * si el descarte dejaria <4 tris, no se toca (malla degenerada; el GLB
+ * puede traer sub-mallas de 6 tris por pieza). */
+static bool StripRimFaces(Mesh *m)
+{
+    if (m->vertices == NULL || m->vertexCount < 9) return false;
+    float xmin = 1e9f, xmax = -1e9f, ymin = 1e9f, ymax = -1e9f;
+    float zmin = 1e9f, zmax = -1e9f;
+    for (int v = 0; v < m->vertexCount; v++) {
+        float x = m->vertices[v * 3 + 0], y = m->vertices[v * 3 + 1], z = m->vertices[v * 3 + 2];
+        if (x < xmin) xmin = x;
+        if (x > xmax) xmax = x;
+        if (y < ymin) ymin = y;
+        if (y > ymax) ymax = y;
+        if (z < zmin) zmin = z;
+        if (z > zmax) zmax = z;
+    }
+    float rO = 0.5f * fmaxf(ymax - ymin, zmax - zmin);
+    float hw = 0.5f * (xmax - xmin);
+    float band = 0.06f * (xmax - xmin);
+    if (rO <= 0.0f || hw <= 0.0f) return false;
+
+    int triCount = (m->indices != NULL) ? m->triangleCount : m->vertexCount / 3;
+    if (triCount < 4) return false;
+    unsigned short *idx = (unsigned short *)MemAlloc(triCount * 3 * sizeof(unsigned short));
+    int kept = 0;
+    for (int t = 0; t < triCount; t++) {
+        unsigned short i0, i1, i2;
+        if (m->indices != NULL) {
+            i0 = m->indices[t * 3 + 0]; i1 = m->indices[t * 3 + 1]; i2 = m->indices[t * 3 + 2];
+        } else {
+            i0 = (unsigned short)(t * 3); i1 = (unsigned short)(t * 3 + 1); i2 = (unsigned short)(t * 3 + 2);
+        }
+        float ax = m->vertices[i0 * 3 + 0], ay = m->vertices[i0 * 3 + 1], az = m->vertices[i0 * 3 + 2];
+        float bx = m->vertices[i1 * 3 + 0], by = m->vertices[i1 * 3 + 1], bz = m->vertices[i1 * 3 + 2];
+        float cx = m->vertices[i2 * 3 + 0], cyy = m->vertices[i2 * 3 + 1], cz2 = m->vertices[i2 * 3 + 2];
+        float ux = bx - ax, uy = by - ay, uz = bz - az;
+        float vx = cx - ax, vy = cyy - ay, vz = cz2 - az;
+        float nx = uy * vz - uz * vy;
+        float ny = uz * vx - ux * vz;
+        float nz = ux * vy - uy * vx;
+        float len = sqrtf(nx * nx + ny * ny + nz * nz);
+        bool axial = (len > 1e-9f) && (fabsf(nx) > 0.85f * len);
+        float mx = (ax + bx + cx) / 3.0f;
+        /* el mesh vive en coordenadas de coche (no centrado): los planos
+           del rin (pivote wheelCtr +- hw) coinciden con los EXTREMOS del
+           bbox del mesh, no con 0 */
+        bool coplanar = axial &&
+            (fabsf(mx - xmax) < band || fabsf(mx - xmin) < band);
+        if (!coplanar) {
+            idx[kept * 3 + 0] = i0;
+            idx[kept * 3 + 1] = i1;
+            idx[kept * 3 + 2] = i2;
+            kept++;
+        }
+    }
+    if (kept < 4) {
+        MemFree(idx);
+        return false;
+    }
+    if (m->indices != NULL) {
+        memcpy(m->indices, idx, kept * 3 * sizeof(unsigned short));
+        MemFree(idx);
+        m->triangleCount = kept;
+        /* raylib usa triangleCount para el draw con indices */
+    } else {
+        /* no indexado: compactar vertices de los triangulos conservados */
+        int vcNew = kept * 3;
+        float *v = (float *)MemAlloc(vcNew * 3 * sizeof(float));
+        float *n = m->normals ? (float *)MemAlloc(vcNew * 3 * sizeof(float)) : NULL;
+        float *t2 = m->texcoords ? (float *)MemAlloc(vcNew * 2 * sizeof(float)) : NULL;
+        unsigned char *c = m->colors ? (unsigned char *)MemAlloc(vcNew * 4 * sizeof(unsigned char)) : NULL;
+        for (int t = 0; t < kept; t++) {
+            for (int j = 0; j < 3; j++) {
+                unsigned short si = idx[t * 3 + j];
+                int di = t * 3 + j;
+                v[di * 3 + 0] = m->vertices[si * 3 + 0];
+                v[di * 3 + 1] = m->vertices[si * 3 + 1];
+                v[di * 3 + 2] = m->vertices[si * 3 + 2];
+                if (n) { n[di * 3 + 0] = m->normals[si * 3 + 0]; n[di * 3 + 1] = m->normals[si * 3 + 1]; n[di * 3 + 2] = m->normals[si * 3 + 2]; }
+                if (t2) { t2[di * 2 + 0] = m->texcoords[si * 2 + 0]; t2[di * 2 + 1] = m->texcoords[si * 2 + 1]; }
+                if (c) { c[di * 4 + 0] = m->colors[si * 4 + 0]; c[di * 4 + 1] = m->colors[si * 4 + 1]; c[di * 4 + 2] = m->colors[si * 4 + 2]; c[di * 4 + 3] = m->colors[si * 4 + 3]; }
+            }
+        }
+        MemFree(m->vertices);
+        m->vertices = v;
+        if (n) { MemFree(m->normals); m->normals = n; }
+        if (t2) { MemFree(m->texcoords); m->texcoords = t2; }
+        if (c) { MemFree(m->colors); m->colors = c; }
+        m->vertexCount = vcNew;
+        m->triangleCount = kept;
+    }
+    return true;
+}
+
+static bool BakeWheel(const Model *base, float scale, float wclamp, Color tint,
+                      bool stripRim, Model *out)
 {
     if (base->meshCount <= 0 || base->meshes == NULL) return false;
     Mesh src = base->meshes[0];
@@ -339,6 +441,7 @@ static bool BakeWheel(const Model *base, float scale, float wclamp, Color tint, 
         dst.indices = (unsigned short *)MemAlloc(src.triangleCount * 3 * sizeof(unsigned short));
         memcpy(dst.indices, src.indices, src.triangleCount * 3 * sizeof(unsigned short));
     }
+    if (stripRim) StripRimFaces(&dst);
     UploadMesh(&dst, false);
 
     memset(out, 0, sizeof(Model));
@@ -402,8 +505,6 @@ void TuningResetWheels(ModelSlot *slot)
     slot->tuning.wheelDiaValid = false;
 }
 
-static void FreeBakedModel(Model *w);
-
 /* A4: rin procedural por rueda: neumatico original horneado (escala 1: la
    rueda del coche ya esta a su medida) + malla del rin a su dia/wid. */
 static bool ApplyRimSet(ModelSlot *slot, int style)
@@ -413,7 +514,7 @@ static bool ApplyRimSet(ModelSlot *slot, int style)
     TuningState *t = &slot->tuning;
     for (int k = 0; k < slot->wheelCount; k++) {
         Model baked = { 0 };
-        if (!BakeWheel(&slot->wheelOrig[k], 1.0f, 1.0f, slot->tint, &baked))
+        if (!BakeWheel(&slot->wheelOrig[k], 1.0f, 1.0f, slot->tint, true, &baked))
             return false;
         Mesh rim = { 0 };
         float dia = t->wheelDiaValid ? t->wheelDia[k] : 0.0f;
@@ -424,8 +525,12 @@ static bool ApplyRimSet(ModelSlot *slot, int style)
             wid = wb.max.x - wb.min.x;
         }
         if (!ModelRimBuildMesh(style, dia, wid, slot->tint, &rim)) {
-            FreeBakedModel(&baked);
-            return false;
+            /* pieza demasiado fina para rin (sub-mallas tipo caliper del
+               N1): se conserva el neumatico horneado sin rin en vez de
+               fallar el set entero (antes caia a wheelSet=0 y el coche
+               quedaba sin rines proceduralmente). */
+            slot->wheelM[k] = baked;
+            continue;
         }
         UploadMesh(&rim, false);
         Mesh *ms = (Mesh *)MemAlloc(2 * sizeof(Mesh));
@@ -444,27 +549,6 @@ static bool ApplyRimSet(ModelSlot *slot, int style)
     return true;
 }
 
-static void FreeBakedModel(Model *w)
-{
-    if (w->meshes != NULL) {
-        for (int mi = 0; mi < w->meshCount; mi++)
-            UnloadMesh(w->meshes[mi]);
-        MemFree(w->meshes);
-        w->meshes = NULL;
-    }
-    if (w->materials != NULL) {
-        for (int mi = 0; mi < w->materialCount; mi++)
-            MemFree(w->materials[mi].maps);
-        MemFree(w->materials);
-        w->materials = NULL;
-    }
-    if (w->meshMaterial != NULL) {
-        MemFree(w->meshMaterial);
-        w->meshMaterial = NULL;
-    }
-    memset(w, 0, sizeof(Model));
-}
-
 static bool ApplyWheelSet(ModelSlot *slot, int set)
 {
     if (set > TUNING_WHEELSET_COUNT)
@@ -481,7 +565,7 @@ static bool ApplyWheelSet(ModelSlot *slot, int set)
         float wclamp = 1.0f;
         if (kwid > 1e-6f && t->wheelWid[k] > 1e-6f)
             wclamp = fminf(1.15f, t->wheelWid[k] / (kwid * s));
-        if (!BakeWheel(base, s, wclamp, slot->tint, &slot->wheelM[k])) return false;
+        if (!BakeWheel(base, s, wclamp, slot->tint, false, &slot->wheelM[k])) return false;
     }
     return true;
 }
