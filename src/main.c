@@ -832,8 +832,12 @@ int main(void) {
                     }
                     TrackSelect(trackIdx);
                     EventosArm(evId);
-                    printf("AUTOPLAY: evento armado %s (pista %s)\n",
-                           evId, TrackName(trackIdx));
+                    /* F1: diagnostico del guard de requisito en el
+                       binario real: un evento encadenado bloqueado no
+                       se arma (la carrera queda libre). */
+                    printf("AUTOPLAY: evento armado %s (pista %s)%s\n",
+                           evId, TrackName(trackIdx),
+                           EventosArmada() != NULL ? "" : " [NO ARMADO: bloqueado o no armable]");
                     fflush(stdout);
                 } else {
                     TrackSelect(3);
