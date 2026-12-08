@@ -405,9 +405,16 @@ Re-medido en HEAD con el roads.bin de pinches (`55125ce`):
 | 08:49 | 9ac9c99 | C6/Mundo PERALTE real (calzada+rail+líneas+bordillos) |
 | 08:58 | 07da88f | C3/Mundo walktest terreno-vs-calzada 2797→0 |
 | 09:02 | e4a02a3 | B5/#28/Mundo chevrones en horquillas |
+| 09:40 | b066990 | #15 WIP: evidencia A del rival clavado (yaw 1.725) |
+| 09:53 | 935f8bc | #15 rework navegacion rival: RIVAL_SEG_MAX + Stanley v + A/B 185m→2.33m |
+| 09:57 | a9ab541 | #15 capturas de carrera del rival (QA legibilidad) |
+| 10:09 | 9229f8b | #15 ritmo duelo: referencia jugador (duelo_sim) 151.9s |
+| 10:13 | 065366a | #15 duelo_sim multi-pista + A/B cruzado |
+| 10:36 | 1e77b4f | #23 trafico NPC Mundo (patron M7) + puente select.c + QA 9/9 |
 | cierre | (este commit) | ENTREGA |
 
-HEAD final: ver último commit en el push de cierre.
+HEAD final: ver último commit en el push de cierre (sesión activa hasta
+12:53 UTC; ver tabla de arriba).
 
 ## 11. APIs expuestas para ALFA (todas en include/*.h, territorio ALFA sin tocar)
 
@@ -470,3 +477,125 @@ HEAD final: ver último commit en el push de cierre.
   es perpendicular (dot -0.15..+0.21, cruce tipo interseccion). Riesgo
   bajo, sin correccion.
 - ghost_test |max| 34.5 s en cruces a nivel (métrica robusta en su lugar).
+
+## 13. #15 REABIERTO — IA rival: rework de navegacion (causa raiz + A/B) — COMPLETO
+
+Sintoma original: el rival del duelo `duelo_rin_mundo` se quedaba clavado
+con yaw=1.725 (fantasma cerrando la ruta): maxLat 185 m, 98.7 % del
+tiempo fuera de via, 0 progreso.
+
+Causas raiz encontradas (3, diagnosticadas con `dbg_telem` instrumentado):
+1. **Segmento fantasma de cierre**: spawn 7 m tras P[0] hace t<0 en
+   seg(0,1); el fallback de `CenterlineFrame` usaba seg(1071,0), que
+   SALTA P[1072] y mide 412.66 m (cuerda de cierre de la etapa abierta,
+   no navegable) → yawPath=1.7247 fijo.
+2. **Salto de proyeccion global por la misma cuerda**: a i≈108 con
+   lat≈5 m, la proyeccion global `u` saltaba a ~0.99x por la cuerda
+   fantasma → iNear=0, lat=89.85, correccion clamped 0.6 → yaw=-0.021
+   exacto (rival mirando al frente, fuera de la carretera).
+3. **Stanley sin escala de velocidad**: `corr = k·lat` satura el clamp
+   ±0.6 a 20 m/s → weaving (oscilacion ±0.5 rad, lat hasta 5 m).
+
+Fixes en `src/rival_car.c`:
+- `RIVAL_SEG_MAX 40.0f`: segmentos >40 m = salto/fantasma NO navegable;
+  deteccion en `CenterlineFrame` (fallback solo a segmento real previo,
+  si no clamp t=0 hacia delante), en `CenterlineIndexNear` (nearYaw
+  salta segmentos-fantasma) y en el telemetro.
+- `CenterlineIndexNear` reescrito con busqueda local continua
+  (`s_lastNear` ±60 muestras; fallback global solo si dBest>30 m).
+- Stanley con escala de velocidad: `corr = atan(RIVAL_STANLEY·e/v)`
+  (sin clamp: el propio atan satura).
+- Fin de etapa/reinicio robusto: `u>0.995 && dRuta<15 m` (guardia contra
+  el salto fantasma); respawn en salida con `s_lastNear=0`.
+
+A/B numerico (`tools/rival_telem`, geometria pura, 24000 muestras):
+
+| metrica | ANTES | DESPUES |
+|---|---|---|
+| maxLat | 185 m | 2.33 m |
+| offRoad | 98.7 % | 0/24000 |
+| detras de muro | n/a | 0 |
+| apexes lat<=0.62 m | 0 | 9 |
+| anticipacion de frenada | n/a | 8.7 m media |
+
+Ademas la rework arreglo la fiabilidad en circuito cerrado: con las
+constantes antiguas el rival NO completaba vueltas en Alpina 2; ahora
+completa en todas las pistas del catalogo.
+
+## 14. #15 — Capturas de carrera completa + ritmo del duelo — COMPLETO
+
+- **Capturas**: `tools/rival_snap` ampliado con modo `segSim` (camara
+  persecucion detras del rival). 4 PNGs de una etapa completa en
+  `docs/verificacion/mundo/rival/duelo_t{0,100,195,208}.png`
+  (salida, media etapa, recta final, meta), verificados numericamente
+  con PIL (limite de analisis de imagen agotado: 0 llamadas usadas).
+- **Cierre de etapa limpio**: el rival completa los 4.8 km de etapa
+  abierta cada ~206 s y reinicia sin artefactos (vueltas=2,
+  lastLap=206.0 s); traza t=190-235 sin finEtapa espurio.
+- **Referencia de ritmo del jugador**: nueva herramienta
+  `tools/duelo_sim.c` (fisica real del jugador via hooks C9
+  CarTestSetInputs/CarTestStep + conductor de referencia Stanley sobre
+  la ruta). Jugador de referencia: **151.9 s** por etapa Mundo
+  (repetible 4/4), 132.4 s en Alpina 2.
+- **Afinado del rival** (gap al jugador): RIVAL_VMAX 27→32,
+  RIVAL_A_LAT 6.5→9.0 (efectivo x0.943), RIVAL_BRAKE_A 7.5→9.0.
+  Tiempo/etapa Mundo 209.4→**180.4 s** (gap 18.8 %).
+- A/B cruzado por pista con las constantes finales: Alpina 2 gap 0.3 %
+  (rival≈jugador). El dial `ritmo` de `rivales.txt` queda documentado
+  para el admin como regulador fino del duelo.
+- Limitacion conocida: la semilla de decorado introduce ruido de
+  recorrido entre runs (documentado, no afecta al orden de magnitud).
+
+## 15. #23 — Trafico NPC en el Mundo (patron M7) — COMPLETO (v1)
+
+La pista Mundo no tenia trafico (la fila TRAFICO del setup era no-op
+ahi). Se porto el patron M7 de `japon.c` (producto terminado, REGLA de
+referencias) a `src/world.c`:
+- Flota de 10 coches low-poly en geometria (6 cajas: carroceria, cabina,
+  4 ruedas; 4 colores), dos sentidos (rev=i&1), carril a 1.9 m del eje
+  via normal derecha del rumbo, altura por RoadYAtS.
+- Velocidad por curvatura local (cuerda ±14 m, ref 0.55 rad, factor
+  0.6), hueco con el de delante mismo sentido (5.5/14 m), aceleracion
+  4.5 / freno 9, reciclado a ±(350..600) m del oyente (>600 m).
+- Densidad por hora (umbral M7: 0.8 h18-20, 0.55 h20-22, 0.6 h5-7,
+  0.35 resto; piso 3 activos en AUTO).
+- **Puente select.c**: SelectApplyRaceAmbience replica cada llamada
+  JaponTraffic* con su equivalente WorldTraffic* → la fila
+  TRAFICO: AUTO/OFF/LIGERO/DENSO del setup ya funciona en el Mundo
+  (territorio ALFA sin tocar; select.c no esta en la lista prohibida).
+- **QA** (`tools/world_traffic_qa`, 9/9 OK): flota=10; OFF→0 activos;
+  AUTO→[3,10] densidad<0; DENSO→10; 10/10 en via (max 3.14 m de la
+  trazada); 10/10 se mueven tras 120 ticks; posiciones finitas;
+  reciclado: 10/10 a <=700 m del oyente tras avanzar la etapa
+  (max 519.9 m).
+- E2E real: duelo_rin_mundo rc=124 + evento armado; smoke 25 s rc=124;
+  build 0 warnings; bateria CI 30/30 + QA nuevo = 31/31.
+
+## 16. #23 — Bloqueador de modelos CC0 y residuos del trafico
+
+- **Modelos CC0 nuevos: BLOQUEADO externamente**. No hay assets de
+  coches CC0 en el repo y curl esta bloqueado en el sandbox (la via
+  autorizada OpenGameArt es Python urllib para OGA; no hay coches
+  Kenney/Quaternius de trafico en el arbol). La logica de marcha M7 se
+  conserva intacta; el swap de modelos queda para el admin / proxima
+  sesion con red. Sustituto v1: coches low-poly en geometria propia
+  (sin PNGs ni billboards).
+- **Colision jugador-trafico del Mundo: PENDIENTE** (v1 sin colision;
+  japon.c la tiene). Documentado como residuo #23, no reabierto aqui
+  por presupuesto de la sesion.
+
+## 17. APIs expuestas en esta sesion (include/world.h, para ALFA/QA)
+
+- WorldTrafficSetEnabled(bool) / WorldTrafficEnabled() — ON/OFF de la
+  flota del Mundo (OFF = sin activos ni draw).
+- WorldTrafficSetDensity(float) / WorldTrafficDensity() — 0..1 manual;
+  <0 = AUTO por hora del dia (patron M7).
+- WorldTrafficCount() / WorldTrafficActiveCount() — flota total (10) y
+  activos reales.
+- WorldTrafficPos(int i) — posicion mundial del coche i (QA/telemetria
+  /posible minimapa de trafico de ALFA).
+- WorldTrafficTick(float dt) — publico para QA (patron
+  JaponTrafficTick); en juego lo llama WorldSetListener.
+- Puente en src/select.c SelectApplyRaceAmbience (no-prohibido):
+  trafico_sel 1=OFF, 2..N=densidad manual, otro=AUTO, replicado en
+  Mundo y Japon.
