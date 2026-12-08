@@ -14,6 +14,7 @@
 #include "select.h"
 #include "ui_core.h"
 #include "save.h"
+#include "options.h"
 #include "economy.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,6 +32,11 @@ int main(int argc, char **argv)
     SetTraceLogLevel(LOG_NONE);
     InitWindow(w, h, "uisnap_hud");
     SaveInit();
+    /* D3: respetar cluster_style persistido (como main.c:735) y permitir
+       forzarlo por argv[5] para capturar los 3 estilos del cluster. */
+    if (argc > 5)
+        SaveSetOptionInt("cluster_style", atoi(argv[5]));
+    OptionsApplyPersisted();
 
     /* mismo calculo que main.c (U13) */
     float uiS = (float)w / 960.0f;

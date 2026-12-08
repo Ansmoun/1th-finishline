@@ -337,6 +337,48 @@ static void DrawClusterLFA(const Car *car, int speedKmh, float x, float y, float
                    (Rectangle){ 0, 0, w, -h }, (Vector2){ x, y }, WHITE);
 }
 
+/* D3: tercer estilo (MINIMAL). Panel compacto: marcha + velocidad + barra
+ * de RPM, misma paleta del contrato (UI_ACCENT/UI_ACCENT_DIM). */
+static void DrawClusterMinimal(const Car *car, int speedKmh, float x, float y,
+                               float w, float h, float s)
+{
+    DrawRectangle((int)x, (int)y, (int)w, (int)h, (Color){ 8, 8, 12, 215 });
+    DrawRectangleLinesEx((Rectangle){ x + 0.5f, y + 0.5f, w - 1.0f, h - 1.0f },
+                         2.0f, UI_ACCENT_DIM);
+    DrawRectangle((int)x, (int)y, (int)(3 * s), (int)h, UI_ACCENT);
+
+    char gearStr[2] = "N";
+    if (car->t_vF < -0.1f) gearStr[0] = 'R';
+    else {
+        int gear = car->gear;
+        if (gear < 1) gear = 1;
+        if (gear > car->spec.gearCount) gear = car->spec.gearCount;
+        gearStr[0] = (char)('1' + gear - 1);
+    }
+    float rpmRatio = car->spec.redline > 0.0f ? car->rpm / car->spec.redline : 0.0f;
+    if (rpmRatio < 0.0f) rpmRatio = 0.0f;
+    if (rpmRatio > 1.0f) rpmRatio = 1.0f;
+
+    int fsGear = (int)(34 * s);
+    int fsSpeed = (int)(30 * s);
+    int fsKmh = (int)(11 * s);
+    UITextDisplay(gearStr, (int)(x + 14 * s), (int)(y + 10 * s), fsGear,
+                  UI_ACCENT);
+    const char *spd = TextFormat("%d", speedKmh);
+    UITextDisplay(spd, (int)(x + w - 12 * s - UIMeasureDisplay(spd, fsSpeed)),
+                  (int)(y + 8 * s), fsSpeed, RAYWHITE);
+    const char *kmh = "km/h";
+    UIText(kmh, (int)(x + w - 12 * s - UIMeasureText(kmh, fsKmh)),
+           (int)(y + 8 * s + fsSpeed + 2 * s), fsKmh, LIGHTGRAY);
+
+    float bw = w - 28 * s;
+    Rectangle bar = { x + 14 * s, y + h - 12 * s, bw, 5 * s };
+    DrawRectangleRec(bar, (Color){ 40, 40, 46, 255 });
+    if (bw > 1.0f)
+        DrawRectangleRec((Rectangle){ bar.x, bar.y, bw * rpmRatio, bar.height },
+                         rpmRatio > 0.85f ? RED : UI_ACCENT);
+}
+
 void DrawCarHUD(const Car *car)
 {
     if (car == NULL) return;
@@ -350,22 +392,26 @@ void DrawCarHUD(const Car *car)
     gx = (float)ix;
     gy = (float)iy;
 
-    /* D3: cluster elegible en OPCIONES (0 LFA digital, 1 clasico). Ambos
-       estilos ocupan el mismo anclaje abajo-derecha (CONTRATO-UI §4). */
-    if (OptionsGetClusterStyle() == 0) {
+    /* D3: cluster elegible en OPCIONES (0 LFA digital, 1 clasico,
+       2 minimal). Todos ocupan el mismo anclaje abajo-derecha
+       (CONTRATO-UI §4). */
+    int cluStyle = OptionsGetClusterStyle();
+    float radius = gs * 0.5f - 4.0f * s;
+    float ccx = gx + gs * 0.5f, ccy = gy + gs * 0.5f;
+    if (cluStyle == 0) {
         float cw = 300.0f * s, ch = 160.0f * s;
         DrawClusterLFA(car, speedKmh, gx - 150.0f * s, gy - 10.0f * s, cw, ch, s);
+    } else if (cluStyle == 2) {
+        float mw = 150.0f * s, mh = 70.0f * s;
+        DrawClusterMinimal(car, speedKmh, ccx - radius - (mw - 2.0f * radius),
+                           gy + gs - mh, mw, mh, s);
     } else {
-        float radius = gs * 0.5f - 4.0f * s;
-        float ccx = gx + gs * 0.5f, ccy = gy + gs * 0.5f;
         DrawSpeedoCode(car, speedKmh, ccx, ccy, radius, s);
     }
 
-    /* nitro compacto: barra vertical junto al cluster (ambos estilos) */
-    float radius = gs * 0.5f - 4.0f * s;
-    float ccx = gx + gs * 0.5f, ccy = gy + gs * 0.5f;
-    float clLeft = (OptionsGetClusterStyle() == 0) ? gx - 150.0f * s : ccx - radius;
-    float clMidY = (OptionsGetClusterStyle() == 0) ? gy + 70.0f * s : ccy;
+    /* nitro compacto: barra vertical junto al cluster (los 3 estilos) */
+    float clLeft = (cluStyle == 0) ? gx - 150.0f * s : ccx - radius;
+    float clMidY = (cluStyle == 0) ? gy + 70.0f * s : ccy;
     float nbw = 9.0f * s, nbh = radius * 1.1f;
     float nbx = clLeft - 16.0f * s - nbw;
     float nby = clMidY - nbh * 0.5f;
