@@ -557,6 +557,71 @@ static float WorldSurfaceY(float x, float z)
     return natural;
 }
 
+/* Criterio (b) C3/Mundo: saturacion del terreno bajo la calzada (patron
+ * touge japon.c JapTerrainClamp). Todo nodo del terreno a menos de
+ * WORLD_ROAD_HALF + margin del corredor (margin >= paso de rejilla, para
+ * cubrir los nodos que influyen por interpolacion) no puede superar la
+ * cota del asfalto en el borde (con banco) - pad; multi-segmento: se
+ * aplica el bound de TODOS los segmentos cuyo corredor cubre el nodo
+ * (horquillas). Solo afecta a la malla visual, no a la fisica. */
+#define WR_TERRAIN_PAD 0.06f
+
+float WorldTerrainNodeY(float x, float z)
+{
+    float y = WorldSurfaceY(x, z);
+    if (s_route.count < 2) return y;
+    int cx = (int)((x + WORLD_REGION_HALF) / WR_HASH_CELL);
+    int cz = (int)((z + WORLD_REGION_HALF) / WR_HASH_CELL);
+    if (cx < 2) cx = 2;
+    if (cz < 2) cz = 2;
+    if (cx > WR_HASH_DIM - 3) cx = WR_HASH_DIM - 3;
+    if (cz > WR_HASH_DIM - 3) cz = WR_HASH_DIM - 3;
+    float reach = WORLD_ROAD_HALF + WORLD_TERRAIN_STEP;
+    for (int gz = cz - 2; gz <= cz + 2; gz++) {
+        for (int gx = cx - 2; gx <= cx + 2; gx++) {
+            int cell = gz * WR_HASH_DIM + gx;
+            for (int i = s_hashStart[cell]; i < s_hashStart[cell + 1]; i++) {
+                int a = s_hashItems[i];
+                if (a >= s_route.count - 1) continue;
+                int b = a + 1;
+                float ax = s_route.p[a].x, az = s_route.p[a].y;
+                float ex = s_route.p[b].x - ax, ez = s_route.p[b].y - az;
+                float L2 = ex * ex + ez * ez;
+                if (L2 < 1e-9f) continue;
+                float t = ((x - ax) * ex + (z - az) * ez) / L2;
+                bool edge = (a == 0 || a == s_route.count - 2);
+                if (edge) {
+                    /* extremos: extrapolar para cubrir nodos fuera del
+                     * primer/ultimo segmento (poke en i=0) */
+                    if (t < -1.0f) t = -1.0f;
+                    if (t > 2.0f) t = 2.0f;
+                } else {
+                    if (t < 0.0f) t = 0.0f;
+                    if (t > 1.0f) t = 1.0f;
+                }
+                float px = ax + ex * t, pz = az + ez * t;
+                float dx = x - px, dz = z - pz;
+                float d = sqrtf(dx * dx + dz * dz);
+                if (d > reach) continue;
+                float el = sqrtf(L2);
+                float lat = 0.0f;
+                if (el > 1e-6f) {
+                    float ltx = -ez / el, ltz = ex / el;
+                    lat = dx * ltx + dz * ltz;
+                }
+                float latC = lat;
+                if (latC > WORLD_ROAD_HALF) latC = WORLD_ROAD_HALF;
+                if (latC < -WORLD_ROAD_HALF) latC = -WORLD_ROAD_HALF;
+                float roadY = s_route.y[a] + (s_route.y[b] - s_route.y[a]) * t;
+                float segS = s_route.s[a] + (s_route.s[b] - s_route.s[a]) * t;
+                float top = roadY + 0.04f + BankYAt(segS, latC) - WR_TERRAIN_PAD;
+                if (y > top) y = top;
+            }
+        }
+    }
+    return y;
+}
+
 static Texture2D MakeTerrainTexture(void)
 {
     Image img = GenImageColor(64, 64, (Color) { 74, 118, 62, 255 });
@@ -675,7 +740,7 @@ static bool BuildTerrainChunk(int ci, int cj)
             int v = j * dim + i;
             float x = ox + i * WORLD_TERRAIN_STEP;
             float z = oz + j * WORLD_TERRAIN_STEP;
-            float y = WorldSurfaceY(x, z);
+            float y = WorldTerrainNodeY(x, z);
             mesh.vertices[v * 3 + 0] = x;
             mesh.vertices[v * 3 + 1] = y;
             mesh.vertices[v * 3 + 2] = z;

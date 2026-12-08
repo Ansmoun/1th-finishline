@@ -25,6 +25,7 @@ int     WorldLineVertsNear(float x, float z, float r, Vector3 *out, int maxOut);
 int     WorldDecorVertsNear(float x, float z, float r, Vector3 *out, int maxOut); /* QA: verts de decoracion cerca de un punto */
 float   WorldBankY(float s, float lat); /* QA: offset de altura del peralte a arco s y lateral lat (positivo = izquierda) */
 float   WorldRouteSAt(int i); /* QA: coordenada de arco s del punto i de la trazada */
+float   WorldTerrainNodeY(float x, float z); /* altura EXACTA de nodo del terreno renderizado (WorldSurfaceY + saturacion bajo calzada) */
 void    WorldSetListener(Vector3 pos);
 Vector3 WorldRoutePoint(int i);
 
