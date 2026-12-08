@@ -225,6 +225,17 @@ Commits `533299c`, `a0a0c40` (08:00 UTC), `bff3958` (08:02 UTC).
   6/6 modos rc=124 sin segfault y evento armado (entrega_ogo,
   sprint_alpina1_mitad, reto_alpina1, velocidad_mundo_recta,
   duelo_rin_mundo, drift_mundo_touge).
+- **QA geometrico del rail en horquilla** (world_rail_qa, accesor
+  `WorldRailVertsNear()` en world.h): verificacion sobre los VERTICES
+  REALES de la malla proyectados contra la polilinea (ajuste por offset,
+  inmune al corredor paralelo de la horquilla): viga L=40 R=40,
+  desvio lateral max 0.0000 m, error de altura sobre calzada 0.000 m,
+  postes tope +0.63 (esperado +0.62), continuidad 5/5 muestras a lo
+  largo de la curva (apex giro 43.4 grados). Captura en primera linea
+  `build/mundo_rail_qa.png`: 24792 px de acero con tinte de niebla
+  esperado (115,146,162) vs teorico (104,133,148) — el W-beam se
+  renderiza y cruza todo el encuadre (verificado numpy con swap R/B
+  del renderer software). Harness anadido a build_harnesses.sh.
 - **Alineacion rail-colision** (`bff3958`): detectado que `WorldWallHit`
   colisiona a WORLD_ROAD_HALF+WORLD_WALL_MARGIN = 4.65 m mientras el rail
   visual quedaba a 3.6 m (el coche atravesaria la viga 1.05 m). Fix: viga

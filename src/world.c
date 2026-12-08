@@ -1279,6 +1279,28 @@ int WorldRailsTris(void)
     return tris;
 }
 
+int WorldRailVertsNear(float x, float z, float r, Vector3 *out, int maxOut)
+{
+    if (!s_railsLoaded || !out || maxOut <= 0) return 0;
+    float r2 = r * r;
+    int cnt = 0;
+    for (int m = 0; m < s_rails.meshCount && cnt < maxOut; m++) {
+        const Mesh *mesh = &s_rails.meshes[m];
+        const float *vs = mesh->vertices;
+        for (int v = 0; v < mesh->vertexCount && cnt < maxOut; v++) {
+            float dx = vs[v * 3 + 0] - x;
+            float dz = vs[v * 3 + 2] - z;
+            if (dx * dx + dz * dz <= r2) {
+                out[cnt].x = vs[v * 3 + 0];
+                out[cnt].y = vs[v * 3 + 1];
+                out[cnt].z = vs[v * 3 + 2];
+                cnt++;
+            }
+        }
+    }
+    return cnt;
+}
+
 Vector3 WorldRoutePoint(int i)
 {
     if (i < 0 || i >= s_route.count) return (Vector3) { 0.0f, 0.0f, 0.0f };
