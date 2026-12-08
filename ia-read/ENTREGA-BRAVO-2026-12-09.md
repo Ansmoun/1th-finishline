@@ -279,6 +279,42 @@ Commits `533299c`, `a0a0c40` (08:00 UTC), `bff3958` (08:02 UTC).
 - API nueva: `TrackIsWorldTrack()` (track.h; ALFA §27 lo sorteaba con
   strncmp por nombre) y `WorldRailsTris()` (world.h).
 
+## 7c. C6/Mundo — PERALTE real en la pista Mundo — COMPLETO
+
+FEEDBACK admin C6 + MÁXIMA PRIORIDAD ("guardarraya W-beam extruido
+siguiendo el peralte"). Antes la calzada del Mundo era plana
+transversal (`WorldSurfaceY` devolvía la cota del eje).
+
+Implementación (`9ac9c99`, patrón touge japon.c:819-910):
+- Banco antisimétrico `amp = -K*k` (K=14, clamp ±0.45 m) por curvatura
+  con signo, suavizado 2 pasadas ventana ±5 (`BuildBank`, `BankAmpAt`).
+- Perfil `BankYAt(s,lat)`: lineal dentro de la calzada (|lat|<=3.5),
+  rampa a 0 en 8 m fuera del canto.
+- Aplicado a TODA la geometría, no solo el asfalto: asfalto y física
+  (`WorldSurfaceY` calzada+shoulder), guardarraya W-beam (yBase/yNext
+  por lado), postes detrás de la viga, delineadores, líneas de borde,
+  línea central discontinua y bordillos (cada vértice suma
+  `BankYAt(s,lat)` según su lateral). El coche hereda el banco
+  automáticamente vía `WorldHeightAt/WorldSlopeAt`.
+- APIs QA en world.h: `WorldBankY(s,lat)`, `WorldRouteSAt(i)`.
+
+Evidencia (A/B numérico):
+- `world_rail_qa` **11/11 TODO OK** (check nuevo de peralte): apex de la
+  horquilla (i=905, giro 43.4°): **interior-exterior = -0.213 m (antes
+  0.000, esperado teórico -0.351 con K=14 sin suavizar)** — exterior
+  levantado, signo correcto.
+- Viga: error de altura sobre calzada (descontando banco) 0.000 m;
+  postes tope +0.63 (esperado +0.62); desvío lateral viga 0.0000 m;
+  continuidad 5/5; líneas borde L=12/R=17 desvío 0.0096; bordillo 26
+  verts desvío 0.0109.
+- `world_test` TODO OK (387872 tris < 600k); `world_compo_qa` TODO OK
+  (los props se asientan sobre la superficie con banco).
+- Batería 10/10 (traffic_api, trafico, drift, ghost, minimap_align,
+  sectors, sprint_meta, eventos, duelo, modos) + build 0 warnings +
+  smoke 25 s rc=124 + E2E 6/6 (rc=124, evento armado, 0 segfault).
+- Captura `build/mundo_rail_qa.png` verificada por numpy (swap R/B):
+  12190 px de acero.
+
 ## 8. Infra de tests
 
 - **ghost_test #18**: métrica robusta (`03cf1da`) — p99<10 s +
@@ -334,6 +370,8 @@ Re-medido en HEAD con el roads.bin de pinches (`55125ce`):
 | 08:20 | 6084059 | C3 Mundo lineas viales en geometria |
 | 08:26 | a777de1 | C4 Mundo composicion por vista |
 | 08:29 | dcbcfa8 | C3/C4 Mundo bordillos rojo-blanco |
+| 08:34 | ed09aee | ENTREGA regresión E2E 6/6 |
+| 08:49 | 9ac9c99 | C6/Mundo PERALTE real (calzada+rail+líneas+bordillos) |
 | cierre | (este commit) | ENTREGA |
 
 HEAD final: ver último commit en el push de cierre.
@@ -363,6 +401,12 @@ HEAD final: ver último commit en el push de cierre.
     AUTO hora12=14, OFF=0, 0.5=7, 0=0, 1.5=14, -1 restaura AUTO.
 - `include/japon_debug.h`: `JaponDebugMinimapSetSize(px)` — tamaño del
   minimapa desde OPCIONES.
+- `include/world.h` (peralte, commit `9ac9c99`):
+  - `float WorldBankY(float s, float lat)` — offset de altura del banco
+    a arco s y lateral con signo (positivo = izquierda del rumbo). Útil
+    si ALFA quiere dibujar el banco en el minimapa o telemetría.
+  - `float WorldRouteSAt(int i)` — coordenada de arco s del punto i de
+    la trazada (para muestrear WorldBankY en la polilínea).
 
 ## 12. Residuos conocidos (documentados, aceptables)
 
