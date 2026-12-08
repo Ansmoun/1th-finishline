@@ -768,11 +768,15 @@ static bool BuildPostsMesh(void)
         float nx = -tz, nz = tx;
         float y = RoadYAtS(s_route.s[i]);
         for (int side = -1; side <= 1; side += 2) {
-            float px = s_route.p[i].x + nx * (WORLD_ROAD_HALF + 0.55f) * side;
-            float pz = s_route.p[i].y + nz * (WORLD_ROAD_HALF + 0.55f) * side;
-            MB_AddBox(&mb, px, y + 0.42f, pz, 0.07f, 0.425f, 0.07f,
+            float px = s_route.p[i].x + nx * (WORLD_ROAD_HALF +
+                                              WORLD_WALL_MARGIN - 0.05f) *
+                       side;
+            float pz = s_route.p[i].y + nz * (WORLD_ROAD_HALF +
+                                              WORLD_WALL_MARGIN - 0.05f) *
+                       side;
+            MB_AddBox(&mb, px, y + 0.97f, pz, 0.07f, 0.45f, 0.07f,
                       (Color) { 168, 168, 172, 255 });
-            MB_AddBox(&mb, px, y + 0.78f, pz, 0.04f, 0.05f, 0.04f,
+            MB_AddBox(&mb, px, y + 1.22f, pz, 0.04f, 0.05f, 0.04f,
                       (Color) { 200, 60, 50, 255 });
         }
     }
@@ -849,8 +853,10 @@ static bool BuildRailsMesh(void)
                 float px = s_route.p[i].x + tx * t;
                 float pz = s_route.p[i].y + tz * t;
                 float py = yBase + (yNext - yBase) * t;
-                float ex = px + nx * (WORLD_ROAD_HALF + 0.10f) * side;
-                float ez = pz + nz * (WORLD_ROAD_HALF + 0.10f) * side;
+                float ex = px + nx * (WORLD_ROAD_HALF + WORLD_WALL_MARGIN
+                                      - 0.05f) * side;
+                float ez = pz + nz * (WORLD_ROAD_HALF + WORLD_WALL_MARGIN
+                                      - 0.05f) * side;
                 for (int kk = 0; kk < WRL_PN; kk++)
                     vB[kk] = MB_Vert(&mb, ex - nx * (float)side * kWrT[kk],
                                      py + kWrY[kk], ez - nz * (float)side * kWrT[kk],
@@ -880,8 +886,10 @@ static bool BuildRailsMesh(void)
                 float px = s_route.p[i].x + tx * t;
                 float pz = s_route.p[i].y + tz * t;
                 float py = yBase + (yNext - yBase) * t;
-                float gx = px + nx * (WORLD_ROAD_HALF + 0.24f) * side;
-                float gz = pz + nz * (WORLD_ROAD_HALF + 0.24f) * side;
+                float gx = px + nx * (WORLD_ROAD_HALF + WORLD_WALL_MARGIN
+                                      + 0.09f) * side;
+                float gz = pz + nz * (WORLD_ROAD_HALF + WORLD_WALL_MARGIN
+                                      + 0.09f) * side;
                 Color pc = { 128, 130, 134, 255 };
                 float y0 = py - 0.10f, y1 = py + 0.58f;
                 int a = MB_Vert(&mb, gx - nx * 0.07f, y0, gz - nz * 0.07f, pc);
