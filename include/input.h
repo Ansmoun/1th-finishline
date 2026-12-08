@@ -17,6 +17,12 @@ typedef enum {
 struct Car;
 
 void InitInputSystem(void);
+/* Driver virtual E2E (1TH_AUTOPLAY_DRIVE): cuando esta activo,
+   IsActionDown devuelve el estado inyectado y ignora teclado/gamepad.
+   Solo para harnesses; no afecta el juego normal. */
+void InputVirtualSetEnabled(bool on);
+bool InputVirtualEnabled(void);
+void InputVirtualSet(GameAction action, bool down);
 int GetActionKey(GameAction action);
 void SetActionKey(GameAction action, int key);
 bool IsActionDown(GameAction action);

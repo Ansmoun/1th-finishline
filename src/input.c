@@ -38,6 +38,22 @@ static bool PadDown(int button)
 
 static int actionMapping[INPUT_ACTION_COUNT];
 
+/* Driver virtual E2E: estado inyectado que pisa IsActionDown cuando
+   InputVirtualSetEnabled(true). Los menus usan IsMenu* (teclado/gamepad
+   directos) y no se ven afectados. */
+static bool s_virtualOn = false;
+static bool s_virtual[INPUT_ACTION_COUNT] = { 0 };
+
+void InputVirtualSetEnabled(bool on) { s_virtualOn = on; }
+
+bool InputVirtualEnabled(void) { return s_virtualOn; }
+
+void InputVirtualSet(GameAction action, bool down)
+{
+    if (action < 0 || action >= INPUT_ACTION_COUNT) return;
+    s_virtual[action] = down;
+}
+
 void InitInputSystem(void) {
     actionMapping[INPUT_ACCELERATE] = KEY_W;
     actionMapping[INPUT_BRAKE]      = KEY_S;
@@ -60,6 +76,7 @@ void SetActionKey(GameAction action, int key) {
 
 bool IsActionDown(GameAction action) {
     if (action < 0 || action >= INPUT_ACTION_COUNT) return false;
+    if (s_virtualOn) return s_virtual[action];
     if (IsKeyDown(actionMapping[action])) return true;
     if (!IsGamepadAvailable(0)) return false;
     switch (action) {
