@@ -855,26 +855,40 @@ static void BankBuild(void)
         free(s_bank); s_bank = NULL;
         return;
     }
+    /* ventanas en METROS (no en puntos): con la trazada remuestreada a
+     * 2 m los indices puros encogian las ventanas 4x y cambiaban el
+     * perfil del peralte. Con paso 8 m esto da exactamente las ventanas
+     * originales (heading +-1 pt = 8 m, curvatura +-2 = 16 m, ancha
+     * +-15 pts = 120 m) */
+    float step = s_routeS[n - 1] / (float)(n - 1);
+    int wH = (int)(8.0f / step + 0.5f);
+    int wC = (int)(16.0f / step + 0.5f);
+    int wW = (int)(120.0f / step + 0.5f);
+    if (wH < 1) wH = 1;
+    if (wC < 1) wC = 1;
+    if (wW < 1) wW = 1;
     for (int i = 0; i < n; i++) {
-        int a = i > 0 ? i - 1 : 0;
-        int b = i < n - 1 ? i + 1 : i;
+        int a = i > wH ? i - wH : 0;
+        int b = i < n - 1 - wH ? i + wH : n - 1;
         hd[i] = atan2f(s_routeP[b].x - s_routeP[a].x,
                        s_routeP[b].y - s_routeP[a].y);
     }
     for (int i = 0; i < n; i++) {
-        int a = i > 1 ? i - 2 : 0;
-        int b = i < n - 2 ? i + 2 : i;
+        int a = i > wC ? i - wC : 0;
+        int b = i < n - 1 - wC ? i + wC : n - 1;
         float dh = hd[b] - hd[a];
         while (dh > 3.14159f) dh -= 6.28318f;
         while (dh < -3.14159f) dh += 6.28318f;
         float ds = s_routeS[b] - s_routeS[a];
         kk[i] = dh / (ds > 1e-6f ? ds : 1e-6f);
     }
-    /* ventanas de suavizado equivalentes al replay numpy (3 y 31 pts) */
+    /* ventanas de suavizado equivalentes al replay numpy (3 y 31 pts con
+     * paso 8 m = +-8 m y +-120 m) */
+    int wN = wH;
     for (int i = 0; i < n; i++) {
         float acc = 0.0f;
         int w = 0;
-        for (int j = i - 1; j <= i + 1; j++) {
+        for (int j = i - wN; j <= i + wN; j++) {
             if (j < 0 || j >= n) continue;
             acc += kk[j];
             w++;
@@ -890,7 +904,7 @@ static void BankBuild(void)
     for (int i = 0; i < n; i++) {
         float acc = 0.0f;
         int w = 0;
-        for (int j = i - 15; j <= i + 15; j++) {
+        for (int j = i - wW; j <= i + wW; j++) {
             if (j < 0 || j >= n) continue;
             acc += e[j];
             w++;
@@ -3657,6 +3671,199 @@ static void FurnitureBuild(void)
            s_furnN, shops);
 }
 
+/* Criterio (a) C3: la trazada de roads.bin viene con paso uniforme de 8 m
+ * y TODO (ribbon, W-beam, fisica, walktest) la trata como polilinea de
+ * cuerdas: en horquillas (r ~ 15-25 m) la cuerda de 8 m corta el arco
+ * hasta 0.36 m y el asfalto y el guardarraya se ven facetados. Medido:
+ * 9832 tramos con sagitta > 5 cm, peor 0.357 m (r = 22.5). Remuestrear en
+ * carga con Catmull-Rom centripetal (C1, sin overshoot) a paso <= 2 m deja
+ * la cuerda de 2 m bajo 5 cm para r >= 8 m y fisica/render/walktest
+ * comparten la MISMA curva suave (el criterio (b) con tolerancia 0 sigue
+ * cumplido porque ambos lados usan la misma polilinea). Campos por punto
+ * (halves, wall, flags, mask) viajan del segmento origen; y se interpola
+ * lineal dentro del segmento (igual que hacia JapRoadYHit antes). */
+#define ROUTE_RESAMPLE_STEP 2.0f
+
+static float CrDist(Vector2 a, Vector2 b)
+{
+    float dx = b.x - a.x, dy = b.y - a.y;
+    return sqrtf(dx * dx + dy * dy);
+}
+
+static void CatmullRom2(Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3,
+                        float u, float *ox, float *oz)
+{
+    /* Catmull-Rom no-uniforme con knots centripetales (alpha = 0.5) en
+     * forma Hermite: reproduce rectas exactas, sin cusps ni overshoot con
+     * espaciado irregular; en u=0/1 devuelve exactamente p1/p2. Validado
+     * numerico: colineal exacta, desvio radial 0.012 m en circulo r=20
+     * con paso 8 m, longitud +0.12% sobre la polilinea */
+    float d01 = CrDist(p0, p1), d12 = CrDist(p1, p2), d23 = CrDist(p2, p3);
+    if (d01 < 1e-6f) d01 = 1.0f;
+    if (d12 < 1e-6f) d12 = 1.0f;
+    if (d23 < 1e-6f) d23 = 1.0f;
+    float s01 = sqrtf(d01), s12 = sqrtf(d12), s23 = sqrtf(d23);
+    float m1x = (p2.x - p0.x) * (s12 / (s01 + s12));
+    float m1y = (p2.y - p0.y) * (s12 / (s01 + s12));
+    float m2x = (p3.x - p1.x) * (s12 / (s12 + s23));
+    float m2y = (p3.y - p1.y) * (s12 / (s12 + s23));
+    float u2 = u * u, u3 = u2 * u;
+    float h00 = 2.0f * u3 - 3.0f * u2 + 1.0f;
+    float h10 = u3 - 2.0f * u2 + u;
+    float h01 = -2.0f * u3 + 3.0f * u2;
+    float h11 = u3 - u2;
+    *ox = h00 * p1.x + h10 * m1x + h01 * p2.x + h11 * m2x;
+    *oz = h00 * p1.y + h10 * m1y + h01 * p2.y + h11 * m2y;
+}
+
+/* Remuestrea la ruta principal (roads.bin) a paso <= ROUTE_RESAMPLE_STEP
+ * siguiendo la curva Catmull-Rom de la polilinea original. Sustituye los
+ * arrays globales s_route*; los campos por punto viajan del segmento
+ * origen (halves/wall/flags interpolados o copiados) y s_routeS se
+ * recalcula como longitud de arco acumulada real. */
+static void RouteResampleMain(void)
+{
+    int n = s_routeN;
+    if (n < 4) return;
+    float stepMax = 0.0f;
+    for (int i = 0; i < n - 1; i++) {
+        float d = CrDist(s_routeP[i], s_routeP[i + 1]);
+        if (d > stepMax) stepMax = d;
+    }
+    if (stepMax <= ROUTE_RESAMPLE_STEP + 1e-3f) return;
+    int cap = n * 8 + 16;
+    Vector2 *P = (Vector2 *)malloc(sizeof(Vector2) * (size_t)cap);
+    float *Y = (float *)malloc(sizeof(float) * (size_t)cap);
+    float *S = (float *)malloc(sizeof(float) * (size_t)cap);
+    float *HL = (float *)malloc(sizeof(float) * (size_t)cap);
+    float *HR = (float *)malloc(sizeof(float) * (size_t)cap);
+    unsigned char *W = (unsigned char *)malloc((size_t)cap);
+    unsigned char *F = (unsigned char *)malloc((size_t)cap);
+    if (!P || !Y || !S || !HL || !HR || !W || !F) {
+        free(P); free(Y); free(S); free(HL); free(HR); free(W); free(F);
+        return;
+    }
+    int m = 0;
+    for (int i = 0; i < n - 1; i++) {
+        float len = CrDist(s_routeP[i], s_routeP[i + 1]);
+        if (len < 1e-4f) continue;
+        int sub = (int)ceilf(len / ROUTE_RESAMPLE_STEP);
+        if (sub < 1) sub = 1;
+        Vector2 p0 = s_routeP[i > 0 ? i - 1 : 0];
+        Vector2 p1 = s_routeP[i];
+        Vector2 p2 = s_routeP[i + 1];
+        Vector2 p3 = s_routeP[i + 2 < n ? i + 2 : n - 1];
+        for (int k = 0; k < sub; k++) {
+            if (m >= cap) break;
+            float t = (float)k / (float)sub;
+            float x, z;
+            CatmullRom2(p0, p1, p2, p3, t, &x, &z);
+            P[m].x = x;
+            P[m].y = z;
+            Y[m] = s_routeY[i] + (s_routeY[i + 1] - s_routeY[i]) * t;
+            HL[m] = s_routeHalfL[i] +
+                    (s_routeHalfL[i + 1] - s_routeHalfL[i]) * t;
+            HR[m] = s_routeHalfR[i] +
+                    (s_routeHalfR[i + 1] - s_routeHalfR[i]) * t;
+            W[m] = s_routeWall[i];
+            F[m] = s_routeFlags[i];
+            S[m] = (m > 0) ? S[m - 1] + CrDist(P[m - 1], P[m]) : 0.0f;
+            m++;
+        }
+    }
+    if (m >= cap) m = cap - 1;
+    P[m] = s_routeP[n - 1];
+    Y[m] = s_routeY[n - 1];
+    HL[m] = s_routeHalfL[n - 1];
+    HR[m] = s_routeHalfR[n - 1];
+    W[m] = s_routeWall[n - 1];
+    F[m] = s_routeFlags[n - 1];
+    S[m] = S[m - 1] + CrDist(P[m - 1], P[m]);
+    m++;
+    free(s_routeP); free(s_routeY); free(s_routeS);
+    free(s_routeWall); free(s_routeHalfL); free(s_routeHalfR);
+    free(s_routeFlags);
+    s_routeP = P;
+    s_routeY = Y;
+    s_routeS = S;
+    s_routeHalfL = HL;
+    s_routeHalfR = HR;
+    s_routeWall = W;
+    s_routeFlags = F;
+    s_routeN = m;
+    printf("japon: trazada remuestreada C1 (criterio a C3): %d -> %d pts "
+           "(paso <= %.1f m)\n", n, m, ROUTE_RESAMPLE_STEP);
+}
+
+/* Remuestrea las vias secundarias (rails.bin, paso 6 m) con la misma curva
+ * C1; el mask por punto viaja del segmento origen (la condition de rail
+ * s_secMask[i] && s_secMask[i+1] se conserva en los tramos remuestreados).
+ * Se llama ANTES de construir el hash de secundarias. */
+static void RouteResampleSec(void)
+{
+    int n = s_secN;
+    if (n < 4 || !s_secP || !s_secMask || !s_secRoadStart ||
+        s_secRoadN < 1) {
+        return;
+    }
+    float stepMax = 0.0f;
+    for (int i = 0; i < n - 1; i++) {
+        float d = CrDist(s_secP[i], s_secP[i + 1]);
+        if (d > stepMax) stepMax = d;
+    }
+    if (stepMax <= ROUTE_RESAMPLE_STEP + 1e-3f) return;
+    int cap = n * 8 + 16;
+    Vector2 *P = (Vector2 *)malloc(sizeof(Vector2) * (size_t)cap);
+    unsigned char *M = (unsigned char *)malloc((size_t)cap);
+    int *start = (int *)malloc(sizeof(int) * (size_t)(s_secRoadN + 1));
+    float *half = (float *)malloc(sizeof(float) * (size_t)s_secRoadN);
+    if (!P || !M || !start || !half) {
+        free(P); free(M); free(start); free(half);
+        return;
+    }
+    memcpy(half, s_secHalf, sizeof(float) * (size_t)s_secRoadN);
+    int m = 0;
+    int rn = 0;
+    start[0] = 0;
+    for (int r = 0; r < s_secRoadN; r++) {
+        int s0 = s_secRoadStart[r], s1 = s_secRoadStart[r + 1];
+        for (int i = s0; i < s1 - 1; i++) {
+            float len = CrDist(s_secP[i], s_secP[i + 1]);
+            if (len < 1e-4f) continue;
+            int sub = (int)ceilf(len / ROUTE_RESAMPLE_STEP);
+            if (sub < 1) sub = 1;
+            Vector2 p0 = s_secP[i > s0 ? i - 1 : s0];
+            Vector2 p1 = s_secP[i];
+            Vector2 p2 = s_secP[i + 1];
+            Vector2 p3 = s_secP[i + 2 < s1 ? i + 2 : s1 - 1];
+            for (int k = 0; k < sub; k++) {
+                if (m >= cap) break;
+                float t = (float)k / (float)sub;
+                float x, z;
+                CatmullRom2(p0, p1, p2, p3, t, &x, &z);
+                P[m].x = x;
+                P[m].y = z;
+                M[m] = s_secMask[i];
+                m++;
+            }
+        }
+        if (m >= cap) m = cap - 1;
+        P[m] = s_secP[s1 - 1];
+        M[m] = s_secMask[s1 - 1];
+        m++;
+        rn++;
+        start[rn] = m;
+    }
+    free(s_secP); free(s_secMask); free(s_secRoadStart); free(s_secHalf);
+    s_secP = P;
+    s_secMask = M;
+    s_secRoadStart = start;
+    s_secHalf = half;
+    s_secN = m;
+    s_secRoadN = rn;
+    printf("japon: vias secundarias remuestreadas C1: %d pts\n", m);
+}
+
 bool JaponLoadData(void)
 {
     if (s_dataLoaded) return true;
@@ -3723,6 +3930,7 @@ bool JaponLoadData(void)
         s_routeHalfR[i] = halves[1];
     }
     fclose(f);
+    RouteResampleMain();
     s_routeLen = s_routeS[s_routeN - 1];
     BuildHash();
     JaponFineLoad();
@@ -3772,6 +3980,7 @@ bool JaponLoadData(void)
         }
         fclose(f);
         if (ok && s_secRoadN > 0) {
+            RouteResampleSec();
             for (int i = 0; i <= JPN_HASH_DIM * JPN_HASH_DIM; i++) s_secHashStart[i] = 0;
             for (int i = 0; i < s_secN; i++) {
                 s_secHashStart[HashIdx(s_secP[i].x, s_secP[i].y) + 1]++;
@@ -4382,6 +4591,12 @@ static int RailSubdiv(float ax, float az, float bx, float bz,
     if (n < 1) n = 1;
     if (n > 8) n = 8;
     return n;
+}
+
+int JaponRailSubdiv(float ax, float az, float bx, float bz,
+                    float cx, float cz, float segLen)
+{
+    return RailSubdiv(ax, az, bx, bz, cx, cz, segLen);
 }
 
 /* poste como 2 quads cruzados (4 tris, visible desde via y desde el

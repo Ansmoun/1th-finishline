@@ -36,6 +36,12 @@ Vector3 JaponRoutePoint(int i);
  * worstOut = peor holgura en m (negativa = penetracion), worstLodOut =
  * lod del peor caso (-1 = lod0-fine). GANCHO QA/ALFA */
 int     JaponWalktestCalzada(float *worstOut, int *worstLodOut);
+/* QA criterio (a) C3: subdivision adaptativa del W-beam. Devuelve el
+ * numero de sub-secciones (1-8) para que el error de cuerda (sagitta
+ * del arco de radio r estimado del tramo) baje de 5 cm en horquillas.
+ * GANCHO QA/ALFA */
+int     JaponRailSubdiv(float ax, float az, float bx, float bz,
+                        float cx, float cz, float segLen);
 float   JaponProgressAt(float x, float z, float *distOut);
 void    JaponProgressReset(void);
 float   JaponRoadLength(void);
