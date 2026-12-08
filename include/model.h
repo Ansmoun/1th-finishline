@@ -130,12 +130,6 @@ void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt);
 void ModelUnloadAll(ModelSlot *slots);
 bool ModelSplitWheels(ModelSlot *slot);
 void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint);
-/* C5: luces emisivas (cola/freno/marcha atras + faros de noche). Llamar
- * DENTRO de la transformacion del coche en DrawCarSlot (main.c) tras
- * ModelDrawWheels: ModelDrawCarLights(s, car->brakeInput > 0.5f,
- * car->reversing, JaponIsNight()); PENDIENTE conectar por ALFA. */
-void ModelDrawCarLights(const ModelSlot *slot, bool braking, bool reversing,
-                        bool headlights);
 void ModelDrawWheels(ModelSlot *slot, Vector3 offset, float steerAngle, float spinAngle);
 /* C8: rines procedurales (3 estilos sin GLB, eje X, diametro dia en Y/Z,
  * ancho wid en X, color por vertico con el tinte del coche). Para ALFA:
@@ -152,8 +146,8 @@ const char *ModelStatus(void);
 /* C7 (infra): anclas por coche para el pipeline Wings->juego (piezas del
  * admin). Puntos derivados del bbox del GLB en espacio LOCAL del coche
  * (morro = -Z, cola = +Z, igual que ModelSplitWheels/TuningDraw); la
- * transformacion mundial la aplica el draw del coche en main.c, igual que
- * ModelDrawCarLights. El receptor de piezas usa ModelAnchorGet para colocar
+ * transformacion mundial la aplica el draw del coche en main.c. El
+ * receptor de piezas usa ModelAnchorGet para colocar
  * cada pieza en su punto sin tocar geometria del coche. */
 enum {
     CAR_ANCHOR_FRONT = 0,   /* parachoques delantero, normal -Z */
