@@ -5,6 +5,7 @@
 #include "raylib.h"
 #include "track.h"
 #include "world.h"
+#include "japon.h"
 #include "select.h"
 #include "save.h"
 #include <math.h>
@@ -162,6 +163,55 @@ int main(void)
     snprintf(buf, sizeof(buf), "cerca=%d/10 maxDistOyente=%.1f m", cerca, maxL);
     Check("reciclado: activos a <=700 m del oyente tras avanzar", cerca >= 6,
           buf);
+
+    /* M7xM12: prudencia con lluvia (moderacion de marcha, patron japon.c) */
+    /* M7xM12: prudencia con lluvia (moderacion de marcha, patron japon.c).
+     * Los ticks con teletransporte (reciclado, salto >3 m) se descartan:
+     * el reciclado resetea spd=base y contaminaria la media. */
+    TrackSetListener(fin);
+    JaponSetRain(0.0f);
+    for (int f = 0; f < 120; f++) WorldTrafficTick(1.0f / 60.0f);
+    float distSeco = 0.0f;
+    int ticksSeco = 0;
+    for (int f = 0; f < 240; f++) {
+        Vector3 pa[10], pb[10];
+        for (int i = 0; i < 10; i++) pa[i] = WorldTrafficPos(i);
+        WorldTrafficTick(1.0f / 60.0f);
+        float salto = 0.0f, sum = 0.0f;
+        for (int i = 0; i < 10; i++) {
+            pb[i] = WorldTrafficPos(i);
+            float d = sqrtf((pb[i].x - pa[i].x) * (pb[i].x - pa[i].x) +
+                            (pb[i].z - pa[i].z) * (pb[i].z - pa[i].z));
+            if (d > salto) salto = d;
+            sum += d;
+        }
+        if (salto <= 3.0f) { distSeco += sum; ticksSeco++; }
+    }
+    JaponSetRain(1.0f);
+    for (int f = 0; f < 120; f++) WorldTrafficTick(1.0f / 60.0f);
+    float distLluvia = 0.0f;
+    int ticksLluvia = 0;
+    for (int f = 0; f < 240; f++) {
+        Vector3 pa[10], pb[10];
+        for (int i = 0; i < 10; i++) pa[i] = WorldTrafficPos(i);
+        WorldTrafficTick(1.0f / 60.0f);
+        float salto = 0.0f, sum = 0.0f;
+        for (int i = 0; i < 10; i++) {
+            pb[i] = WorldTrafficPos(i);
+            float d = sqrtf((pb[i].x - pa[i].x) * (pb[i].x - pa[i].x) +
+                            (pb[i].z - pa[i].z) * (pb[i].z - pa[i].z));
+            if (d > salto) salto = d;
+            sum += d;
+        }
+        if (salto <= 3.0f) { distLluvia += sum; ticksLluvia++; }
+    }
+    JaponSetRain(0.0f);
+    float vSeco = distSeco / (ticksSeco > 0 ? ticksSeco : 1);
+    float vLluvia = distLluvia / (ticksLluvia > 0 ? ticksLluvia : 1);
+    snprintf(buf, sizeof(buf), "vSeco=%.2f m/tick vLluvia=%.2f m/tick "
+             "ratio=%.2f", vSeco, vLluvia, vLluvia / (vSeco + 1e-6f));
+    Check("lluvia modera la marcha del trafico (vLluvia < 0.9*vSeco)",
+          vLluvia < 0.9f * vSeco, buf);
 
     CloseWindow();
     if (fails == 0) printf("TODO OK (0 fallos)\n");

@@ -2155,6 +2155,8 @@ void WorldTrafficTick(float dt)
             float k = (ang / 0.55f < 1.0f) ? ang / 0.55f : 1.0f;
             target = tc->base * (1.0f - 0.6f * k);
         }
+        /* M7xM12: con lluvia el trafico modera la marcha (patron japon.c) */
+        target *= 1.0f - 0.22f * JaponRainLevel();
         for (int k = 0; k < WORLD_TRAFFIC_N; k++) {
             if (k == i || s_wtraffic[k].rev != tc->rev || s_wtraffic[k].parked)
                 continue;
