@@ -763,3 +763,41 @@ Capturas: docs/verificacion/mundo/studs_dia.png / studs_noche.png
 Fix menor incluido: reset de s_wrainSeeded en WorldUnload (las gotas
 re-siembran al recargar pista).
 Regresion: baterias CI 30/30 + build 0 warnings + smoke rc=124.
+
+## 23. M7xM12 en el Mundo — el trafico NPC modera la marcha con lluvia — COMPLETO
+
+WorldTrafficTick tenia curvatura local (hasta -60 %) y hueco con el de
+delante (5.5/14 m, patron M7) pero faltaba la prudencia con lluvia de
+japon.c:1611. Anadida: target *= 1 - 0.22*JaponRainLevel().
+
+A/B (tools/world_traffic_qa, 12/12; velocidad media de flota por
+desplazamiento, descartando ticks con teletransporte de reciclado):
+
+| toma | v flota |
+|---|---|
+| seco | 1.77 m/tick |
+| lluvia 1.0 | 1.38 m/tick (ratio 0.78 = 1-0.22 teorico) |
+
+Regresion: baterias CI 30/30 + smoke 124.
+
+## 24. B8/#30 — luces del JUGADOR activas de noche — COMPLETO
+
+Hallazgo (patron "implementado pero invisible" del FEEDBACK):
+CarLightsDraw (car.c, emisivos freno/reversa + halos + cono de faros)
+existia pero su unica llamada pasaba nightF=0.0f fijo -> nunca se
+activaba en juego. Fix en territorio BRAVO: CarDraw deriva nightF de
+JaponSkyPalette(JaponGetTimeOfDay()) y se lo pasa. Nada de main.c
+(territorio ALFA) tocado: la llamada de main.c:465 a CarDraw hereda el
+arreglo automaticamente.
+
+A/B numerico (tools/car_lights_qa, CarDraw real con swap R/B del
+screenshot RLSW; pilotos de noche (190,32,24)->almacenado (24,32,190),
+freno de dia (255,64,44)->(44,64,255), cuerpo debug excluido):
+
+| medida | resultado |
+|---|---|
+| pilotos de noche | 80 px (dia 0) |
+| pilotos de freno de dia | 120 px |
+
+Capturas: docs/verificacion/mundo/cl_{dia,noche,freno}.png.
+Regresion: baterias CI 30/30 + smoke 124.
