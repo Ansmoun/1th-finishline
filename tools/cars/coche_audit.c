@@ -37,7 +37,7 @@ static void Render(Camera3D cam, ModelSlot *sl, Vector3 off, const char *path)
 int main(int argc, char **argv)
 {
     if (argc < 4) {
-        printf("usage: %s <carIdx> <front.png> <rear.png>\n", argv[0]);
+        printf("usage: %s <carIdx> <front.png> <rear.png> [bottom.png]\n", argv[0]);
         return 1;
     }
     SetTraceLogLevel(LOG_NONE);
@@ -101,6 +101,13 @@ int main(int argc, char **argv)
     Render(cam, sl, off, argv[2]);
     cam.position = (Vector3){ -4.5f, 2.0f, -4.0f };
     Render(cam, sl, off, argv[3]);
+    if (argc > 4) {
+        /* E1 "bajo": vista desde abajo; agujeros del bajo = fondo visible */
+        cam.position = (Vector3){ 0.0f, -2.6f, 0.0f };
+        cam.target = (Vector3){ 0.0f, 0.4f, 0.0f };
+        cam.up = (Vector3){ 0.0f, 0.0f, -1.0f };
+        Render(cam, sl, off, argv[4]);
+    }
 
     printf("AUD %d %s body=%d int=%d glass=%d wheels=%d lights=%d meshes=%d "
            "trisInt=%d trisGlass=%d trisBody=%d intParam=%d "

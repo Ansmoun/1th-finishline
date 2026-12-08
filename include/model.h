@@ -97,6 +97,9 @@ typedef struct {
     /* B6: ruedas prestadas de otro coche (buffers compartidos con src) */
     Vector3 wheelOff[CAR_MAX_WHEEL_MESHES];
     bool   wheelShared[CAR_MAX_WHEEL_MESHES];
+    /* E1: bbox solo-carroceria (sin mallas de rueda), placa de bajo */
+    Vector3 bminBody, bmaxBody;
+    bool    dimsBodyValid;
     VinylState vinyl;
     TuningState tuning;
 } ModelSlot;
