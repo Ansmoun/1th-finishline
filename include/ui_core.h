@@ -28,6 +28,9 @@ int UIMeasureText(const char *text, int fontSize);
 #define UI_ACCENT      ((Color){255, 179, 0, 255})
 #define UI_ACCENT_HI   ((Color){255, 214, 92, 255})
 #define UI_ACCENT_DIM  ((Color){122, 85, 0, 255})
+/* Texto secundario: pasa 4.5:1 sobre panel/mundo (medido 5.8:1);
+   ACCENT_DIM (2.7:1) queda reservado a bordes/lineas, no texto. */
+#define UI_ACCENT_SOFT ((Color){180, 130, 30, 255})
 #define UI_DANGER      ((Color){225, 6, 0, 255})
 #define UI_BG_PANEL    ((Color){10, 10, 14, 205})
 
