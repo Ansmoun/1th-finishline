@@ -1009,3 +1009,38 @@ Verificacion numerica (numpy, lote 16 coches pre/post, docs/verificacion/coches/
 - Pendiente de evidencia en curso: drift7 (timeout 1800) debe cruzar meta,
   completar la vuelta con ~3000 pts y disparar el flag
   `ev:drift_mundo_touge=1` en build/save.1.ini (guardado por autosave).
+
+## 40. F3: la ruta de Mundo es ABIERTA (hueco 412.7 m) - geografia real del
+cierre de vuelta (14:50 UTC)
+
+### Hallazgo estructural (route_probe, tools/route_probe.c ampliado)
+- WORLD n=1073 (no 1065): p0=(-561.9,-262.0), pEnd=(-154.1,-325.3),
+  `seg 1072->0 d=412.7 m` SIN puntos de ruta. La ruta de Mundo es una linea
+  ABIERTA como la de Japon; el anillo FISICO si cierra (la vuelta se cuenta
+  por el wrap de WorldProgressAt al recapturar cerca de p0).
+- El resample junto al final es grueso: segmentos de 4.2-4.8 m (no 2 m):
+  el lookahead en indices sobreestima la distancia ~2x en ese tramo.
+- El tramo final pasa por el "pueblo del pie" (BRAVO, C4 fase 2, commit
+  a9ab541): obstaculos nuevos en la zona donde el driver se atascaba.
+
+### Fixes del driver derivados (todos con evidencia de corrida)
+1. Ventana de busqueda SIN envolver (revert del wrap erroneo mio): con wrap
+   el objetivo saltaba al otro lado del hueco (route[0] al oeste) mientras
+   la ruta sigue al este => el coche oscilaba y cazaba la costura.
+2. Lookahead/tangentes/tgtN CLAMPEADOS a n-1 (antes %n): mismo problema.
+3. Cierre con histeresis PEGAJOSA (s_closing): se activa con bestI >= n-12,
+   objetivo = route[0]; se desactiva al recapturar en idx < 30 o al
+   reiniciar por salto > 50 m. Sin ella el nearest oscila 1059<->1061 y el
+   coche nunca se compromete a cruzar (medido en drift12).
+4. Angulo LOCAL (punto a idx+8, ~16 m) para gas/freno/maniobra: en
+   horquillas ~180 el objetivo lejano da ang~PI aunque el morro vaya bien;
+   con el global el coche ciclo 19 min en reversa en idx 337 (drift8).
+5. Lookahead encogido por curvatura del frame previo (>1.2: 18 pts,
+   >2.2: 10 pts) para horquillas.
+6. Herramienta E2E nueva: 1TH_AUTOPLAY_SPAWN_U=<u> (ResetRace): nace sobre
+   la ruta en ese progreso mirando en sentido de carrera; valida el cierre
+   de meta sin vuelta completa previa (patron: save sembrado, §38).
+- Nota fisica: los checkpoints de la vuelta (0.25/0.50/0.75) exigen pasarlos
+  DESPUES del wrap: nacer en u=0.96 => la primera cruzada no cuenta, la
+  vuelta completa siguiente si (y los puntos de drift acumulan desde el
+  arranque: la corrida de validacion usa SPAWN_U=0.96 y espera 2 wraps).
