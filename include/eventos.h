@@ -30,6 +30,8 @@ typedef struct {
     char rivalName[48];
     int  recompensa;
     float meta;             /* (sprint) progreso de la meta, 0..1 */
+    char req[EVENTO_ID_MAX]; /* (F1) id de otro evento: encadenamiento,
+                                bloqueado hasta que ese este completado */
     bool done;
 } EventoDef;
 
@@ -37,6 +39,11 @@ void EventosLoad(void);
 int  EventosCount(void);
 const EventoDef *EventosGet(int i);
 bool EventosIsDone(const char *id);
+
+/* F1: true si el requisito del evento esta cumplido (sin requisito o
+ * con el evento requerido ya completado). Un evento bloqueado no se
+ * evalua en los Notify ni se puede armar. */
+bool EventosReqCumplido(const EventoDef *e);
 
 /* H6: gate de velocidad del evento "velocidad" ARMADO de esa pista:
  * se completa al cruzar el progreso "meta" con velocidad >= objetivo.

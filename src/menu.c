@@ -635,11 +635,14 @@ void DrawExtrasState(void) {
             else if (!strcmp(ev->tipo, "tiempo")) { tag = "CRONO"; tagCol = SKYBLUE; }
             else if (!strcmp(ev->tipo, "entrega")) { tag = "ENTREGA"; tagCol = ORANGE; }
             else if (!strcmp(ev->tipo, "sprint")) { tag = "SPRINT"; tagCol = UI_ACCENT; }
-            Color col = ev->done ? GRAY : (i == s_eventosSel ? RAYWHITE : tagCol);
+            /* F1: los eventos bloqueados por requisito se muestran sin
+               acento ni resaltado, con su cadena indicada. */
+            bool locked = !EventosReqCumplido(ev);
+            Color col = locked ? GRAY : (ev->done ? GRAY : (i == s_eventosSel ? RAYWHITE : tagCol));
             char buf[192];
-            if (i == s_eventosSel) UIText(">", (int)(14*s), y, (int)(15*s), UI_ACCENT);
+            if (i == s_eventosSel && !locked) UIText(">", (int)(14*s), y, (int)(15*s), UI_ACCENT);
             snprintf(buf, sizeof(buf), "%s[%s]  %s  ($%d)",
-                     ev->done ? "[HECHO] " : "", tag,
+                     locked ? "[BLOQUEADO] " : (ev->done ? "[HECHO] " : ""), tag,
                      ev->desc[0] ? ev->desc : ev->id, ev->recompensa);
             UIText(buf, (int)(24*s), y, (int)(15*s), col);
             y += (int)(20*s);
@@ -656,6 +659,12 @@ void DrawExtrasState(void) {
                          ev->pista, FormatoReloj(ev->objetivo));
             }
             UIText(buf, (int)(24*s), y, (int)(13*s), ev->done ? GRAY : GRAY);
+            y += (int)(20*s);
+            if (locked) {
+                snprintf(buf, sizeof(buf), "    requiere: %s",
+                         ev->req[0] ? ev->req : "?");
+                UIText(buf, (int)(24*s), y, (int)(13*s), GRAY);
+            }
             y += (int)(24*s);
         }
         y += (int)(10*s);
