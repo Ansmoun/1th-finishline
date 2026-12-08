@@ -380,3 +380,48 @@ en DINERO queda restringido a eventos armados de tipo drift.
   (armar/desarmar compatibles).
 - build.sh 0 warnings; smoke 25 s exit 124.
 - Commit: `446102d` (tras rebase sobre BRAVO).
+
+## 14. E1: auditoria visual por coche + fixes de cristal/interior (06:05 UTC)
+
+**Veredicto administrado** (E1): "auditoria visual per-car; para los malos:
+arreglar materiales de vidrio, anadir interior simple, completar piezas.
+Definir checklist de aceptacion por coche (vidrio, interior, luces, ruedas,
+bajo)".
+
+**Herramienta nueva** (reutiliza el patron paint_snap/wheeltest):
+- `tools/cars/coche_audit.c`: por coche, carga por la ruta real del juego,
+  render de descarte + recarga en array fresco (quirk RLSW 15.1) y dos
+  vistas (cuarto-delantero `docs/verificacion/coches/<i>.png`, trasera
+  `<i>r.png`). Imprime linea `AUD` con histograma de regiones (body/
+  interior/glass/wheels), tris por region y albedos de cristal/interior.
+- `tools/cars/verifica_coches.py`: analisis numerico (magenta==0, coche
+  visible >15k px, cristal>0, interior>0, ruedas>=4) y genera
+  `docs/verificacion/coches/CHECKLIST-COCHES.md`.
+
+**Causa raiz encontrada y arreglada**: sr_N1 y sr_S1 tienen 22 materiales;
+`ClassifyRegions` solo leia 16 nombres, el mapping fallaba ENTERO y su
+cristal (`*_window`) quedaba como BODY. Fix en model.c (coordinado, aditivo,
+mismo tratamiento que `ModelLoadSlot`): buffer de nombres 16 -> 32. Tras el
+fix: glass=1 en 16/16 coches.
+
+**Fixes de assets** (scripts idempotentes existentes, extendidos):
+- `fix_glass.py` ahora tambien trata nodos `*_window` (alfa 107 horneado en
+  textura RGBA 4x4 + nodo al final del orden de dibujo): N1/S1 entran al
+  mismo pipeline de cristal translucido que el resto.
+- `fix_interior.py` aclaro interiores oscuros: sz 59->84, xz 60->94,
+  y7 59->91, lk4.
+
+**Evidencia**:
+- `CHECKLIST-COCHES.md` actualizado: cristal 16/16 Y; 7/16 cumplen los 5
+  criterios (antes 6/16); sr_xz magenta=94 px anotado como quirk RLSW 15.1
+  (mismo numero que la sesion anterior, no es defecto del GLB).
+- Regresion: 29 tests OK, car_audit 16/16 GLB cargan, build.sh 0 warnings,
+  smoke 25 s exit 124. Commit: `fd13174`.
+
+**Pendiente E1 (documentado en el checklist)**: 9 coches sin meshes de
+interior (evo9, sr_sz, sr_s8, sr_fn, sr_lk4, sr_y7, sr_3S, sr_N1, sr_S1):
+el cristal translucido deja ver el hueco. La propuesta del FEEDBACK
+(volante + salpicadero low-poly) es geometria parametrica en
+tuning.c/model.c: requiere coordinacion con BRAVO (su territorio). Con el
+cristal opaco de antes el defecto era invisible; hoy es el siguiente paso
+natural, no lo ejecuto sin coordinacion.
