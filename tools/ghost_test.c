@@ -35,6 +35,28 @@ static long GhostFileSize(void)
     return sz;
 }
 
+/* tamano de la traza que RunLap debe esperar tras el cruce: la del coche
+ * activo (g_runCar), no la legada — si la legada ya existe el poll saldria
+ * al primer paso y el ghost de 10 Hz nunca muestrearia el wrap */
+static int g_runCar = 0;
+
+static long GhostFileSizeRun(void)
+{
+    if (g_runCar > 0) {
+        char path[64];
+        long sz;
+        FILE *f;
+        snprintf(path, sizeof(path), "build/ghost_3_%d.bin", g_runCar);
+        f = fopen(path, "rb");
+        if (!f) return -1;
+        fseek(f, 0, SEEK_END);
+        sz = ftell(f);
+        fclose(f);
+        return sz;
+    }
+    return GhostFileSize();
+}
+
 static long FileSize(const char *path)
 {
     FILE *f = fopen(path, "rb");
@@ -188,7 +210,7 @@ static float RunLap(const RoutePt *pts, int n, float stepMeters, int maxSteps)
                  (prevU < 0.15f && u > 0.85f))) {
                 /* el ghost muestrea a 10 Hz: el commit puede tardar unos
                  * pasos en materializarse tras el cruce */
-                for (int k = 0; k < 20 && GhostFileSize() < 0; k++) {
+                for (int k = 0; k < 20 && GhostFileSizeRun() < 0; k++) {
                     Vector3 p2 = pos;
                     p2.x += -sinf(yaw0) * stepMeters * (float)(k + 1);
                     p2.z += -cosf(yaw0) * stepMeters * (float)(k + 1);
@@ -303,6 +325,7 @@ int main(void)
      * debe guardar en ghost_3_2.bin sin tocar la traza legada */
     long legacySz = sz2;
     TrackSetGhostCar(2);
+    g_runCar = 2;
     remove("build/ghost_3_2.bin");
     float lap3 = RunLap(pts, n, 4.0f, 40000);
     snprintf(buf, sizeof(buf), "vuelta coche 2 %.1f s", lap3);
@@ -313,6 +336,7 @@ int main(void)
     Check("traza por coche separada (C3b)",
           carSz > 400 && legacySz == sz2, buf);
     TrackSetGhostCar(0);
+    g_runCar = 0;
     TrackSetListener((Vector3) { pts[0].x, pts[0].y + 0.5f, pts[0].z });
     snprintf(buf, sizeof(buf), "TrackGhostBestTime %.1f s", TrackGhostBestTime());
     Check("vuelta al ghost legado (C3b)",
