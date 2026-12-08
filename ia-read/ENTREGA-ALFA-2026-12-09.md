@@ -536,3 +536,36 @@ la linea `requiere: <id>` en el navegador de EXTRAS.
 warnings; smoke 25 s exit 124; batería de CI completa re-ejecutada
 (ver resultado abajo); commit `2743220` (rebased sobre el C4 de BRAVO
 `03cf1da`, sin conflictos).
+
+## 19. F1 ampliado: escalera encadenada + scroll del navegador (06:45 UTC)
+
+**Que**: ademas del mecanismo (seccion 18), la cadena debe ser demostrable
+en el catalogo y alcanzable en la UI. Dos problemas encontrados y
+resueltos:
+
+1. **Defecto de UI preexistente**: el navegador de EVENTOS SANDBOX no
+   tenia scroll; con 16 eventos la lista desbordaba los 720 px y los
+   eventos 10-16 eran inalcanzables con mandino/teclado (verificado:
+   capturas byte a byte identicas porque las filas no existian en
+   pantalla). Arreglado con scroll auto-siguiente de la seleccion
+   (dos pasadas: layout -> clamp -> dibujo con culling), en menu.c
+   (territorio ALFA). Verificado en ventana alta (1280x1400): 40 bandas
+   de texto, las 16 filas + 3 lineas "requiere" + hint visibles.
+2. **Evidencia del estado bloqueado**: `uisnap_extras` acepta ahora
+   argv[4] = id de evento a marcar completado. Diff numerico
+   (numpy/PIL) bloqueado vs desbloqueado de `drift_mundo_pro`:
+   2964 px cambian en y 645-693 (prefijo `[BLOQUEADO]` + linea
+   `requiere: drift_mundo_touge`). Capturas for-added en
+   `docs/verificacion/eventos/`.
+
+**Escalera en el catalogo** (datos, sin narrativa):
+- `drift_mundo_touge` -> `drift_mundo_pro` (seccion 18)
+- `sprint_mundo_mitad` -> `sprint_mundo_pro` (sprint, meta 75%, 75 s, $1200)
+- `velocidad_akagi_mitad` -> `velocidad_akagi_final` (160 km/h, meta 90%, $1100)
+
+**Tests**: eventos_test ampliado con armado bloqueado/desbloqueado de
+sprint y velocidad encadenados (27 checks, 0 fallos); modos_test
+actualizado al comportamiento de encadenamiento (el mismo evento nunca
+se completa dos veces; la segunda vuelta completa legítimamente el
+siguiente eslabon). CI: run del fix de modos_test VERDE
+(48003513027); runs de la ampliaci\u00f3n en curso al escribir esto.
