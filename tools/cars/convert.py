@@ -430,6 +430,14 @@ def parse_ogre_full(path):
             idxcount = struct.unpack_from('<I', data, r)[0]
             r += 5
             idx = struct.unpack_from(f'<{idxcount}H', data, r)
+            if 'mat' in subs[-1]:
+                # Mallas con varios submeshes sobre UNA geometria compartida
+                # (Ogre v1.41: SX_interior.mesh trae SX_exterior + SX_interior;
+                # S8_interior.mesh trae S8_interior + S8_rear_lights): el ultimo
+                # submesh NO debe sobrescribir al primero, se clona la geometria.
+                g = subs[-1]
+                subs.append({'vc': g['vc'], 'offs': g['offs'],
+                             'vsize': g['vsize'], 'vdata': g['vdata']})
             subs[-1].update({'mat': mat, 'idx': idx, 'idxcount': idxcount})
             q += ln
         else:
