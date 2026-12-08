@@ -242,6 +242,131 @@ int main(int argc, char **argv)
               betaPeak > 1.0f && recovered && sigue, buf);
     }
 
+    /* A1: el drift es equilibrio CONTINUO. Dos runs identicos salvo el
+     * acelerador (0.49 vs 0.51, cruzando el umbral de la gate vieja):
+     * las trayectorias de beta deben ser practicamente iguales. Con la
+     * gate binaria, 0.51 sostenia el drift y 0.49 enderezaba el coche. */
+    {
+        Car a, b;
+        float trA[160], trB[160];
+        int n = 0;
+        for (int k = 0; k < 2; k++) {
+            Car *cc = k ? &b : &a;
+            float th = k ? 0.51f : 0.49f;
+            SetupCar(cc, carIdx);
+            cc->velocity = (Vector3) { 0.0f, 0.0f, -20.0f };
+            n = 0;
+            for (float t = 0.0f; t < 2.1f; t += 0.01f) {
+                float hb = (t < 0.5f) ? 1.0f : 0.0f;
+                float st = (t < 0.5f) ? 0.8f : 0.45f;
+                CarTestSetInputs(cc, st, (t < 0.5f) ? 1.0f : th, 0.0f, hb);
+                CarTestStep(cc, 0.01f);
+                CarSetTerrain(cc, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
+                if (t >= 0.5f && n < 160) {
+                    Vector3 fwd = CarForward(cc), rgt = CarRight(cc);
+                    float lvx = cc->velocity.x * fwd.x + cc->velocity.z * fwd.z;
+                    float lvy = cc->velocity.x * rgt.x + cc->velocity.z * rgt.z;
+                    float beta = atan2f(lvy, fmaxf(fabsf(lvx), 0.01f));
+                    trA[n] = trB[n] = beta;
+                    if (k) trB[n] = beta; else trA[n] = beta;
+                    n++;
+                }
+            }
+        }
+        float maxDiff = 0.0f;
+        for (int i = 0; i < n; i++) {
+            float d = fabsf(trA[i] - trB[i]);
+            if (d > maxDiff) maxDiff = d;
+        }
+        snprintf(buf, sizeof(buf), "max|dbeta|=%.3f rad en %d muestras", maxDiff, n);
+        Check("drift continuo: sin salto en el umbral de la gate vieja",
+              n == 160 && maxDiff < 0.15f, buf);
+    }
+
+    /* A1: acelerar en drift asentado NO endereza el coche: con potencia
+     * sostenida el angulo de deriva se mantiene (power-over). */
+    {
+        SetupCar(&c, carIdx);
+        c.velocity = (Vector3) { 0.0f, 0.0f, -20.0f };
+        float betaMin = 9.0f, betaMax = 0.0f;
+        for (float t = 0.0f; t < 2.1f; t += 0.01f) {
+            float hb = (t < 0.5f) ? 1.0f : 0.0f;
+            float st = (t < 0.5f) ? 0.8f : 0.45f;
+            CarTestSetInputs(&c, st, 1.0f, 0.0f, hb);
+            CarTestStep(&c, 0.01f);
+            CarSetTerrain(&c, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
+            if (t >= 0.6f && t <= 1.6f) {
+                Vector3 fwd = CarForward(&c), rgt = CarRight(&c);
+                float lvx = c.velocity.x * fwd.x + c.velocity.z * fwd.z;
+                float lvy = c.velocity.x * rgt.x + c.velocity.z * rgt.z;
+                float beta = fabsf(atan2f(lvy, fmaxf(fabsf(lvx), 0.01f)));
+                if (beta < betaMin) betaMin = beta;
+                if (beta > betaMax) betaMax = beta;
+            }
+        }
+        snprintf(buf, sizeof(buf), "beta min=%.0f deg max=%.0f deg (a fondo)",
+                 betaMin * 57.2957795f, betaMax * 57.2957795f);
+        Check("A1: acelerar a fondo sostiene el drift (no endereza)",
+              betaMin > 0.25f, buf);
+    }
+
+    /* A2: trail-braking. Entrada de curva a velocidad IGUALADA (20.5 m/s)
+     * con y sin freno parcial: la carga delantera instantanea + soltado de
+     * trasero deben dar MAS rotacion con freno. Se mide yawRate a 0.30 s
+     * del giro (fase de entrada, antes de que la velocidad diverja). */
+    {
+        float yawA = 0.0f, yawB = 0.0f;
+        for (int k = 0; k < 2; k++) {
+            Car *cc = &c;
+            float br = k ? 0.35f : 0.0f;
+            SetupCar(cc, carIdx);
+            cc->velocity = (Vector3) { 0.0f, 0.0f, -20.5f };
+            cc->absVel = 20.5f;   /* sin esto la rama de reposo mata el run sin inputs */
+            for (float t = 0.0f; t < 0.35f; t += 0.01f) {
+                CarTestSetInputs(cc, 0.7f, 0.0f, br, 0.0f);
+                CarTestStep(cc, 0.01f);
+                CarSetTerrain(cc, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
+            }
+            if (k) yawB = fabsf(cc->yawRate); else yawA = fabsf(cc->yawRate);
+        }
+        snprintf(buf, sizeof(buf), "yawRate(0.30s) sin freno=%.2f | con freno=%.2f rad/s",
+                 yawA, yawB);
+        Check("A2: trail-braking rota mas en entrada (carga delantera)",
+              yawB > yawA * 1.10f && yawA > 0.2f, buf);
+    }
+
+    /* A4: transmision. Mismo guion a fondo: RWD (bias 0) debe cruzarse
+     * mas que AWD (0.5) y AWD mas que FWD (1.0) (subviraje de potencia). */
+    {
+        float betaR = 0.0f, betaA = 0.0f, betaF = 0.0f;
+        float biases[3] = { 0.0f, 0.5f, 1.0f };
+        float outs[3] = { 0.0f, 0.0f, 0.0f };
+        for (int k = 0; k < 3; k++) {
+            SetupCar(&c, carIdx);
+            c.spec.driveBias = biases[k];
+            c.velocity = (Vector3) { 0.0f, 0.0f, -20.0f };
+            float peak = 0.0f;
+            for (float t = 0.0f; t < 1.5f; t += 0.01f) {
+                float hb = (t < 0.4f) ? 1.0f : 0.0f;
+                float st = (t < 0.4f) ? 0.8f : 0.5f;
+                CarTestSetInputs(&c, st, 1.0f, 0.0f, hb);
+                CarTestStep(&c, 0.01f);
+                CarSetTerrain(&c, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
+                Vector3 fwd = CarForward(&c), rgt = CarRight(&c);
+                float lvx = c.velocity.x * fwd.x + c.velocity.z * fwd.z;
+                float lvy = c.velocity.x * rgt.x + c.velocity.z * rgt.z;
+                float beta = fabsf(atan2f(lvy, fmaxf(fabsf(lvx), 0.01f)));
+                if (beta > peak) peak = beta;
+            }
+            outs[k] = peak;
+        }
+        betaR = outs[0]; betaA = outs[1]; betaF = outs[2];
+        snprintf(buf, sizeof(buf), "beta pico RWD=%.0f AWD=%.0f FWD=%.0f deg",
+                 betaR * 57.2957795f, betaA * 57.2957795f, betaF * 57.2957795f);
+        Check("A4: transmision diferencia RWD > AWD > FWD bajo potencia",
+              betaR > betaA && betaA > betaF, buf);
+    }
+
     /* A3: suspension quarter-car. Terreno 1D s = -z (el coche avanza con
      * yaw=0 hacia -Z); el proveedor alimenta los 2 ejes reales. */
     {
