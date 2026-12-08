@@ -124,6 +124,13 @@ static const SetupOpt kClimas[] = {
     { "AUTO", -1.0f }, { "DESPEJADO", 0.0f }, { "LLUVIA", 0.7f },
 };
 #define SELECT_CLIMA_N ((int)(sizeof(kClimas) / sizeof(kClimas[0])))
+/* F2: trafico NPC del setup (API de BRAVO, JaponTrafficSetEnabled/
+ * SetDensity): AUTO = densidad por hora del dia (d<0); OFF = sin
+ * trafico; LIGERO/DENSO = densidad manual 0.3/1.0. */
+static const SetupOpt kTraficos[] = {
+    { "AUTO", -1.0f }, { "OFF", 0.0f }, { "LIGERO", 0.3f }, { "DENSO", 1.0f },
+};
+#define SELECT_TRAFICO_N ((int)(sizeof(kTraficos) / sizeof(kTraficos[0])))
 
 void SelectApplyRaceAmbience(void)
 {
@@ -142,6 +149,16 @@ void SelectApplyRaceAmbience(void)
     } else {
         JaponSetRainAuto(true);
         JaponSetRain(0.0f);
+    }
+    int tfi = SaveGetOptionInt("trafico_sel", 0);
+    if (tfi == 1) {
+        JaponTrafficSetEnabled(false);
+    } else if (tfi >= 2 && tfi < SELECT_TRAFICO_N) {
+        JaponTrafficSetEnabled(true);
+        JaponTrafficSetDensity(kTraficos[tfi].valor);
+    } else {
+        JaponTrafficSetEnabled(true);
+        JaponTrafficSetDensity(-1.0f);
     }
 }
 
@@ -210,6 +227,12 @@ void UpdateTrackSelectState(GameState *state)
         SaveSetOptionInt("clima_sel", (c + 1) % SELECT_CLIMA_N);
         AudioSysUiNavigate();
     }
+    /* F2: trafico NPC (persistido). */
+    if (IsKeyPressed(KEY_V)) {
+        int t = SaveGetOptionInt("trafico_sel", 0);
+        SaveSetOptionInt("trafico_sel", (t + 1) % SELECT_TRAFICO_N);
+        AudioSysUiNavigate();
+    }
     if (IsMenuConfirmPressed()) {
         AudioSysUiConfirm();
         /* El evento armado es de una sola carrera: si se elige otra pista,
@@ -249,9 +272,11 @@ void DrawTrackSelectState(void)
     }
     /* F2: setup de ambiente, centrado bajo MODO (sin solape: la lista
        empieza en 142*s). Visible tambien con evento armado. */
-    const char *amb = TextFormat("HORA: %s [Y]  CLIMA: %s [C]",
-                                 kHoras[SaveGetOptionInt("hora_sel", 0)].nombre,
-                                 kClimas[SaveGetOptionInt("clima_sel", 0)].nombre);
+    const char *amb = TextFormat(
+        "HORA: %s [Y]  CLIMA: %s [C]  TRAFICO: %s [V]",
+        kHoras[SaveGetOptionInt("hora_sel", 0)].nombre,
+        kClimas[SaveGetOptionInt("clima_sel", 0)].nombre,
+        kTraficos[SaveGetOptionInt("trafico_sel", 0)].nombre);
     UIText(amb, sw/2 - UIMeasureText(amb, (int)(13*s))/2,
            (int)(118*s), (int)(13*s), UI_ACCENT_SOFT);
 

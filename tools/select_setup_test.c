@@ -50,6 +50,26 @@ int main(void)
     Check("AUTO reactiva reloj automatico", JaponClockAuto());
     Check("AUTO reinicia en seco (nivel 0.0)", JaponRainLevel() < 0.01f);
 
+    /* F2: trafico NPC del setup (JaponTrafficSetEnabled/SetDensity) */
+    SaveSetOptionInt("trafico_sel", 1);
+    SelectApplyRaceAmbience();
+    Check("OFF desactiva el trafico NPC", !JaponTrafficEnabled());
+
+    SaveSetOptionInt("trafico_sel", 2);
+    SelectApplyRaceAmbience();
+    Check("LIGERO activa trafico con densidad 0.3",
+          JaponTrafficEnabled() && fabsf(JaponTrafficDensity() - 0.3f) < 0.01f);
+
+    SaveSetOptionInt("trafico_sel", 3);
+    SelectApplyRaceAmbience();
+    Check("DENSO activa trafico con densidad 1.0",
+          JaponTrafficEnabled() && fabsf(JaponTrafficDensity() - 1.0f) < 0.01f);
+
+    SaveSetOptionInt("trafico_sel", 0);
+    SelectApplyRaceAmbience();
+    Check("AUTO vuelve a densidad por hora (d<0, trafico on)",
+          JaponTrafficEnabled() && JaponTrafficDensity() < 0.0f);
+
     if (fails == 0) printf("TODO OK (0 fallos)\n");
     else printf("FALLOS: %d\n", fails);
     return fails == 0 ? 0 : 1;
