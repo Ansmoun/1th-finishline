@@ -129,9 +129,11 @@ int main(void)
         const EventoDef *e = EventosGet(i);
         char det[192];
         snprintf(det, sizeof(det), "%.48s tipo=%s pista=%s", e->id, e->tipo, e->pista);
-        bool ok = TipoEn(e->tipo, "duelo tiempo entrega sprint")
+        bool ok = TipoEn(e->tipo, "duelo tiempo entrega sprint velocidad drift")
                && TrackExists(e->pista) && e->recompensa >= 0;
         if (!strcmp(e->tipo, "sprint"))
+            ok = ok && e->meta > 0.0f && e->meta <= 1.0f && e->objetivo > 0.0f;
+        else if (!strcmp(e->tipo, "velocidad"))
             ok = ok && e->meta > 0.0f && e->meta <= 1.0f && e->objetivo > 0.0f;
         else if (strcmp(e->tipo, "duelo") != 0)
             ok = ok && e->objetivo > 0.0f;
