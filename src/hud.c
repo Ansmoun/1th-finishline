@@ -211,12 +211,12 @@ static void DrawSpeedoCode(const Car *car, int speedKmh, float cx, float cy,
         gearStr[0] = (char)('1' + gear - 1);
     }
     int fsGear = (int)(30 * s);
-    UIText(gearStr, (int)(cx - radius * 0.42f),
+    UIText(gearStr, (int)(cx - radius * 0.55f),
            (int)(cy - fsGear * 0.45f), fsGear, ORANGE);
 
     int fsSpeed = (int)(34 * s);
     const char *spd = TextFormat("%d", speedKmh);
-    UIText(spd, (int)(cx + radius * 0.02f - UIMeasureText(spd, fsSpeed) * 0.5f),
+    UIText(spd, (int)(cx + radius * 0.10f - UIMeasureText(spd, fsSpeed) * 0.5f),
            (int)(cy - fsSpeed * 0.45f), fsSpeed, RAYWHITE);
 
     const char *kmh = "km/h";
@@ -298,14 +298,14 @@ static void DrawClusterLFAContent(const Car *car, int speedKmh, float w, float h
     int fsGear = (int)(40 * s);
     int fsSpeed = (int)(30 * s);
     Color gearCol = (rpmRatio > 0.92f && blink) ? (Color){ 235, 30, 20, 255 } : UI_ACCENT;
-    UITextDisplay(gearStr, (int)(cx - UIMeasureDisplay(gearStr, fsGear) * 0.5f - radius * 0.34f),
+    UITextDisplay(gearStr, (int)(cx - UIMeasureDisplay(gearStr, fsGear) * 0.5f - radius * 0.48f),
                   (int)(cy - fsGear * 0.62f), fsGear, gearCol);
     const char *spd = TextFormat("%d", speedKmh);
-    UITextDisplay(spd, (int)(cx + radius * 0.16f - UIMeasureDisplay(spd, fsSpeed) * 0.5f),
+    UITextDisplay(spd, (int)(cx + radius * 0.30f - UIMeasureDisplay(spd, fsSpeed) * 0.5f),
                   (int)(cy - fsSpeed * 0.55f), fsSpeed, RAYWHITE);
     const char *kmh = "km/h";
     int fsKmh = (int)(12 * s);
-    UIText(kmh, (int)(cx + radius * 0.16f - UIMeasureText(kmh, fsKmh) * 0.5f),
+    UIText(kmh, (int)(cx + radius * 0.30f - UIMeasureText(kmh, fsKmh) * 0.5f),
            (int)(cy + fsSpeed * 0.55f), fsKmh, LIGHTGRAY);
     /* RPM textual compacto bajo el arco */
     const char *rpmTxt = TextFormat("%d RPM", (int)car->rpm);
