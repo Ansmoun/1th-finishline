@@ -1083,3 +1083,52 @@ completa) - sprint_mundo_mitad (16:05 UTC)
   terminal). Hallazgo de BALANCE para el admin: los gates exigen tuning.
 - Tiempos de Mundo (37-80 s): el ritmo stock en la ruta completa
   (~135 s media vuelta con el driver) queda fuera; requiere tuning/grip.
+
+## 42. CIERRE DE JORNADA (17:10 UTC)
+
+### Verificacion final (regla sagrada)
+- Bateria completa local: 30/30 OK, `BATERIA_RC=0` (/tmp/bateria_final.log).
+- Smoke oficial 25 s headless: `SMOKERC=124` (supervivencia, sin crash).
+- CI (GitHub Actions, main): verde en los ultimos pushes
+  (runs 48105677356, 48101032456, 48100415994 - success).
+- Build sin warnings (`grep -c "warning|error" = 0`), raylib en
+  /tmp/raylib con PLATFORM_MEMORY.
+- git status limpio al cierre; build/save*.ini ignorados por git;
+  sin secretos en el arbol (scan de cadenas sensibles limpio).
+
+### HEAD final
+- `0464c6b` F3 (WIP): 3 puntos clasico en horquilla (alternancia hacia/
+  alejandose) - todo pusheado a main, incluida la ENTREGA.
+
+### Licencias
+- SIN assets nuevos esta sesion: no hay licencias nuevas que declarar.
+- Las licencias vigentes siguen en LICENSES.md (musica OGA CC0/CC-BY y
+  fuente ChakraPetch heredadas de sesiones previas).
+
+### Resumen de hitos de la orden (estado al cierre)
+1. Musica OpenGameArt (CC0/CC-BY documentado): COMPLETADO (heredado, S1).
+2. UI arcade 2000s (menus, logo, fuente): COMPLETADO (heredado, S1-S15).
+3. Cluster estilo LFA con selector: COMPLETADO (D3: LFA/CLASICO/MINIMAL,
+   S16-S17; selector verificado multi-res).
+4. Personalizacion (pintura solo carroceria, vinilos, rines, alerones):
+   COMPLETADO (heredado; B4 anclaje verificado).
+5. Tutorial que no se repite: COMPLETADO (test CI verde; S: logica de
+   marca de visto).
+6. Indicador de drift compacto: COMPLETADO (heredado, F4).
+7. Sistema de eventos + carrera rapida con los modos del catalogo:
+   E2E de arranque de los 6 modos sin crash (S36) + F3: el driver
+   completa un objetivo REAL (sprint_mundo_mitad, S41) con recompensa
+   persistida. Drift: mecanica 3x objetivo, vuelta contable pendiente
+   por geografia del cierre (S39-S40). Velocidad/tiempos: inasequibles
+   stock (balance, S41).
+
+### Pendientes explicitos para la proxima sesion
+- Vuelta contable de drift (1 de 2 wraps con checkpoints) con el driver
+  en modo drift: la zona final del anillo (idx 1072 + cierre) y las
+  horquillas 897-900 siguen trabando; todo el analisis y las
+  herramientas estan en S39-S40 (route_probe, gap_probe, watchdog,
+  SPAWN_U).
+- Balance de gates de velocidad (requiere tuning/grip de BRAVO o specs
+  nuevas).
+- Cuelgue historico idx~487 ASan (2 reproducciones en la sesion previa,
+  0 con watchdog en 4+ corridas completas): binario y metodo listos.
