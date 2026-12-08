@@ -107,7 +107,7 @@ void DrawMenuState(void) {
     int textW = UIMeasureText(cinta, (int)(18*s));
     float offset = fmodf(time * 80.0f, textW);
     DrawRectangle(0, 6, sw, (int)(24*s), UI_ACCENT);
-    DrawRectangle(0, 6 + (int)(24*s), sw, (int)(3*s), UI_DANGER);
+    DrawRectangle(0, 6 + (int)(24*s), sw, (int)(3*s), UI_ACCENT_DIM);
     for (float x = -textW + offset; x < sw + textW; x += textW)
         UIText(cinta, (int)x, 10, (int)(18*s), BLACK);
 
