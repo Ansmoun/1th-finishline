@@ -52,9 +52,9 @@ Texto normal `#D9D9DE`, atenuado `#8A8A90` (~35% de énfasis al degradar).
 1. Sombra dura negra desplazada (5.5% del tamaño, sin blur).
 2. Cuerpo ámbar `#FFB300` + segunda pasada clara `#FFD65C` 4.5% arriba
    (gradiente de 2 pasos, estilo vinilo dorado Initial-D).
-3. Banda de acento de altura 10% bajo el título con muesca triangular y
-   segmento rojo final (firma visual; el rojo aquí es marca, ≤ 10% de la
-   banda).
+3. Banda de acento de altura 10% bajo el título con muesca triangular en
+   `#FFD65C` (familia dorada; el rojo NO se usa en el logo: solo
+   peligro, §6).
 4. Subtítulo display blanco 92% debajo de la banda.
 
 ## Componentes canónicos
@@ -67,7 +67,8 @@ Texto normal `#D9D9DE`, atenuado `#8A8A90` (~35% de énfasis al degradar).
   bloque rojo 6 px a la izquierda (firmas de esquina).
 - **Diálogo modal**: panel `UI_BG_PANEL` con barra superior de 4 px del
   color de severidad (ámbar normal, rojo para salir).
-- **Cinta superior del menú**: fondo ámbar, texto negro, filete rojo 3 px.
+- **Cinta superior del menú**: fondo ámbar, texto negro, filete 3 px en
+  `#7A5500` (divisor; el rojo no decora, §6).
 
 ## Verificación (CONTRATO-UI §7)
 
@@ -75,3 +76,15 @@ Texto normal `#D9D9DE`, atenuado `#8A8A90` (~35% de énfasis al degradar).
 - Contraste numérico texto/fondo: ámbar `#FFB300` sobre `#0A0A0E` = ratio
   9.9:1; blanco 78% sobre negro ≥ 7:1 (cumple §6).
 - Regeneración: `bash tools/build_harnesses.sh && ./build/uisnap_menu 1920 1080 out`.
+
+## Muestras (regenerables, no se commitean PNGs: REPO_PESO regla 3)
+
+- Menu: `./build/uisnap_menu 1280 720 /tmp/menu` — logo dorado 2 pasos +
+  banda con muesca clara, cinta ambar con filete DIM, DANGER solo en el
+  marcador del footer (300 px a 720p; auditoria 2026-12-08, ENTREGA
+  S31/S32).
+- Selector: `./build/uisnap_select 1280 720 fichas /tmp/sel` — setup de
+  carrera rapida (MODO/HORA/CLIMA/TRAFICO) centrado, tono SOFT para
+  texto secundario (CONTRASTE.md, S30).
+- Fuente: `./build/fontsnap` (Chakra Petch Bold Italic OFL + Rajdhani
+  Bold OFL).
