@@ -218,6 +218,23 @@ static void LapUpdate(Car *car, float dt)
             return;
         }
   }
+    /* H6: checkpoint de velocidad armado - gate en vivo por progreso. */
+    const EventoDef *vel = EventosArmada();
+    if (vel != NULL && !strcmp(vel->tipo, "velocidad") && vel->meta > 0.0f
+        && strcmp(vel->pista, TrackName(TrackCurrent())) == 0) {
+        float distV = 0.0f;
+        float uV = RaceProgressAny(car->position.x, car->position.z, &distV);
+        if (distV <= 30.0f && uV >= vel->meta
+            && car->absVel * 3.6f >= vel->objetivo) {
+            const EventoDef *evV = EventosNotifySpeed(
+                TrackName(TrackCurrent()), uV, car->absVel * 3.6f);
+            if (evV != NULL) {
+                s_results.evWon = true;
+                s_results.evReward = evV->recompensa;
+                if (s_results.clock <= 0.0f) s_results.clock = 4.0f;
+            }
+        }
+    }
     /* FIX progresion: el Mundo (prototipo) NO es pista modelo pero si
        tiene ruta cerrada (WorldProgressAt): sin esto sus vueltas nunca
        se completaban y el duelo de Rin y el trigger del cap1 (record en
@@ -270,6 +287,9 @@ static void LapUpdate(Car *car, float dt)
                     }
                     s_results.clean = Economy_LapBase() >= 0 && s_results.pay.clean > 0;
                     s_results.driftPoints = Economy_DriftPending();
+                    /* H6: evento drift - puntos de derrape de la vuelta. */
+                    EventosNotifyDrift(TrackName(TrackCurrent()),
+                                       s_results.driftPoints);
                     s_results.clock = 5.0f;
                     AudioSysResultsJingle();
                     /* J1: sin rival activo (contrarreloj) no hay veredicto

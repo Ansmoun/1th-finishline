@@ -9,9 +9,11 @@
  * (assets/data/eventos.txt). Tipos: duelo (bate el tiempo de un
  * rival), tiempo (reto cronometrado), entrega (vuelta rapida con
  * carga), sprint (J4: punto-a-punto hasta "meta" en progreso 0..1,
- * se arma desde el navegador de EXTRAS). Los no-sprint se evaluan
- * al completar vuelta en su pista y pagan recompensa una sola vez
- * ("ev:<id>" en el save).
+ * se arma desde el navegador de EXTRAS), velocidad (H6: checkpoint
+ * de velocidad, gate "meta" con "objetivo" en km/h, se arma) y
+ * drift (H6: puntos de derrape en una vuelta, objetivo en puntos).
+ * Los no-sprint se evaluan al completar vuelta en su pista y pagan
+ * recompensa una sola vez ("ev:<id>" en el save).
  */
 
 #define EVENTO_ID_MAX   48
@@ -35,6 +37,16 @@ void EventosLoad(void);
 int  EventosCount(void);
 const EventoDef *EventosGet(int i);
 bool EventosIsDone(const char *id);
+
+/* H6: gate de velocidad del evento "velocidad" ARMADO de esa pista:
+ * se completa al cruzar el progreso "meta" con velocidad >= objetivo.
+ * Devuelve el evento completado (paga + toast) o NULL. */
+const EventoDef *EventosNotifySpeed(const char *trackName, float progress,
+                                    float kmh);
+
+/* H6: puntos de derrape de la vuelta (tipo "drift"). Devuelve el
+ * evento completado (paga + toast) o NULL. */
+const EventoDef *EventosNotifyDrift(const char *trackName, float points);
 
 /* Evalua al completar una vuelta; si completa un evento devuelve su
    def (para el toast) y NULL si no hay novedad. Los eventos tipo

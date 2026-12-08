@@ -130,6 +130,56 @@ const EventoDef *EventosNotifyLap(const char *trackName, float lapTime, bool cle
     return NULL;
 }
 
+/* H6: checkpoint de velocidad (tipo "velocidad"): gate a lo largo de la
+   ruta (meta = progreso 0..1); se completa al cruzarlo con velocidad
+   >= objetivo (km/h). Solo se evalua el evento ARMADO de la pista
+   actual (el gate en vivo es su modo de carrera). */
+const EventoDef *EventosNotifySpeed(const char *trackName, float progress,
+                                    float kmh)
+{
+    EventosLoad();
+    const EventoDef *armed = EventosArmada();
+    if (!trackName || armed == NULL || strcmp(armed->tipo, "velocidad") != 0)
+        return NULL;
+    if (strcmp(armed->pista, trackName) != 0 || armed->done) return NULL;
+    if (armed->meta <= 0.0f || armed->meta > 1.0f) return NULL;
+    if (progress < armed->meta || kmh < armed->objetivo) return NULL;
+    EventoDef *e = NULL;
+    for (int i = 0; i < s_count; i++)
+        if (strcmp(s_evts[i].id, armed->id) == 0) { e = &s_evts[i]; break; }
+    if (e == NULL) return NULL;
+    e->done = true;
+    SaveSetOptionInt(SaveKey(e->id), 1);
+    SaveAddMoney(e->recompensa);
+    snprintf(s_toast, sizeof(s_toast), "CHECKPOINT DE VELOCIDAD: %s  (+$%d)",
+             e->desc[0] ? e->desc : e->id, e->recompensa);
+    s_toastClock = 4.0f;
+    s_armed = false;
+    return e;
+}
+
+/* H6: evento de drift (tipo "drift"): puntos de derrape acumulados en
+   UNA vuelta; se evalua al completar la vuelta (como "tiempo"). */
+const EventoDef *EventosNotifyDrift(const char *trackName, float points)
+{
+    EventosLoad();
+    if (!trackName || points <= 0.0f) return NULL;
+    for (int i = 0; i < s_count; i++) {
+        EventoDef *e = &s_evts[i];
+        if (e->done || strcmp(e->tipo, "drift") != 0) continue;
+        if (strcmp(e->pista, trackName) != 0) continue;
+        if (points < e->objetivo) continue;
+        e->done = true;
+        SaveSetOptionInt(SaveKey(e->id), 1);
+        SaveAddMoney(e->recompensa);
+        snprintf(s_toast, sizeof(s_toast), "EVENTO DRIFT COMPLETADO: %s  (+$%d)",
+                 e->desc[0] ? e->desc : e->id, e->recompensa);
+        s_toastClock = 4.0f;
+        return e;
+    }
+    return NULL;
+}
+
 void EventosNotifyDuel(const char *trackName, bool won)
 {
     EventosLoad();
@@ -162,7 +212,10 @@ void EventosArm(const char *id)
     if (!id) { s_armed = false; return; }
     for (int i = 0; i < s_count; i++) {
         if (strcmp(s_evts[i].id, id) != 0) continue;
-        if (strcmp(s_evts[i].tipo, "sprint") != 0 || s_evts[i].done) {
+        /* H6: ademas del sprint se puede armar un checkpoint de velocidad
+           (gate en vivo a lo largo de la ruta). */
+        if ((strcmp(s_evts[i].tipo, "sprint") != 0
+             && strcmp(s_evts[i].tipo, "velocidad") != 0) || s_evts[i].done) {
             s_armed = false;
             return;
         }
