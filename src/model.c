@@ -773,6 +773,10 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
 void ModelInitSlots(ModelSlot *slots) {
     g_slots = slots;
     for (int i = 0; i < MODEL_COUNT; i++) {
+        /* Inicializacion completa: harnesses y herramientas declaran el
+           array en pila sin {0}; un 'loaded' con basura hacia que
+           ModelFreeSlot liberase datos inexistentes (SEGV en UnloadModel). */
+        memset(&slots[i], 0, sizeof(ModelSlot));
         slots[i].scale     = 1.5f;
         slots[i].uvFlip    = 0;
         slots[i].yOffset   = 0.0f;

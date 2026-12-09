@@ -422,6 +422,39 @@ static void PersistVinyl(const ModelSlot *sl, const char *carId)
 enum { CARSEL_TODOS = 0, CARSEL_MIOS, CARSEL_STOCK, CARSEL_GROUP_N };
 static const char *kGroupNames[CARSEL_GROUP_N] = { "TODOS", "MIS COCHES", "STOCK" };
 static int   s_group = CARSEL_TODOS;
+static bool  s_fichaVisible = false;
+
+static const char *SelectCarId(int ci, char *buf, size_t n)
+{
+    const char *p = ModelPathOf(ci);
+    const char *base = p ? strrchr(p, '/') : NULL;
+    base = base ? base + 1 : p;
+    snprintf(buf, n, "%s", base ? base : "?");
+    char *dot = strrchr(buf, '.');
+    if (dot) *dot = '\0';
+    return buf;
+}
+
+static Texture2D SelectCarThumb(int ci, bool *ok)
+{
+    static Texture2D tex[MODEL_COUNT];
+    static bool tried[MODEL_COUNT];
+    static bool have[MODEL_COUNT];
+    *ok = false;
+    if (ci < 0 || ci >= MODEL_COUNT) return (Texture2D){ 0 };
+    if (!tried[ci]) {
+        tried[ci] = true;
+        char id[64], path[192];
+        SelectCarId(ci, id, sizeof(id));
+        snprintf(path, sizeof(path), "assets/cars/thumbs/%s.png", id);
+        if (FileExists(path)) {
+            tex[ci] = LoadTexture(path);
+            have[ci] = (tex[ci].id != 0);
+        }
+    }
+    *ok = have[ci];
+    return tex[ci];
+}
 static int   s_list[MODEL_COUNT];
 static int   s_listN = 0;
 static int   s_selPos = 0;
@@ -548,6 +581,10 @@ void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, floa
     if (IsKeyPressed(KEY_U) && sl && sl->loaded && !vinylEditing) {
         TuningCycleWheels(sl);
         PersistTuning(sl, ModelPathOf(*curSlot));
+    }
+    if (IsKeyPressed(KEY_F) && !vinylEditing) {
+        s_fichaVisible = !s_fichaVisible;
+        AudioSysUiNavigate();
     }
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
         AudioSysUiBack();
@@ -680,6 +717,19 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
         while (nfs > 8 && UIMeasureText(nm, nfs) > (int)(w - 12*s)) nfs -= 1;
         UITextMenu(nm, (int)(r.x + 6*s), (int)(r.y + 8*s), nfs,
                    act ? RAYWHITE : Fade(RAYWHITE, 0.7f));
+        bool hasThumb = false;
+        Texture2D th = SelectCarThumb(ci, &hasThumb);
+        if (hasThumb) {
+            float tw = w - 14*s, thh = 34*s;
+            float k = ((float)th.width / th.height > tw / thh)
+                          ? tw / (float)th.width : thh / (float)th.height;
+            float dw = (float)th.width * k, dh = (float)th.height * k;
+            Rectangle dst = { r.x + (w - dw) * 0.5f, r.y + 24*s, dw, dh };
+            DrawTexturePro(th,
+                           (Rectangle){ 0, 0, (float)th.width, (float)th.height },
+                           dst, (Vector2){ 0, 0 }, 0.0f,
+                           act ? WHITE : Fade(WHITE, 0.75f));
+        }
         const CarBuild *bi = PartsBuildFor(ci);
         if (bi) {
             UITextTech(TextFormat("%d CV", PartsPowerHp(bi)),
@@ -780,13 +830,13 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
                sw/2 - UIMeasureText("IZQ/DER: coche   TAB: grupo   ENTER: correr   ESC: volver",
                                     (int)(13*s))/2,
                sh - (int)(44*s), (int)(13*s), Fade(LIGHTGRAY, 0.95f));
-        UIText("C: tinte   V: vinilos   T/Y: aleron+color   U: llantas",
-               sw/2 - UIMeasureText("C: tinte   V: vinilos   T/Y: aleron+color   U: llantas",
+        UIText("C: tinte   V: vinilos   T/Y: aleron+color   U: llantas   F: ficha tecnica",
+               sw/2 - UIMeasureText("C: tinte   V: vinilos   T/Y: aleron+color   U: llantas   F: ficha tecnica",
                                     (int)(12*s))/2,
                sh - (int)(26*s), (int)(12*s), Fade(GRAY, 0.9f));
     }
 
-    if (curSlot >= 0 && PartsBuildFor(curSlot)) {
+    if (curSlot >= 0 && PartsBuildFor(curSlot) && s_fichaVisible) {
         int px = sw - (int)(430*s), py = (int)(90*s);
         int pw = (int)(390*s), ph = (int)(240*s);
         DrawRectangle(px, py, pw, ph, Fade(BLACK, 0.55f));
@@ -823,8 +873,11 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
         UIText(line, px + (int)(14*s), dy, (int)(14*s), LIGHTGRAY);
     }
 
-    /* U8: barras de stats comparativas entre todos los coches */
-    if (curSlot >= 0 && PartsBuildFor(curSlot) && !(slots[curSlot].vinyl.editMode)) {
+    /* U8: barras de stats comparativas entre todos los coches. Panel
+       derecho (libre de los chips de grupo); FICHA TECNICA lo sustituye
+       cuando el jugador la pide con F (oculta por defecto). */
+    if (curSlot >= 0 && PartsBuildFor(curSlot) && !s_fichaVisible
+        && !(slots[curSlot].vinyl.editMode)) {
         float hpMax = 1.0f, massMin = 1e9f, massMax = 1.0f, gripMax = 1.0f;
         for (int i = 0; i < MODEL_COUNT; i++) {
             const CarBuild *bi = PartsBuildFor(i);
@@ -842,7 +895,7 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
         float hpMe = (float)PartsPowerHp(PartsBuildFor(curSlot));
         char line[96];
 
-        int bx = (int)(40*s), by = (int)(90*s);
+        int bx = sw - (int)(310*s), by = (int)(90*s);
         int bw = (int)(270*s), bh = (int)(150*s);
         DrawRectangle(bx, by, bw, bh, Fade(BLACK, 0.55f));
         DrawRectangleLinesEx((Rectangle){ (float)bx, (float)by,
