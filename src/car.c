@@ -25,7 +25,11 @@
 #define CAR_STEER_ALAT     17.0f
 #define CAR_STEER_ASSIST_R 0.13f
 #define CAR_STEER_ASSIST_V 2.0f
-#define CAR_REAR_SLIP_MAX  0.40f
+/* Queja admin 2026-12-11: 0.40 rad dejaba al trasero pasar el pico del
+ * neumatico (~0.25 con B=12) sin potencia: frenar+girar caia del pico y
+ * espiraba a trompo. Base cerca del pico (estable); con potencia el hold
+ * lo sube hasta CAR_DRIFT_SLIP_CAP para el drift progresivo. */
+#define CAR_REAR_SLIP_MAX  0.26f
 #define CAR_ALIGN_BETA_MIN 0.12f
 #define CAR_ALIGN_VX_MIN   4.0f
 #define CAR_ALIGN_GAIN     0.8f
@@ -48,7 +52,13 @@
 #define CAR_DRIFT_ASSIST_W  0.9f   /* escala simetrica de banda en drift */
 #define CAR_DRIFT_TH_MIN    0.75f  /* acelerador que sostiene el drift al 100% */
 #define CAR_DRIFT_CS_FEED   0.80f  /* contra-volante des-sostiene el drift */
-#define CAR_DRIFT_TRAIL_BR  0.45f  /* A2: freno parcial que suelta trasero (trail) */
+#define CAR_DRIFT_TRAIL_BR  0.70f  /* A2: freno parcial que suelta trasero (trail);
+                                    * queja admin 2026-12-11: 0.45 soltaba el
+                                    * eje trasero con girar+frenar suave */
+#define CAR_REAR_STABILITY  1.06f  /* margen de estabilidad del eje trasero:
+                                    * agarra ~6% mas que el delantero, el
+                                    * limite normal es subviraje y el trasero
+                                    * solo cede con potencia/freno de mano */
 #define CAR_SPIN_BETA       1.05f  /* ~60 deg: umbral de trompo */
 #define CAR_SPIN_GAIN       1.1f   /* par de alineacion del salvavidas */
 #define CAR_SPIN_YAW_MAX    3.2f   /* techo de yawRate en trompo */
@@ -417,7 +427,12 @@ static void CarPhysicsStep(Car *c, float dt) {
                               0.0f, 1.0f);
     float slipOut    = clampf((CAR_SPIN_BETA * 1.10f - fabsf(slipRear)) / 0.25f,
                               0.0f, 1.0f);
-    float powerIn    = fmaxf(thFactor, trailFactor);
+    /* Queja admin 2026-12-11: con trailFactor a peso completo, frenar al
+     * 50% abria TODO el paquete de drift (-27% agarre trasero + techo de
+     * slip) y girar+frenar era un trompo seguro. El freno ahora media a la
+     * mitad: la rotacion de trail-braking existe pero no sostiene un
+     * derrape; eso sigue siendo del acelerador. */
+    float powerIn    = fmaxf(thFactor, trailFactor * 0.5f);
     float driveSide  = 1.0f - sp->driveBias;
     /* Contra-volante activo des-sostiene el derrape: con el volante en el
        sentido del derrape (mismo signo que betaDrift: girar a derecha deja
@@ -456,7 +471,14 @@ static void CarPhysicsStep(Car *c, float dt) {
             if (betaDrift > 0.0f) csLo -= ext;
             else csHi += ext;
         }
-        steerEff = clampf(steerEff, csLo, csHi);
+        /* Solo se LIMITA el exceso de volante (csHi); la abrazadera baja
+         * forzaba la rueda a perseguir la direccion del movimiento en
+         * cuanto el coche deslizaba (traza 2026-12-11: slipR -> -1.4 rad,
+         * grip 1.00 constante): mantenian el morro a maximo slip y
+         * completaban el trompo. Sin ella, el slip delantero crece con
+         * beta, el neumatico pasa su pico y el morro deja de tirar:
+         * el trompo se auto-limita. El contra-volante queda libre. */
+        if (steerEff > csHi) steerEff = csHi;
         c->steerAngle = steerEff;
     }
     float slipFront = atan2f(vy + a * c->yawRate, absVx) - dir * steerEff;
@@ -465,7 +487,12 @@ static void CarPhysicsStep(Car *c, float dt) {
     float surface = c->offroad ? CAR_OFFROAD_GRIP : 1.0f;
     float halfWeight = sp->mass * g * 0.5f;
     float Df = sp->tireD * surface * powf(loadFront / halfWeight, sp->loadSens);
-    float Dr = sp->tireD * surface * powf(loadRear / halfWeight, sp->loadSens);
+    /* El margen trasero es de COAST/freno (el caso 'girar y desacelerar');
+     * a plena potencia se anula para que el power-over siga soltando el
+     * eje trasero como siempre. */
+    float rearMargin = 1.0f + (CAR_REAR_STABILITY - 1.0f) * (1.0f - th);
+    float Dr = sp->tireD * surface * rearMargin
+             * powf(loadRear / halfWeight, sp->loadSens);
     float maxFF = Df * loadFront;
     float maxFR = Dr * loadRear;
     /* Techo alto (solo estabilidad numerica): el neumatico ya puede pasar
