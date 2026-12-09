@@ -44,6 +44,12 @@
 #define CAR_DRIFT_GAIN     2.5f
 #define CAR_DRIFT_THRESH   0.15f
 #define CAR_DRIFT_MIN_VX   4.0f
+/* Deteccion de derrape por angulo de CUERPO con histeresis (queja admin
+ * 2026-12-13: encendia a ~6 deg de cuerpo pesando el slip del neumatico).
+ * ON a 12 deg sostenido 0.15 s, OFF a 7 deg sostenido el mismo hold. */
+#define CAR_DRIFT_ON_DEG   12.0f
+#define CAR_DRIFT_OFF_DEG   7.0f
+#define CAR_DRIFT_ON_HOLD   0.15f
 /* B7/#29: drift como mecanica */
 /* Queja admin 2026-12-12: el drift debe ser un RECURSO (trazada mas rapida
  * en curva cerrada a sobrevelocidad, como ToCA/NFS), no una desventaja.
@@ -64,10 +70,13 @@
 #define CAR_DRIFT_ASSIST_W  0.9f   /* escala simetrica de banda en drift */
 #define CAR_DRIFT_TH_MIN    0.75f  /* acelerador que sostiene el drift al 100% */
 #define CAR_DRIFT_CS_FEED   1.00f  /* contra-volante des-sostiene el drift */
-#define CAR_REAR_STABILITY  1.06f  /* margen de estabilidad del eje trasero:
-                                    * agarra ~6% mas que el delantero, el
+#define CAR_REAR_STABILITY  1.12f  /* margen de estabilidad del eje trasero:
+                                    * agarra ~12% mas que el delantero, el
                                     * limite normal es subviraje y el trasero
-                                    * solo cede con potencia/freno de mano */
+                                    * SOLO cede en situaciones extremas
+                                    * (potencia/freno de mano/handbrake);
+                                    * queja admin 2026-12-13: perdia el
+                                    * control con demasiada facilidad */
 #define CAR_SPIN_BETA       1.05f  /* ~60 deg: umbral de trompo */
 #define CAR_SPIN_GAIN       1.1f   /* par de alineacion del salvavidas */
 #define CAR_SPIN_YAW_MAX    3.2f   /* techo de yawRate en trompo */
@@ -684,7 +693,23 @@ static void CarPhysicsStep(Car *c, float dt) {
     beta = atan2f(nvy, fmaxf(fabsf(nvx), 0.01f));
     float slipMag = fabsf(slipRearRaw) + fabsf(beta) * 0.5f;
     c->driftAmount = clampf((slipMag - CAR_DRIFT_LO_SLIP) * CAR_DRIFT_GAIN, 0.0f, 1.0f);
-    c->drifting = c->driftAmount > CAR_DRIFT_THRESH && c->absVel > CAR_DRIFT_MIN_VX;
+    /* QUEJA ADMIN 2026-12-13 (analisis con sondas headless): la bandera
+     * encendia con el cuerpo a solo ~6 deg porque slipMag pesa el slip del
+     * NEUMATICO (que llega a 12-13 deg en transitorios de freno/baden sin
+     * que el coche se ponga de lado): el HUD y los puntos contaban
+     * derrapes invisibles. Ahora la deteccion es por ANGULO DE CUERPO (lo
+     * que ve el jugador) con histeresis y sosten: ON a 12 deg durante
+     * 0.15 s, OFF a 7 deg sostenido el mismo hold. */
+    float betaDeg = fabsf(beta) * 57.2957795f;
+    if (c->drifting) {
+        if (betaDeg >= CAR_DRIFT_OFF_DEG) c->driftDetT = CAR_DRIFT_ON_HOLD;
+        else c->driftDetT -= dt;
+    } else {
+        if (betaDeg >= CAR_DRIFT_ON_DEG) c->driftDetT += dt;
+        else c->driftDetT = 0.0f;
+        if (c->driftDetT > CAR_DRIFT_ON_HOLD) c->driftDetT = CAR_DRIFT_ON_HOLD;
+    }
+    c->drifting = c->driftDetT >= CAR_DRIFT_ON_HOLD && c->absVel > CAR_DRIFT_MIN_VX;
 }
 
 /* ganchos para el harness de regresion de fisica (C9): inyectan inputs

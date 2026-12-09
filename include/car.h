@@ -83,6 +83,7 @@ typedef struct Car {
 
     bool    drifting;
     float   driftTime;
+    float   driftDetT;
     float   driftAmount;
 
     float   slopeFwd;
