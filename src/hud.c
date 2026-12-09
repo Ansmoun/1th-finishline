@@ -35,6 +35,13 @@ static void FmtTime(char *buf, size_t cap, float t)
     snprintf(buf, cap, "%d:%05.2f", min, sec);
 }
 
+static void TextSh(const char *t, int x, int y, int fs, Color c)
+{
+    /* sombra dura 1px: legibilidad sobre cielo/carretera sin cajas */
+    UIText(t, x + 1, y + 1, fs, Fade(BLACK, 0.85f));
+    UIText(t, x, y, fs, c);
+}
+
 static void Panel(Rectangle r, Color border)
 {
     DrawRectangleRec(r, (Color){ 8, 8, 12, 175 });
@@ -80,96 +87,82 @@ void DrawMoneyHud(int money)
 void DrawLapHud(const LapHudInfo *info)
 {
     if (info == NULL) return;
+    /* REDISENO 2026-12-12 (queja admin: "revoluciona el HUD"): la parte
+     * superior copia la gramatica de los juegos modernos (Forza/GT): NADA
+     * de cajas, columna tipografica alineada a la derecha, centro de la
+     * pantalla despejado para lo contextual. Jerarquia por TAMANO y
+     * CONTRASTE (CONTRATO-UI 1.1): el tiempo actual es el unico dominante;
+     * todo lo demas es mayoria silenciosa en gris pequeno. */
     float s = UIHudS();
+    int sw = GetScreenWidth();
+    int xr = sw - (int)(14 * s);
+    int y = (int)(10 * s);
 
     char cur[16], last[16], best[16];
     FmtTime(cur, sizeof(cur), info->cur);
     FmtTime(last, sizeof(last), info->last);
     FmtTime(best, sizeof(best), info->best);
 
-    int secs = TrackSectorCount();
-    /* coord #18: delta contra el ghost del record (GHOST +0.42), una fila
-       mas bajo los sectores; se calcula ANTES del panel para dimensionarlo */
-    bool hasGhost = TrackGhostDeltaValid();
-    int w = (int)(252 * s);
-    /* U2: el panel de vuelta absorbe la linea de pista (antiguo
-       DrawTrackStrip) para que el HUD de carrera tenga una sola zona
-       superior. */
-    int h = (int)(92 * s) + (secs > 0 ? (int)(18 * s) : 0) +
-            (hasGhost ? (int)(18 * s) : 0);
-    int x, y;
-    UIAnchor(0.5f, 0.0f, -126.0f, 8, &x, &y);
-    /* panel silencioso (CONTRATO-UI 1.2: la mayoria silenciosa; el tiempo
-       actual domina por tamano, la caja no compite) */
-    DrawRectangleRec((Rectangle){ (float)x, (float)y, (float)w, (float)h },
-                     Fade(BLACK, 0.42f));
-    DrawRectangleLinesEx((Rectangle){ (float)x, (float)y, (float)w, (float)h },
-                         1.0f, Fade(RAYWHITE, 0.25f));
+    /* fila 1: contexto discreto (labels pequenos, gris, mayusculas) */
+    int fs1 = (int)(11 * s);
+    const char *r1 = TextFormat("VUELTA %d \xC2\xB7  %s", info->laps + 1,
+                                TrackName(TrackCurrent()));
+    TextSh(r1, xr - UIMeasureText(r1, fs1), y, fs1, Fade(LIGHTGRAY, 0.95f));
+    y += (int)(16 * s);
 
-    int pad = (int)(12 * s);
-    int y0 = y + (int)(8 * s);
-    UIText(TextFormat("VUELTA %d", info->laps + 1), x + pad, y0,
-           (int)(16 * s), LIGHTGRAY);
-    int fsCur = (int)(22 * s);
-    UIText(cur, x + w - pad - UIMeasureText(cur, fsCur), y0 - (int)(2 * s),
-           fsCur, RAYWHITE);
+    /* fila 2: tiempo actual, el UNICO elemento dominante de la parte alta */
+    int fs2 = (int)(34 * s);
+    TextSh(cur, xr - UIMeasureText(cur, fs2), y, fs2, RAYWHITE);
+    y += (int)(37 * s);
 
-    UIText(TextFormat("PISTA %d/%d: %s", TrackCurrent() + 1, TrackCount(),
-                      TrackName(TrackCurrent())),
-           x + pad, y0 + (int)(21 * s), (int)(11 * s), GRAY);
-    UIText(TextFormat("ULTIMA %s", last), x + pad, y0 + (int)(38 * s),
-           (int)(15 * s), LIGHTGRAY);
-    UIText(TextFormat("MEJOR  %s", best), x + pad, y0 + (int)(56 * s),
-           (int)(15 * s), UI_ACCENT);
+    /* fila 3: mejor (acento ambar) + ultima (gris) */
+    int fs3 = (int)(14 * s);
+    const char *mej = TextFormat("MEJ %s", best);
+    const char *ult = TextFormat("ULT %s", last);
+    int wm = UIMeasureText(mej, fs3), wu = UIMeasureText(ult, fs3);
+    TextSh(ult, xr - wm - (int)(16 * s) - wu, y, fs3, GRAY);
+    TextSh(mej, xr - wm, y, fs3, UI_ACCENT);
+    y += (int)(20 * s);
 
-    int cbSize = (int)(20 * s);
-    int cbX = x + w - pad - 3 * (cbSize + (int)(6 * s)) + (int)(6 * s);
-    int cbY = y0 + (int)(38 * s);
-    for (int k = 0; k < 3; k++) {
-        Rectangle c = { (float)(cbX + k * (cbSize + (int)(6 * s))),
-                        (float)cbY, (float)cbSize, (float)cbSize };
-        DrawRectangleRec(c, info->cp[k] ? GREEN : (Color){ 40, 40, 40, 255 });
-        DrawRectangleLinesEx(c, 1.0f, RAYWHITE);
-        UIText(TextFormat("%d", k + 1), (int)c.x + cbSize / 2 - 3,
-               (int)c.y + (int)(3 * s), (int)(13 * s),
-               info->cp[k] ? BLACK : GRAY);
+    /* checkpoints: 3 puntos diminutos right-aligned */
+    for (int k = 2; k >= 0; k--) {
+        int cx = xr - (int)(5 * s) - (2 - k) * (int)(14 * s);
+        Color cc = info->cp[k] ? GREEN : (Color){ 70, 70, 80, 255 };
+        DrawCircle(cx, y + (int)(4 * s), 4.0f * s, cc);
     }
+    y += (int)(14 * s);
 
-    /* coord #18: delta contra el ghost del record; verde = por delante,
-       naranja = por detras (misma convencion que los sectores J1) */
-    if (hasGhost) {
+    /* ghost delta: contextual, solo cuando existe (CONTRATO-UI 3.3) */
+    if (TrackGhostDeltaValid()) {
         float gd = TrackGhostDelta();
-        int fsG = (int)(12 * s);
-        int gy = cbY + cbSize + (int)(5 * s) +
-                 (secs > 0 ? (int)(18 * s) : 0);
+        int fsG = (int)(13 * s);
+        const char *gt = TextFormat("GHOST %+.2f", gd);
         Color gc = gd <= -0.005f ? LIME : (gd >= 0.005f ? ORANGE : RAYWHITE);
-        UIText(TextFormat("GHOST %+.2f", gd), x + pad, gy, fsG, gc);
+        TextSh(gt, xr - UIMeasureText(gt, fsG), y, fsG, gc);
+        y += (int)(17 * s);
     }
 
-    /* J1: sectores de contrarreloj de BRAVO (delta last-best por sector;
-       + = mas lento que el mejor). Solo si la pista define sectores. */
+    /* sectores: una fila compacta, solo si la pista los define */
+    int secs = TrackSectorCount();
     if (secs > 0) {
         int fsS = (int)(12 * s);
-        int sy = cbY + cbSize + (int)(5 * s);
-        int cellW = (w - 2 * pad) / (secs > 3 ? secs : 3);
-        for (int k = 0; k < secs && k < 3; k++) {
-            float lastS = TrackSectorLast(k);
-            float bestS = TrackSectorBest(k);
+        int xS = xr;
+        for (int k = secs - 1; k >= 0; k--) {
             float d = TrackSectorDelta(k);
             const char *txt;
             Color col = GRAY;
-            if (lastS <= 0.0f)
+            if (TrackSectorLast(k) <= 0.0f)
                 txt = TextFormat("S%d --", k + 1);
-            else if (bestS <= 0.0f) {
-                char sb[16];
-                FmtTime(sb, sizeof(sb), lastS);
-                txt = TextFormat("S%d %s", k + 1, sb);
-                col = LIGHTGRAY;
-            } else {
+            else if (TrackSectorBest(k) <= 0.0f)
+                txt = TextFormat("S%d SI", k + 1), col = LIGHTGRAY;
+            else {
                 txt = TextFormat("S%d %+.2f", k + 1, d);
                 col = d <= -0.005f ? LIME : (d >= 0.005f ? ORANGE : RAYWHITE);
             }
-            UIText(txt, x + pad + k * cellW, sy, fsS, col);
+            int wt = UIMeasureText(txt, fsS);
+            xS -= wt;
+            TextSh(txt, xS, y, fsS, col);
+            xS -= (int)(12 * s);
         }
     }
 }
@@ -280,9 +273,10 @@ static void DrawClusterLFAContent(const Car *car, int speedKmh, float w, float h
         if (nf < 0.0f) nf = 0.0f;
         if (nf > 1.0f) nf = 1.0f;
         float na0 = 150.0f, na1 = 215.0f;
-        Color nc = car->nitroActive ? SKYBLUE
-                 : (nf > 0.25f ? (Color){ 255, 179, 0, 255 }
-                               : (Color){ 235, 30, 20, 255 });
+        /* color propio del nitro (peticion admin): CIAN, distinto del
+           ambar/rojo del tacometro; se enciende al activarse */
+        Color nc = car->nitroActive ? (Color){ 90, 220, 255, 255 }
+                                    : (Color){ 60, 150, 190, 255 };
         DrawRing((Vector2){ cx, cy }, radius * 1.02f, radius * 1.12f,
                  na0, na1, 8, (Color){ 40, 40, 46, 160 });
         if (nf > 0.004f)
@@ -291,7 +285,8 @@ static void DrawClusterLFAContent(const Car *car, int speedKmh, float w, float h
         const char *nl = "N";
         int nfsN = (int)(11 * s);
         UIText(nl, (int)(cx - radius * 1.22f), (int)(cy - nfsN * 0.5f),
-               nfsN, car->nitroActive ? SKYBLUE : Fade(GRAY, 0.9f));
+               nfsN, car->nitroActive ? (Color){ 90, 220, 255, 255 }
+                                      : Fade(GRAY, 0.9f));
     }
 
     /* marchas + velocidad grandes en el centro (LFA: digital, alta jerarquia) */
@@ -982,7 +977,7 @@ void DrawRivalHud(const Vector3 *player)
        (columna abajo-izquierda: mapa -> rival -> barra de ruta) */
     int x0 = (int)(12 * s);
     int y0 = TrackIsJaponTrack()
-           ? sh - (int)(83 * s)
+           ? sh - 83                      /* mapa Japon: px FIJOS, sin escala */
            : sh - box - (int)(84 * s);
 
     float dP = 0.0f;
