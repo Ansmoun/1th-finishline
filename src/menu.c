@@ -10,8 +10,10 @@
 #include "save.h"
 #include "audio_sys.h"
 #include "dialog_ui.h"
+#include "model.h"
 #include <stdio.h>
 #include "raylib.h"
+#include "rlgl.h"
 #include <math.h>
 #include <string.h>
 
@@ -20,6 +22,109 @@
 
 static int currentMainLine = MAIN_MENU_QUICK_RACE;
 static float logoTimer = 0.0f;
+
+/* ---- Vitrina 3D del menu principal (estilo Gran Turismo) ----
+   Un coche del catalogo sobre podio oscuro, camara baja con deriva lenta
+   y barrido de 180 deg al ciclar al siguiente coche (pase cinematografico).
+   Slot propio: cargar un coche por vez (LoadSlotModel es idempotente) para
+   no duplicar la VRAM del slot de gameplay; se libera al salir del menu. */
+#define MENU_SHOW_TIME 9.0f
+static ModelSlot s_menuShow[MODEL_COUNT];
+static bool s_menuShowInit = false;
+static int  s_menuShowIdx = -1;
+static float s_menuShowTimer = 0.0f;
+static float s_menuShowYaw = 0.0f;
+static float s_menuSweep = 1.0f;
+static char s_menuShowName[96] = "";
+static bool s_menuShowHas = false;
+
+static bool MenuShowcaseLoadAt(int idx)
+{
+    if (s_menuShowIdx >= 0) ModelUnloadSlot(s_menuShow, s_menuShowIdx);
+    if (!ModelLoadSlot(s_menuShow, idx)) {
+        s_menuShowIdx = -1;
+        s_menuShowHas = false;
+        s_menuShowName[0] = '\0';
+        return false;
+    }
+    s_menuShowIdx = idx;
+    s_menuShowHas = true;
+    const char *disp = ModelDisplayName(idx);
+    if (disp) snprintf(s_menuShowName, sizeof(s_menuShowName), "%s", disp);
+    else {
+        const char *path = ModelPathOf(idx);
+        const char *base = path ? strrchr(path, '/') : NULL;
+        base = base ? base + 1 : path;
+        snprintf(s_menuShowName, sizeof(s_menuShowName), "%s", base ? base : "");
+        char *dot = strrchr(s_menuShowName, '.');
+        if (dot) *dot = '\0';
+    }
+    return true;
+}
+
+static void MenuShowcaseEnsure(void)
+{
+    if (s_menuShowInit) return;
+    s_menuShowInit = true;
+    ModelInitSlots(s_menuShow);
+    for (int k = 0; k < MODEL_COUNT && s_menuShowIdx < 0; k++)
+        MenuShowcaseLoadAt(k);
+}
+
+static void MenuShowcaseUpdate(float dt)
+{
+    MenuShowcaseEnsure();
+    s_menuShowYaw += dt * 0.35f;
+    s_menuShowTimer += dt;
+    if (s_menuSweep < 1.0f) s_menuSweep = fminf(1.0f, s_menuSweep + dt / 1.1f);
+    if (s_menuShowTimer < MENU_SHOW_TIME) return;
+    s_menuShowTimer = 0.0f;
+    for (int k = 1; k <= MODEL_COUNT; k++) {
+        int next = (s_menuShowIdx < 0) ? 0 : (s_menuShowIdx + k) % MODEL_COUNT;
+        if (next == s_menuShowIdx) break;
+        if (MenuShowcaseLoadAt(next)) {
+            s_menuSweep = 0.0f;
+            break;
+        }
+    }
+}
+
+static void MenuShowcaseRelease(void)
+{
+    if (!s_menuShowInit) return;
+    if (s_menuShowIdx >= 0) ModelUnloadSlot(s_menuShow, s_menuShowIdx);
+    s_menuShowIdx = -1;
+    s_menuShowHas = false;
+}
+
+static void MenuDrawShowcase(void)
+{
+    if (!s_menuShowHas) return;
+    const ModelSlot *sl = &s_menuShow[s_menuShowIdx];
+    if (!sl->loaded) return;
+    float time = (float)GetTime();
+    float ease = s_menuSweep * s_menuSweep * (3.0f - 2.0f * s_menuSweep);
+    float az = 2.25f - ease * 3.14159f + 0.10f * sinf(time * 0.11f);
+    float dist = 5.6f + 0.25f * sinf(time * 0.07f);
+    Camera3D cam = {
+        { sinf(az) * dist, 1.45f - 0.18f * sinf(time * 0.05f), cosf(az) * dist },
+        { -1.1f, 0.52f, 0.0f }, { 0.0f, 1.0f, 0.0f }, 40.0f, 0
+    };
+    BeginMode3D(cam);
+    DrawPlane((Vector3){ 0, 0, 0 }, (Vector2){ 60, 60 }, (Color){ 12, 12, 16, 255 });
+    DrawCylinder((Vector3){ 0, -0.01f, 0 }, 3.4f, 3.4f, 0.05f, 48, (Color){ 24, 24, 31, 255 });
+    DrawCylinderWires((Vector3){ 0, -0.01f, 0 }, 3.4f, 3.4f, 0.05f, 48,
+                      Fade(UI_ACCENT, 0.10f));
+    rlPushMatrix();
+    rlTranslatef(0.0f, 0.02f, 0.0f);
+    rlRotatef(s_menuShowYaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+    rlScalef(sl->scale, sl->scale, sl->scale);
+    ModelDrawBody(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, WHITE);
+    ModelDrawWheels((ModelSlot *)sl, (Vector3){ sl->ox, sl->oy, sl->oz }, 0.0f, 0.0f);
+    TuningDraw(sl);
+    rlPopMatrix();
+    EndMode3D();
+}
 static bool showExitConfirm = false;
 static int pauseLine = PAUSE_CONTINUE;
 
@@ -75,8 +180,9 @@ void DrawLogoState(void) {
 
 void UpdateMenuState(GameState *state) {
     LoadFrases();
+    MenuShowcaseUpdate(GetFrameTime());
     if (showExitConfirm) {
-        if (IsMenuConfirmPressed()) { *state = GAME_STATE_QUIT; }
+        if (IsMenuConfirmPressed()) { MenuShowcaseRelease(); *state = GAME_STATE_QUIT; }
         if (IsKeyPressed(KEY_ESCAPE)) { AudioSysUiBack(); showExitConfirm = false; }
         return;
     }
@@ -86,6 +192,7 @@ void UpdateMenuState(GameState *state) {
     if (IsMenuConfirmPressed()) {
         AudioSysUiConfirm();
         fraseIdx = GetRandomValue(0, fraseCount-1);
+        MenuShowcaseRelease();
         switch (currentMainLine) {
             case MAIN_MENU_STORY:      *state = GAME_STATE_STORY; break;
             case MAIN_MENU_QUICK_RACE: *state = GAME_STATE_MODE_SELECT; break;
@@ -99,67 +206,82 @@ void UpdateMenuState(GameState *state) {
 }
 
 void DrawMenuState(void) {
-    UIDrawMenuBackground();
+    /* Vitrina GT: fondo degradado oscuro -> 3D -> banda de lectura -> UI.
+       Un solo elemento dominante: el coche (CONTRATO-UI §1.1). */
+    MenuShowcaseEnsure();
     float s = UIGetScale();
     int sw = GetScreenWidth(), sh = GetScreenHeight();
     float pulse = UIGetPulse(), time = (float)GetTime();
 
-    const char *cinta = ">>> 1TH-FINISHLINE >>> ARCADE RACING >>> ";
-    int textW = UIMeasureText(cinta, (int)(18*s));
-    float offset = fmodf(time * 80.0f, textW);
-    DrawRectangle(0, 6, sw, (int)(24*s), UI_ACCENT);
-    DrawRectangle(0, 6 + (int)(24*s), sw, (int)(3*s), UI_ACCENT_DIM);
-    for (float x = -textW + offset; x < sw + textW; x += textW)
-        UIText(cinta, (int)x, 10, (int)(18*s), BLACK);
+    for (int y = 0; y < sh; y += 2) {
+        float t = (float)y / (float)sh;
+        unsigned char v = (unsigned char)(8 + 14 * (1.0f - t));
+        DrawRectangle(0, y, sw, 2, (Color){ v, v, (unsigned char)(v + 6), 255 });
+    }
+    MenuDrawShowcase();
 
-    UIDrawLogo("1TH-FINISHLINE", "ARCADE RACING", sw/2, (int)(42*s), 46*s, 17*s);
+    /* Banda de lectura izquierda: el menu vive en el tercio izquierdo,
+       el coche respira en los dos tercios derechos (regla de tercios). */
+    int bandW = (int)(370 * s);
+    for (int x = 0; x < bandW; x += 8) {
+        float a = 0.82f * (1.0f - (float)x / (float)bandW);
+        DrawRectangle(x, 0, 8, sh, Fade(BLACK, a));
+    }
+    DrawRectangle(0, 0, (int)(3*s), sh, Fade(UI_ACCENT, 0.55f));
 
-    int fraseFont = (int)(13*s);
-    /* frases.txt es data-driven: recortar la frase al ancho de pantalla */
+    /* Logo compacto arriba-izquierda (la caratula viva es el coche). */
+    UIDrawLogo("1TH-FINISHLINE", "ARCADE RACING", (int)(178*s), (int)(26*s), 30*s, 10*s);
+
+    /* Frase rotatoria (frases.txt) bajo el logo, discreta. */
     char frase[FRASE_LEN + 4];
     snprintf(frase, sizeof(frase), "%s", frases[fraseIdx]);
-    int maxFraseW = sw - (int)(64*s);
+    int fraseFont = (int)(12*s);
+    int maxFraseW = bandW - (int)(56*s);
     while (frase[0] && UIMeasureText(frase, fraseFont) > maxFraseW) {
         int len = (int)strlen(frase);
         frase[len - 1] = '\0';
     }
-    int fraseW = UIMeasureText(frase, fraseFont) + (int)(24*s);
-    if (fraseW < 200) fraseW = 200;
-    int fraseX = sw/2 - fraseW/2, fraseY = (int)(142*s), fraseH = (int)(28*s);
-    DrawRectangle(fraseX, fraseY, fraseW, fraseH, Fade(BLACK, 0.5f));
-    DrawRectangle(fraseX, fraseY, (int)(3*s), fraseH, UI_ACCENT);
-    DrawRectangleLines(fraseX, fraseY, fraseW, fraseH, Fade(UI_ACCENT, 0.35f));
-    UIText(frase, fraseX + (int)(12*s), fraseY + (int)(8*s), fraseFont, Fade(WHITE, 0.85f));
+    UIText(frase, (int)(34*s), (int)(104*s), fraseFont, Fade(WHITE, 0.55f));
 
-    int panelW = (int)(500*s), panelH = (int)(330*s);
-    int panelX = (sw-panelW)/2, panelY = (int)(185*s);
-    DrawRectangle(panelX, panelY, panelW, panelH, UI_BG_PANEL);
-    DrawRectangle(panelX, panelY, (int)(5*s), panelH, UI_ACCENT);
-    DrawRectangleLines(panelX, panelY, panelW, panelH, Fade(UI_ACCENT_DIM, 0.8f));
-
+    /* Menu: items Teko con barra de acento; la descripcion solo del item
+       activo (progressive disclosure, CONTRATO-UI §1.6). */
     const char *labels[] = {"MODO HISTORIA","CARRERA RAPIDA","TALLER","EXTRAS","OPCIONES","SALIR"};
     const char *descs[] = {"Campana por capitulos: la noche y sus retos","Elige modo, pista y condiciones","Piezas, pintura y vinilos con tu dinero","Estadisticas, codigos, creditos","Video, audio, controles","Cerrar el juego"};
-    int startY = panelY + (int)(20*s);
+    int listX = (int)(44*s);
+    int startY = (int)(150*s);
+    int rowStep = (int)(46*s);
     for (int i = 0; i < MAIN_MENU_COUNT; i++) {
-        int y = startY + i * (int)(50*s);
+        int y = startY + i * rowStep;
         bool sel = (i == currentMainLine);
         bool isExit = (i == MAIN_MENU_EXIT);
+        Color mark = isExit ? UI_DANGER : UI_ACCENT;
         if (sel) {
-            Color mark = isExit ? UI_DANGER : UI_ACCENT;
-            DrawRectangle(panelX+10, y-5, panelW-20, (int)(40*s), Fade(mark, 0.10f+pulse*0.08f));
-            DrawRectangle(panelX+10, y-5, (int)(4*s), (int)(40*s), mark);
-            DrawRectangleLines(panelX+10, y-5, panelW-20, (int)(40*s), Fade(mark, 0.6f));
-            int arrowOff = (int)(sinf(time*6.0f)*3.0f);
-            UIText(">>", panelX+20+arrowOff, y, (int)(24*s), mark);
+            DrawRectangle(listX - (int)(14*s), y + (int)(2*s),
+                          (int)(4*s), (int)(30*s), mark);
+            DrawRectangle(listX - (int)(14*s), y + (int)(2*s),
+                          (int)(240*s), (int)(30*s), Fade(mark, 0.10f + pulse * 0.07f));
+            int arrowOff = (int)(sinf(time*6.0f)*3.0f*s);
+            UITextMenu(">>", listX - (int)(44*s) + arrowOff, y, (int)(30*s), mark);
         }
-        Color c = sel ? RAYWHITE : Fade(LIGHTGRAY, 0.78f);
-        static const UIIcon icons[MAIN_MENU_COUNT] = {
-            UI_ICON_CHART, UI_ICON_FLAG, UI_ICON_WRENCH, UI_ICON_CHART, UI_ICON_GEAR, UI_ICON_EXIT
-        };
-        UIDrawIcon(icons[i], panelX+(int)(30*s), y+(int)(2*s), (int)(20*s),
-                   sel ? (isExit ? UI_DANGER : UI_ACCENT) : Fade(GRAY, 0.9f));
-        UIText(labels[i], panelX+(int)(55*s), y, (int)(22*s), c);
-        UIText(descs[i], panelX+(int)(55*s), y+(int)(20*s), (int)(11*s), Fade(GRAY, 0.7f));
+        Color c = sel ? RAYWHITE : Fade(LIGHTGRAY, 0.72f);
+        int fs = (int)(sel ? 30 : 27);
+        UITextMenu(labels[i], listX, y, (int)(fs*s), c);
+        if (sel)
+            UIText(descs[i], listX, y + (int)(30*s), (int)(11*s), Fade(WHITE, 0.60f));
+    }
+
+    /* Ficha del coche en vitrina, abajo-derecha (Orbitron). */
+    if (s_menuShowHas && s_menuShowName[0]) {
+        float sweepIn = s_menuSweep;
+        int alpha = (int)(255.0f * (sweepIn < 0.25f ? sweepIn / 0.25f : 1.0f));
+        int nx = sw - (int)(36*s) - UIMeasureTech(s_menuShowName, (int)(24*s));
+        int ny = sh - (int)(92*s);
+        UITextTech(s_menuShowName, nx + (int)(2*s), ny + (int)(2*s), (int)(24*s), Fade(BLACK, (float)alpha * 0.8f));
+        UITextTech(s_menuShowName, nx, ny, (int)(24*s), Fade(RAYWHITE, (float)alpha));
+        char tag[32];
+        snprintf(tag, sizeof(tag), "MODELO %02d/16", s_menuShowIdx + 1);
+        UIText(tag, sw - (int)(36*s) - UIMeasureText(tag, (int)(11*s)),
+               ny + (int)(30*s), (int)(11*s), Fade(UI_ACCENT, (float)alpha * 0.9f));
     }
 
     if (showExitConfirm) {

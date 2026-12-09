@@ -260,34 +260,36 @@ void DrawTrackSelectState(void)
     int sw = GetScreenWidth(), sh = GetScreenHeight();
     UIDrawMenuBackground();
 
-    UIText("SELECCION DE PISTA", sw/2 - UIMeasureText("SELECCION DE PISTA", (int)(40*s))/2,
-             (int)(28*s), (int)(40*s), UI_ACCENT);
-    UIText("Carrera rapida", sw/2 - UIMeasureText("Carrera rapida", (int)(15*s))/2,
-             (int)(78*s), (int)(15*s), LIGHTGRAY);
+    /* Cabecera GT: breadcrumb de ruta (Teko) + titulo (Orbitron) + contexto
+       del modo. Jerarquia: el titulo domina, el contexto acompaña. */
+    UITextMenu("CARRERA RAPIDA  >  SELECCION DE PISTA",
+               (int)(36*s), (int)(20*s), (int)(17*s), UI_ACCENT_SOFT);
+    UITextTech("PISTAS", (int)(34*s), (int)(40*s), (int)(34*s), RAYWHITE);
+
     /* J1/A2: si hay evento de la campana armado para esta pista, manda;
        si no, el modo elegido en el selector de carrera rapida. */
     bool sprintSel = EventosSprintActivo(TrackName(s_sel));
     const QrModo *qm = QrModos();
     const char *modoNombre = sprintSel ? "SPRINT (evento armado)"
                                        : qm[QrGetModo()].nombre;
-    {
-        const char *modoLinea = TextFormat("MODO: %s", modoNombre);
-        UIText(modoLinea, sw/2 - UIMeasureText(modoLinea, (int)(16*s))/2,
-               (int)(100*s), (int)(16*s), UI_ACCENT);
-    }
     /* F2: setup de ambiente elegido (editable en la pantalla de
        condiciones que sigue a esta). */
-    const char *amb = TextFormat(
-        "HORA: %s   CLIMA: %s   TRAFICO: %s",
-        QrCondNombre(0, SaveGetOptionInt("hora_sel", 0)),
-        QrCondNombre(1, SaveGetOptionInt("clima_sel", 0)),
-        QrCondNombre(2, SaveGetOptionInt("trafico_sel", 0)));
-    UIText(amb, sw/2 - UIMeasureText(amb, (int)(13*s))/2,
-           (int)(118*s), (int)(13*s), UI_ACCENT_SOFT);
+    int ctxY = (int)(84*s);
+    {
+        const char *modoLinea = TextFormat("MODO: %s", modoNombre);
+        UIText(modoLinea, (int)(36*s), ctxY, (int)(14*s), UI_ACCENT);
+        const char *amb = TextFormat("HORA: %s   CLIMA: %s   TRAFICO: %s",
+            QrCondNombre(0, SaveGetOptionInt("hora_sel", 0)),
+            QrCondNombre(1, SaveGetOptionInt("clima_sel", 0)),
+            QrCondNombre(2, SaveGetOptionInt("trafico_sel", 0)));
+        UIText(amb, sw - (int)(36*s) - UIMeasureText(amb, (int)(13*s)),
+               ctxY + (int)(2*s), (int)(13*s), UI_ACCENT_SOFT);
+    }
 
     float pulse = UIGetPulse();
-    int listX = (int)(60*s), listY = (int)(142*s);
-    int rowStep = (int)(48*s);
+    int listX = (int)(36*s), listY = (int)(118*s);
+    int rowStep = (int)(42*s);
+    int rowW = (int)(300*s);
     int maxScroll = SELECT_TRACK_N - SELECT_VISIBLE;
     if (maxScroll < 0) maxScroll = 0;
     if (s_scroll > maxScroll) s_scroll = maxScroll;
@@ -298,16 +300,13 @@ void DrawTrackSelectState(void)
         int y = listY + row * rowStep;
         bool sel = (i == s_sel);
         if (sel) {
-            DrawRectangle(listX - (int)(10*s), y - (int)(8*s), (int)(360*s), (int)(40*s),
-                          Fade(UI_ACCENT, 0.22f + pulse * 0.12f));
-            DrawRectangleLinesEx((Rectangle){ (float)(listX - (int)(10*s)), (float)(y - (int)(8*s)),
-                                               (float)(int)(360*s), (float)(int)(40*s) }, 1.5f, UI_ACCENT);
-            UIText(">>", listX - (int)(52*s) + (int)(sinf((float)GetTime()*6.0f)*3.0f*s),
-                     y, (int)(22*s), UI_ACCENT);
+            DrawRectangle(listX - (int)(10*s), y - (int)(6*s), rowW, (int)(34*s),
+                          Fade(UI_ACCENT, 0.20f + pulse * 0.10f));
+            DrawRectangle(listX - (int)(10*s), y - (int)(6*s), (int)(3*s), (int)(34*s), UI_ACCENT);
         }
         const Texture2D *mini = ThumbOf(i);
-        int miniW = (int)(64*s), miniH = (int)(40*s);
-        int miniX = listX + (int)(280*s), miniY = y - (int)(6*s);
+        int miniW = (int)(56*s), miniH = (int)(30*s);
+        int miniX = listX, miniY = y;
         if (mini) {
             DrawTexturePro(*mini,
                            (Rectangle){ 0, 0, (float)mini->width, (float)mini->height },
@@ -320,23 +319,36 @@ void DrawTrackSelectState(void)
         }
         DrawRectangleLinesEx((Rectangle){ (float)miniX, (float)miniY,
                               (float)miniW, (float)miniH }, 1.0f,
-                             sel ? Fade(RAYWHITE, 0.6f) : Fade(GRAY, 0.4f));
-        UIText(kCards[i].name, listX, y, (int)(22*s), sel ? RAYWHITE : LIGHTGRAY);
+                             sel ? Fade(UI_ACCENT, 0.8f) : Fade(GRAY, 0.4f));
+        /* Punto de dificultad + nombre (Teko, condensado para 10 filas). */
+        int tx = miniX + miniW + (int)(10*s);
+        DrawCircle(tx + (int)(4*s), y + (int)(15*s), (float)(3*s), DiffColor(kCards[i].diff));
+        UITextMenu(kCards[i].name, tx + (int)(12*s), y - (int)(2*s), (int)(19*s),
+                   sel ? RAYWHITE : Fade(LIGHTGRAY, 0.85f));
     }
-    if (maxScroll > 0)
-        UIText(TextFormat("%d/%d", s_sel + 1, SELECT_TRACK_N),
-                 listX + (int)(300*s), listY + visible * rowStep + (int)(6*s),
-                 (int)(14*s), GRAY);
+    if (maxScroll > 0) {
+        /* Indicador de scroll: barra vertical fina con posicion real. */
+        int barX = listX + rowW + (int)(8*s);
+        int barH = visible * rowStep;
+        DrawRectangle(barX, listY, (int)(3*s), barH, Fade(GRAY, 0.25f));
+        float frac = (SELECT_TRACK_N > 1) ? (float)s_sel / (float)(SELECT_TRACK_N - 1) : 0.0f;
+        int knobH = (int)((float)barH / (float)SELECT_TRACK_N * 2.0f);
+        if (knobH < (int)(18*s)) knobH = (int)(18*s);
+        int knobY = listY + (int)(frac * (float)(barH - knobH));
+        DrawRectangle(barX, knobY, (int)(3*s), knobH, UI_ACCENT);
+    }
 
+    /* Ficha derecha estilo GT: thumbnail grande con banda de titulo sobre
+       la imagen, chip de dificultad y datos etiqueta/valor. */
     const TrackCard *c = &kCards[s_sel];
     int panelX = sw - (int)(SELECT_THUMB_W*s) - (int)(60*s);
-    int panelY = (int)(130*s);
+    int panelY = (int)(118*s);
     int panelW = (int)(SELECT_THUMB_W*s) + (int)(24*s);
-    /* U8: ficha compacta para que Record y "Te espera" entren en 540 px */
-    int panelH = (int)(SELECT_THUMB_H*s) + (int)(184*s);
-    DrawRectangle(panelX - (int)(12*s), panelY - (int)(12*s), panelW, panelH, Fade(BLACK, 0.55f));
+    int panelH = (int)(SELECT_THUMB_H*s) + (int)(196*s);
+    DrawRectangle(panelX - (int)(12*s), panelY - (int)(12*s), panelW, panelH, Fade(BLACK, 0.60f));
+    DrawRectangle(panelX - (int)(12*s), panelY - (int)(12*s), panelW, (int)(3*s), UI_ACCENT);
     DrawRectangleLinesEx((Rectangle){ (float)(panelX - (int)(12*s)), (float)(panelY - (int)(12*s)),
-                                      (float)panelW, (float)panelH }, 1.5f, UI_ACCENT_DIM);
+                                      (float)panelW, (float)panelH }, 1.0f, Fade(UI_ACCENT_DIM, 0.7f));
 
     const Texture2D *th = ThumbOf(s_sel);
     Rectangle dst = { (float)panelX, (float)panelY, SELECT_THUMB_W*s, SELECT_THUMB_H*s };
@@ -348,17 +360,28 @@ void DrawTrackSelectState(void)
         UIText("sin captura", panelX + (int)(120*s), panelY + (int)(101*s), (int)(18*s), GRAY);
     }
     DrawRectangleLinesEx(dst, 1.0f, Fade(RAYWHITE, 0.4f));
+    /* Banda de titulo sobre la imagen (legibilidad sobre la captura). */
+    int bandH = (int)(40*s);
+    Rectangle band = { dst.x, dst.y + dst.height - (float)bandH, dst.width, (float)bandH };
+    DrawRectangleRec(band, Fade(BLACK, 0.72f));
+    DrawRectangleRec((Rectangle){ band.x, band.y, (float)(int)(3*s), band.height }, UI_ACCENT);
+    UIText(c->name, (int)band.x + (int)(12*s), (int)band.y + (int)(8*s), (int)(20*s), RAYWHITE);
+    /* Chip de dificultad arriba-derecha de la imagen. */
+    int chipW = UIMeasureMenu(c->diff, (int)(15*s)) + (int)(20*s);
+    int chipX = (int)dst.x + (int)dst.width - chipW - (int)(10*s);
+    DrawRectangle(chipX, (int)dst.y + (int)(10*s), chipW, (int)(22*s), Fade(BLACK, 0.65f));
+    DrawRectangle(chipX, (int)dst.y + (int)(10*s), (int)(3*s), (int)(22*s), DiffColor(c->diff));
+    UITextMenu(c->diff, chipX + (int)(10*s), (int)dst.y + (int)(12*s), (int)(15*s),
+               DiffColor(c->diff));
 
     int dy = panelY + (int)(SELECT_THUMB_H*s) + (int)(16*s);
-    UIText(c->diff, panelX, dy, (int)(14*s), DiffColor(c->diff));
-    dy += (int)(20*s);
     for (int i = 0; i < 5; i++) {
         Color col = LIGHTGRAY;
         if (i == 0) col = SKYBLUE;
         else if (i == 1) col = UI_ACCENT;
         else if (i == 3) col = ORANGE;
-        UIText(c->data[i], panelX, dy, (int)(14*s), col);
-        dy += (int)(20*s);
+        UIText(c->data[i], panelX, dy, (int)(13*s), col);
+        dy += (int)(19*s);
     }
     float rec = SaveGetBestRecordForTrack(TrackName(s_sel));
     char recBuf[32];
@@ -368,8 +391,8 @@ void DrawTrackSelectState(void)
     } else {
         snprintf(recBuf, sizeof(recBuf), "Record: --:--.--");
     }
-    DrawText(recBuf, panelX, dy, (int)(14*s), UI_ACCENT);
-    dy += (int)(20*s);
+    UITextTech(recBuf, panelX, dy, (int)(15*s), UI_ACCENT);
+    dy += (int)(22*s);
 
     /* P6/duelo: quien te espera en esta pista */
     const RivalDef *rv = RivalForTrack(TrackName(s_sel));
@@ -379,11 +402,9 @@ void DrawTrackSelectState(void)
         UIText(vs, panelX, dy, (int)(14*s), SKYBLUE);
     }
 
-    UIText("ENTER/ESPACIO: elegir coche   -   ESC: volver",
-             sw/2 - UIMeasureText("ENTER/ESPACIO: elegir coche   -   ESC: volver", (int)(15*s))/2,
-             sh - (int)(40*s), (int)(15*s), Fade(WHITE, 0.8f));
+    UIText("ENTER/ESPACIO: elegir coche   -   ESC: volver al modo",
+             (int)(36*s), sh - (int)(30*s), (int)(14*s), Fade(WHITE, 0.8f));
 }
-
 static void PersistTuning(const ModelSlot *sl, const char *carId)
 {
     if (!sl || !carId) return;

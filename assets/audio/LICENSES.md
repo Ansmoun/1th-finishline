@@ -23,6 +23,10 @@ origen. Atribución obligatoria para CC-BY (la CI la verifica con
 | race_arcade_tune.wav | OpenGameArt: "Arcade Racing Tune" de rezoner — https://opengameart.org/content/arcade-racing-tune (adaptado: loop 91.0 s) | CC-BY 3.0 |
 | race_hyperflight.wav | OpenGameArt: "Hyperflight Racing" de cynicmusic — https://opengameart.org/content/hyperflight-racing (adaptado: loop 90.0 s) | CC0 1.0 |
 | race_funky_house.wav | OpenGameArt: "Funky House" de Of Far Different Nature — https://opengameart.org/content/funky-house (adaptado: loop 91.0 s) | CC0 1.0 |
+| sfx/ui/ui_nav.ogg | OpenGameArt: "Interface Sounds" de Kenney — https://opengameart.org/content/interface-sounds (click_002, sin adaptar) | CC0 1.0 |
+| sfx/ui/ui_confirm.ogg | OpenGameArt: "Interface Sounds" de Kenney — https://opengameart.org/content/interface-sounds (confirmation_001, sin adaptar) | CC0 1.0 |
+| sfx/ui/ui_back.ogg | OpenGameArt: "Interface Sounds" de Kenney — https://opengameart.org/content/interface-sounds (close_001, sin adaptar) | CC0 1.0 |
+| sfx/ui/ui_cash.ogg | OpenGameArt: "Interface Sounds" de Kenney — https://opengameart.org/content/interface-sounds (drop_001, sin adaptar) | CC0 1.0 |
 | sfx/*.wav | Generado por `tools/gen_sfx.py` (derrape/viento/lluvia/choques, loops y golpes) | CC0 1.0 |
 
 Fuentes de verificación (página del asset, licencia y archivo original):

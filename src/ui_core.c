@@ -11,6 +11,12 @@ static bool s_fontOk = false;
 static Font s_fontDisplay;
 static bool s_fontDisplayTried = false;
 static bool s_fontDisplayOk = false;
+static Font s_fontTech;
+static bool s_fontTechTried = false;
+static bool s_fontTechOk = false;
+static Font s_fontMenu;
+static bool s_fontMenuTried = false;
+static bool s_fontMenuOk = false;
 
 static void UILoadFontEx(Font *out, bool *ok, const char *path)
 {
@@ -50,6 +56,72 @@ static void UIDisplayEnsure(void)
         s_fontDisplay = s_font;
         s_fontDisplayOk = s_fontOk;
     }
+}
+
+static void UITechEnsure(void)
+{
+    if (s_fontTechTried) return;
+    s_fontTechTried = true;
+    UILoadFontEx(&s_fontTech, &s_fontTechOk, "assets/fonts/Orbitron-ExtraBold.ttf");
+    if (!s_fontTechOk) {
+        UIDisplayEnsure();
+        s_fontTech = s_fontDisplay;
+        s_fontTechOk = s_fontDisplayOk;
+    }
+}
+
+static void UIMenuEnsure(void)
+{
+    if (s_fontMenuTried) return;
+    s_fontMenuTried = true;
+    UILoadFontEx(&s_fontMenu, &s_fontMenuOk, "assets/fonts/Teko-SemiBold.ttf");
+    if (!s_fontMenuOk) {
+        UIFontEnsure();
+        s_fontMenu = s_font;
+        s_fontMenuOk = s_fontOk;
+    }
+}
+
+void UITextTech(const char *text, int x, int y, int fontSize, Color color)
+{
+    UITechEnsure();
+    if (s_fontTechOk) {
+        DrawTextEx(s_fontTech, text, (Vector2){ (float)x, (float)y }, (float)fontSize,
+                   (float)fontSize / 10.0f, color);
+    } else {
+        UIText(text, x, y, fontSize, color);
+    }
+}
+
+int UIMeasureTech(const char *text, int fontSize)
+{
+    UITechEnsure();
+    if (s_fontTechOk) {
+        Vector2 v = MeasureTextEx(s_fontTech, text, (float)fontSize, (float)fontSize / 10.0f);
+        return (int)v.x;
+    }
+    return UIMeasureText(text, fontSize);
+}
+
+void UITextMenu(const char *text, int x, int y, int fontSize, Color color)
+{
+    UIMenuEnsure();
+    if (s_fontMenuOk) {
+        DrawTextEx(s_fontMenu, text, (Vector2){ (float)x, (float)y }, (float)fontSize,
+                   (float)fontSize / 14.0f, color);
+    } else {
+        UIText(text, x, y, fontSize, color);
+    }
+}
+
+int UIMeasureMenu(const char *text, int fontSize)
+{
+    UIMenuEnsure();
+    if (s_fontMenuOk) {
+        Vector2 v = MeasureTextEx(s_fontMenu, text, (float)fontSize, (float)fontSize / 14.0f);
+        return (int)v.x;
+    }
+    return UIMeasureText(text, fontSize);
 }
 
 void UITextDisplay(const char *text, int x, int y, int fontSize, Color color)
