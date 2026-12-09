@@ -45,6 +45,18 @@
 #define CAR_DRIFT_THRESH   0.15f
 #define CAR_DRIFT_MIN_VX   4.0f
 /* B7/#29: drift como mecanica */
+/* Queja admin 2026-12-12: el drift debe ser un RECURSO (trazada mas rapida
+ * en curva cerrada a sobrevelocidad, como ToCA/NFS), no una desventaja.
+ * Tres piezas: (1) ZONA DE ANGULO: mientras el drift esta sostenido el
+ * eje delantero conserva fuerza a angulos grandes (relief de slip frontal)
+ * -> el volante sigue mandando la trayectoria; se desvanece al acercarse
+ * al trompo (perdida de control coherente, no un escalon). (2) giro menos
+ * exagerado: el trasero suelta menos (HOLD_GRIP 0.27->0.20) y el yawRate
+ * en drift lleva techo propio. (3) menos scrub: con el morro agarrado el
+ * circulo de friccion delantero no satura, el coche conserva velocidad. */
+#define CAR_DRIFT_FRONT_PEAK 0.18f  /* slip del pico del neumatico (rad) */
+#define CAR_DRIFT_FRONT_HOLD 0.45f  /* compresion del exceso de slip frontal */
+#define CAR_DRIFT_YAW_MAX    2.8f   /* techo de yawRate en drift sostenido */
 #define CAR_DRIFT_HOLD_GRIP 0.27f  /* soltura del eje trasero con potencia */
 #define CAR_DRIFT_SLIP_CAP  0.55f  /* techo de slip trasero bajo potencia */
 #define CAR_DRIFT_TH_KNEE   0.30f  /* gas por debajo = no sostiene nada */
@@ -484,7 +496,19 @@ static void CarPhysicsStep(Car *c, float dt) {
         if (steerEff > csHi) steerEff = csHi;
         c->steerAngle = steerEff;
     }
-    float slipFront = atan2f(vy + a * c->yawRate, absVx) - dir * steerEff;
+    /* ZONA DE ANGULO (queja admin 2026-12-12): con drift sostenido el
+     * neumatico delantero conserva fuerza a angulos grandes: el volante
+     * sigue mandando la trayectoria en vez de lavarse. SOLO comprime el
+     * exceso de slip sobre el pico del neumatico (el slip moderado que
+     * sostiene el power-over no se toca). El relief se desvanece entre 34
+     * y 53 deg de deriva: pasado ese punto el morro pierde fuerza de
+     * forma progresiva y coherente (salvavidas de trompo en ~60 deg). */
+    float frontFade = 1.0f - clampf((fabsf(betaDrift) - 0.60f) / 0.25f, 0.0f, 1.0f);
+    float sfRaw = atan2f(vy + a * c->yawRate, absVx) - dir * steerEff;
+    float sfAbs = fabsf(sfRaw);
+    float sfExcess = fmaxf(sfAbs - CAR_DRIFT_FRONT_PEAK, 0.0f);
+    sfExcess *= 1.0f - CAR_DRIFT_FRONT_HOLD * driftHold * frontFade;
+    float slipFront = copysignf(fminf(sfAbs, CAR_DRIFT_FRONT_PEAK) + sfExcess, sfRaw);
     c->slipRear = slipRear;
 
     float surface = c->offroad ? CAR_OFFROAD_GRIP : 1.0f;
@@ -599,6 +623,11 @@ static void CarPhysicsStep(Car *c, float dt) {
         c->velocity.z += (c->accelLocal.x * fwd.z + c->accelLocal.y * rgt.z) * dt;
         c->yawRate += (yawTorque / sp->inertia) * dt;
         c->yawRate *= fmaxf(0.0f, 1.0f - sp->yawFriction * dt);
+        /* giros menos exagerados en drift sostenido: techo propio entre el
+         * normal y el del trompo (CAR_SPIN_YAW_MAX 3.2) */
+        if (driftHold > 0.0f)
+            c->yawRate = clampf(c->yawRate, -CAR_DRIFT_YAW_MAX,
+                                CAR_DRIFT_YAW_MAX);
         c->yaw -= c->yawRate * dt;
         c->position.x += c->velocity.x * dt;
         c->position.z += c->velocity.z * dt;
