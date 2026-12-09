@@ -87,7 +87,8 @@ void UpdateMenuState(GameState *state) {
         AudioSysUiConfirm();
         fraseIdx = GetRandomValue(0, fraseCount-1);
         switch (currentMainLine) {
-            case MAIN_MENU_QUICK_RACE: *state = GAME_STATE_TRACK_SELECT; break;
+            case MAIN_MENU_STORY:      *state = GAME_STATE_STORY; break;
+            case MAIN_MENU_QUICK_RACE: *state = GAME_STATE_MODE_SELECT; break;
             case MAIN_MENU_GARAGE:     *state = GAME_STATE_GARAGE; break;
             case MAIN_MENU_EXTRAS:     *state = GAME_STATE_EXTRAS; break;
             case MAIN_MENU_OPTIONS:    *state = GAME_STATE_OPTIONS; break;
@@ -136,8 +137,8 @@ void DrawMenuState(void) {
     DrawRectangle(panelX, panelY, (int)(5*s), panelH, UI_ACCENT);
     DrawRectangleLines(panelX, panelY, panelW, panelH, Fade(UI_ACCENT_DIM, 0.8f));
 
-    const char *labels[] = {"CARRERA RAPIDA","TALLER","EXTRAS","OPCIONES","SALIR"};
-    const char *descs[] = {"Elige pista y corre","Piezas, pintura y vinilos con tu dinero","Estadisticas, codigos, creditos","Video, audio, controles","Cerrar el juego"};
+    const char *labels[] = {"MODO HISTORIA","CARRERA RAPIDA","TALLER","EXTRAS","OPCIONES","SALIR"};
+    const char *descs[] = {"Campana por capitulos: la noche y sus retos","Elige modo, pista y condiciones","Piezas, pintura y vinilos con tu dinero","Estadisticas, codigos, creditos","Video, audio, controles","Cerrar el juego"};
     int startY = panelY + (int)(20*s);
     for (int i = 0; i < MAIN_MENU_COUNT; i++) {
         int y = startY + i * (int)(50*s);
@@ -153,7 +154,7 @@ void DrawMenuState(void) {
         }
         Color c = sel ? RAYWHITE : Fade(LIGHTGRAY, 0.78f);
         static const UIIcon icons[MAIN_MENU_COUNT] = {
-            UI_ICON_FLAG, UI_ICON_WRENCH, UI_ICON_CHART, UI_ICON_GEAR, UI_ICON_EXIT
+            UI_ICON_CHART, UI_ICON_FLAG, UI_ICON_WRENCH, UI_ICON_CHART, UI_ICON_GEAR, UI_ICON_EXIT
         };
         UIDrawIcon(icons[i], panelX+(int)(30*s), y+(int)(2*s), (int)(20*s),
                    sel ? (isExit ? UI_DANGER : UI_ACCENT) : Fade(GRAY, 0.9f));
@@ -795,4 +796,116 @@ void DrawExtrasState(void) {
     }
 
     UIDrawFooter("[ESC] Volver");
+}
+/* ---- MODO HISTORIA (campana por capitulos, separada de carrera rapida) ---- */
+
+static int s_storySel = 0;
+
+void UpdateStoryState(GameState *state)
+{
+    int n = CapitulosCount();
+    if (n > 0) {
+        if (IsMenuDownPressed()) { s_storySel = (s_storySel + 1) % n; AudioSysUiNavigate(); }
+        if (IsMenuUpPressed())   { s_storySel = (s_storySel - 1 + n) % n; AudioSysUiNavigate(); }
+    }
+    if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
+        AudioSysUiBack();
+        *state = GAME_STATE_MENU;
+        return;
+    }
+    if (IsMenuConfirmPressed() && n > 0) {
+        AudioSysUiConfirm();
+        /* Lanza la escena de intro del capitulo seleccionado (o la intro
+           general si no tiene escena propia). Al cerrar vuelve al menu. */
+        const CapituloDef *cap = CapitulosGet(s_storySel);
+        char escena[160] = "assets/dialogos/intro.txt";
+        if (cap != NULL && cap->intro[0] != '\0')
+            snprintf(escena, sizeof(escena), "%s", cap->intro);
+        DialogUiSetReturnState(GAME_STATE_MENU);
+        DialogUiLoad(escena);
+        *state = GAME_STATE_DIALOG;
+    }
+}
+
+static void StoryTriggerDesc(const CapituloDef *cap, char *buf, int bufN)
+{
+    if (strcmp(cap->triggerTipo, "record") == 0)
+        snprintf(buf, bufN, "Objetivo: record en %.60s <= %d.%02d s",
+                 cap->triggerClave, cap->triggerValor / 100,
+                 cap->triggerValor % 100);
+    else if (strcmp(cap->triggerTipo, "dinero") == 0)
+        snprintf(buf, bufN, "Objetivo: acumular $%d", cap->triggerValor);
+    else if (strcmp(cap->triggerTipo, "vueltas") == 0)
+        snprintf(buf, bufN, "Objetivo: completar %d vueltas", cap->triggerValor);
+    else if (strcmp(cap->triggerTipo, "liga") == 0)
+        snprintf(buf, bufN, "Objetivo: vencer %d rivales de la liga", cap->triggerValor);
+    else
+        snprintf(buf, bufN, "Objetivo: %s %d", cap->triggerTipo, cap->triggerValor);
+}
+
+void DrawStoryState(void)
+{
+    float s = UIGetScale();
+    int sw = GetScreenWidth(), sh = GetScreenHeight();
+    UIDrawMenuBackground();
+
+    UIText("1TH-FINISHLINE", sw/2 - UIMeasureText("1TH-FINISHLINE", (int)(15*s))/2,
+           (int)(26*s), (int)(15*s), LIGHTGRAY);
+    UIText("MODO HISTORIA", sw/2 - UIMeasureText("MODO HISTORIA", (int)(40*s))/2,
+           (int)(48*s), (int)(40*s), UI_ACCENT);
+
+    int n = CapitulosCount();
+    float pulse = UIGetPulse();
+    int listX = (int)(70*s), listY = (int)(126*s), rowStep = (int)(46*s);
+    int visible = 7;
+    if (s_storySel < 0) s_storySel = 0;
+    if (n > 0 && s_storySel >= n) s_storySel = n - 1;
+    int scroll = 0;
+    if (n > visible) {
+        scroll = s_storySel - visible / 2;
+        if (scroll < 0) scroll = 0;
+        if (scroll > n - visible) scroll = n - visible;
+    }
+    int shown = n - scroll;
+    if (shown > visible) shown = visible;
+    const CapituloDef *cur = CapitulosCurrent();
+    for (int row = 0; row < shown; row++) {
+        int i = scroll + row;
+        int y = listY + row * rowStep;
+        const CapituloDef *cap = CapitulosGet(i);
+        bool done = CapitulosIsDone(cap->id);
+        bool isCur = (cur != NULL && strcmp(cur->id, cap->id) == 0);
+        bool isSel = (i == s_storySel);
+        Color marca = done ? LIME : (isCur ? UI_ACCENT : Fade(GRAY, 0.5f));
+        if (isSel) {
+            DrawRectangle(listX - (int)(12*s), y - (int)(9*s), (int)(560*s), (int)(40*s),
+                          Fade(UI_ACCENT, 0.18f + pulse * 0.10f));
+            DrawRectangle(listX - (int)(12*s), y - (int)(9*s), (int)(4*s), (int)(40*s), marca);
+            DrawRectangleLines(listX - (int)(12*s), y - (int)(9*s), (int)(560*s), (int)(40*s),
+                               Fade(marca, 0.55f));
+            UIText(">>", listX - (int)(46*s), y, (int)(20*s), marca);
+        }
+        UIText(cap->titulo, listX, y, (int)(19*s),
+               isSel ? RAYWHITE : (done ? Fade(LIME, 0.75f) : Fade(LIGHTGRAY, 0.75f)));
+        if (done)
+            UIText("COMPLETADO", listX + (int)(470*s), y + (int)(2*s), (int)(12*s), Fade(LIME, 0.9f));
+        else if (isCur)
+            UIText("EN CURSO", listX + (int)(470*s), y + (int)(2*s), (int)(12*s), UI_ACCENT);
+        else
+            UIText("PENDIENTE", listX + (int)(470*s), y + (int)(2*s), (int)(12*s), Fade(GRAY, 0.7f));
+        if (isSel) {
+            char tbuf[128];
+            StoryTriggerDesc(cap, tbuf, sizeof(tbuf));
+            UIText(tbuf, listX + (int)(14*s), y + (int)(19*s), (int)(12*s), Fade(UI_ACCENT_SOFT, 0.95f));
+        }
+    }
+
+    const CapituloDef *capSel = (n > 0) ? CapitulosGet(s_storySel) : NULL;
+    if (capSel != NULL) {
+        const char *foot = TextFormat("[ENTER] Ver intro del capitulo   -   [ESC] Volver");
+        UIText(foot, sw/2 - UIMeasureText(foot, (int)(15*s))/2, sh - (int)(36*s),
+               (int)(15*s), Fade(WHITE, 0.8f));
+    } else {
+        UIText("Campana vacia", sw/2, sh - (int)(36*s), (int)(15*s), GRAY);
+    }
 }

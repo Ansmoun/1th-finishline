@@ -21,6 +21,14 @@ static float s_toastClock = 0.0f;
 static char s_key[EVENTO_ID_MAX + 8];
 static char s_armedId[EVENTO_ID_MAX] = "";
 static bool s_armed = false;
+/* Carrera rapida (QrConfirmTrack): evento sintetico por datos, no vive
+   en el catalogo. Id reservado "!free". */
+static EventoDef s_free;
+#define EVENTO_FREE_ID "!free"
+static bool EventosFreeArmado(void)
+{
+    return s_armed && strcmp(s_armedId, EVENTO_FREE_ID) == 0;
+}
 
 static const char *SaveKey(const char *id)
 {
@@ -163,6 +171,16 @@ const EventoDef *EventosNotifySpeed(const char *trackName, float progress,
     if (!ReqOk(armed)) return NULL;
     if (armed->meta <= 0.0f || armed->meta > 1.0f) return NULL;
     if (progress < armed->meta || kmh < armed->objetivo) return NULL;
+    if (EventosFreeArmado()) {
+        s_free.done = true;
+        SaveAddMoney(s_free.recompensa);
+        snprintf(s_toast, sizeof(s_toast),
+                 "CHECKPOINT DE VELOCIDAD: %.96s  (+$%d)",
+                 s_free.desc[0] ? s_free.desc : s_free.id, s_free.recompensa);
+        s_toastClock = 4.0f;
+        s_armed = false;
+        return &s_free;
+    }
     EventoDef *e = NULL;
     for (int i = 0; i < s_count; i++)
         if (strcmp(s_evts[i].id, armed->id) == 0) { e = &s_evts[i]; break; }
@@ -183,6 +201,20 @@ const EventoDef *EventosNotifyDrift(const char *trackName, float points)
 {
     EventosLoad();
     if (!trackName || points <= 0.0f) return NULL;
+    if (EventosFreeArmado() && strcmp(s_free.tipo, "drift") == 0
+        && strcmp(s_free.pista, trackName) == 0) {
+        if (points >= s_free.objetivo) {
+            s_free.done = true;
+            SaveAddMoney(s_free.recompensa);
+            snprintf(s_toast, sizeof(s_toast),
+                     "EVENTO DRIFT COMPLETADO: %.96s  (+$%d)",
+                     s_free.desc[0] ? s_free.desc : s_free.id, s_free.recompensa);
+            s_toastClock = 4.0f;
+            s_armed = false;
+            return &s_free;
+        }
+        return NULL;
+    }
     for (int i = 0; i < s_count; i++) {
         EventoDef *e = &s_evts[i];
         if (e->done || strcmp(e->tipo, "drift") != 0 || !ReqOk(e)) continue;
@@ -220,9 +252,21 @@ const EventoDef *EventosArmada(void)
 {
     EventosLoad();
     if (!s_armed) return NULL;
+    if (strcmp(s_armedId, EVENTO_FREE_ID) == 0) return &s_free;
     for (int i = 0; i < s_count; i++)
         if (strcmp(s_evts[i].id, s_armedId) == 0) return &s_evts[i];
     return NULL;
+}
+
+/* Carrera rapida: arma un evento sintetico (sprint/velocidad/drift) sin
+   tocar el catalogo ni el save de eventos de la campana. */
+void EventosArmFree(const EventoDef *def)
+{
+    if (def == NULL || def->tipo[0] == '\0') { s_armed = false; return; }
+    s_free = *def;
+    snprintf(s_free.id, sizeof(s_free.id), "%s", EVENTO_FREE_ID);
+    snprintf(s_armedId, sizeof(s_armedId), "%s", EVENTO_FREE_ID);
+    s_armed = true;
 }
 
 void EventosArm(const char *id)
@@ -270,6 +314,23 @@ bool EventosDriftActivo(const char *trackName)
 const EventoDef *EventosNotifySprint(const char *trackName, float time)
 {
     EventosLoad();
+    if (EventosFreeArmado() && strcmp(s_free.tipo, "sprint") == 0
+        && strcmp(s_free.pista, trackName) == 0) {
+        s_armed = false;
+        if (time > s_free.objetivo) {
+            snprintf(s_toast, sizeof(s_toast),
+                     "SPRINT FALLIDO: %.96s  (%.2fs > %.2fs)",
+                     s_free.desc[0] ? s_free.desc : s_free.id, time, s_free.objetivo);
+            s_toastClock = 4.0f;
+            return NULL;
+        }
+        SaveAddMoney(s_free.recompensa);
+        snprintf(s_toast, sizeof(s_toast),
+                 "SPRINT COMPLETADO: %.96s  (+$%d)",
+                 s_free.desc[0] ? s_free.desc : s_free.id, s_free.recompensa);
+        s_toastClock = 4.0f;
+        return &s_free;
+    }
     s_armed = false;
     if (!trackName || time <= 0.0f) return NULL;
     for (int i = 0; i < s_count; i++) {

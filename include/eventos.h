@@ -69,6 +69,8 @@ void EventosNotifyDuel(const char *trackName, bool won);
    EXTRAS). NULL si no hay ninguno. */
 const EventoDef *EventosArmada(void);
 void EventosArm(const char *id);
+/* Carrera rapida: arma un evento sintetico por datos (no del catalogo). */
+void EventosArmFree(const EventoDef *def);
 void EventosDisarm(void);
 /* A2 (#16): exclusion mutua de modos. true si el evento armado es un
    sprint de ESA pista: la carrera es SPRINT y excluye el duelo SP y el
