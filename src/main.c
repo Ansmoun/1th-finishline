@@ -34,6 +34,7 @@
 #include "duelo.h"
 #include "liga.h"
 #include "pois.h"
+#include "vbuttons.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -1327,6 +1328,9 @@ int main(void) {
         SaveAutosave(dt);
         UpdateSystemInputs(&devMode);
         UpdateDeveloperShortcuts(&devMode, &car);
+        if (IsKeyPressed(KEY_F5)) VbToggle();
+        VbUpdate((state == GAME_STATE_GAMEPLAY) ? VB_MODE_GAME
+                                                : VB_MODE_MENU);
         if (devMode && TrackIsJaponTrack()) {
             if (IsKeyPressed(KEY_F9)) JaponDebugBugMark(car.position);
             if (IsKeyPressed(KEY_F10)) JaponDebugBugDump();
@@ -1605,6 +1609,9 @@ int main(void) {
             }
         }
 
+        if (VbEnabled())
+            VbDraw((state == GAME_STATE_GAMEPLAY) ? VB_MODE_GAME
+                                                  : VB_MODE_MENU);
         UITransitionDraw();
 
         if (devMode) {
