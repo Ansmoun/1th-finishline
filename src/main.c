@@ -142,7 +142,9 @@ static void MusicUpdate(GameState state, float dt)
         s_musicWhich = want;
         MusicPickPiece(want, false);
         Music *nxt = MusicActive();
-        if (nxt) {
+        /* La pieza pudo no cargarse (exe sin assets en CWD): frameCount 0
+           significa stream vacio y Play/Seek sobre el crash. */
+        if (nxt && nxt->frameCount > 0) {
             PlayMusicStream(*nxt);
             SeekMusicStream(*nxt, 0.0f);
         }
@@ -154,7 +156,7 @@ static void MusicUpdate(GameState state, float dt)
             if (old && IsMusicStreamPlaying(*old)) StopMusicStream(*old);
             MusicPickPiece(s_musicWhich, true);
             Music *nxt = MusicActive();
-            if (nxt) {
+            if (nxt && nxt->frameCount > 0) {
                 PlayMusicStream(*nxt);
                 SeekMusicStream(*nxt, 0.0f);
             }

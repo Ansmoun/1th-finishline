@@ -25,8 +25,10 @@ typedef struct {
     int   decal;      /* indice en la carpeta escaneada; -1 = vacia */
     float x, y;       /* centro del decal en UV (0..1) */
     float scale;      /* ancho del decal como fraccion del ancho del albedo */
+    float scaleY;     /* deformacion vertical: <=0 = uniforme (usa scale);
+                       * 1.0 = alto proporcional al aspecto del PNG */
     int   rotSteps;   /* 0..3, rotacion en pasos de 90 grados */
-    bool  flipH;
+    bool  flipH;      /* espejo horizontal */
 } VinylLayer;
 
 typedef struct {
