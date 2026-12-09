@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "vinyl.h"
 #include "model.h"
+#include "paint.h"
 #include "save.h"
 #include <dirent.h>
 #include <math.h>
@@ -232,11 +233,109 @@ static Image *VinylDecalImg(int i, int rotSteps, bool flipH)
 void VinylInit(VinylState *v)
 {
     memset(v, 0, sizeof(*v));
-    v->decal = -1;
     v->bodyMeshHint = -1;
-    v->x = 0.5f;
-    v->y = 0.5f;
-    v->scale = 0.35f;
+    for (int i = 0; i < VINYL_MAX_LAYERS; i++) {
+        v->lay[i].decal = -1;
+        v->lay[i].x = 0.5f;
+        v->lay[i].y = 0.5f;
+        v->lay[i].scale = 0.35f;
+    }
+}
+
+/* ---- Multi-capa (peticion del admin) --------------------------------- */
+
+void VinylClampActive(VinylState *v)
+{
+    if (v->layCount <= 0) { v->active = 0; return; }
+    if (v->active < 0) v->active = 0;
+    if (v->active >= v->layCount) v->active = v->layCount - 1;
+}
+
+bool VinylAddLayer(VinylState *v, int decal)
+{
+    if (v->layCount >= VINYL_MAX_LAYERS) return false;
+    VinylLayer *l = &v->lay[v->layCount++];
+    l->decal = decal;
+    l->x = 0.5f;
+    l->y = 0.5f;
+    l->scale = 0.35f;
+    l->rotSteps = 0;
+    l->flipH = false;
+    v->active = v->layCount - 1;
+    return true;
+}
+
+void VinylRemoveActive(VinylState *v)
+{
+    VinylClampActive(v);
+    if (v->layCount <= 0) return;
+    for (int i = v->active; i < v->layCount - 1; i++)
+        v->lay[i] = v->lay[i + 1];
+    v->layCount--;
+    v->lay[v->layCount].decal = -1;
+    VinylClampActive(v);
+}
+
+void VinylClearLayers(VinylState *v)
+{
+    v->layCount = 0;
+    v->active = 0;
+    for (int i = 0; i < VINYL_MAX_LAYERS; i++) v->lay[i].decal = -1;
+}
+
+int VinylPackLayers(const VinylState *v, char *out, int outMax)
+{
+    if (!out || outMax <= 0) return 0;
+    out[0] = '\0';
+    int n = 0;
+    for (int i = 0; i < v->layCount && i < VINYL_MAX_LAYERS; i++) {
+        const VinylLayer *l = &v->lay[i];
+        if (l->decal < 0 || l->decal >= s_count) continue;
+        int w = snprintf(out + n, (size_t)(outMax - n), "%s%.47s|%.3f|%.3f|%.3f|%d|%d",
+                         (n > 0) ? ";" : "", s_files[l->decal],
+                         l->x, l->y, l->scale, l->rotSteps, l->flipH ? 1 : 0);
+        if (w < 0 || n + w >= outMax) break;
+        n += w;
+    }
+    return n;
+}
+
+int VinylUnpackLayers(VinylState *v, const char *packed)
+{
+    if (!packed || !packed[0]) return 0;
+    VinylClearLayers(v);
+    char buf[VINYL_MAX_NAME + 96];
+    const char *p = packed;
+    while (*p && v->layCount < VINYL_MAX_LAYERS) {
+        const char *semi = strchr(p, ';');
+        size_t len = semi ? (size_t)(semi - p) : strlen(p);
+        if (len >= sizeof(buf)) len = sizeof(buf) - 1;
+        memcpy(buf, p, len);
+        buf[len] = '\0';
+        char name[VINYL_MAX_NAME];
+        VinylLayer *l = &v->lay[v->layCount];
+        float x = 0.5f, y = 0.5f, sc = 0.35f;
+        int rot = 0, flip = 0;
+        if (sscanf(buf, "%63[^|]|%f|%f|%f|%d|%d",
+                   name, &x, &y, &sc, &rot, &flip) >= 1 && name[0]) {
+            int idx = -1;
+            for (int i = 0; i < s_count; i++)
+                if (strcmp(s_files[i], name) == 0) { idx = i; break; }
+            if (idx >= 0) {
+                l->decal = idx;
+                l->x = x;
+                l->y = y;
+                l->scale = (sc > 0.01f) ? sc : 0.35f;
+                l->rotSteps = rot & 3;
+                l->flipH = (flip != 0);
+                v->layCount++;
+            }
+        }
+        if (!semi) break;
+        p = semi + 1;
+    }
+    VinylClampActive(v);
+    return v->layCount;
 }
 
 /* Material de carroceria: el del mesh con mas vertices que tenga albedo
@@ -334,7 +433,7 @@ static void VinylUpload(VinylState *v, Model *m)
 void VinylBake(VinylState *v, Model *m)
 {
     if (!v->hasBase && !VinylEnsureBase(v, m)) return;
-    if (v->decal < 0 || v->decal >= s_count) {
+    if (v->layCount <= 0 && v->paintIdx[0] <= 0 && v->paintIdx[1] <= 0) {
         if (v->hasCanvas) {
             UnloadImage(v->canvas);
             v->hasCanvas = false;
@@ -351,78 +450,118 @@ void VinylBake(VinylState *v, Model *m)
         return;
     }
 
-    Image *d = VinylDecalImg(v->decal, v->rotSteps, v->flipH);
-    if (d == NULL) return;
     if (v->hasCanvas) UnloadImage(v->canvas);
     v->canvas = ImageCopy(v->base);
     v->hasCanvas = true;
 
-    float aspect = ((d->height > 0) && (d->width > 0))
-                       ? (float)d->height / (float)d->width : 0.5f;
-    float dw = v->scale * (float)v->canvas.width;
-    float dh = dw * aspect;
-    float dx0 = v->x * (float)v->canvas.width - 0.5f * dw;
-    float dy0 = v->y * (float)v->canvas.height - 0.5f * dh;
-    /* ImageDrawImagePro no recorta rects fuera del canvas: recortamos a mano.
-       Guardas: un rect degenerado (<1 px entero o no finito) hace que raylib
-       pida dimensiones basura (>2GB) y muere con SIGFPE en el resize. */
-    if (!isfinite(dw) || !isfinite(dh) || !isfinite(dx0) || !isfinite(dy0)
-        || dw < 1.0f || dh < 1.0f) {
-        fprintf(stderr, "VINYL: rect degenerado (dw=%.2f dh=%.2f), bake saltado\n", dw, dh);
-        return;
+    /* Pintura inteligente ANTES de las capas: repintar solo los pixeles
+       cercanos al tono dominante conserva las lineas oscuras y el sombreado
+       (peticion del admin: la pintura global tiñe hasta los contornos). */
+    if ((v->paintIdx[0] > 0 || v->paintIdx[1] > 0) && !v->domDone) {
+        PaintDominant(&v->base, &v->dom1, &v->dom2);
+        v->domDone = true;
     }
-    float cx0 = (dx0 < 0.0f) ? 0.0f : dx0;
-    float cy0 = (dy0 < 0.0f) ? 0.0f : dy0;
-    float cx1 = dx0 + dw; if (cx1 > (float)v->canvas.width) cx1 = (float)v->canvas.width;
-    float cy1 = dy0 + dh; if (cy1 > (float)v->canvas.height) cy1 = (float)v->canvas.height;
-    if ((int)cx1 > (int)cx0 && (int)cy1 > (int)cy0) {
-        float u0 = (cx0 - dx0) / dw, v0 = (cy0 - dy0) / dh;
-        float u1 = (cx1 - dx0) / dw, v1 = (cy1 - dy0) / dh;
-        ImageDrawImagePro(&v->canvas, *d,
-                          (Rectangle){ u0 * (float)d->width, v0 * (float)d->height,
-                                       (u1 - u0) * (float)d->width,
-                                       (v1 - v0) * (float)d->height },
-                          (Rectangle){ cx0, cy0, cx1 - cx0, cy1 - cy0 },
-                          (Vector2){ 0, 0 }, 0.0f, WHITE);
+    if (v->paintIdx[0] > 0)
+        PaintRecolorImage(&v->canvas, &v->base, v->dom1,
+                          PaintColor(v->paintIdx[0]), 90.0f);
+    if (v->paintIdx[1] > 0)
+        PaintRecolorImage(&v->canvas, &v->base, v->dom2,
+                          PaintColor(v->paintIdx[1]), 70.0f);
+
+    /* Capas compuestas en orden; la activa es la ultima anadida/editada. */
+    for (int i = 0; i < v->layCount && i < VINYL_MAX_LAYERS; i++) {
+        const VinylLayer *l = &v->lay[i];
+        if (l->decal < 0 || l->decal >= s_count) continue;
+        Image *d = VinylDecalImg(l->decal, l->rotSteps, l->flipH);
+        if (d == NULL) continue;
+        float aspect = ((d->height > 0) && (d->width > 0))
+                           ? (float)d->height / (float)d->width : 0.5f;
+        float dw = l->scale * (float)v->canvas.width;
+        float dh = dw * aspect;
+        float dx0 = l->x * (float)v->canvas.width - 0.5f * dw;
+        float dy0 = l->y * (float)v->canvas.height - 0.5f * dh;
+        /* ImageDrawImagePro no recorta rects fuera del canvas: recortamos a mano.
+           Guardas: un rect degenerado (<1 px entero o no finito) hace que raylib
+           pida dimensiones basura (>2GB) y muere con SIGFPE en el resize. */
+        if (!isfinite(dw) || !isfinite(dh) || !isfinite(dx0) || !isfinite(dy0)
+            || dw < 1.0f || dh < 1.0f) {
+            fprintf(stderr, "VINYL: rect degenerado (dw=%.2f dh=%.2f), bake saltado\n", dw, dh);
+            continue;
+        }
+        float cx0 = (dx0 < 0.0f) ? 0.0f : dx0;
+        float cy0 = (dy0 < 0.0f) ? 0.0f : dy0;
+        float cx1 = dx0 + dw; if (cx1 > (float)v->canvas.width) cx1 = (float)v->canvas.width;
+        float cy1 = dy0 + dh; if (cy1 > (float)v->canvas.height) cy1 = (float)v->canvas.height;
+        if ((int)cx1 > (int)cx0 && (int)cy1 > (int)cy0) {
+            float u0 = (cx0 - dx0) / dw, v0 = (cy0 - dy0) / dh;
+            float u1 = (cx1 - dx0) / dw, v1 = (cy1 - dy0) / dh;
+            ImageDrawImagePro(&v->canvas, *d,
+                              (Rectangle){ u0 * (float)d->width, v0 * (float)d->height,
+                                           (u1 - u0) * (float)d->width,
+                                           (v1 - v0) * (float)d->height },
+                              (Rectangle){ cx0, cy0, cx1 - cx0, cy1 - cy0 },
+                              (Vector2){ 0, 0 }, 0.0f, WHITE);
+        }
     }
     VinylUpload(v, m);
-    snprintf(v->name, sizeof(v->name), "%s", s_files[v->decal]);
+    if (v->layCount > 0 && v->active >= 0 && v->active < v->layCount
+        && v->lay[v->active].decal >= 0)
+        snprintf(v->name, sizeof(v->name), "%s", s_files[v->lay[v->active].decal]);
+    else
+        snprintf(v->name, sizeof(v->name), "ninguno");
 }
 
 void VinylCycle(VinylState *v, Model *m)
 {
     if (s_count <= 0 && !VinylScan()) return;
-    /* El ciclo rapido (V / garage) solo recorre lo que se puede poner:
-       los propios del jugador, el catalogo YA COMPRADO y el vacio. */
+    /* El ciclo rapido (V / garage) reemplaza la capa ACTIVA; solo recorre
+       lo que se puede poner: los propios del jugador, el catalogo YA
+       COMPRADO y el vacio. */
+    VinylClampActive(v);
+    if (v->layCount <= 0) VinylAddLayer(v, -1);
+    VinylLayer *l = &v->lay[v->active];
     for (int k = 0; k <= s_count; k++) {
-        v->decal++;
-        if (v->decal >= s_count) v->decal = -1;
-        if (v->decal < 0 || VinylComprado(v->decal)) break;
+        l->decal++;
+        if (l->decal >= s_count) l->decal = -1;
+        if (l->decal < 0 || VinylComprado(l->decal)) break;
     }
-    if (v->decal >= 0 && !VinylComprado(v->decal)) v->decal = -1;
+    if (l->decal >= 0 && !VinylComprado(l->decal)) l->decal = -1;
+    if (v->layCount == 1 && l->decal < 0) VinylClearLayers(v);
     VinylBake(v, m);
 }
 
 void VinylRestore(VinylState *v, Model *m, const char *carId)
 {
-    if (!carId || v->decal >= 0) return;
+    if (!carId || v->layCount > 0) return;
+    if (s_count <= 0 && !VinylScan()) return;
+    v->bodyMeshHint = ModelBodyMeshNamed(carId, m);
+    /* Multi-capa primero; fallback: vinilo simple del save antiguo. */
+    char packed[640];
+    if (SaveGetCarVinylLayers(carId, packed, sizeof(packed))) {
+        if (VinylUnpackLayers(v, packed) > 0) {
+            if (VinylEnsureBase(v, m)) VinylBake(v, m);
+            return;
+        }
+    }
     char png[VINYL_MAX_NAME];
     float x, y, sc;
     int rot, flip;
     if (!SaveGetCarVinyl(carId, png, sizeof(png), &x, &y, &sc, &rot, &flip)) return;
-    if (s_count <= 0 && !VinylScan()) return;
     int idx = -1;
     for (int i = 0; i < s_count; i++) {
         if (strcmp(s_files[i], png) == 0) { idx = i; break; }
     }
     if (idx < 0) return;
-    v->decal = idx;
-    v->x = x;
-    v->y = y;
-    v->scale = (sc > 0.01f) ? sc : 0.35f;
-    v->rotSteps = rot & 3;
-    v->flipH = (flip != 0);
-    v->bodyMeshHint = ModelBodyMeshNamed(carId, m);
+    VinylClearLayers(v);
+    VinylLayer *l = &v->lay[0];
+    v->layCount = 1;
+    l->decal = idx;
+    l->x = x;
+    l->y = y;
+    l->scale = (sc > 0.01f) ? sc : 0.35f;
+    l->rotSteps = rot & 3;
+    l->flipH = (flip != 0);
+    v->active = 0;
     if (VinylEnsureBase(v, m)) VinylBake(v, m);
 }
 
@@ -432,34 +571,56 @@ void VinylUnload(VinylState *v)
     if (v->hasCanvas) UnloadImage(v->canvas);
     v->hasBase = false;
     v->hasCanvas = false;
-    v->decal = -1;
+    v->domDone = false;
+    v->dom1 = (Color){ 0, 0, 0, 0 };
+    v->dom2 = (Color){ 0, 0, 0, 0 };
+    v->paintIdx[0] = 0;
+    v->paintIdx[1] = 0;
+    VinylClearLayers(v);
 }
 
 void VinylHandleInput(VinylState *v, Model *m)
 {
     if (!v->editMode) return;
+    VinylClampActive(v);
+    if (v->layCount <= 0) {
+        if (!VinylAddLayer(v, 0)) return;
+        VinylBake(v, m);
+    }
+    VinylLayer *l = &v->lay[v->active];
     bool changed = false;
     if (IsKeyPressed(KEY_V)) { VinylCycle(v, m); return; }
-    if (IsKeyDown(KEY_LEFT))  { v->x -= 0.15f * GetFrameTime(); changed = true; }
-    if (IsKeyDown(KEY_RIGHT)) { v->x += 0.15f * GetFrameTime(); changed = true; }
-    if (IsKeyDown(KEY_UP))    { v->y -= 0.15f * GetFrameTime(); changed = true; }
-    if (IsKeyDown(KEY_DOWN))  { v->y += 0.15f * GetFrameTime(); changed = true; }
+    /* TAB rota entre capas; DEL borra la activa (multi-capa). */
+    if (IsKeyPressed(KEY_TAB) && v->layCount > 1) {
+        v->active = (v->active + 1) % v->layCount;
+        l = &v->lay[v->active];
+        changed = true;
+    }
+    if (IsKeyPressed(KEY_DELETE) || IsKeyPressed(KEY_X)) {
+        VinylRemoveActive(v);
+        VinylBake(v, m);
+        return;
+    }
+    if (IsKeyDown(KEY_LEFT))  { l->x -= 0.15f * GetFrameTime(); changed = true; }
+    if (IsKeyDown(KEY_RIGHT)) { l->x += 0.15f * GetFrameTime(); changed = true; }
+    if (IsKeyDown(KEY_UP))    { l->y -= 0.15f * GetFrameTime(); changed = true; }
+    if (IsKeyDown(KEY_DOWN))  { l->y += 0.15f * GetFrameTime(); changed = true; }
     if (IsKeyDown(KEY_S) || IsKeyDown(KEY_KP_ADD)) {
-        v->scale *= 1.0f + 0.8f * GetFrameTime(); changed = true;
+        l->scale *= 1.0f + 0.8f * GetFrameTime(); changed = true;
     }
     if (IsKeyDown(KEY_A) || IsKeyDown(KEY_KP_SUBTRACT)) {
-        v->scale /= 1.0f + 0.8f * GetFrameTime(); changed = true;
+        l->scale /= 1.0f + 0.8f * GetFrameTime(); changed = true;
     }
-    if (v->scale < 0.02f) v->scale = 0.02f;
-    if (v->scale > 3.0f) v->scale = 3.0f;
-    if (v->x < -1.0f) v->x = -1.0f;
-    if (v->x > 2.0f) v->x = 2.0f;
-    if (v->y < -1.0f) v->y = -1.0f;
-    if (v->y > 2.0f) v->y = 2.0f;
-    if (IsKeyPressed(KEY_R)) { v->rotSteps = (v->rotSteps + 1) & 3; changed = true; }
-    if (IsKeyPressed(KEY_F)) { v->flipH = !v->flipH; changed = true; }
+    if (l->scale < 0.02f) l->scale = 0.02f;
+    if (l->scale > 3.0f) l->scale = 3.0f;
+    if (l->x < -1.0f) l->x = -1.0f;
+    if (l->x > 2.0f) l->x = 2.0f;
+    if (l->y < -1.0f) l->y = -1.0f;
+    if (l->y > 2.0f) l->y = 2.0f;
+    if (IsKeyPressed(KEY_R)) { l->rotSteps = (l->rotSteps + 1) & 3; changed = true; }
+    if (IsKeyPressed(KEY_F)) { l->flipH = !l->flipH; changed = true; }
     if (changed) {
-        if (v->decal < 0) v->decal = 0;
+        if (l->decal < 0) l->decal = 0;
         VinylBake(v, m);
     }
 }

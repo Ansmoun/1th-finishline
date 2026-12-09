@@ -423,6 +423,18 @@ static void ApplyTint(ModelSlot *slot, Color tint, const char *name) {
     snprintf(g_status, sizeof(g_status), "Tinte de carroceria: %s", name);
 }
 
+/* Tinte global del save antiguo (paleta kTints); usado como fallback por
+ * la pintura inteligente cuando no hay tonos 1/2 activos. */
+void ModelApplySavedTint(ModelSlot *slot, const char *carId)
+{
+    if (slot == NULL || carId == NULL) return;
+    int ti = SaveGetCarColor(carId);
+    if (ti > 0 && ti < TINT_COUNT)
+        ApplyTint(slot, kTints[ti], kTintNames[ti]);
+    else
+        ApplyTint(slot, WHITE, "original");
+}
+
 static int ModelTotalVerts(const Model *m) {
     int n = 0;
     const Mesh *ms = (const Mesh *)m->meshes;
@@ -774,7 +786,170 @@ void ModelInitSlots(ModelSlot *slots) {
         }
         VinylInit(&slots[i].vinyl);
         TuningInit(&slots[i].tuning);
+        slots[i].intBaseHas = false;
+        slots[i].intMat = -1;
+        slots[i].paintIntIdx[0] = 0;
+        slots[i].paintIntIdx[1] = 0;
+        slots[i].whBaseHas = false;
+        slots[i].whMat = -1;
+        slots[i].paintWhIdx = 0;
     }
+}
+
+/* ---- Pintura inteligente (peticion del admin) -------------------------- */
+
+VinylState *ModelVinyl(int carId)
+{
+    if (g_slots == NULL || carId < 0 || carId >= MODEL_COUNT) return NULL;
+    return &g_slots[carId].vinyl;
+}
+
+ModelSlot *ModelSlotAt(int carId)
+{
+    if (g_slots == NULL || carId < 0 || carId >= MODEL_COUNT) return NULL;
+    return &g_slots[carId];
+}
+
+static void SlotFreePaintImages(ModelSlot *s)
+{
+    if (s->intBaseHas) UnloadImage(s->intBase);
+    if (s->whBaseHas) UnloadImage(s->whBase);
+    s->intBaseHas = false;
+    s->whBaseHas = false;
+    s->intMat = -1;
+    s->whMat = -1;
+}
+
+/* Material exclusivo de una region: el usado SOLO por meshes de esa
+   region (con albedo texturizado); -1 si la region no tiene material
+   propio (compartido con la carroceria: repintarlo por bake tocaria
+   tambien el cuerpo, se cae al color plano por region de siempre). */
+static int ExclusiveMatOf(const ModelSlot *s, int region)
+{
+    int cand = -1;
+    bool candHasTex = false;
+    for (int i = 0; i < s->model.meshCount && i < s->meshRegionCount; i++) {
+        int mi = s->model.meshMaterial[i];
+        if (mi < 0 || mi >= s->model.materialCount) continue;
+        bool isWheel = (s->wheelMask != NULL && i < s->wheelMaskCount
+                        && s->wheelMask[i]);
+        int reg = s->meshRegion[i];
+        if (isWheel) reg = MODEL_REGION_WHEELS;
+        if (reg == region && cand < 0) {
+            cand = mi;
+            candHasTex = (s->model.materials[mi].maps != NULL
+                          && s->model.materials[mi].maps[MATERIAL_MAP_ALBEDO].texture.id != 0);
+        } else if (reg == region && mi != cand) {
+            return -1;
+        } else if (reg != region && mi == cand) {
+            return -1;
+        }
+    }
+    return candHasTex ? cand : -1;
+}
+
+static bool SlotEnsureIntBase(ModelSlot *s)
+{
+    if (s->intBaseHas) return true;
+    s->intMat = ExclusiveMatOf(s, MODEL_REGION_INTERIOR);
+    if (s->intMat < 0) return false;
+    Texture2D tex = s->model.materials[s->intMat].maps[MATERIAL_MAP_ALBEDO].texture;
+    s->intBase = LoadImageFromTexture(tex);
+    if (s->intBase.data == NULL) return false;
+    s->intBaseHas = true;
+    return true;
+}
+
+static bool SlotEnsureWhBase(ModelSlot *s)
+{
+    if (s->whBaseHas) return true;
+    s->whMat = ExclusiveMatOf(s, MODEL_REGION_WHEELS);
+    if (s->whMat < 0) return false;
+    Texture2D tex = s->model.materials[s->whMat].maps[MATERIAL_MAP_ALBEDO].texture;
+    s->whBase = LoadImageFromTexture(tex);
+    if (s->whBase.data == NULL) return false;
+    s->whBaseHas = true;
+    return true;
+}
+
+static void BakeUpload(Image *img, Texture2D *tex)
+{
+    if (tex->id == 0 || img->data == NULL) return;
+    if (tex->format == img->format && tex->width == img->width
+        && tex->height == img->height) {
+        UpdateTexture(*tex, img->data);
+        Image rb = LoadImageFromTexture(*tex);
+        if (rb.data != NULL) {
+            int n1 = GetPixelDataSize(img->width, img->height, img->format);
+            int n2 = GetPixelDataSize(rb.width, rb.height, rb.format);
+            bool ok = (n1 == n2) && (memcmp(rb.data, img->data, (size_t)n1) == 0);
+            UnloadImage(rb);
+            if (ok) return;
+        } else {
+            return;
+        }
+    }
+    UnloadTexture(*tex);
+    *tex = LoadTextureFromImage(*img);
+}
+
+void ModelBakeInteriorRepaint(ModelSlot *s, int idx1, int idx2)
+{
+    if (s == NULL || !s->loaded) return;
+    if (idx1 <= 0 && idx2 <= 0) {
+        if (s->intBaseHas && s->intMat >= 0)
+            BakeUpload(&s->intBase,
+                       &s->model.materials[s->intMat].maps[MATERIAL_MAP_ALBEDO].texture);
+        return;
+    }
+    if (!SlotEnsureIntBase(s)) {
+        /* Sin material exclusivo de interior: color plano por region. */
+        snprintf(g_status, sizeof(g_status),
+                 "interior compartido con carroceria: color plano");
+        return;
+    }
+    Color d1, d2;
+    PaintDominant(&s->intBase, &d1, &d2);
+    Image cv = ImageCopy(s->intBase);
+    if (idx1 > 0) PaintRecolorImage(&cv, &s->intBase, d1, PaintColor(idx1), 90.0f);
+    if (idx2 > 0) PaintRecolorImage(&cv, &s->intBase, d2, PaintColor(idx2), 70.0f);
+    BakeUpload(&cv, &s->model.materials[s->intMat].maps[MATERIAL_MAP_ALBEDO].texture);
+    UnloadImage(cv);
+}
+
+void ModelBakeWheelRepaint(ModelSlot *s, int idx)
+{
+    if (s == NULL || !s->loaded) return;
+    if (idx <= 0) {
+        if (s->whBaseHas && s->whMat >= 0)
+            BakeUpload(&s->whBase,
+                       &s->model.materials[s->whMat].maps[MATERIAL_MAP_ALBEDO].texture);
+        return;
+    }
+    if (!SlotEnsureWhBase(s)) {
+        snprintf(g_status, sizeof(g_status),
+                 "rueda compartida con carroceria: color plano");
+        return;
+    }
+    /* Rin = tono dominante BRILLANTE del albedo de la rueda (el neumatico
+       oscuro queda fuera del corte de luminancia y se conserva). */
+    Image bright = ImageCopy(s->whBase);
+    ImageFormat(&bright, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+    int n = bright.width * bright.height;
+    unsigned char *p = (unsigned char *)bright.data;
+    for (int i = 0; i < n; i++, p += 4) {
+        int mx = p[0];
+        if (p[1] > mx) mx = p[1];
+        if (p[2] > mx) mx = p[2];
+        if (mx < 70) p[3] = 0;   /* excluir el tono oscuro del conteo */
+    }
+    Color d1, d2;
+    PaintDominant(&bright, &d1, &d2);
+    UnloadImage(bright);
+    Image cv = ImageCopy(s->whBase);
+    PaintRecolorImage(&cv, &s->whBase, d1, PaintColor(idx), 90.0f);
+    BakeUpload(&cv, &s->model.materials[s->whMat].maps[MATERIAL_MAP_ALBEDO].texture);
+    UnloadImage(cv);
 }
 
 /* Carga un coche concreto por la ruta real (LoadSlotModel: shader,
@@ -892,6 +1067,10 @@ static void ModelFreeSlot(ModelSlot *slot) {
     }
     slot->wheelCount = 0;
     slot->hasWheels = false;
+    SlotFreePaintImages(slot);
+    slot->paintIntIdx[0] = 0;
+    slot->paintIntIdx[1] = 0;
+    slot->paintWhIdx = 0;
     VinylUnload(&slot->vinyl);
     TuningUnload(&slot->tuning);
     UnloadModel(slot->model);
@@ -1251,8 +1430,17 @@ int ModelApplyVinyl(int carId, int vinylId, float escala, int region)
     if (!isfinite(escala) || escala <= 0.0f || escala > 4.0f) return -1;
     if (VinylCount() <= 0 && !VinylScan()) return -1;
     if (vinylId < 0 || vinylId >= VinylCount()) return -1;
-    s->vinyl.decal = vinylId;
-    s->vinyl.scale = escala;
+    /* API de una capa: reemplaza todo por una sola pegatina. */
+    VinylClearLayers(&s->vinyl);
+    VinylLayer *l = &s->vinyl.lay[0];
+    s->vinyl.layCount = 1;
+    s->vinyl.active = 0;
+    l->decal = vinylId;
+    l->x = 0.5f;
+    l->y = 0.5f;
+    l->scale = escala;
+    l->rotSteps = 0;
+    l->flipH = false;
     s->vinyl.bodyMeshHint = ModelBodyMeshNamed(g_modelPaths[carId], &s->model);
     if (!VinylEnsureBase(&s->vinyl, &s->model)) return -1;
     VinylBake(&s->vinyl, &s->model);

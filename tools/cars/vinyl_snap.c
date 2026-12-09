@@ -138,9 +138,10 @@ int main(int argc, char **argv)
                bestMesh, bestVerts, ux, uy);
     }
     g_slot.vinyl.editMode = true;
-    g_slot.vinyl.decal = 0;
-    g_slot.vinyl.x = ux; g_slot.vinyl.y = uy;
-    g_slot.vinyl.scale = 0.35f; g_slot.vinyl.rotSteps = 0; g_slot.vinyl.flipH = false;
+    VinylAddLayer(&g_slot.vinyl, 0);
+    g_slot.vinyl.lay[0].x = ux; g_slot.vinyl.lay[0].y = uy;
+    g_slot.vinyl.lay[0].scale = 0.35f;
+    g_slot.vinyl.lay[0].rotSteps = 0; g_slot.vinyl.lay[0].flipH = false;
     VinylBake(&g_slot.vinyl, &g_slot.model);
     {
         Texture2D t = g_slot.model.materials[g_slot.vinyl.bodyMat].maps[MATERIAL_MAP_ALBEDO].texture;
@@ -199,8 +200,9 @@ int main(int argc, char **argv)
     if (ux2 > 0.94f) ux2 = 0.94f;
     if (uy2 < 0.06f) uy2 = 0.06f;
     if (uy2 > 0.94f) uy2 = 0.94f;
-    g_slot.vinyl.x = ux2; g_slot.vinyl.y = uy2;
-    g_slot.vinyl.scale = 0.18f; g_slot.vinyl.rotSteps = 1; g_slot.vinyl.flipH = true;
+    g_slot.vinyl.lay[0].x = ux2; g_slot.vinyl.lay[0].y = uy2;
+    g_slot.vinyl.lay[0].scale = 0.18f;
+    g_slot.vinyl.lay[0].rotSteps = 1; g_slot.vinyl.lay[0].flipH = true;
     VinylBake(&g_slot.vinyl, &g_slot.model);
     if (g_slot.vinyl.hasCanvas && g_slot.vinyl.hasBase) {
         int n = GetPixelDataSize(g_slot.vinyl.canvas.width,
@@ -244,8 +246,8 @@ int main(int argc, char **argv)
     TuningCycleSpoiler(&g_slot);
     Frame("t0_oem.png");
 
-    /* 4. restaurar (decal = ninguno): debe volver al albedo original */
-    g_slot.vinyl.decal = -1;
+    /* 4. restaurar (sin capas): debe volver al albedo original */
+    VinylClearLayers(&g_slot.vinyl);
     VinylBake(&g_slot.vinyl, &g_slot.model);
     Frame("v3_restaurado.png");
 

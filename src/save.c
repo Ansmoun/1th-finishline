@@ -29,6 +29,7 @@ typedef struct {
 } SaveRecord;
 
 #define SAVE_CAR_VINYL_MAX 64
+#define SAVE_CAR_VLAYERS_MAX 640
 
 typedef struct {
     char carId[SAVE_CAR_ID_MAX];
@@ -45,6 +46,12 @@ typedef struct {
     int paintBody;
     int paintInterior;
     int wheelSrc;
+    /* Vinilos multi-capa (capa: nombre|x|y|escala|rot|flip; separadas
+       por ';') y pintura inteligente de 2 tonos + color de rin. */
+    char vlayers[SAVE_CAR_VLAYERS_MAX];
+    int paintBody2;
+    int paintInterior2;
+    int paintWheel;
 } SaveCar;
 
 typedef struct {
@@ -320,6 +327,48 @@ int SaveGetCarWheelFrom(const char *carId) {
     return c ? c->wheelSrc : 0;
 }
 
+/* Vinilos multi-capa: paquete compacto "nom|x|y|esc|rot|flip;...".
+   Cadena vacia = sin capas (limpia). Los nombres de PNG no traen ';' ni
+   '|'; el parser de VinylRestore tambien filtra por seguridad. */
+void SaveSetCarVinylLayers(const char *carId, const char *packed) {
+    if (!carId || !carId[0]) return;
+    const char *v = (packed && packed[0]) ? packed : "";
+    if (!v[0] && !FindCar(carId)) return;
+    SaveCar *c = CarFindOrCreate(carId);
+    if (strcmp(c->vlayers, v) == 0) return;
+    snprintf(c->vlayers, sizeof(c->vlayers), "%.*s",
+             (int)sizeof(c->vlayers) - 1, v);
+    s_dirty = true;
+}
+
+int SaveGetCarVinylLayers(const char *carId, char *out, int outMax) {
+    SaveCar *c = carId ? FindCar(carId) : NULL;
+    if (!out || outMax <= 0) return 0;
+    if (out) out[0] = '\0';
+    if (!c || !c->vlayers[0]) return 0;
+    snprintf(out, (size_t)outMax, "%.*s", outMax - 1, c->vlayers);
+    return 1;
+}
+
+/* Pintura inteligente: segundo tono de carroceria/interior y color de
+   rin (indice en la paleta, 0 = original). */
+void SaveSetCarPaint2(const char *carId, int region, int colorIdx) {
+    if (!carId || !carId[0] || region < 0 || region > 2) return;
+    SaveCar *c = CarFindOrCreate(carId);
+    int *campo = (region == 0) ? &c->paintBody2
+               : (region == 1) ? &c->paintInterior2 : &c->paintWheel;
+    if (*campo == colorIdx) return;
+    *campo = colorIdx;
+    s_dirty = true;
+}
+
+int SaveGetCarPaint2(const char *carId, int region) {
+    SaveCar *c = carId ? FindCar(carId) : NULL;
+    if (!c) return 0;
+    return (region == 0) ? c->paintBody2
+         : (region == 1) ? c->paintInterior2 : c->paintWheel;
+}
+
 static SaveVerdict *FindVerdict(const char *clave) {
     for (int i = 0; i < s_verdictCount; i++) {
         if (strcmp(s_verdicts[i].clave, clave) == 0) return &s_verdicts[i];
@@ -404,6 +453,12 @@ static void SetLineValue(char *section, char *key, char *value) {
         else if (strcmp(key, "paintbody") == 0)     c->paintBody = atoi(value);
         else if (strcmp(key, "paintinterior") == 0) c->paintInterior = atoi(value);
         else if (strcmp(key, "wheelsrc") == 0)      c->wheelSrc = atoi(value);
+        else if (strcmp(key, "paintbody2") == 0)     c->paintBody2 = atoi(value);
+        else if (strcmp(key, "paintinterior2") == 0) c->paintInterior2 = atoi(value);
+        else if (strcmp(key, "paintwheel") == 0)     c->paintWheel = atoi(value);
+        else if (strcmp(key, "vlayers") == 0)
+            snprintf(c->vlayers, sizeof(c->vlayers), "%.*s",
+                     (int)sizeof(c->vlayers) - 1, value);
         else if (strcmp(key, "vinyl") == 0)     snprintf(c->vinyl, sizeof(c->vinyl), "%.*s", (int)sizeof(c->vinyl) - 1, value);
         else if (strcmp(key, "vx") == 0)        c->vx = (float)atof(value);
         else if (strcmp(key, "vy") == 0)        c->vy = (float)atof(value);
@@ -625,10 +680,14 @@ static void WriteIni(const char *path) {
 
     for (int i = 0; i < s_carCount; i++) {
         fprintf(f, "\n[car:%s]\ncolor=%d\nspoiler=%d\ntuncolor=%d\nwheels=%d\n"
-                   "paintbody=%d\npaintinterior=%d\nwheelsrc=%d\n",
+                   "paintbody=%d\npaintinterior=%d\nwheelsrc=%d\n"
+                   "paintbody2=%d\npaintinterior2=%d\npaintwheel=%d\n",
                 s_cars[i].carId, s_cars[i].colorIdx, s_cars[i].spoiler,
                 s_cars[i].spoilerCol, s_cars[i].wheels,
-                s_cars[i].paintBody, s_cars[i].paintInterior, s_cars[i].wheelSrc);
+                s_cars[i].paintBody, s_cars[i].paintInterior, s_cars[i].wheelSrc,
+                s_cars[i].paintBody2, s_cars[i].paintInterior2, s_cars[i].paintWheel);
+        if (s_cars[i].vlayers[0])
+            fprintf(f, "vlayers=%s\n", s_cars[i].vlayers);
         if (s_cars[i].vinyl[0])
             fprintf(f, "vinyl=%s\nvx=%.4f\nvy=%.4f\nvsc=%.4f\nvrot=%d\nvflip=%d\n",
                     s_cars[i].vinyl, s_cars[i].vx, s_cars[i].vy, s_cars[i].vsc,
