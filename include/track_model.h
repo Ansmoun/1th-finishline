@@ -6,6 +6,8 @@
 
 bool    TrackModelBuild(int idx);
 void    TrackModelDraw(void);
+/* F2: posicion del jugador para lluvia/trafico de pista modelo. */
+void    TrackModelSetListener(Vector3 p);
 void    TrackModelUnload(void);
 bool    TrackModelActive(void);
 float   TrackModelHeightAt(float x, float z);

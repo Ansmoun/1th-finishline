@@ -10,6 +10,7 @@
  * Convencion local: +x adelante, +y lateral derecha.
  */
 #include "car.h"
+#include "model.h"
 #include "japon.h"
 #include "input.h"
 #include "rlgl.h"
@@ -47,9 +48,9 @@
 /* Deteccion de derrape por angulo de CUERPO con histeresis (queja admin
  * 2026-12-13: encendia a ~6 deg de cuerpo pesando el slip del neumatico).
  * ON a 12 deg sostenido 0.15 s, OFF a 7 deg sostenido el mismo hold. */
-#define CAR_DRIFT_ON_DEG   12.0f
-#define CAR_DRIFT_OFF_DEG   7.0f
-#define CAR_DRIFT_ON_HOLD   0.15f
+#define CAR_DRIFT_ON_DEG   20.0f
+#define CAR_DRIFT_OFF_DEG  12.0f
+#define CAR_DRIFT_ON_HOLD   0.20f
 /* B7/#29: drift como mecanica */
 /* Queja admin 2026-12-12: el drift debe ser un RECURSO (trazada mas rapida
  * en curva cerrada a sobrevelocidad, como ToCA/NFS), no una desventaja.
@@ -697,10 +698,12 @@ static void CarPhysicsStep(Car *c, float dt) {
      * encendia con el cuerpo a solo ~6 deg porque slipMag pesa el slip del
      * NEUMATICO (que llega a 12-13 deg en transitorios de freno/baden sin
      * que el coche se ponga de lado): el HUD y los puntos contaban
-     * derrapes invisibles. Ahora la deteccion es por ANGULO DE CUERPO (lo
-     * que ve el jugador) con histeresis y sosten: ON a 12 deg durante
-     * 0.15 s, OFF a 7 deg sostenido el mismo hold. */
+     * derrapes invisibles. Deteccion por ANGULO DE CUERPO con histeresis.
+     * QUEJA ADMIN (ronda visual): a 12 deg aun contaba derrapes leves y
+     * el indicador resultaba engañoso: ahora ON a 20 deg sostenidos
+     * 0.20 s, OFF a 12 deg (un derrape REALmente visible). */
     float betaDeg = fabsf(beta) * 57.2957795f;
+    c->driftBetaDeg = betaDeg;
     if (c->drifting) {
         if (betaDeg >= CAR_DRIFT_OFF_DEG) c->driftDetT = CAR_DRIFT_ON_HOLD;
         else c->driftDetT -= dt;
@@ -784,7 +787,6 @@ void CarSetTerrain(Car *c, float groundY, float slopeFwd, float slopeRight,
 }
 
 void CarDraw(const Car *car) {
-    const float w = 1.8f, hgt = 1.0f, len = 4.0f;
 
     rlPushMatrix();
     rlTranslatef(car->position.x, car->position.y, car->position.z);
@@ -792,10 +794,9 @@ void CarDraw(const Car *car) {
     rlRotatef(car->pitch * RAD2DEG, 1.0f, 0.0f, 0.0f);
     rlRotatef(car->roll * RAD2DEG, 0.0f, 0.0f, 1.0f);
 
-    DrawCube((Vector3){0, 0, 0}, w, hgt, len, RED);
-    DrawCubeWires((Vector3){0, 0, 0}, w, hgt, len, MAROON);
-    DrawCube((Vector3){0, 0, -len * 0.5f - 0.2f}, 0.3f, 0.3f, 0.3f, YELLOW);
-    DrawCube((Vector3){0, 0,  len * 0.5f + 0.2f}, 0.3f, 0.3f, 0.3f, ORANGE);
+    /* placeholder low-poly (mismo anclaje que el GLB) en vez de la caja
+       roja de raylib que el admin veia como "coche 2D" */
+    ModelDrawPlaceholder((Color){ 168, 32, 32, 255 });
 
     rlPopMatrix();
     /* B8/#30: las luces del jugador se activaban con nightF=0 fijo

@@ -85,6 +85,7 @@ typedef struct Car {
     float   driftTime;
     float   driftDetT;
     float   driftAmount;
+    float   driftBetaDeg;   /* angulo de cuerpo actual (deg), para el HUD */
 
     float   slopeFwd;
     float   slopeRight;

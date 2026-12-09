@@ -2,6 +2,9 @@
 
 #include "track_model.h"
 #include "route.h"
+#include "save.h"
+#include "japon.h"
+#include "model.h"
 #include "raylib.h"
 #include "rlgl.h"
 #include "raymath.h"
@@ -14,6 +17,10 @@
 #ifndef PATH_MAX
 #define PATH_MAX 4096
 #endif
+
+static void TmAmbienceDraw(void);
+static bool TmTrafficHit(float x, float z, float radius, Vector2 *normal,
+                         float *pen);
 
 #define TM_COUNT 2
 
@@ -365,6 +372,7 @@ void TrackModelDraw(void)
 {
     if (!s_loaded) return;
     DrawModel(s_model, (Vector3){ 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+    TmAmbienceDraw();
 }
 
 void TrackModelUnload(void)
@@ -487,6 +495,9 @@ bool TrackModelWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen)
             }
         }
     }
+    if (!hit && radius > 0.05f
+        && TmTrafficHit(pos.x, pos.z, radius, &bestN, &bestPen))
+        hit = true;
     if (hit) {
         *normal = bestN;
         *pen = bestPen;
@@ -518,4 +529,162 @@ void TrackModelProgressReset(void)
 float TrackModelLapLength(void)
 {
     return RouteLength();
+}
+
+
+/* ---- F2 (peticion admin): clima y trafico en pistas TORCS ----
+ * Las condiciones del selector (hora/clima/trafico) solo afectaban al
+ * mundo japon (API JaponSet*). Aqui las pistas modelo reciben:
+ *  - hora: cielo/tinte via JaponSkyPalette (main.c colorea el fondo);
+ *  - clima: lluvia 3D propia (JaponRainLevel ya refleja clima_sel por
+ *    SelectApplyRaceAmbience) con suelo TrackModelHeightAt;
+ *  - trafico: coches low-poly (ModelDrawPlaceholder) siguiendo la ruta
+ *    (.route) con colision circular en TrackModelWallHit.
+ */
+typedef struct { float idx; float spd; } TmTrafficCar;
+#define TM_TRAFFIC_MAX 10
+static TmTrafficCar s_tmc[TM_TRAFFIC_MAX];
+static int s_tmcN = 0;
+static float s_tmSegLen = 1.0f;
+
+typedef struct { Vector3 p; float spd; } TmRainDrop;
+#define TM_RAIN_N 150
+static TmRainDrop s_tmrain[TM_RAIN_N];
+static bool s_tmrainSeeded = false;
+static Vector3 s_tmListener = { 0, 0, 0 };
+
+void TrackModelSetListener(Vector3 p) { s_tmListener = p; }
+
+static int TmTrafficTargetCount(void)
+{
+    int t = SaveGetOptionInt("trafico_sel", 0);
+    if (t == 1) return 0;                       /* OFF */
+    if (t == 2) return 4;                       /* LIGERO */
+    if (t >= 3) return TM_TRAFFIC_MAX;          /* DENSO */
+    /* AUTO: densidad ligera por defecto */
+    return 4;
+}
+
+static void TmTrafficSetup(void)
+{
+    s_tmcN = 0;
+    if (!RouteActive() || RouteCount() < 8) return;
+    int want = TmTrafficTargetCount();
+    if (want > TM_TRAFFIC_MAX) want = TM_TRAFFIC_MAX;
+    unsigned int seed = 12345u + (unsigned int)s_idx * 977u;
+    for (int k = 0; k < want; k++) {
+        seed = seed * 1664525u + 1013904223u;
+        float fr = (float)(seed >> 8 & 0xFFFF) / 65535.0f;
+        s_tmc[s_tmcN].idx = fr * (float)RouteCount();
+        seed = seed * 1664525u + 1013904223u;
+        float v = (float)(seed >> 8 & 0xFFFF) / 65535.0f;
+        s_tmc[s_tmcN].spd = (11.0f + 9.0f * v);   /* 11..20 m/s */
+        s_tmcN++;
+    }
+}
+
+static Vector3 TmRoutePos(float idxF, float *yawOut)
+{
+    int n = RouteCount();
+    int i0 = (int)idxF % n;
+    int i1 = (i0 + 1) % n;
+    float f = idxF - floorf(idxF);
+    Vector3 a = RoutePointAt(i0), b = RoutePointAt(i1);
+    if (yawOut != NULL)
+        *yawOut = atan2f(b.x - a.x, b.z - a.z);
+    return (Vector3){ a.x + (b.x - a.x) * f,
+                      a.y + (b.y - a.y) * f,
+                      a.z + (b.z - a.z) * f };
+}
+
+static void TmAmbienceDraw(void)
+{
+    float dt = GetFrameTime();
+    float rain = JaponRainLevel();
+
+    /* lluvia 3D alrededor del listener */
+    if (rain > 0.01f) {
+        if (!s_tmrainSeeded) {
+            for (int i = 0; i < TM_RAIN_N; i++) {
+                float a = (float)(i * 47) * 0.61f;
+                float r = 4.0f + (float)(i % 24);
+                float x = s_tmListener.x + cosf(a) * r;
+                float z = s_tmListener.z + sinf(a) * r;
+                float gy = TrackModelHeightAt(x, z);
+                if (gy < -999.0f) gy = 0.0f;
+                s_tmrain[i].p = (Vector3){ x, gy + 3.0f + (float)(i % 19), z };
+                s_tmrain[i].spd = 9.0f + (float)(i % 5);
+            }
+            s_tmrainSeeded = true;
+        }
+        unsigned char al = (unsigned char)(rain * 110.0f);
+        Color rc = { 188, 205, 230, al };
+        for (int i = 0; i < TM_RAIN_N; i++) {
+            TmRainDrop *d = &s_tmrain[i];
+            d->p.y -= d->spd * dt;
+            d->p.x += 2.2f * dt;
+            float g = TrackModelHeightAt(d->p.x, d->p.z);
+            if (d->p.y < g) {
+                float a = (float)((i * 131 + (int)d->p.x) & 0x7F) / 127.0f
+                          * 2.0f * PI;
+                float r = 4.0f + (float)((i * 29 + (int)d->p.z) & 0x17);
+                d->p.x = s_tmListener.x + cosf(a) * r;
+                d->p.z = s_tmListener.z + sinf(a) * r;
+                if (g < -999.0f) g = 0.0f;
+                d->p.y = g + 14.0f + 8.0f * (float)((i * 17) & 0xF) / 15.0f;
+            }
+            float dx = d->p.x - s_tmListener.x;
+            float dz = d->p.z - s_tmListener.z;
+            if (dx * dx + dz * dz > 32.0f * 32.0f) continue;
+            DrawCube(d->p, 0.045f, 1.3f, 0.045f, rc);
+        }
+    } else {
+        s_tmrainSeeded = false;
+    }
+
+    /* trafico sobre la ruta */
+    int want = TmTrafficTargetCount();
+    if (s_tmcN != want) TmTrafficSetup();
+    if (s_tmcN > 0) {
+        /* longitud media de segmento para pasar de m/s a puntos/s */
+        if (RouteCount() >= 2) {
+            Vector3 p0 = RoutePointAt(0), p1 = RoutePointAt(1);
+            float dx = p1.x - p0.x, dz = p1.z - p0.z;
+            float l = sqrtf(dx * dx + dz * dz);
+            if (l > 0.01f) s_tmSegLen = l;
+        }
+        for (int k = 0; k < s_tmcN; k++) {
+            TmTrafficCar *c = &s_tmc[k];
+            c->idx += c->spd / s_tmSegLen * dt;
+            if (c->idx >= (float)RouteCount()) c->idx -= (float)RouteCount();
+            float yaw = 0.0f;
+            Vector3 p = TmRoutePos(c->idx, &yaw);
+            rlPushMatrix();
+            rlTranslatef(p.x, p.y + 0.02f, p.z);
+            rlRotatef(yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
+            rlScalef(0.85f, 0.85f, 0.85f);
+            ModelDrawPlaceholder((Color){ 138, 140, 150, 255 });
+            rlPopMatrix();
+        }
+    }
+}
+
+/* colision circular del jugador con el trafico (patron TrafficCollide) */
+static bool TmTrafficHit(float x, float z, float radius, Vector2 *normal,
+                         float *pen)
+{
+    if (s_tmcN <= 0 || !RouteActive()) return false;
+    bool hit = false;
+    for (int k = 0; k < s_tmcN; k++) {
+        Vector3 p = TmRoutePos(s_tmc[k].idx, NULL);
+        float dx = x - p.x, dz = z - p.z;
+        float rr = radius + 1.15f;
+        float d2 = dx * dx + dz * dz;
+        if (d2 >= rr * rr || d2 < 1e-8f) continue;
+        float d = sqrtf(d2);
+        *normal = (Vector2){ dx / d, dz / d };
+        *pen = rr - d;
+        hit = true;
+    }
+    return hit;
 }

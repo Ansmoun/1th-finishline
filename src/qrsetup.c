@@ -33,6 +33,10 @@ const QrModo *QrModos(void) { return kModos; }
 int  QrModoCount(void) { return QR_MODO_N; }
 
 static int s_modo = 0;
+static bool s_storyRun = false;
+
+void QrSetStoryRun(bool on) { s_storyRun = on; }
+bool QrStoryRun(void) { return s_storyRun; }
 
 void QrSetModo(int idx)
 {
@@ -88,9 +92,23 @@ void UpdateModeSelectState(GameState *state)
     }
     if (IsMenuConfirmPressed()) {
         AudioSysUiConfirm();
+        QrSetStoryRun(false);
         EventosDisarm();
         *state = GAME_STATE_TRACK_SELECT;
     }
+}
+
+/* Icono geometrico por modo (U6): el selector ya no es una lista de
+   texto plano (peticion admin). */
+static UIIcon QrModoIcon(int i)
+{
+    const QrModo *m = &kModos[i];
+    if (m->tipo != NULL && strcmp(m->tipo, "sprint") == 0) return UI_ICON_FLAG;
+    if (m->tipo != NULL && strcmp(m->tipo, "velocidad") == 0) return UI_ICON_GATE;
+    if (m->tipo != NULL && strcmp(m->tipo, "drift") == 0) return UI_ICON_DRIFT;
+    if (m->modoOpt == 1) return UI_ICON_TIMER;
+    if (strstr(m->nombre, "VS") != NULL) return UI_ICON_CAR;
+    return UI_ICON_CHART;
 }
 
 void DrawModeSelectState(void)
@@ -99,52 +117,68 @@ void DrawModeSelectState(void)
     int sw = GetScreenWidth(), sh = GetScreenHeight();
     UIDrawMenuBackground();
 
-    UIText("CARRERA RAPIDA", sw/2 - UIMeasureText("CARRERA RAPIDA", (int)(16*s))/2,
-           (int)(26*s), (int)(16*s), LIGHTGRAY);
-    UIText("ELIGE EL MODO", sw/2 - UIMeasureText("ELIGE EL MODO", (int)(40*s))/2,
-           (int)(48*s), (int)(40*s), UI_ACCENT);
+    UIText("CARRERA RAPIDA", (int)(70*s), (int)(26*s), (int)(16*s), LIGHTGRAY);
+    UIText("ELIGE EL MODO", (int)(70*s), (int)(48*s), (int)(40*s), UI_ACCENT);
 
     float pulse = UIGetPulse();
-    int listX = (int)(70*s), listY = (int)(130*s), rowStep = (int)(52*s);
+    int listX = (int)(80*s), listY = (int)(136*s), rowStep = (int)(52*s);
     int sel = QrGetModo();
     for (int i = 0; i < QR_MODO_N; i++) {
         int y = listY + i * rowStep;
         bool isSel = (i == sel);
         if (isSel) {
-            DrawRectangle(listX - (int)(12*s), y - (int)(10*s), (int)(430*s), (int)(44*s),
+            DrawRectangle(listX - (int)(16*s), y - (int)(10*s), (int)(430*s), (int)(44*s),
                           Fade(UI_ACCENT, 0.20f + pulse * 0.10f));
-            DrawRectangle(listX - (int)(12*s), y - (int)(10*s), (int)(4*s), (int)(44*s), UI_ACCENT);
-            DrawRectangleLines(listX - (int)(12*s), y - (int)(10*s), (int)(430*s), (int)(44*s),
+            DrawRectangle(listX - (int)(16*s), y - (int)(10*s), (int)(4*s), (int)(44*s), UI_ACCENT);
+            DrawRectangleLines(listX - (int)(16*s), y - (int)(10*s), (int)(430*s), (int)(44*s),
                                Fade(UI_ACCENT, 0.55f));
-            UIText(">>", listX - (int)(48*s) + (int)(sinf((float)GetTime()*6.0f)*3.0f*s),
-                   y, (int)(22*s), UI_ACCENT);
         }
-        UIText(kModos[i].nombre, listX, y, (int)(22*s), isSel ? RAYWHITE : Fade(LIGHTGRAY, 0.8f));
-        UIText(kModos[i].desc, listX + (int)(14*s), y + (int)(21*s), (int)(12*s),
+        UIDrawIcon(QrModoIcon(i), listX, y + (int)(2*s), (int)(26*s),
+                   isSel ? UI_ACCENT : Fade(LIGHTGRAY, 0.7f));
+        UIText(kModos[i].nombre, listX + (int)(40*s), y - (int)(2*s), (int)(20*s),
+               isSel ? RAYWHITE : Fade(LIGHTGRAY, 0.8f));
+        UIText(kModos[i].desc, listX + (int)(40*s), y + (int)(20*s), (int)(12*s),
                isSel ? Fade(UI_ACCENT_SOFT, 0.95f) : Fade(GRAY, 0.65f));
     }
 
     /* Ficha derecha: QUE se mide, con unidad explicita (patron Initial D) */
     const QrModo *m = &kModos[sel];
     int panelX = sw - (int)(330*s) - (int)(60*s), panelY = (int)(150*s);
-    int panelW = (int)(330*s), panelH = (int)(200*s);
+    int panelW = (int)(330*s), panelH = (int)(210*s);
     DrawRectangle(panelX, panelY, panelW, panelH, Fade(BLACK, 0.55f));
     DrawRectangle(panelX, panelY, (int)(4*s), panelH, UI_ACCENT);
     DrawRectangleLines(panelX, panelY, panelW, panelH, Fade(UI_ACCENT_DIM, 0.7f));
-    UITextDisplay("OBJETIVO", panelX + (int)(16*s), panelY + (int)(14*s), (int)(16*s), UI_ACCENT);
+    UIDrawIcon(QrModoIcon(sel), panelX + (int)(16*s), panelY + (int)(14*s),
+               (int)(24*s), UI_ACCENT);
+    UITextDisplay(m->nombre, panelX + (int)(50*s), panelY + (int)(16*s),
+                  (int)(18*s), UI_ACCENT);
+    UIText("QUE SE MIDE", panelX + (int)(16*s), panelY + (int)(52*s),
+           (int)(12*s), Fade(GRAY, 0.9f));
+    /* cifra grande con unidad: el objetivo de la ficha es EXACTAMENTE el
+       que evalua el evento armado en carrera (mismo objetivo/meta) */
+    const char *bigVal = NULL;
     const char *objTxt = "Llegar primero";
-    if (m->tipo && strcmp(m->tipo, "sprint") == 0)
-        objTxt = TextFormat("Meta al 85%% en menos de %.0f s", m->objetivo);
-    else if (m->tipo && strcmp(m->tipo, "velocidad") == 0)
-        objTxt = TextFormat("Puerta al 50%% a mas de %.0f km/h", m->objetivo);
-    else if (m->tipo && strcmp(m->tipo, "drift") == 0)
-        objTxt = TextFormat("%.0f puntos de drift en 1 vuelta", m->objetivo);
-    else if (m->modoOpt == 1)
-        objTxt = "Bate tu record de vuelta";
-    UIText(objTxt, panelX + (int)(16*s), panelY + (int)(44*s), (int)(14*s), RAYWHITE);
+    if (m->tipo && strcmp(m->tipo, "sprint") == 0) {
+        bigVal = TextFormat("< %.0f s", m->objetivo);
+        objTxt = "Meta al 85% de la ruta";
+    } else if (m->tipo && strcmp(m->tipo, "velocidad") == 0) {
+        bigVal = TextFormat("> %.0f km/h", m->objetivo);
+        objTxt = "Puerta al 50% de la ruta";
+    } else if (m->tipo && strcmp(m->tipo, "drift") == 0) {
+        bigVal = TextFormat("> %.0f pts", m->objetivo);
+        objTxt = "Acumulado en 1 vuelta";
+    } else if (m->modoOpt == 1) {
+        bigVal = "TU RECORD";
+        objTxt = "Vuelta cronometrada, sin rival";
+    }
+    if (bigVal != NULL)
+        UITextTech(bigVal, panelX + (int)(16*s), panelY + (int)(72*s),
+                   (int)(30*s), RAYWHITE);
+    UIText(objTxt, panelX + (int)(16*s), panelY + (int)(110*s), (int)(14*s),
+           Fade(LIGHTGRAY, 0.95f));
     if (m->recompensa > 0)
         UIText(TextFormat("Recompensa: $%d", m->recompensa),
-               panelX + (int)(16*s), panelY + (int)(70*s), (int)(14*s), LIME);
+               panelX + (int)(16*s), panelY + (int)(134*s), (int)(14*s), LIME);
     UIText("Una decision por pantalla", panelX + (int)(16*s), panelY + panelH - (int)(30*s),
            (int)(11*s), Fade(GRAY, 0.7f));
 

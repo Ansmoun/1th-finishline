@@ -23,10 +23,18 @@ static Resolution resList[] = {
 static int resCount = 3;
 static int selectedResIdx = 0;
 
+/* Redistribucion (peticion admin): el orden del enum agrupa por seccion
+   (VIDEO / AUDIO / JUEGO / CONTROLES) para el layout de 3 columnas del
+   panel; la navegacion lineal recorre columna a columna. */
 typedef enum {
     OPT_RESOLUTION,
     OPT_FULLSCREEN,
     OPT_VSYNC,
+    OPT_FOV,
+    OPT_BRILLO,
+    OPT_DRAW_DIST,
+    OPT_DECORQ,
+    OPT_CLUSTER,
     OPT_VOLUME,
     OPT_VOL_MUSICA,
     OPT_VOL_MOTOR,
@@ -34,12 +42,7 @@ typedef enum {
     OPT_VOL_AMBIENTE,
     OPT_MUSICA_MENU,
     OPT_MUSICA_CARRERA,
-    OPT_FOV,
-    OPT_BRILLO,
-    OPT_DRAW_DIST,
-    OPT_DECORQ,
     OPT_VRM_SIM,
-    OPT_CLUSTER,
     OPT_SAVE_SLOT,
     OPT_MAP_ACCEL,
     OPT_MAP_BRAKE,
@@ -188,10 +191,14 @@ void OptionsApplyPersisted(void) {
     if (isFullscreen) ToggleFullscreen();
 }
 
+static GameState s_returnState = GAME_STATE_MENU;
+
+void OptionsSetReturnState(GameState st) { s_returnState = st; }
+
 void UpdateOptionsMenu(GameState *state) {
     if (!isWaitingForKey && IsGameplayExitPressed()) {
         AudioSysUiBack();
-        *state = GAME_STATE_MENU;
+        *state = s_returnState;
         return;
     }
 
@@ -439,7 +446,7 @@ void UpdateOptionsMenu(GameState *state) {
         case OPT_BACK:
             if (IsMenuConfirmPressed()) {
                 AudioSysUiBack();
-                *state = GAME_STATE_MENU;
+                *state = s_returnState;
             }
             break;
 
@@ -456,6 +463,11 @@ void DrawOptionsMenu(void) {
         "Resolucion:",
         "Pantalla Completa:",
         "V-Sync:",
+        "FOV de camara:",
+        "Brillo:",
+        "Distancia de dibujo:",
+        "Calidad de decorado:",
+        "Cluster:",
         "Volumen:",
         "Volumen musica:",
         "Volumen motor:",
@@ -463,12 +475,7 @@ void DrawOptionsMenu(void) {
         "Volumen ambiente:",
         "Musica del menu:",
         "Musica de carrera:",
-        "FOV de camara:",
-        "Brillo:",
-        "Distancia de dibujo:",
-        "Calidad de decorado:",
         "Personajes en carrera:",
-        "Cluster:",
         "Partida (slot):",
         "Acelerar:",
         "Frenar / Reversa:",
@@ -476,18 +483,24 @@ void DrawOptionsMenu(void) {
         "Girar Derecha:",
         "Freno de Mano:",
         "Nitro:",
-        "VOLVER AL MENU PRINCIPAL"
+        "VOLVER"
     };
 
-    /* U13: layout escalado (antes era fijo y a 640x360 la mitad de la
-       lista quedaba fuera de pantalla) */
+    /* U13: layout escalado; redistribucion (peticion admin): 3 columnas
+       por seccion en vez de una lista lineal de 24 filas. */
     float s = UIGetScale();
-    UIPanel panel = { (Rectangle){ 60.0f * s, 85.0f * s, 500.0f * s, 420.0f * s },
+    UIPanel panel = { (Rectangle){ 50.0f * s, 88.0f * s, 860.0f * s, 376.0f * s },
                       Fade(BLACK, 0.45f), UI_ACCENT_DIM, 1.0f };
     UIDrawPanel(panel);
 
-    int startY = (int)(92 * s);
-    int spacing = (int)(17 * s);   /* 24 filas caben en el panel de 420 */
+    int colX[3] = { (int)(74 * s), (int)(372 * s), (int)(646 * s) };
+    int startY = (int)(132 * s);
+    int rowStep = (int)(26 * s);
+    int headY = startY - (int)(30 * s);
+    UITextTech("VIDEO", colX[0], headY, (int)(15 * s), UI_ACCENT);
+    UITextTech("AUDIO", colX[1], headY, (int)(15 * s), UI_ACCENT);
+    UITextTech("JUEGO", colX[2], headY, (int)(15 * s), UI_ACCENT);
+    UITextTech("CONTROLES", colX[2], startY + 3 * rowStep, (int)(15 * s), UI_ACCENT);
 
     for (int i = 0; i < OPT_TOTAL_COUNT; i++) {
         Color textColor = (i == currentLine) ? UI_ACCENT : LIGHTGRAY;
@@ -583,10 +596,21 @@ void DrawOptionsMenu(void) {
                 break;
         }
 
+        int col, row;
+        if (i <= OPT_CLUSTER)              { col = 0; row = i; }
+        else if (i <= OPT_MUSICA_CARRERA)  { col = 1; row = i - OPT_VOLUME; }
+        else if (i <= OPT_SAVE_SLOT)       { col = 2; row = i - OPT_VRM_SIM; }
+        else if (i < OPT_BACK)             { col = 2; row = 4 + (i - OPT_MAP_ACCEL); }
+        else                               { col = 2; row = 11; }
+        int lx = colX[col];
+        int ly = startY + row * rowStep;
         if (i == currentLine) {
-            UIText(">", (int)(70 * s), startY + (i * spacing), (int)(15 * s), UI_ACCENT);
+            DrawRectangle(lx - (int)(8 * s), ly - (int)(3 * s),
+                          (col == 2 ? (int)(240 * s) : (int)(270 * s)),
+                          (int)(21 * s), Fade(UI_ACCENT, 0.13f));
+            UIText(">", lx - (int)(20 * s), ly, (int)(15 * s), UI_ACCENT);
         }
-        UIText(buffer, (int)(100 * s), startY + (i * spacing), (int)(15 * s), textColor);
+        UIText(buffer, lx, ly, (int)(15 * s), textColor);
     }
 
     UIDrawFooter("[Flechas/WASD] Navegar  |  [ENTER] Modificar Tecla / Opcion  |  [ESC] Volver");

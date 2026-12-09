@@ -17,6 +17,7 @@ typedef enum {
 typedef enum {
     PAUSE_CONTINUE,
     PAUSE_RESTART,
+    PAUSE_OPTIONS,
     PAUSE_MENU,
     PAUSE_MENU_COUNT
 } PauseMenuLine;

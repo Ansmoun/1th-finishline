@@ -72,6 +72,9 @@ typedef enum {
     UI_ICON_EXIT,
     UI_ICON_CAR,
     UI_ICON_PAINT,
+    UI_ICON_TIMER,
+    UI_ICON_GATE,
+    UI_ICON_DRIFT,
     UI_ICON_COUNT
 } UIIcon;
 void UIDrawIcon(UIIcon kind, int x, int y, int size, Color c);

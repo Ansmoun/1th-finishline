@@ -254,9 +254,47 @@ void UIDrawBackground(void) {
                  (Vector2){GetScreenWidth() - 10, GetScreenHeight() - 100}, Fade(RED, 0.6f));
 }
 
+/* Fondos 2D pintados (OpenGameArt, CC0: docs/verificacion/fondos/).
+   Cover + velo; fallback procedural si el PNG no carga. */
+static Texture2D UiBgTex(const char *rel)
+{
+    static Texture2D city = { 0 };
+    static Texture2D moon = { 0 };
+    static bool triedCity = false, triedMoon = false;
+    Texture2D *slot = (rel[0] == 'c') ? &city : &moon;
+    bool *tried = (rel[0] == 'c') ? &triedCity : &triedMoon;
+    if (!*tried) {
+        *tried = true;
+        if (FileExists(rel)) *slot = LoadTexture(rel);
+    }
+    return (*slot).id != 0 ? *slot : (Texture2D){ 0 };
+}
+
+static void UiDrawBgCover(Texture2D bg, float veil)
+{
+    int sw = GetScreenWidth(), sh = GetScreenHeight();
+    float k = fmaxf((float)sw / bg.width, (float)sh / bg.height);
+    int dw = (int)(bg.width * k), dh = (int)(bg.height * k);
+    DrawTexturePro(bg,
+                   (Rectangle){ 0, 0, (float)bg.width, (float)bg.height },
+                   (Rectangle){ (sw - dw) / 2, (sh - dh) / 2, (float)dw, (float)dh },
+                   (Vector2){ 0, 0 }, 0.0f, WHITE);
+    DrawRectangle(0, 0, sw, sh, Fade(BLACK, veil));
+    for (int k2 = 0; k2 < 18; k2++) {
+        float f = (float)k2 / 18.0f;
+        DrawRectangle(0, (int)(sh * (0.45f + 0.55f * f)), sw, 1,
+                      Fade(BLACK, 0.10f + 0.55f * f));
+    }
+}
+
 void UIDrawOptionsBackground(void) {
     float time = (float)GetTime();
-    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), (Color){20, 20, 30, 255});
+    Texture2D bg = UiBgTex("assets/backgrounds/night_fullmoon.png");
+    if (bg.id != 0) {
+        UiDrawBgCover(bg, 0.62f);
+    } else {
+        DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), (Color){20, 20, 30, 255});
+    }
     float scrollSpeed = 15.0f;
     float offset = fmodf(time * scrollSpeed, 40.0f);
     for (float x = -40.0f + offset; x < GetScreenWidth() + 40.0f; x += 40.0f)
@@ -268,6 +306,11 @@ void UIDrawOptionsBackground(void) {
 static void UIDrawNightRoad(void);
 
 void UIDrawMenuBackground(void) {
+    Texture2D bg = UiBgTex("assets/backgrounds/citynight.png");
+    if (bg.id != 0) {
+        UiDrawBgCover(bg, 0.52f);
+        return;
+    }
     UIDrawNightRoad();
 }
 
@@ -445,6 +488,36 @@ void UIDrawIcon(UIIcon kind, int x, int y, int size, Color c) {
         DrawCircle((int)(x + f * 0.12f), (int)(y + f * 0.15f), f * 0.06f, c);
         DrawCircle((int)(x + f * 0.08f), (int)(y + f * 0.4f), f * 0.05f, c);
         DrawCircle((int)(x + f * 0.16f), (int)(y + f * 0.62f), f * 0.045f, c);
+        break;
+    case UI_ICON_TIMER:
+        DrawCircleLines((int)(x + f / 2), (int)(y + f * 0.55f), f * 0.38f, c);
+        DrawLineEx((Vector2){(float)x + f / 2, (float)y + f * 0.55f},
+                   (Vector2){(float)x + f * 0.70f, (float)y + f * 0.38f},
+                   f * 0.08f, c);
+        DrawRectangle(x + (int)(f * 0.38f), y, (int)(f * 0.24f), (int)(f * 0.14f), c);
+        break;
+    case UI_ICON_GATE:
+        DrawRectangle(x, y + (int)(f * 0.1f), (int)(f * 0.12f), (int)(f * 0.8f), c);
+        DrawRectangle(x + (int)(f * 0.88f), y + (int)(f * 0.1f), (int)(f * 0.12f),
+                      (int)(f * 0.8f), c);
+        DrawRectangle(x, y, size, (int)(f * 0.10f), c);
+        DrawLineEx((Vector2){(float)x + f * 0.30f, (float)y + f * 0.85f},
+                   (Vector2){(float)x + f * 0.70f, (float)y + f * 0.85f},
+                   f * 0.07f, c);
+        break;
+    case UI_ICON_DRIFT:
+        for (int k = 0; k <= 10; k++) {
+            float tt = (float)k / 10.0f;
+            float px = (float)x + f * (0.15f + 0.70f * tt);
+            float py = (float)y + f * (0.85f - 0.55f * tt * tt);
+            if (k > 0)
+                DrawLineEx((Vector2){(float)x + f * (0.15f + 0.70f * (tt - 0.1f)),
+                                     (float)y + f * (0.85f - 0.55f * (tt - 0.1f) * (tt - 0.1f))},
+                           (Vector2){px, py}, f * 0.09f, c);
+        }
+        DrawLineEx((Vector2){(float)x + f * 0.62f, (float)y + f * 0.42f},
+                   (Vector2){(float)x + f * 0.88f, (float)y + f * 0.30f},
+                   f * 0.07f, c);
         break;
     default:
         break;

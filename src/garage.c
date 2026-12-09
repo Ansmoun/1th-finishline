@@ -553,7 +553,7 @@ void DrawGarageScene(const ModelSlot *slots, int curSlot)
         TuningDraw(sl);
         rlPopMatrix();
     } else {
-        DrawCube((Vector3){ 0, 0.55f, 0 }, 1.8f, 0.7f, 4.0f, GRAY);
+        ModelDrawPlaceholder((Color){ 120, 126, 138, 255 });
     }
     DrawRimPreview(slots, curSlot);
     EndMode3D();

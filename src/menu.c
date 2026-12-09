@@ -5,6 +5,8 @@
 #include "credits.h"
 #include "capitulos.h"
 #include "eventos.h"
+#include "qrsetup.h"
+#include "options.h"
 #include "codigos.h"
 #include "liga.h"
 #include "save.h"
@@ -23,24 +25,50 @@
 static int currentMainLine = MAIN_MENU_QUICK_RACE;
 static float logoTimer = 0.0f;
 
-/* ---- Vitrina 3D del menu principal (estilo Gran Turismo) ----
-   Un coche del catalogo sobre podio oscuro, camara baja con deriva lenta
-   y barrido de 180 deg al ciclar al siguiente coche (pase cinematografico).
-   Slot propio: cargar un coche por vez (LoadSlotModel es idempotente) para
-   no duplicar la VRAM del slot de gameplay; se libera al salir del menu. */
-#define MENU_SHOW_TIME 9.0f
+/* ---- Vitrina 3D del menu principal (estilo Gran Turismo / NFS) ----
+   Un coche ALEATORIO del catalogo cada vez que se entra al menu, sobre
+   podio oscuro, expuesto con una SECUENCIA DE PLANOS de camara (hero 3/4
+   frontal, tracking lateral, trasera ascendente, frontal bajo, cenital):
+   cada plano es un dolly lento con deriva, cortado en seco con fundido
+   corto, como las camaras de GT4. El coche gira lento en plato (turntable).
+   El slot queda cacheado entre visitas al menu: volver del race no
+   recarga el GLB (queja del admin: tardaba en poner los coches). */
+typedef struct {
+    float az0, az1;    /* azimuth inicial/fin (rad) */
+    float el0, el1;    /* elevacion inicial/fin (rad) */
+    float d0, d1;      /* distancia inicial/fin */
+    float ty;          /* altura del punto de mira */
+    float fov;
+    float dur;         /* duracion del plano (s) */
+} MenuShot;
+
+#define MENU_SHOT_N 5
+static const MenuShot kShots[MENU_SHOT_N] = {
+    /* 1. HERO 3/4 frontal (plano de cartel): dolly-in corto, camara baja */
+    { -0.62f, -0.38f, 0.14f, 0.21f, 6.4f, 5.7f, 0.55f, 40.0f, 10.0f },
+    /* 2. Tracking lateral (perfil): deriva horizontal pura */
+    {  1.45f,  1.85f, 0.09f, 0.14f, 6.0f, 5.4f, 0.52f, 40.0f,  9.0f },
+    /* 3. Trasera 3/4 con grua ascendente (revela el aleron) */
+    {  2.55f,  2.80f, 0.18f, 0.42f, 6.2f, 5.6f, 0.60f, 40.0f, 10.0f },
+    /* 4. Frontal bajo estilo NFS (hero shot de faros) */
+    { -0.15f,  0.15f, 0.05f, 0.10f, 5.0f, 4.5f, 0.48f, 42.0f,  8.0f },
+    /* 5. Cenital suave (plano de contexto) */
+    {  3.60f,  4.05f, 0.62f, 0.80f, 7.2f, 6.4f, 0.75f, 38.0f, 10.0f },
+};
 static ModelSlot s_menuShow[MODEL_COUNT];
 static bool s_menuShowInit = false;
 static int  s_menuShowIdx = -1;
-static float s_menuShowTimer = 0.0f;
+static int  s_menuShot = 0;
+static float s_menuShotT = 0.0f;
 static float s_menuShowYaw = 0.0f;
-static float s_menuSweep = 1.0f;
+static float s_menuCut = 1.0f;   /* fundido de corte: 1 = pantalla limpia */
 static char s_menuShowName[96] = "";
 static bool s_menuShowHas = false;
 
 static bool MenuShowcaseLoadAt(int idx)
 {
-    if (s_menuShowIdx >= 0) ModelUnloadSlot(s_menuShow, s_menuShowIdx);
+    if (s_menuShowIdx >= 0 && s_menuShowIdx != idx)
+        ModelUnloadSlot(s_menuShow, s_menuShowIdx);
     if (!ModelLoadSlot(s_menuShow, idx)) {
         s_menuShowIdx = -1;
         s_menuShowHas = false;
@@ -62,39 +90,48 @@ static bool MenuShowcaseLoadAt(int idx)
     return true;
 }
 
+/* Coche aleatorio por entrada al menu (peticion del admin); fallback
+   secuencial si el GLB elegido no carga. */
 static void MenuShowcaseEnsure(void)
 {
     if (s_menuShowInit) return;
     s_menuShowInit = true;
     ModelInitSlots(s_menuShow);
+    int start = GetRandomValue(0, MODEL_COUNT - 1);
     for (int k = 0; k < MODEL_COUNT && s_menuShowIdx < 0; k++)
-        MenuShowcaseLoadAt(k);
+        MenuShowcaseLoadAt((start + k) % MODEL_COUNT);
+    s_menuShot = GetRandomValue(0, MENU_SHOT_N - 1);
+    s_menuShotT = 0.0f;
+    s_menuCut = 1.0f;
+}
+
+static void MenuShowcaseNextShot(void)
+{
+    /* Orden de planos aleatorio sin repetir el actual (montaje GT4). */
+    int prev = s_menuShot;
+    s_menuShot = GetRandomValue(0, MENU_SHOT_N - 1);
+    if (s_menuShot == prev) s_menuShot = (s_menuShot + 1) % MENU_SHOT_N;
+    s_menuShotT = 0.0f;
+    s_menuCut = 0.0f;
 }
 
 static void MenuShowcaseUpdate(float dt)
 {
     MenuShowcaseEnsure();
-    s_menuShowYaw += dt * 0.35f;
-    s_menuShowTimer += dt;
-    if (s_menuSweep < 1.0f) s_menuSweep = fminf(1.0f, s_menuSweep + dt / 1.1f);
-    if (s_menuShowTimer < MENU_SHOW_TIME) return;
-    s_menuShowTimer = 0.0f;
-    for (int k = 1; k <= MODEL_COUNT; k++) {
-        int next = (s_menuShowIdx < 0) ? 0 : (s_menuShowIdx + k) % MODEL_COUNT;
-        if (next == s_menuShowIdx) break;
-        if (MenuShowcaseLoadAt(next)) {
-            s_menuSweep = 0.0f;
-            break;
+    s_menuShowYaw += dt * 0.22f;          /* turntable lento, tipo GT4 */
+    if (s_menuCut < 1.0f) s_menuCut = fminf(1.0f, s_menuCut + dt / 0.45f);
+    s_menuShotT += dt;
+    if (s_menuShotT >= kShots[s_menuShot].dur) {
+        /* Ciclo completo de planos -> coche siguiente del catalogo. */
+        if (s_menuShot == MENU_SHOT_N - 1) {
+            for (int k = 1; k <= MODEL_COUNT; k++) {
+                int next = (s_menuShowIdx < 0) ? 0 : (s_menuShowIdx + k) % MODEL_COUNT;
+                if (next == s_menuShowIdx) break;
+                if (MenuShowcaseLoadAt(next)) break;
+            }
         }
+        MenuShowcaseNextShot();
     }
-}
-
-static void MenuShowcaseRelease(void)
-{
-    if (!s_menuShowInit) return;
-    if (s_menuShowIdx >= 0) ModelUnloadSlot(s_menuShow, s_menuShowIdx);
-    s_menuShowIdx = -1;
-    s_menuShowHas = false;
 }
 
 static void MenuDrawShowcase(void)
@@ -102,21 +139,30 @@ static void MenuDrawShowcase(void)
     if (!s_menuShowHas) return;
     const ModelSlot *sl = &s_menuShow[s_menuShowIdx];
     if (!sl->loaded) return;
-    float time = (float)GetTime();
-    float ease = s_menuSweep * s_menuSweep * (3.0f - 2.0f * s_menuSweep);
-    float az = 2.25f - ease * 3.14159f + 0.10f * sinf(time * 0.11f);
-    float dist = 5.6f + 0.25f * sinf(time * 0.07f);
+    const MenuShot *sh = &kShots[s_menuShot];
+    /* Dolly del plano: progreso suavizado (ease in-out) de inicio a fin. */
+    float t = s_menuShotT / sh->dur;
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    float e = t * t * (3.0f - 2.0f * t);
+    float az = sh->az0 + (sh->az1 - sh->az0) * e + 0.02f * sinf((float)GetTime() * 0.5f);
+    float el = sh->el0 + (sh->el1 - sh->el0) * e;
+    float dist = sh->d0 + (sh->d1 - sh->d0) * e;
+    Vector3 tgt = { -0.55f, sh->ty, 0.0f };
     Camera3D cam = {
-        { sinf(az) * dist, 1.45f - 0.18f * sinf(time * 0.05f), cosf(az) * dist },
-        { -1.1f, 0.52f, 0.0f }, { 0.0f, 1.0f, 0.0f }, 40.0f, 0
+        { tgt.x + sinf(az) * cosf(el) * dist,
+          tgt.y + sinf(el) * dist,
+          tgt.z + cosf(az) * cosf(el) * dist },
+        tgt, { 0.0f, 1.0f, 0.0f }, sh->fov, 0
     };
     BeginMode3D(cam);
-    DrawPlane((Vector3){ 0, 0, 0 }, (Vector2){ 60, 60 }, (Color){ 12, 12, 16, 255 });
-    DrawCylinder((Vector3){ 0, -0.01f, 0 }, 3.4f, 3.4f, 0.05f, 48, (Color){ 24, 24, 31, 255 });
-    DrawCylinderWires((Vector3){ 0, -0.01f, 0 }, 3.4f, 3.4f, 0.05f, 48,
-                      Fade(UI_ACCENT, 0.10f));
+    DrawPlane((Vector3){ 0, -0.05f, 0 }, (Vector2){ 80, 80 }, (Color){ 11, 11, 15, 255 });
+    /* Podio: disco fino con la cara superior a la altura de las ruedas. */
+    DrawCylinder((Vector3){ 0, -0.025f, 0 }, 3.6f, 3.6f, 0.05f, 56, (Color){ 22, 22, 29, 255 });
+    DrawCylinderWires((Vector3){ 0, -0.025f, 0 }, 3.6f, 3.6f, 0.05f, 56,
+                      Fade(UI_ACCENT, 0.08f));
     rlPushMatrix();
-    rlTranslatef(0.0f, 0.02f, 0.0f);
+    rlTranslatef(0.0f, 0.55f, 0.0f);   /* mismo anclaje que la seleccion de coche */
     rlRotatef(s_menuShowYaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
     rlScalef(sl->scale, sl->scale, sl->scale);
     ModelDrawBody(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, WHITE);
@@ -124,6 +170,14 @@ static void MenuDrawShowcase(void)
     TuningDraw(sl);
     rlPopMatrix();
     EndMode3D();
+}
+
+/* Fundido de corte entre planos (250 ms a negro por lado). */
+static float MenuDrawShowcaseCut(void)
+{
+    if (s_menuCut >= 1.0f) return 0.0f;
+    float c = s_menuCut;
+    return (c < 0.5f) ? (1.0f - c * 2.0f) : ((c - 0.5f) * 2.0f);
 }
 static bool showExitConfirm = false;
 static int pauseLine = PAUSE_CONTINUE;
@@ -182,7 +236,7 @@ void UpdateMenuState(GameState *state) {
     LoadFrases();
     MenuShowcaseUpdate(GetFrameTime());
     if (showExitConfirm) {
-        if (IsMenuConfirmPressed()) { MenuShowcaseRelease(); *state = GAME_STATE_QUIT; }
+        if (IsMenuConfirmPressed()) { *state = GAME_STATE_QUIT; }
         if (IsKeyPressed(KEY_ESCAPE)) { AudioSysUiBack(); showExitConfirm = false; }
         return;
     }
@@ -192,7 +246,6 @@ void UpdateMenuState(GameState *state) {
     if (IsMenuConfirmPressed()) {
         AudioSysUiConfirm();
         fraseIdx = GetRandomValue(0, fraseCount-1);
-        MenuShowcaseRelease();
         switch (currentMainLine) {
             case MAIN_MENU_STORY:      *state = GAME_STATE_STORY; break;
             case MAIN_MENU_QUICK_RACE: *state = GAME_STATE_MODE_SELECT; break;
@@ -206,19 +259,21 @@ void UpdateMenuState(GameState *state) {
 }
 
 void DrawMenuState(void) {
-    /* Vitrina GT: fondo degradado oscuro -> 3D -> banda de lectura -> UI.
-       Un solo elemento dominante: el coche (CONTRATO-UI §1.1). */
+    /* Vitrina GT: fondo nocturno (citynight.png, OGA CC0) -> 3D ->
+       banda de lectura -> UI. Un solo elemento dominante: el coche
+       (CONTRATO-UI §1.1); el cielo del PNG queda sobre el horizonte
+       del podio y el velo 0.52 mantiene el contraste del menu. */
     MenuShowcaseEnsure();
     float s = UIGetScale();
     int sw = GetScreenWidth(), sh = GetScreenHeight();
     float pulse = UIGetPulse(), time = (float)GetTime();
 
-    for (int y = 0; y < sh; y += 2) {
-        float t = (float)y / (float)sh;
-        unsigned char v = (unsigned char)(8 + 14 * (1.0f - t));
-        DrawRectangle(0, y, sw, 2, (Color){ v, v, (unsigned char)(v + 6), 255 });
-    }
+    UIDrawMenuBackground();
     MenuDrawShowcase();
+    {
+        float cut = MenuDrawShowcaseCut();
+        if (cut > 0.0f) DrawRectangle(0, 0, sw, sh, Fade(BLACK, cut));
+    }
 
     /* Banda de lectura izquierda: el menu vive en el tercio izquierdo,
        el coche respira en los dos tercios derechos (regla de tercios). */
@@ -272,8 +327,8 @@ void DrawMenuState(void) {
 
     /* Ficha del coche en vitrina, abajo-derecha (Orbitron). */
     if (s_menuShowHas && s_menuShowName[0]) {
-        float sweepIn = s_menuSweep;
-        int alpha = (int)(255.0f * (sweepIn < 0.25f ? sweepIn / 0.25f : 1.0f));
+        float cutIn = s_menuCut;
+        int alpha = (int)(255.0f * (cutIn < 0.25f ? cutIn / 0.25f : 1.0f));
         int nx = sw - (int)(36*s) - UIMeasureTech(s_menuShowName, (int)(24*s));
         int ny = sh - (int)(92*s);
         UITextTech(s_menuShowName, nx + (int)(2*s), ny + (int)(2*s), (int)(24*s), Fade(BLACK, (float)alpha * 0.8f));
@@ -316,6 +371,12 @@ void UpdatePauseState(GameState *state, bool *restart) {
                 *restart = true;
                 *state = GAME_STATE_GAMEPLAY;
                 break;
+            case PAUSE_OPTIONS:
+                /* peticion admin: opciones alcanzable desde pausa, y al
+                   salir vuelve aqui (no al menu principal) */
+                OptionsSetReturnState(GAME_STATE_PAUSE);
+                *state = GAME_STATE_OPTIONS;
+                break;
             case PAUSE_MENU:
                 *state = GAME_STATE_MENU;
                 break;
@@ -330,33 +391,53 @@ void DrawPauseState(void) {
     /* U13: pausa escalada (antes fija: el cheat-sheet se cortaba en
        ventanas pequenas) */
     float ps = UIGetScale();
-    int titleFS = (int)(40 * ps);
-    UIText("PAUSA", sw / 2 - UIMeasureText("PAUSA", titleFS) / 2,
-           (int)(120 * ps), titleFS, UI_ACCENT);
-    UIPanel panel = { (Rectangle){ sw/2.0f - 140.0f * ps, 200.0f * ps,
-                                   280.0f * ps, 190.0f * ps },
-                      Fade(BLACK, 0.75f), UI_ACCENT_DIM, 1.0f };
-    UIDrawPanel(panel);
-    const char *labels[] = { "CONTINUAR", "REINICIAR PISTA", "MENU PRINCIPAL" };
-    int startY = (int)(220 * ps);
+    /* Renovacion (peticion admin): tarjeta lateral izquierda con banda de
+       acento, items Teko alineados a la izquierda y contexto a la derecha;
+       la hoja de controles pasa a la banda inferior a dos columnas. */
+    int cardW = (int)(300 * ps), cardH = (int)(296 * ps);
+    int cardX = (int)(70 * ps), cardY = (int)(96 * ps);
+    UITextDisplay("PAUSA", cardX, (int)(34 * ps), (int)(44 * ps), UI_ACCENT);
+    DrawRectangle(cardX, (int)(84 * ps), cardW, (int)(3 * ps), UI_ACCENT);
+    Rectangle card = { (float)cardX, (float)cardY,
+                       (float)cardW, (float)cardH };
+    DrawRectangleRec(card, (Color){ 8, 9, 13, 215 });
+    DrawRectangle(cardX, cardY, (int)(4 * ps), cardH, UI_ACCENT);
+    DrawRectangleLinesEx(card, 1.0f, Fade(UI_ACCENT_DIM, 0.8f));
+
+    const char *labels[] = { "CONTINUAR", "REINICIAR PISTA", "OPCIONES",
+                             "MENU PRINCIPAL" };
+    const char *hints[] = { "volver a la carrera", "misma pista, misma condicion",
+                            "pantalla, audio, controles", "abandonar la carrera" };
+    int startY = cardY + (int)(22 * ps);
+    int rowH = (int)(62 * ps);
     for (int i = 0; i < PAUSE_MENU_COUNT; i++) {
-        Color textColor = (i == pauseLine) ? UI_ACCENT : LIGHTGRAY;
-        if (i == pauseLine)
-            UIText(">>", sw/2 - (int)(120 * ps), startY + (int)(i * 44 * ps),
-                   (int)(20 * ps), UI_ACCENT);
-        UIText(labels[i], sw/2 - (int)(90 * ps), startY + (int)(i * 44 * ps),
-               (int)(20 * ps), textColor);
+        int y = startY + i * rowH;
+        bool isSel = (i == pauseLine);
+        if (isSel) {
+            DrawRectangle(cardX + (int)(8 * ps), y - (int)(8 * ps),
+                          cardW - (int)(16 * ps), rowH - (int)(4 * ps),
+                          Fade(UI_ACCENT, 0.14f));
+            UIText(">", cardX + (int)(14 * ps), y + (int)(8 * ps),
+                   (int)(22 * ps), UI_ACCENT);
+        }
+        UITextMenu(labels[i], cardX + (int)(44 * ps), y, (int)(24 * ps),
+                   isSel ? UI_ACCENT : LIGHTGRAY);
+        if (isSel)
+            UIText(hints[i], cardX + (int)(44 * ps), y + (int)(28 * ps),
+                   (int)(12 * ps), Fade(UI_ACCENT_SOFT, 0.95f));
     }
-    /* H1: objetivo de campana vigente, para saber que se busca */
+
+    /* contexto: objetivo de campana y reto armado, a la derecha de la tarjeta */
     {
+        int ox = cardX + cardW + (int)(26 * ps);
+        int oy = cardY + (int)(6 * ps);
         const CapituloDef *cur = CapitulosCurrent();
-        int oy = startY + (int)(3 * 44 * ps);
         if (cur != NULL)
-            UIText(TextFormat("OBJETIVO: %.36s", cur->titulo),
-                   sw/2 - (int)(130 * ps), oy, (int)(13 * ps), SKYBLUE);
+            UIText(TextFormat("OBJETIVO: %.44s", cur->titulo),
+                   ox, oy, (int)(14 * ps), SKYBLUE);
         else
             UIText("CAMPANA COMPLETADA - la montana es tuya",
-                   sw/2 - (int)(130 * ps), oy, (int)(13 * ps), LIME);
+                   ox, oy, (int)(14 * ps), LIME);
         /* Pulido del bucle: el sprint armado tambien se recuerda en pausa */
         const EventoDef *aev = EventosArmada();
         if (aev != NULL && strcmp(aev->pista, TrackName(TrackCurrent())) == 0) {
@@ -364,26 +445,29 @@ void DrawPauseState(void) {
             float sc = aev->objetivo - 60.0f * mn;
             UIText(TextFormat("RETO ARMADO: %.32s - objetivo %d:%05.2f",
                               aev->desc[0] ? aev->desc : aev->id, mn, sc),
-                   sw/2 - (int)(130 * ps), oy + (int)(20 * ps),
-                   (int)(13 * ps), UI_ACCENT);
+                   ox, oy + (int)(22 * ps), (int)(14 * ps), UI_ACCENT);
         }
     }
-    /* cheat-sheet de controles (U2): fuera de carrera, vive en pausa */
+    /* cheat-sheet de controles (U2): banda inferior a dos columnas */
     {
-        int cy = (int)(396 * ps);
-        UIPanel ctrl = { (Rectangle){ sw/2.0f - 260.0f * ps, (float)cy,
-                                      520.0f * ps, 118.0f * ps },
-                         Fade(BLACK, 0.70f), (Color){ 90, 90, 110, 255 }, 1.0f };
-        UIDrawPanel(ctrl);
-        int x = sw/2 - (int)(246 * ps);
-        int fs = (int)(15 * ps);
+        int cy = GetScreenHeight() - (int)(120 * ps);
+        int bandH = (int)(96 * ps);
+        DrawRectangle(0, cy, sw, bandH, (Color){ 8, 9, 13, 190 });
+        DrawRectangle(0, cy, sw, 1, (Color){ 90, 90, 110, 255 });
+        int x1 = (int)(70 * ps);
+        int x2 = x1 + sw / 2 - (int)(40 * ps);
+        int fs = (int)(14 * ps);
         int lh = (int)(22 * ps);
-        UIText("W/S A/D conducir   ESPACIO freno de mano   SHIFT nitro", x, cy + (int)(12*ps), fs, LIGHTGRAY);
-        UIText("R reset   C color   TAB modelo   M pasar cancion   F1 telemetria", x, cy + (int)(12*ps) + lh, fs, LIGHTGRAY);
-        UIText("1-9/0 pista   PG-UP/DN escala   HOME/END altura   INS/DEL giro", x, cy + (int)(12*ps) + 2*lh, fs, LIGHTGRAY);
-        UIText("F9 marcar bug   F10 volcar bugs (mundo japon)   F7 uv-flip", x, cy + (int)(12*ps) + 3*lh, fs, LIGHTGRAY);
+        UIText("W/S A/D conducir      ESPACIO freno de mano      SHIFT nitro",
+               x1, cy + (int)(14 * ps), fs, LIGHTGRAY);
+        UIText("R reset      C color      TAB modelo      M pasar cancion",
+               x1, cy + (int)(14 * ps) + lh, fs, LIGHTGRAY);
+        UIText("F1 telemetria      F9 marcar bug      F10 volcar bugs      F7 uv-flip",
+               x1, cy + (int)(14 * ps) + 2 * lh, fs, LIGHTGRAY);
+        UIText("1-9/0 pista      PG-UP/DN escala      HOME/END altura      INS/DEL giro",
+               x2, cy + (int)(14 * ps), fs, LIGHTGRAY);
     }
-    UIDrawFooter("[ENTER] Seleccionar    [ESC] Continuar");
+    UIDrawFooter("[FLECHAS] Navegar    [ENTER] Seleccionar    [ESC] Continuar");
 }
 
 static bool s_creditsOpen = false;
@@ -515,6 +599,7 @@ void UpdateExtrasState(GameState *state) {
                 for (int i = 0; i < TrackCount(); i++) {
                     if (strcmp(TrackName(i), ev->pista) == 0) {
                         AudioSysUiConfirm();
+                        QrSetStoryRun(false);
                         EventosArm(ev->id);
                         TrackSelect(i);
                         s_eventosOpen = false;
@@ -938,12 +1023,23 @@ void UpdateStoryState(GameState *state)
     if (IsMenuConfirmPressed() && n > 0) {
         AudioSysUiConfirm();
         /* Lanza la escena de intro del capitulo seleccionado (o la intro
-           general si no tiene escena propia). Al cerrar vuelve al menu. */
+           general si no tiene escena propia). Al cerrar entra a la
+           carrera del capitulo: run de historia (capitulos/liga/dinero
+           activos) sobre la pista de su trigger "record" si la tiene. */
         const CapituloDef *cap = CapitulosGet(s_storySel);
         char escena[160] = "assets/dialogos/intro.txt";
         if (cap != NULL && cap->intro[0] != '\0')
             snprintf(escena, sizeof(escena), "%s", cap->intro);
-        DialogUiSetReturnState(GAME_STATE_MENU);
+        QrSetStoryRun(true);
+        if (cap != NULL && strcmp(cap->triggerTipo, "record") == 0) {
+            for (int i = 0; i < TrackCount(); i++) {
+                if (strcmp(TrackName(i), cap->triggerClave) == 0) {
+                    TrackSelect(i);
+                    break;
+                }
+            }
+        }
+        DialogUiSetReturnState(GAME_STATE_CAR_SELECT);
         DialogUiLoad(escena);
         *state = GAME_STATE_DIALOG;
     }

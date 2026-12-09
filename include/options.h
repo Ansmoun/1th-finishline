@@ -5,6 +5,9 @@
 
 void UpdateOptionsMenu(GameState *state);
 void DrawOptionsMenu(void);
+/* A donde vuelve ESC/ATRAS de opciones (menu principal por defecto;
+   el menu de pausa la abre con retorno a pausa). */
+void OptionsSetReturnState(GameState st);
 void OptionsApplyPersisted(void);
 /* U11: FOV de camara (grados) y correccion de brillo (-2..+2). */
 int  OptionsGetFov(void);

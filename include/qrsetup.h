@@ -32,6 +32,12 @@ int  QrGetModo(void);
 /* true si el modo actual arma un evento sintetico al confirmar pista. */
 bool QrArmaEvento(void);
 
+/* Run de historia: los capitulos, la liga y el HUD de dinero solo
+   progresan/muestran cuando la carrera sale del MODO HISTORIA; en
+   carrera rapida (selector de modo, extras) el run es puro racing. */
+void QrSetStoryRun(bool on);
+bool QrStoryRun(void);
+
 void UpdateModeSelectState(GameState *state);
 void DrawModeSelectState(void);
 
