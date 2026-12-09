@@ -69,6 +69,77 @@ static bool s_msgBad = false;
 static int s_vinCat = 0;
 static int s_vinSel = 0;
 
+/* Renovacion del taller (peticion del admin): pantalla raiz + una
+   pantalla dedicada por seccion, cada una con su encuadre de camara, y
+   orbitacion libre con el raton (arrastrar gira, rueda acerca, C
+   recentra). El coche deja de girar solo: la camara es la que se mueve. */
+static bool s_root = true;
+static int s_rootSel = 0;
+static float s_camYaw = 0.8f, s_camPitch = 0.32f, s_camDist = 5.4f;
+static float s_idleT = 0.0f;
+
+static void GarageCamPreset(float *yaw, float *pitch, float *dist)
+{
+    if (s_root) { *yaw = 0.8f;  *pitch = 0.32f; *dist = 5.4f; return; }
+    switch (s_tab) {
+    case GAR_TAB_RENDIMIENTO: *yaw = 0.9f;  *pitch = 0.30f; *dist = 5.8f; break;
+    case GAR_TAB_CARROCERIA:  *yaw = -0.7f; *pitch = 0.22f; *dist = 4.6f; break;
+    case GAR_TAB_VINILOS:     *yaw = 1.57f; *pitch = 0.12f; *dist = 3.9f; break;
+    default:                  *yaw = 2.35f; *pitch = 0.20f; *dist = 2.9f; break;
+    }
+}
+
+static void GarageCamSnap(void)
+{
+    GarageCamPreset(&s_camYaw, &s_camPitch, &s_camDist);
+    s_idleT = 0.0f;
+}
+
+static const char *kRootNames[GAR_TAB_COUNT] = {
+    "RENDIMIENTO", "CARROCERIA", "VINILOS", "RINES"
+};
+static const char *kRootDesc[GAR_TAB_COUNT] = {
+    "Motor, neumaticos y frenos por etapas",
+    "Pintura de 2 tonos, aleron y color",
+    "Pegatinas multi-capa con editor en lienzo",
+    "Llantas, rines y montaje entre coches",
+};
+
+static Rectangle GarageRootItemRect(int i, float s)
+{
+    return (Rectangle){ 24.0f * s, (90 + i * 56) * s, 344.0f * s, 48.0f * s };
+}
+
+/* Lienzo UV del editor de vinilos: mismo calculo en update y draw. */
+static Rectangle GarageVinylCanvasRect(const VinylState *v, float s, int sw, int sh)
+{
+    float aspect = (v && v->hasBase && v->base.height > 0)
+                       ? (float)v->base.width / (float)v->base.height : 1.0f;
+    float hgt = sh * 0.56f;
+    if (hgt > sw * 0.40f) hgt = sw * 0.40f;
+    float wid = hgt * aspect;
+    if (wid > sw * 0.42f) { wid = sw * 0.42f; hgt = wid / aspect; }
+    return (Rectangle){ 40.0f * s, (sh - hgt) * 0.5f, wid, hgt };
+}
+
+static Rectangle GarageVinLayerThumb(int i, float s, int px, int py)
+{
+    int lw = (int)(52 * s), lh = (int)(26 * s);
+    return (Rectangle){ (float)(px + (int)(12 * s) + i * (lw + (int)(6 * s))),
+                        (float)py, (float)lw, (float)lh };
+}
+
+static Rectangle GarageVinGalThumb(int k, float s, int px, int py, int pw)
+{
+    int gw = (int)(64 * s), gh = (int)(32 * s);
+    int perRow = (pw - (int)(24 * s)) / (gw + (int)(8 * s));
+    if (perRow < 1) perRow = 1;
+    return (Rectangle){ (float)(px + (int)(12 * s)
+                               + (k % perRow) * (gw + (int)(8 * s))),
+                        (float)(py + (k / perRow) * (gh + (int)(12 * s))),
+                        (float)gw, (float)gh };
+}
+
 
 static const char *CarIdOf(int carIndex)
 {
@@ -348,6 +419,7 @@ void GarageApplyDebugEnv(void)
     lastTab = tab;
     lastItem = item;
     s_tab = (GarageTab)tab;
+    s_root = false;
     if (item >= 0) s_item = item;
 }
 
@@ -360,13 +432,86 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
     ModelSlot *sl = (*curSlot >= 0) ? &slots[*curSlot] : NULL;
     VinylState *v = (sl && sl->loaded) ? &sl->vinyl : NULL;
     bool vinylEdit = (v && v->editMode);
-    if (!vinylEdit) s_yaw += dt * 0.5f;
 
     if (s_msgClock > 0.0f) s_msgClock -= dt;
+
+    /* Camara orbital: arrastrar con el raton gira alrededor del coche,
+       rueda acerca/aleja, C recentra al encuadre de la seccion. En la
+       raiz, sin actividad, deriva lenta tipo showroom. */
+    {
+        float scr = UIGetScale();
+        int sw = GetScreenWidth(), sh = GetScreenHeight();
+        Rectangle cvr = GarageVinylCanvasRect(v, scr, sw, sh);
+        Vector2 mp = GetMousePosition();
+        bool overCanvas = vinylEdit && CheckCollisionPointRec(mp, cvr);
+        bool dragCanvas = false;
+        if (vinylEdit && v->layCount > 0
+            && IsMouseButtonDown(MOUSE_BUTTON_LEFT) && overCanvas) {
+            VinylLayer *l = &v->lay[v->active];
+            l->x = (mp.x - cvr.x) / cvr.width;
+            l->y = (mp.y - cvr.y) / cvr.height;
+            if (l->x < 0.0f) l->x = 0.0f;
+            if (l->x > 1.0f) l->x = 1.0f;
+            if (l->y < 0.0f) l->y = 0.0f;
+            if (l->y > 1.0f) l->y = 1.0f;
+            if (l->decal < 0) l->decal = 0;
+            VinylBake(v, &sl->model);
+            PersistVinyl(*curSlot, v);
+            dragCanvas = true;
+            s_idleT = 0.0f;
+        }
+        if (!dragCanvas
+            && (IsMouseButtonDown(MOUSE_BUTTON_LEFT)
+                || IsMouseButtonDown(MOUSE_BUTTON_RIGHT))) {
+            Vector2 d = GetMouseDelta();
+            if (d.x != 0.0f || d.y != 0.0f) {
+                s_camYaw -= d.x * 0.006f;
+                s_camPitch += d.y * 0.005f;
+                if (s_camPitch < -0.10f) s_camPitch = -0.10f;
+                if (s_camPitch > 1.25f) s_camPitch = 1.25f;
+                s_idleT = 0.0f;
+            }
+        } else if (s_root && !vinylEdit) {
+            s_idleT += dt;
+            if (s_idleT > 2.5f) s_camYaw += dt * 0.30f;
+        }
+        float mw = GetMouseWheelMove();
+        if (mw != 0.0f) {
+            if (overCanvas && v->layCount > 0) {
+                VinylLayer *l = &v->lay[v->active];
+                if (IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_LEFT_SHIFT)) {
+                    l->scaleY = (l->scaleY > 0.0f ? l->scaleY : 1.0f)
+                                * (mw > 0 ? 1.08f : 1.0f / 1.08f);
+                    if (l->scaleY < 0.25f) l->scaleY = 0.25f;
+                    if (l->scaleY > 4.0f) l->scaleY = 4.0f;
+                } else {
+                    l->scale *= (mw > 0) ? 1.08f : 1.0f / 1.08f;
+                    if (l->scale < 0.02f) l->scale = 0.02f;
+                    if (l->scale > 3.0f) l->scale = 3.0f;
+                }
+                if (l->decal < 0) l->decal = 0;
+                VinylBake(v, &sl->model);
+                PersistVinyl(*curSlot, v);
+            } else {
+                s_camDist *= (mw > 0) ? 0.92f : 1.0f / 0.92f;
+                if (s_camDist < 2.2f) s_camDist = 2.2f;
+                if (s_camDist > 9.0f) s_camDist = 9.0f;
+            }
+            s_idleT = 0.0f;
+        }
+        if (IsKeyPressed(KEY_C)) GarageCamSnap();
+    }
 
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
         AudioSysUiBack();
         if (vinylEdit) { v->editMode = false; PersistVinyl(*curSlot, v); return; }
+        if (!s_root) {
+            s_root = true;
+            s_rootSel = (int)s_tab;
+            GarageFreeRimPreview();
+            GarageCamSnap();
+            return;
+        }
         /* Salir con un preview de tienda sin comprar: se deshace y vuelve
            lo que estaba guardado para ese coche. */
         if (v != NULL && sl && sl->loaded) {
@@ -388,11 +533,50 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
     if (IsKeyPressed(KEY_TAB)) {
         s_tab = (GarageTab)((s_tab + 1) % GAR_TAB_COUNT);
         s_item = 0;
+        s_root = false;
+        s_rootSel = (int)s_tab;
         GarageFreeRimPreview();
+        GarageCamSnap();
         AudioSysUiNavigate();
     }
 
-    if (!vinylEdit) {
+    if (s_root) {
+        if (IsMenuUpPressed()) {
+            s_rootSel = (s_rootSel + GAR_TAB_COUNT - 1) % GAR_TAB_COUNT;
+            AudioSysUiNavigate();
+        }
+        if (IsMenuDownPressed()) {
+            s_rootSel = (s_rootSel + 1) % GAR_TAB_COUNT;
+            AudioSysUiNavigate();
+        }
+        if (IsMenuConfirmPressed() && sl && sl->loaded) {
+            s_tab = (GarageTab)s_rootSel;
+            s_item = 0;
+            s_root = false;
+            GarageFreeRimPreview();
+            GarageCamSnap();
+            AudioSysUiNavigate();
+        }
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            float scr = UIGetScale();
+            Vector2 mp = GetMousePosition();
+            for (int i = 0; i < GAR_TAB_COUNT; i++) {
+                if (CheckCollisionPointRec(mp, GarageRootItemRect(i, scr))) {
+                    if (s_rootSel == i && sl && sl->loaded) {
+                        s_tab = (GarageTab)i;
+                        s_item = 0;
+                        s_root = false;
+                        GarageFreeRimPreview();
+                        GarageCamSnap();
+                    } else {
+                        s_rootSel = i;
+                    }
+                    AudioSysUiNavigate();
+                    break;
+                }
+            }
+        }
+    } else if (!vinylEdit) {
         if (IsKeyPressed(KEY_E) && sl && sl->loaded) ModelCycle(slots, curSlot);
         if (IsKeyPressed(KEY_Q) && sl && sl->loaded) ModelCycleBack(slots, curSlot);
         if (IsMenuUpPressed())   s_item--;
@@ -401,6 +585,8 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
     }
 
     int carIdx = *curSlot;
+
+    if (s_root) return;
 
     switch (s_tab) {
     case GAR_TAB_RENDIMIENTO: {
@@ -509,6 +695,62 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
         }
         if (v && vinylEdit && sl && sl->loaded) {
             VinylHandleInput(v, &sl->model);
+            /* ENTER en el editor: anadir el decal marcado como capa nueva. */
+            if (IsMenuConfirmPressed()) {
+                if (VinylCount() <= 0) VinylScan();
+                int idx = VinFiltered(s_vinSel);
+                if (idx >= 0) {
+                    if (!VinylComprado(idx) && !VinylComprar(idx)) {
+                        MsgBad("Dinero insuficiente: faltan %d",
+                               VinylPrecio(idx) - SaveGetMoney());
+                    } else if (VinylAddLayer(v, idx)) {
+                        VinylBake(v, &sl->model);
+                        PersistVinyl(carIdx, v);
+                        Msg("Capa %d/%d anadida", v->layCount, VINYL_MAX_LAYERS);
+                    } else {
+                        MsgBad("Maximo %d capas", VINYL_MAX_LAYERS);
+                    }
+                }
+            }
+            /* Raton: clic en miniaturas de capas y galeria. */
+            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                float scr = UIGetScale();
+                int sw2 = GetScreenWidth(), sh2 = GetScreenHeight();
+                int px2 = sw2 - (int)(330 * scr), py2 = (int)(90 * scr);
+                int pw2 = (int)(300 * scr);
+                Vector2 mp = GetMousePosition();
+                Rectangle cvr = GarageVinylCanvasRect(v, scr, sw2, sh2);
+                if (!CheckCollisionPointRec(mp, cvr)) {
+                    bool used = false;
+                    for (int i = 0; i < v->layCount; i++) {
+                        Rectangle r = GarageVinLayerThumb(i, scr, px2,
+                                                          py2 + (int)(44 * scr));
+                        if (CheckCollisionPointRec(mp, r)) {
+                            v->active = i;
+                            used = true;
+                            break;
+                        }
+                    }
+                    if (!used) {
+                        if (VinylCount() <= 0) VinylScan();
+                        int nf2 = VinFilteredCount();
+                        int gy2 = py2 + (int)(90 * scr);
+                        for (int k = 0; k < nf2 && k < 8; k++) {
+                            Rectangle r = GarageVinGalThumb(k, scr, px2, gy2, pw2);
+                            if (!CheckCollisionPointRec(mp, r)) continue;
+                            int gi = VinFiltered(k);
+                            if (gi >= 0 && v->layCount > 0) {
+                                v->lay[v->active].decal = gi;
+                                v->lay[v->active].rotSteps = 0;
+                                v->lay[v->active].flipH = false;
+                                VinylBake(v, &sl->model);
+                                PersistVinyl(carIdx, v);
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
             PersistVinyl(carIdx, v);
         }
         break;
@@ -620,7 +862,15 @@ static void DrawRimPreview(const ModelSlot *slots, int curSlot)
 
 void DrawGarageScene(const ModelSlot *slots, int curSlot)
 {
-    Camera3D cam = { { 4.6f, 2.1f, 4.6f }, { 0.0f, 0.55f, 0.0f }, { 0, 1, 0 }, 45.0f, 0 };
+    /* Camara orbital de la renovacion: posicion derivada de
+       yaw/pitch/distancia alrededor del coche (target fijo). */
+    Camera3D cam = { 0 };
+    cam.target = (Vector3){ 0.0f, 0.55f, 0.0f };
+    cam.position.x = cam.target.x + cosf(s_camPitch) * sinf(s_camYaw) * s_camDist;
+    cam.position.y = cam.target.y + sinf(s_camPitch) * s_camDist;
+    cam.position.z = cam.target.z + cosf(s_camPitch) * cosf(s_camYaw) * s_camDist;
+    cam.up = (Vector3){ 0.0f, 1.0f, 0.0f };
+    cam.fovy = 45.0f;
     BeginMode3D(cam);
     DrawPlane((Vector3){ 0, 0, 0 }, (Vector2){ 24, 24 }, (Color){ 26, 26, 32, 255 });
     DrawGrid(24, 1.0f);
@@ -734,6 +984,113 @@ static void DrawStatsPanel(float s, int x, int y, int carIdx)
            cand.redline > inst.redline ? LIME : RAYWHITE);
 }
 
+/* Editor de vinilos (renovacion): lienzo UV de la carroceria a la
+   izquierda (arrastrar con el raton mueve la capa activa) + panel de
+   capas/galeria/herramientas a la derecha. */
+static Texture2D GarageVinylCanvasTex(const ModelSlot *sl)
+{
+    if (!sl->loaded || sl->vinyl.bodyMat < 0
+        || sl->vinyl.bodyMat >= sl->model.materialCount)
+        return (Texture2D){ 0 };
+    return sl->model.materials[sl->vinyl.bodyMat].maps[MATERIAL_MAP_ALBEDO].texture;
+}
+
+static void DrawVinylEditor(int carIdx, const ModelSlot *slots,
+                            const VinylState *v, float s, int sw, int sh,
+                            int px, int py, int pw, int ph)
+{
+    const ModelSlot *sl = &slots[carIdx];
+
+    Rectangle cvr = GarageVinylCanvasRect(v, s, sw, sh);
+    DrawRectangleRec(cvr, Fade(BLACK, 0.62f));
+    Texture2D t = GarageVinylCanvasTex(sl);
+    if (t.id != 0)
+        DrawTexturePro(t, (Rectangle){ 0, 0, (float)t.width, (float)t.height },
+                       cvr, (Vector2){ 0, 0 }, 0.0f, WHITE);
+    if (v->layCount > 0) {
+        const VinylLayer *l = &v->lay[v->active];
+        Texture2D dt = VinylGetTexture(l->decal);
+        float asp = (dt.height > 0 && dt.width > 0)
+                        ? (float)dt.height / (float)dt.width : 0.5f;
+        float dwS = l->scale * cvr.width;
+        float dhS = dwS * asp * ((l->scaleY > 0.0f) ? l->scaleY : 1.0f);
+        Rectangle lr = { cvr.x + l->x * cvr.width - dwS * 0.5f,
+                         cvr.y + l->y * cvr.height - dhS * 0.5f, dwS, dhS };
+        DrawRectangleLinesEx(lr, 2.0f, UI_ACCENT);
+    }
+    DrawRectangleLinesEx(cvr, 1.5f, Fade(UI_ACCENT_DIM, 0.9f));
+    char lb[96];
+    snprintf(lb, sizeof(lb), "LIENZO UV  capa %d/%d%s",
+             v->active + 1, v->layCount > 0 ? v->layCount : 1,
+             (v->layCount > 0 && v->lay[v->active].flipH) ? "  [espejo]" : "");
+    UIText(lb, (int)cvr.x, (int)(cvr.y - 18.0f * s), (int)(12 * s), LIGHTGRAY);
+
+    DrawRectangle(px, py, pw, ph, Fade(BLACK, 0.55f));
+    DrawRectangleLinesEx((Rectangle){ (float)px, (float)py, (float)pw, (float)ph },
+                         1.5f, Fade(UI_ACCENT_DIM, 0.9f));
+    UIText("EDITOR DE VINILOS", px + (int)(12 * s), py + (int)(8 * s),
+           (int)(13 * s), UI_ACCENT);
+
+    UIText("CAPAS (clic: elegir activa)", px + (int)(12 * s), py + (int)(30 * s),
+           (int)(10 * s), LIGHTGRAY);
+    for (int i = 0; i < v->layCount && i < VINYL_MAX_LAYERS; i++) {
+        Rectangle r = GarageVinLayerThumb(i, s, px, py + (int)(44 * s));
+        bool act = (i == v->active);
+        DrawRectangleRec(r, act ? Fade(UI_ACCENT, 0.9f) : Fade(BLACK, 0.5f));
+        if (v->lay[i].decal >= 0) {
+            Texture2D lt = VinylGetTexture(v->lay[i].decal);
+            if (lt.id != 0)
+                DrawTexturePro(lt,
+                               (Rectangle){ 0, 0, (float)lt.width, (float)lt.height },
+                               r, (Vector2){ 0, 0 }, 0.0f,
+                               v->lay[i].flipH ? Fade(WHITE, 0.55f) : WHITE);
+        }
+        char nb[8];
+        snprintf(nb, sizeof(nb), "%d", i + 1);
+        UIText(nb, (int)r.x + (int)(2 * s), (int)r.y + (int)(1 * s), (int)(10 * s),
+               act ? BLACK : Fade(WHITE, 0.7f));
+    }
+
+    int gy = py + (int)(78 * s);
+    UIText("GALERIA (clic: decal de la capa activa)", px + (int)(12 * s), gy,
+           (int)(10 * s), LIGHTGRAY);
+    gy += (int)(12 * s);
+    if (VinylCount() <= 0) VinylScan();
+    int nfil = VinFilteredCount();
+    for (int k = 0; k < nfil && k < 8; k++) {
+        int gi = VinFiltered(k);
+        if (gi < 0) continue;
+        Rectangle r = GarageVinGalThumb(k, s, px, gy, pw);
+        bool cur = (v->layCount > 0 && v->lay[v->active].decal == gi);
+        DrawRectangleRec(r, cur ? Fade(UI_ACCENT, 0.85f) : Fade(BLACK, 0.5f));
+        Texture2D gt = VinylGetTexture(gi);
+        if (gt.id != 0)
+            DrawTexturePro(gt, (Rectangle){ 0, 0, (float)gt.width, (float)gt.height },
+                           r, (Vector2){ 0, 0 }, 0.0f, WHITE);
+        if (VinylEsTienda(gi) && !VinylComprado(gi))
+            UIText("$", (int)(r.x + r.width) - (int)(12 * s), (int)r.y + (int)(2 * s),
+                   (int)(11 * s), UI_ACCENT);
+    }
+
+    int ty = py + ph - (int)(148 * s);
+    UIText("HERRAMIENTAS", px + (int)(12 * s), ty, (int)(11 * s), UI_ACCENT);
+    const char *rows[5] = {
+        "Mover: arrastrar en el lienzo",
+        "Escala: rueda   Alto (deformar): CTRL+rueda / G-H",
+        "Rotar 90: R   Espejo: F",
+        "Quitar capa: DEL/X   Capa activa: TAB",
+        "ENTER: anadir como capa nueva   ESC: terminar",
+    };
+    int ry = ty + (int)(18 * s);
+    for (int i = 0; i < 5; i++) {
+        UIText(rows[i], px + (int)(12 * s), ry, (int)(10 * s), Fade(SKYBLUE, 0.95f));
+        ry += (int)(20 * s);
+    }
+    if (VinylCount() <= 0)
+        UIText("sin PNGs: ponlos en vinilos/ o VINYL_DIR",
+               px + (int)(12 * s), ry, (int)(10 * s), ORANGE);
+}
+
 void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
 {
     float s = UIGetScale();
@@ -773,6 +1130,52 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
         }
     }
     UIText(carName, (int)(16 * s), (int)(54 * s), (int)(17 * s), RAYWHITE);
+
+    /* Pantalla raiz del taller: elige seccion; cada una tiene su propia
+       pantalla con su encuadre de camara. */
+    if (s_root) {
+        int inst = (carIdx >= 0 && slots[carIdx].loaded)
+                 ? slots[carIdx].tuning.wheelSet : 0;
+        char val[GAR_TAB_COUNT][96];
+        if (carIdx >= 0 && slots[carIdx].loaded) {
+            snprintf(val[0], sizeof(val[0]), "Motor E%d  Neu E%d  Fre E%d",
+                     GaragePerfStage(carIdx, 0), GaragePerfStage(carIdx, 1),
+                     GaragePerfStage(carIdx, 2));
+            snprintf(val[1], sizeof(val[1]), "%s", PaintName(ZoneGet(carIdx, 0)));
+            snprintf(val[2], sizeof(val[2]), "%d capa%s",
+                     slots[carIdx].vinyl.layCount,
+                     slots[carIdx].vinyl.layCount == 1 ? "" : "s");
+            snprintf(val[3], sizeof(val[3]), "%s", TuningWheelName(inst));
+        } else {
+            for (int i = 0; i < GAR_TAB_COUNT; i++)
+                snprintf(val[i], sizeof(val[i]), "-");
+        }
+        for (int i = 0; i < GAR_TAB_COUNT; i++) {
+            Rectangle r = GarageRootItemRect(i, s);
+            bool sel = (i == s_rootSel);
+            DrawRectangleRec(r, Fade(BLACK, 0.55f));
+            if (sel) DrawRectangleRec(r, Fade(UI_ACCENT, 0.14f));
+            DrawRectangleLinesEx(r, 1.5f, sel ? UI_ACCENT : Fade(WHITE, 0.18f));
+            UIText(kRootNames[i], (int)r.x + (int)(14 * s), (int)r.y + (int)(6 * s),
+                   (int)(17 * s), sel ? UI_ACCENT : RAYWHITE);
+            UIText(kRootDesc[i], (int)r.x + (int)(14 * s), (int)r.y + (int)(27 * s),
+                   (int)(11 * s), LIGHTGRAY);
+            int vw = UIMeasureText(val[i], (int)(11 * s));
+            UIText(val[i], (int)(r.x + r.width) - vw - (int)(12 * s),
+                   (int)r.y + (int)(8 * s), (int)(11 * s), Fade(RAYWHITE, 0.8f));
+        }
+        const char *h = "ENTER/clic: entrar   E/Q: coche   raton: orbitar   C: recentrar   ESC: menu";
+        UIText(h, sw / 2 - UIMeasureText(h, (int)(14 * s)) / 2,
+               sh - (int)(40 * s), (int)(14 * s), Fade(WHITE, 0.8f));
+        if (s_msgClock > 0.0f) {
+            Color c = s_msgBad ? ORANGE : LIME;
+            int w = UIMeasureText(s_msg, (int)(15 * s));
+            DrawRectangle(sw / 2 - w / 2 - (int)(10 * s), sh - (int)(86 * s),
+                          w + (int)(20 * s), (int)(24 * s), Fade(BLACK, 0.7f));
+            UIText(s_msg, sw / 2 - w / 2, sh - (int)(82 * s), (int)(15 * s), c);
+        }
+        return;
+    }
 
     int px = sw - (int)(330 * s), py = (int)(90 * s);
     int pw = (int)(300 * s), ph = (int)(330 * s);
@@ -853,6 +1256,10 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
         if (s_vinCat >= ncats) s_vinCat = 0;
         int nfil = VinFilteredCount();
         if (s_vinSel >= nfil) s_vinSel = 0;
+
+        if (v && v->editMode) {
+            DrawVinylEditor(carIdx, slots, v, s, sw, sh, px, py, pw, ph);
+        } else {
 
         const char *items[6] = { "Categoria", "Decal", "ANADIR CAPA",
                                  "EDITAR CAPAS", "Quitar capa", "Quitar todas" };
@@ -968,6 +1375,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
                    px + (int)(12 * s), py + ph - (int)(22 * s), (int)(11 * s),
                    Fade(SKYBLUE, 0.9f));
         }
+        }
     } else {
         int inst = (carIdx >= 0 && slots[carIdx].loaded)
                  ? slots[carIdx].tuning.wheelSet : 0;
@@ -1045,8 +1453,8 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
         UIText(s_msg, sw / 2 - w / 2, sh - (int)(82 * s), (int)(15 * s), c);
     }
 
-    UIText("TAB: pestana   Q/E: coche   ESC: volver al menu",
-           sw / 2 - UIMeasureText("TAB: pestana   Q/E: coche   ESC: volver al menu",
+    UIText("ESC: atras   TAB: seccion   E/Q: coche   raton: orbitar   C: recentrar",
+           sw / 2 - UIMeasureText("ESC: atras   TAB: seccion   E/Q: coche   raton: orbitar   C: recentrar",
                                   (int)(14 * s)) / 2,
            sh - (int)(40 * s), (int)(14 * s), Fade(WHITE, 0.8f));
 }

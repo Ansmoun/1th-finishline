@@ -239,6 +239,7 @@ void VinylInit(VinylState *v)
         v->lay[i].x = 0.5f;
         v->lay[i].y = 0.5f;
         v->lay[i].scale = 0.35f;
+        v->lay[i].scaleY = 0.0f;
     }
 }
 
@@ -259,6 +260,7 @@ bool VinylAddLayer(VinylState *v, int decal)
     l->x = 0.5f;
     l->y = 0.5f;
     l->scale = 0.35f;
+    l->scaleY = 0.0f;
     l->rotSteps = 0;
     l->flipH = false;
     v->active = v->layCount - 1;
@@ -291,9 +293,11 @@ int VinylPackLayers(const VinylState *v, char *out, int outMax)
     for (int i = 0; i < v->layCount && i < VINYL_MAX_LAYERS; i++) {
         const VinylLayer *l = &v->lay[i];
         if (l->decal < 0 || l->decal >= s_count) continue;
-        int w = snprintf(out + n, (size_t)(outMax - n), "%s%.47s|%.3f|%.3f|%.3f|%d|%d",
+        float escY = (l->scaleY > 0.0f) ? l->scaleY : 1.0f;
+        int w = snprintf(out + n, (size_t)(outMax - n), "%s%.47s|%.3f|%.3f|%.3f|%d|%d|%.3f",
                          (n > 0) ? ";" : "", s_files[l->decal],
-                         l->x, l->y, l->scale, l->rotSteps, l->flipH ? 1 : 0);
+                         l->x, l->y, l->scale, l->rotSteps, l->flipH ? 1 : 0,
+                         escY);
         if (w < 0 || n + w >= outMax) break;
         n += w;
     }
@@ -314,10 +318,11 @@ int VinylUnpackLayers(VinylState *v, const char *packed)
         buf[len] = '\0';
         char name[VINYL_MAX_NAME];
         VinylLayer *l = &v->lay[v->layCount];
-        float x = 0.5f, y = 0.5f, sc = 0.35f;
+        float x = 0.5f, y = 0.5f, sc = 0.35f, escY = 0.0f;
         int rot = 0, flip = 0;
-        if (sscanf(buf, "%63[^|]|%f|%f|%f|%d|%d",
-                   name, &x, &y, &sc, &rot, &flip) >= 1 && name[0]) {
+        int nf = sscanf(buf, "%63[^|]|%f|%f|%f|%d|%d|%f",
+                        name, &x, &y, &sc, &rot, &flip, &escY);
+        if (nf >= 1 && name[0]) {
             int idx = -1;
             for (int i = 0; i < s_count; i++)
                 if (strcmp(s_files[i], name) == 0) { idx = i; break; }
@@ -326,6 +331,7 @@ int VinylUnpackLayers(VinylState *v, const char *packed)
                 l->x = x;
                 l->y = y;
                 l->scale = (sc > 0.01f) ? sc : 0.35f;
+                l->scaleY = (nf >= 7 && escY > 0.05f && escY < 8.0f) ? escY : 0.0f;
                 l->rotSteps = rot & 3;
                 l->flipH = (flip != 0);
                 v->layCount++;
@@ -476,8 +482,9 @@ void VinylBake(VinylState *v, Model *m)
         if (d == NULL) continue;
         float aspect = ((d->height > 0) && (d->width > 0))
                            ? (float)d->height / (float)d->width : 0.5f;
+        float sy = (l->scaleY > 0.0f) ? l->scaleY : 1.0f;
         float dw = l->scale * (float)v->canvas.width;
-        float dh = dw * aspect;
+        float dh = dw * aspect * sy;
         float dx0 = l->x * (float)v->canvas.width - 0.5f * dw;
         float dy0 = l->y * (float)v->canvas.height - 0.5f * dh;
         /* ImageDrawImagePro no recorta rects fuera del canvas: recortamos a mano.
@@ -617,6 +624,18 @@ void VinylHandleInput(VinylState *v, Model *m)
     if (l->x > 2.0f) l->x = 2.0f;
     if (l->y < -1.0f) l->y = -1.0f;
     if (l->y > 2.0f) l->y = 2.0f;
+    if (IsKeyDown(KEY_G)) {
+        l->scaleY = (l->scaleY > 0.0f ? l->scaleY : 1.0f)
+                    * (1.0f + 0.8f * GetFrameTime());
+        changed = true;
+    }
+    if (IsKeyDown(KEY_H)) {
+        l->scaleY = (l->scaleY > 0.0f ? l->scaleY : 1.0f)
+                    / (1.0f + 0.8f * GetFrameTime());
+        changed = true;
+    }
+    if (l->scaleY < 0.25f) l->scaleY = 0.25f;
+    if (l->scaleY > 4.0f) l->scaleY = 4.0f;
     if (IsKeyPressed(KEY_R)) { l->rotSteps = (l->rotSteps + 1) & 3; changed = true; }
     if (IsKeyPressed(KEY_F)) { l->flipH = !l->flipH; changed = true; }
     if (changed) {
