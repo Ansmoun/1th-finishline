@@ -288,7 +288,7 @@ static void LapUpdate(Car *car, float dt)
                         s_lap.best = s_lap.last;
                     s_lap.laps++;
                     SaveSetRecord(TrackName(TrackCurrent()), s_recordCar, s_lap.last);
-                    CapitulosNotifyLap();
+                    if (QrStoryRun()) CapitulosNotifyLap();
                     EventosNotifyLap(TrackName(TrackCurrent()), s_lap.last,
                                      Economy_LapBase() >= 0);
                     /* J2: en duelo el puesto sale del veredicto real */
@@ -336,9 +336,10 @@ static void LapUpdate(Car *car, float dt)
                                  "%s", rv->retrato);
                         s_results.beatRival = beatRival;
                         EventosNotifyDuel(TrackName(TrackCurrent()), beatRival);
-                        LigaNotifyWin(TrackName(TrackCurrent()), beatRival);
+                        if (QrStoryRun())
+                            LigaNotifyWin(TrackName(TrackCurrent()), beatRival);
                         /* J6: bolsa del campeon de la liga (una sola vez) */
-                        if (LigaCount() > 0
+                        if (QrStoryRun() && LigaCount() > 0
                             && LigaDoneCount() == LigaCount()
                             && SaveGetOptionInt("liga:bonus", 0) == 0) {
                             SaveSetOptionInt("liga:bonus", 1);
@@ -1189,7 +1190,8 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
             *state = GAME_STATE_GARAGE;
             return;
         }
-        const CapituloDef *capDone = CapitulosCheckTriggers();
+        const CapituloDef *capDone = QrStoryRun()
+            ? CapitulosCheckTriggers() : NULL;
         if (capDone && capDone->intro[0] && FileExists(capDone->intro)) {
             DialogUiSetReturnState(GAME_STATE_GAMEPLAY);
             DialogUiLoad(capDone->intro);
@@ -1492,8 +1494,28 @@ int main(void) {
             DrawGarageScene(slots, curSlot);
             DrawGarageOverlay(curSlot, slots);
         } else {
-            ClearBackground(SKYBLUE);
+            /* F2 (peticion admin): en pistas TORCS el cielo responde a la
+               hora y al clima elegidos (el mundo japon pinta el suyo). */
+            Color skyC = SKYBLUE;
+            if (TrackIsModelTrack()) {
+                JaponSkyPalette(JaponGetTimeOfDay(), &skyC, NULL, NULL);
+                float rainL = JaponRainLevel();
+                if (rainL > 0.01f) {
+                    skyC.r = (unsigned char)(skyC.r * (1.0f - 0.45f * rainL) + 96.0f * rainL);
+                    skyC.g = (unsigned char)(skyC.g * (1.0f - 0.45f * rainL) + 102.0f * rainL);
+                    skyC.b = (unsigned char)(skyC.b * (1.0f - 0.30f * rainL) + 112.0f * rainL);
+                }
+            }
+            ClearBackground(skyC);
             DrawScene3D(&car, &cc, curSlot, slots);
+            if (TrackIsModelTrack()) {
+                float nightF = 0.0f;
+                JaponSkyPalette(JaponGetTimeOfDay(), NULL, NULL, &nightF);
+                if (nightF > 0.02f)
+                    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(),
+                                  (Color){ 10, 14, 34,
+                                           (unsigned char)(120.0f * nightF) });
+            }
             /* U11: brillo sin postproceso (overlay multiplicativo barato) */
             {
                 int br = OptionsGetBrillo();
@@ -1548,7 +1570,7 @@ int main(void) {
                 .laps = s_lap.laps,
                 .cp = { s_lap.cp[0] != 0, s_lap.cp[1] != 0, s_lap.cp[2] != 0 },
             });
-            DrawMoneyHud(SaveGetMoney());
+            if (QrStoryRun()) DrawMoneyHud(SaveGetMoney());
             /* Pulido del bucle: objetivo del evento armado siempre visible */
             DrawEventGoalHud(&car.position);
             /* U7/Q6: mientras el panel de resultados esta en pantalla no se

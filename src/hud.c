@@ -475,45 +475,46 @@ void DrawCarHUD(const Car *car)
         s_driftHold -= GetFrameTime();
     }
     if (car->drifting || s_driftHold > 0.0f) {
-        /* H5: indicador compacto de 2 filas (el panel de 3 filas 252x58
-           ocupaba media esquina y tapaba la carretera). Angulo y banco
-           quedan en el panel de resultados; aqui solo puntos, cadena y
-           multiplicador. Acento ambar (CONTRATO-UI s6); rojo solo cuando
-           el multiplicador maximo esta en peligro de perderse. */
-        int dx, dy;
-        int pw = (int)(168 * s), ph = (int)(40 * s);
-        UIAnchor(1.0f, 1.0f, -182.0f, -178.0f, &dx, &dy);
-        DrawRectangle(dx, dy, pw, ph, (Color){ 20, 18, 16, 200 });
-        Color borde = (car->drifting && s_driftMultShown >= 2.5f)
-                          ? RED
-                          : (Color){ 255, 179, 0, 230 };
-        DrawRectangleLinesEx((Rectangle){ (float)dx, (float)dy, (float)pw,
-                                          (float)ph },
-                             1.5f, borde);
-        int fs = (int)(13 * s);
-        int rowH = (int)(17 * s);
-        /* fila 1: DRIFT + puntos en vivo */
-        UIText("DRIFT", dx + (int)(8 * s), dy + (int)(4 * s), fs,
-               (Color){ 255, 179, 0, 255 });
-        char pts[24];
-        snprintf(pts, sizeof(pts), "%d pts", s_driftShown);
-        UIText(pts, dx + pw - (int)(8 * s) - UIMeasureText(pts, fs),
-               dy + (int)(4 * s), fs, RAYWHITE);
-        /* fila 2: cadena + multiplicador (rojo solo a x2.5+) */
-        int y2 = dy + (int)(4 * s) + rowH;
-        char cadena[32];
-        snprintf(cadena, sizeof(cadena), "CAD %d (%.0fs)", s_driftChainShown,
+        /* Ronda visual (peticion admin): ANTES era una caja de 2 filas
+           anclada abajo-derecha que tapaba el cluster. Ahora: una sola
+           linea tipografica abajo-CENTRO (zona de avisos contextuales,
+           CONTRATO-UI s4), sin caja: etiqueta TECH ambar + angulo de
+           cuerpo + puntos + multiplicador, con sombra dura. El angulo
+           sube con el derrape real (mayor = mas espectacular). */
+        char ang[16], pts[24], mult[24], cadena[40];
+        snprintf(ang, sizeof(ang), "%.0f deg", car->driftBetaDeg);
+        snprintf(pts, sizeof(pts), "%d", s_driftShown);
+        snprintf(mult, sizeof(mult), "x%.1f", s_driftMultShown);
+        snprintf(cadena, sizeof(cadena), "CAD %d - %.0fs", s_driftChainShown,
                  s_driftChainTShown);
-        UIText(cadena, dx + (int)(8 * s), y2, fs, LIGHTGRAY);
+        int fs = (int)(17 * s);
+        int gap = (int)(14 * s);
+        int wLab = UIMeasureTech("DRIFT", fs);
+        int wAng = UIMeasureTech(ang, fs);
+        int wPts = UIMeasureTech(pts, fs);
+        int wMul = UIMeasureTech(mult, fs);
+        int pw = wLab + wAng + wPts + wMul + gap * 3 + (int)(30 * s);
+        int dx, dy;
+        UIAnchor(0.5f, 1.0f, -pw / 2.0f, -52.0f, &dx, &dy);
+        Color accent = (car->drifting && s_driftMultShown >= 2.5f) ? RED
+                                                                   : UI_ACCENT;
+        /* sombra dura + banda base sutil (sin panel-caja) */
+        int cy = dy + UIMeasureTech("DRIFT", fs);
+        DrawRectangle(dx, cy + (int)(2 * s), pw, (int)(2 * s), Fade(accent, 0.55f));
+        int cx = dx;
+        UITextTech("DRIFT", cx, dy, fs, accent);
+        cx += wLab + gap;
+        UITextTech(ang, cx, dy, fs, Fade(RAYWHITE, 0.85f));
+        cx += wAng + gap;
+        UITextTech(pts, cx, dy, fs, RAYWHITE);
+        cx += wPts + gap;
         Color multCol = s_driftMultShown >= 2.5f
                             ? RED
-                            : (s_driftMultShown >= 1.6f
-                                   ? (Color){ 255, 179, 0, 255 }
-                                   : RAYWHITE);
-        char mult[24];
-        snprintf(mult, sizeof(mult), "x%.1f", s_driftMultShown);
-        UIText(mult, dx + pw - (int)(8 * s) - UIMeasureText(mult, fs), y2, fs,
-               multCol);
+                            : (s_driftMultShown >= 1.6f ? UI_ACCENT
+                                                        : Fade(RAYWHITE, 0.9f));
+        UITextTech(mult, cx, dy, fs, multCol);
+        cx += wMul + gap;
+        UIText(cadena, cx, dy + (int)(4 * s), (int)(11 * s), Fade(LIGHTGRAY, 0.85f));
     }
 
     /* C7 (API de BRAVO): barra de progreso de ruta con fronteras de
@@ -574,7 +575,9 @@ void DrawCarHUD(const Car *car)
     }
 }
 
-/* U7: panel de resultados tras cada vuelta (no bloqueante, ~5 s). */
+/* U7: panel de resultados tras cada vuelta (no bloqueante, ~5 s).
+   Rediseño (peticion admin): tarjeta central tipo GT4 "MISSION COMPLETE",
+   banda de titulo, tiempo gigante en Orbitron y veredicto en chip. */
 void DrawResultsHud(const ResultsInfo *info)
 {
     if (info == NULL || info->clock <= 0.0f) return;
@@ -582,144 +585,176 @@ void DrawResultsHud(const ResultsInfo *info)
     float fade = info->clock;
     if (fade > 0.5f) fade = 0.5f;
     unsigned char alpha = (unsigned char)(255.0f * (fade / 0.5f));
+    unsigned char soft  = (unsigned char)(190.0f * (fade / 0.5f));
 
-    int w = (int)(300 * s);
-    /* altura segun contenido: el bloque de duelo (frase, SU VUELTA y
-       retrato) no cabe en el panel base de 176; el consejo de derrota
-       anade una linea */
-    bool dueloPerdido = info->rivalName[0] != '\0' && !info->beatRival
-                        && !info->sprint;
-    /* J1: sectores en resultados (hook de track.h), solo carreras con sectores */
+    bool duelo = info->rivalName[0] != '\0' && !info->sprint;
+    bool dueloPerdido = duelo && !info->beatRival;
     bool hasSect = !info->sprint && TrackSectorCount() > 0
                    && TrackSectorLast(0) > 0.0f;
-    int h = (int)((info->rivalName[0] != '\0' ? 266.0f : 196.0f) * s)
-          + (dueloPerdido ? (int)(24 * s) : 0)
-          + (hasSect ? (int)(18 * s) : 0);
-    int x, y;
-    UIAnchor(1.0f, 0.0f, -314.0f, 96, &x, &y);
-    Rectangle p = { (float)x, (float)y, (float)w, (float)h };
-    DrawRectangleRec(p, (Color){ 8, 8, 12, (unsigned char)(190 * fade / 0.5f > 190 ? 190 : (int)(190 * fade / 0.5f)) });
-    DrawRectangleLinesEx(p, 1.5f, (Color){ 255, 200, 60, alpha });
+
+    int w = (int)(440 * s);
+    int h = (int)(214 * s)
+          + (duelo ? (int)(92 * s) : 0)
+          + (dueloPerdido ? (int)(20 * s) : 0);
+    int cx, cy;
+    UIAnchor(0.5f, 0.5f, -w / 2, (int)(-40 * s) - h / 2, &cx, &cy);
+    Rectangle p = { (float)cx, (float)cy, (float)w, (float)h };
+    DrawRectangleRec(p, (Color){ 8, 9, 13, soft });
+    DrawRectangleLinesEx(p, 1.0f, Fade(UI_ACCENT_DIM, alpha));
+    DrawRectangle(cx, cy, w, (int)(3 * s), Fade(UI_ACCENT, alpha));
+    DrawRectangle(cx, cy + h - (int)(3 * s), w, (int)(3 * s),
+                  Fade(UI_ACCENT_DIM, alpha * 0.6f));
 
     char t[16];
     FmtTime(t, sizeof(t), info->time);
-    int pad = (int)(14 * s);
-    int yy = y + (int)(10 * s);
-    UIText(info->sprint ? "SPRINT COMPLETADO" : "VUELTA COMPLETADA",
-           x + pad, yy, (int)(17 * s), UI_ACCENT);
-    yy += (int)(26 * s);
-    int fs = (int)(30 * s);
-    UIText(t, x + pad, yy, fs, info->isRecord ? UI_ACCENT : RAYWHITE);
+    int pad = (int)(22 * s);
+    int yy = cy + (int)(14 * s);
+
+    /* banda de titulo: etiqueta Teko a la izquierda, veredicto a la derecha */
+    UITextMenu(info->sprint ? "SPRINT COMPLETADO" : "VUELTA COMPLETADA",
+               cx + pad, yy, (int)(26 * s), UI_ACCENT);
     if (info->isRecord) {
-        const char *rec = "NUEVO RECORD";
         int blink = (((int)(GetTime() * 4.0f)) % 2) == 0;
-        if (blink)
-            UIText(rec, x + w - pad - UIMeasureText(rec, (int)(16 * s)), yy + (int)(8 * s),
-                   (int)(16 * s), RED);
+        if (blink) {
+            const char *rec = "NUEVO RECORD";
+            UITextTech(rec, cx + w - pad - UIMeasureText(rec, (int)(15 * s)),
+                       yy + (int)(6 * s), (int)(15 * s), UI_ACCENT);
+        }
+    } else if (duelo) {
+        const char *v = info->beatRival ? "DUELO GANADO" : "DUELO PERDIDO";
+        Color vc = info->beatRival
+            ? (Color){ 120, 220, 120, alpha } : (Color){ 255, 160, 70, alpha };
+        UITextTech(v, cx + w - pad - UIMeasureText(v, (int)(15 * s)),
+                   yy + (int)(6 * s), (int)(15 * s), vc);
     }
-    yy += (int)(40 * s);
+    yy += (int)(34 * s);
+
+    /* tiempo grande centrado (protagonista del panel) */
+    int fs = (int)(52 * s);
+    Color tc = info->isRecord ? UI_ACCENT : RAYWHITE;
+    UITextTech(t, cx + w / 2 - UIMeasureText(t, fs) / 2, yy, fs, tc);
+    yy += (int)(58 * s);
+
     FmtTime(t, sizeof(t), info->best);
-    if (info->deltaBest > 0.05f)
-        UIText(TextFormat("MEJOR %s  (+%.2f)", t, info->deltaBest),
-               x + pad, yy, (int)(14 * s), LIGHTGRAY);
-    else
-        UIText(TextFormat("MEJOR %s", t), x + pad, yy, (int)(14 * s), LIGHTGRAY);
-    yy += (int)(22 * s);
+    const char *bestLine = info->deltaBest > 0.05f
+        ? TextFormat("MEJOR %s   (+%.2f)", t, info->deltaBest)
+        : TextFormat("MEJOR %s", t);
+    int fb = (int)(13 * s);
+    UIText(bestLine, cx + w / 2 - UIMeasureText(bestLine, fb) / 2, yy, fb,
+           Fade(LIGHTGRAY, alpha));
+    yy += (int)(24 * s);
+
+    /* separador fino */
+    DrawRectangle(cx + pad, yy, w - 2 * pad, 1, Fade(UI_ACCENT_DIM, alpha * 0.7f));
+    yy += (int)(10 * s);
 
     if (info->sprint) {
-        /* Sprint: sin pago de vuelta (BASE/POS/LIMPIA son 0); el panel
-           muestra la recompensa del evento y el veredicto del objetivo. */
+        /* Sprint: recompensa del evento y veredicto del objetivo */
         char ob[16];
         FmtTime(ob, sizeof(ob), info->objetivo);
-        if (info->evReward > 0)
-            UIText(TextFormat("+ $ %d  RECOMPENSA DEL EVENTO", info->evReward),
-                   x + pad, yy, (int)(16 * s), UI_ACCENT);
-        else
-            UIText("SIN RECOMPENSA - objetivo no batido", x + pad, yy,
-                   (int)(14 * s), ORANGE);
-        yy += (int)(26 * s);
+        if (info->evReward > 0) {
+            const char *rw = TextFormat("+ $ %d", info->evReward);
+            int fr = (int)(24 * s);
+            UITextTech(rw, cx + w / 2 - UIMeasureText(rw, fr) / 2, yy, fr,
+                       UI_ACCENT);
+            const char *rl = "RECOMPENSA DEL EVENTO";
+            int fl = (int)(11 * s);
+            UIText(rl, cx + w / 2 - UIMeasureText(rl, fl) / 2,
+                   yy + (int)(27 * s), fl, Fade(LIGHTGRAY, alpha));
+        } else {
+            const char *nw = "OBJETIVO NO BATIDO - SIN RECOMPENSA";
+            int fn = (int)(13 * s);
+            UIText(nw, cx + w / 2 - UIMeasureText(nw, fn) / 2, yy + (int)(6 * s),
+                   fn, (Color){ 255, 160, 70, alpha });
+        }
         if (info->objetivo > 0.0f) {
             char tu[16];
             FmtTime(tu, sizeof(tu), info->time);
-            UIText(TextFormat("OBJETIVO %s  -  TU %s", ob, tu), x + pad, yy,
-                   (int)(14 * s), info->evWon ? LIME : ORANGE);
+            const char *ol = TextFormat("OBJETIVO %s   -   TU %s", ob, tu);
+            int fo = (int)(12 * s);
+            Color oc = info->evWon
+                ? (Color){ 120, 220, 120, alpha } : (Color){ 255, 160, 70, alpha };
+            UIText(ol, cx + w / 2 - UIMeasureText(ol, fo) / 2,
+                   yy + (int)(48 * s), fo, oc);
         }
     } else {
+        /* dos columnas: pago a la izquierda, sectores a la derecha */
         const EconomyPayout *pay = &info->pay;
-        UIText(TextFormat("BASE %d  POS %d (%d)", pay->base, pay->position,
+        int colL = cx + pad;
+        int colR = cx + w / 2 + (int)(10 * s);
+        int fs2 = (int)(13 * s);
+        const char *rw = TextFormat("+ $ %d", pay->total);
+        UITextTech(rw, colL, yy, (int)(22 * s), UI_ACCENT);
+        UIText(TextFormat("BASE %d   POS %d (%d)", pay->base, pay->position,
                           pay->positionPayout),
-               x + pad, yy, (int)(13 * s), LIGHTGRAY);
-        yy += (int)(18 * s);
-        UIText(TextFormat("LIMPIA %d  DERRAPE %d", pay->clean, pay->drift),
-               x + pad, yy, (int)(13 * s), LIGHTGRAY);
-        yy += (int)(20 * s);
+               colL, yy + (int)(28 * s), fs2, Fade(LIGHTGRAY, alpha));
+        UIText(TextFormat("LIMPIA %d   DERRAPE %d", pay->clean, pay->drift),
+               colL, yy + (int)(44 * s), fs2, Fade(LIGHTGRAY, alpha));
         if (hasSect) {
-            int fsS = (int)(12 * s);
-            int cellW = (w - 2 * pad) / 3;
+            int cellW = (w / 2 - pad - (int)(10 * s)) / 3;
             for (int k = 0; k < 3; k++) {
                 float d = TrackSectorDelta(k);
                 float bestS = TrackSectorBest(k);
                 const char *txt;
-                Color col = GRAY;
+                Color col = Fade(GRAY, alpha);
                 if (TrackSectorLast(k) <= 0.0f)
                     txt = TextFormat("S%d --", k + 1);
                 else if (bestS <= 0.0f) {
                     char sb[16];
                     FmtTime(sb, sizeof(sb), TrackSectorLast(k));
                     txt = TextFormat("S%d %s", k + 1, sb);
-                    col = LIGHTGRAY;
+                    col = Fade(LIGHTGRAY, alpha);
                 } else {
                     txt = TextFormat("S%d %+.2f", k + 1, d);
-                    col = d <= -0.005f ? LIME : (d >= 0.005f ? ORANGE : RAYWHITE);
+                    col = d <= -0.005f
+                        ? (Color){ 120, 220, 120, alpha }
+                        : (d >= 0.005f ? (Color){ 255, 160, 70, alpha }
+                                       : Fade(RAYWHITE, alpha));
                 }
-                UIText(txt, x + pad + k * cellW, yy, fsS, col);
+                UIText(txt, colR + k * cellW, yy + (int)(4 * s), fs2, col);
             }
-            yy += (int)(18 * s);
+        } else if (info->rivalName[0] == '\0') {
+            const char *cr = "CONTRARRELOJ - a por el record";
+            int fc = (int)(12 * s);
+            UIText(cr, colR, yy + (int)(4 * s), fc, Fade(SKYBLUE, alpha));
         }
-        UIText(TextFormat("+ $ %d", pay->total), x + pad, yy, (int)(20 * s), UI_ACCENT);
+        yy += (int)(60 * s);
     }
 
-    /* J1: sin rival (contrarreloj o pista sin rival) se deja claro el modo */
-    if (info->rivalName[0] == '\0') {
-        yy += (int)(26 * s);
-        UIText("CONTRARRELOJ - a por el record", x + pad, yy, (int)(14 * s), SKYBLUE);
-    }
-
-    /* P6/duelo: veredicto e identidad del rival de la pista */
-    if (info->rivalName[0] != '\0' && info->rivalFrase[0] != '\0') {
-        yy += (int)(26 * s);
-        UIText(info->beatRival ? "DUELO GANADO" : "DUELO PERDIDO",
-               x + pad, yy, (int)(14 * s), info->beatRival ? LIME : ORANGE);
-        UIText(info->rivalName,
-               x + pad + UIMeasureText("DUELO GANADO", (int)(14 * s)) + (int)(10 * s),
-               yy, (int)(14 * s), SKYBLUE);
-        yy += (int)(19 * s);
-        UIText(info->rivalFrase, x + pad, yy, (int)(13 * s), LIGHTGRAY);
-        if (info->rivalTime > 0.0f) {
-            char rt[16];
-            FmtTime(rt, sizeof(rt), info->rivalTime);
-            yy += (int)(19 * s);
-            UIText(TextFormat("SU VUELTA %s", rt), x + pad, yy,
-                   (int)(13 * s), LIGHTGRAY);
-        }
-        /* Pulido del bucle: al perder el duelo, el siguiente paso es claro */
+    /* duelo: identidad del rival, SU vuelta, frase y retrato */
+    if (duelo) {
+        DrawRectangle(cx + pad, yy, w - 2 * pad, 1, Fade(UI_ACCENT_DIM, alpha * 0.7f));
+        yy += (int)(10 * s);
+        if (info->rivalFrase[0] != '\0')
+            UIText(info->rivalFrase, cx + pad, yy, (int)(12 * s),
+                   Fade(LIGHTGRAY, alpha));
+        yy += (int)(18 * s);
+        char rt[16] = "";
+        if (info->rivalTime > 0.0f) FmtTime(rt, sizeof(rt), info->rivalTime);
+        const char *rl = info->rivalTime > 0.0f
+            ? TextFormat("%s   -   SU VUELTA %s", info->rivalName, rt)
+            : info->rivalName;
+        UIText(rl, cx + pad, yy, (int)(13 * s), Fade(SKYBLUE, alpha));
         if (dueloPerdido) {
-            yy += (int)(21 * s);
-            UIText("Consejo: mejora el coche en el TALLER", x + pad, yy,
-                   (int)(13 * s), ORANGE);
+            const char *tip = "Mejora el coche en el TALLER";
+            int ft = (int)(12 * s);
+            UIText(tip, cx + w - pad - UIMeasureText(tip, ft), yy, ft,
+                   (Color){ 255, 160, 70, alpha });
         }
-        /* P6: retrato del rival (cache de portrait.c; estatico en carrera) */
         if (info->rivalRetrato[0] != '\0') {
             RenderTexture pt;
             if (LoadPortraitVrm(info->rivalRetrato, &pt) && pt.texture.id != 0) {
-                int ps = (int)(72 * s);
+                int ps = (int)(64 * s);
                 Rectangle src = { 0.0f, 0.0f,
                                   (float)pt.texture.width, (float)-pt.texture.height };
-                Rectangle dst = { (float)(x + w - ps - (int)(10 * s)),
-                                  (float)(y + (int)(34 * s)), (float)ps, (float)ps };
+                Rectangle dst = { (float)(cx + w - ps - (int)(14 * s)),
+                                  (float)(cy + (int)(18 * s)), (float)ps, (float)ps };
                 DrawTexturePro(pt.texture, src, dst, (Vector2){ 0, 0 }, 0.0f, WHITE);
+                Color lim = { 120, 220, 120, 255 };
+                Color ora = { 255, 160, 70, 255 };
                 DrawRectangleLinesEx(dst, 1.0f,
-                                     info->beatRival ? Fade(LIME, 0.7f) : Fade(ORANGE, 0.7f));
+                                     info->beatRival ? Fade(lim, 0.7f)
+                                                     : Fade(ora, 0.7f));
             }
         }
     }

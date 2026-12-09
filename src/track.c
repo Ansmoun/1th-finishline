@@ -614,6 +614,7 @@ void TrackSetListener(Vector3 pos)
     CarSetTerrainProvider(TrackHeightAt);
     if (IsWorldTrack()) WorldSetListener(pos);
     if (IsJaponTrack()) JaponSetListener(pos);
+    TrackModelSetListener(pos);
     GhostRecordUpdate(pos);
     GhostDeltaUpdate(pos);
     SectorUpdate(pos);

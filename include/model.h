@@ -131,6 +131,11 @@ void ModelUnloadAll(ModelSlot *slots);
 void ModelUnloadSlot(ModelSlot *slots, int i);
 bool ModelSplitWheels(ModelSlot *slot);
 void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint);
+/* Coche placeholder low-poly (carroceria + cabina + 4 ruedas) para cuando
+   el GLB del slot no carga: sustituye al cubo/caja que el admin veia como
+   "coche 2D de raylib". Se dibuja en el origen mirando a -Z (misma
+   convencion que CarDraw). */
+void ModelDrawPlaceholder(Color body);
 void ModelDrawWheels(ModelSlot *slot, Vector3 offset, float steerAngle, float spinAngle);
 /* C8: rines procedurales (3 estilos sin GLB, eje X, diametro dia en Y/Z,
  * ancho wid en X, color por vertico con el tinte del coche). Para ALFA:

@@ -110,9 +110,6 @@ static Color DiffColor(const char *diff)
     return UI_ACCENT;
 }
 
-static int s_scroll = 0;
-#define SELECT_VISIBLE 7
-
 /* F2: hora de salida y clima de la carrera rapida. Consumen la API de
  * BRAVO (JaponSetTimeOfDay/JaponSetClockAuto/JaponSetRain/
  * JaponSetRainAuto, include/japon.h) sin tocar japon.c. AUTO usa los
@@ -205,14 +202,15 @@ static const Texture2D *ThumbOf(int i)
     return &s_thumbs[i];
 }
 
+/* Carrusel horizontal (peticion admin): posicion animada del carrete. */
+static float s_carousel = 0.0f;
+
 void UpdateTrackSelectState(GameState *state)
 {
-    int prev = s_sel;
-    if (IsMenuUpPressed())   { s_sel = (s_sel - 1 + SELECT_TRACK_N) % SELECT_TRACK_N; AudioSysUiNavigate(); }
-    if (IsMenuDownPressed()) { s_sel = (s_sel + 1) % SELECT_TRACK_N; AudioSysUiNavigate(); }
-    if (s_sel < s_scroll) s_scroll = s_sel;
-    if (s_sel >= s_scroll + SELECT_VISIBLE) s_scroll = s_sel - SELECT_VISIBLE + 1;
-    if (s_sel != prev && (s_sel == 0 || s_sel == SELECT_TRACK_N - 1)) s_scroll = s_sel <= SELECT_VISIBLE - 1 ? 0 : s_sel - SELECT_VISIBLE + 1;
+    if (IsMenuLeftPressed() || IsMenuUpPressed())
+        { s_sel = (s_sel - 1 + SELECT_TRACK_N) % SELECT_TRACK_N; AudioSysUiNavigate(); }
+    if (IsMenuRightPressed() || IsMenuDownPressed())
+        { s_sel = (s_sel + 1) % SELECT_TRACK_N; AudioSysUiNavigate(); }
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
         AudioSysUiBack();
         *state = GAME_STATE_MODE_SELECT;
@@ -258,152 +256,137 @@ void DrawTrackSelectState(void)
 {
     float s = UIGetScale();
     int sw = GetScreenWidth(), sh = GetScreenHeight();
-    UIDrawMenuBackground();
 
-    /* Cabecera GT: breadcrumb de ruta (Teko) + titulo (Orbitron) + contexto
-       del modo. Jerarquia: el titulo domina, el contexto acompaña. */
-    UITextMenu("CARRERA RAPIDA  >  SELECCION DE PISTA",
-               (int)(36*s), (int)(20*s), (int)(17*s), UI_ACCENT_SOFT);
-    UITextTech("PISTAS", (int)(34*s), (int)(40*s), (int)(34*s), RAYWHITE);
+    /* Animacion del carrete: easing exponencial hacia la seleccion. */
+    float dt = GetFrameTime();
+    if (s_carousel < 0.0f || s_carousel > (float)(SELECT_TRACK_N - 1))
+        s_carousel = (float)s_sel;
+    s_carousel += ((float)s_sel - s_carousel) * (1.0f - expf(-9.0f * dt));
+    if (fabsf((float)s_sel - s_carousel) < 0.002f) s_carousel = (float)s_sel;
 
-    /* J1/A2: si hay evento de la campana armado para esta pista, manda;
-       si no, el modo elegido en el selector de carrera rapida. */
-    bool sprintSel = EventosSprintActivo(TrackName(s_sel));
-    const QrModo *qm = QrModos();
-    const char *modoNombre = sprintSel ? "SPRINT (evento armado)"
-                                       : qm[QrGetModo()].nombre;
-    /* F2: setup de ambiente elegido (editable en la pantalla de
-       condiciones que sigue a esta). */
-    int ctxY = (int)(84*s);
-    {
-        const char *modoLinea = TextFormat("MODO: %s", modoNombre);
-        UIText(modoLinea, (int)(36*s), ctxY, (int)(14*s), UI_ACCENT);
-        const char *amb = TextFormat("HORA: %s   CLIMA: %s   TRAFICO: %s",
-            QrCondNombre(0, SaveGetOptionInt("hora_sel", 0)),
-            QrCondNombre(1, SaveGetOptionInt("clima_sel", 0)),
-            QrCondNombre(2, SaveGetOptionInt("trafico_sel", 0)));
-        UIText(amb, sw - (int)(36*s) - UIMeasureText(amb, (int)(13*s)),
-               ctxY + (int)(2*s), (int)(13*s), UI_ACCENT_SOFT);
-    }
-
-    float pulse = UIGetPulse();
-    int listX = (int)(36*s), listY = (int)(118*s);
-    int rowStep = (int)(42*s);
-    int rowW = (int)(300*s);
-    int maxScroll = SELECT_TRACK_N - SELECT_VISIBLE;
-    if (maxScroll < 0) maxScroll = 0;
-    if (s_scroll > maxScroll) s_scroll = maxScroll;
-    int visible = SELECT_TRACK_N - s_scroll;
-    if (visible > SELECT_VISIBLE) visible = SELECT_VISIBLE;
-    for (int row = 0; row < visible; row++) {
-        int i = s_scroll + row;
-        int y = listY + row * rowStep;
-        bool sel = (i == s_sel);
-        if (sel) {
-            DrawRectangle(listX - (int)(10*s), y - (int)(6*s), rowW, (int)(34*s),
-                          Fade(UI_ACCENT, 0.20f + pulse * 0.10f));
-            DrawRectangle(listX - (int)(10*s), y - (int)(6*s), (int)(3*s), (int)(34*s), UI_ACCENT);
-        }
-        const Texture2D *mini = ThumbOf(i);
-        int miniW = (int)(56*s), miniH = (int)(30*s);
-        int miniX = listX, miniY = y;
-        if (mini) {
-            DrawTexturePro(*mini,
-                           (Rectangle){ 0, 0, (float)mini->width, (float)mini->height },
-                           (Rectangle){ (float)miniX, (float)miniY,
-                                        (float)miniW, (float)miniH },
-                           (Vector2){ 0, 0 }, 0.0f,
-                           sel ? WHITE : Fade(WHITE, 0.55f));
-        } else {
-            DrawRectangle(miniX, miniY, miniW, miniH, (Color){ 30, 30, 38, 255 });
-        }
-        DrawRectangleLinesEx((Rectangle){ (float)miniX, (float)miniY,
-                              (float)miniW, (float)miniH }, 1.0f,
-                             sel ? Fade(UI_ACCENT, 0.8f) : Fade(GRAY, 0.4f));
-        /* Punto de dificultad + nombre (Teko, condensado para 10 filas). */
-        int tx = miniX + miniW + (int)(10*s);
-        DrawCircle(tx + (int)(4*s), y + (int)(15*s), (float)(3*s), DiffColor(kCards[i].diff));
-        UITextMenu(kCards[i].name, tx + (int)(12*s), y - (int)(2*s), (int)(19*s),
-                   sel ? RAYWHITE : Fade(LIGHTGRAY, 0.85f));
-    }
-    if (maxScroll > 0) {
-        /* Indicador de scroll: barra vertical fina con posicion real. */
-        int barX = listX + rowW + (int)(8*s);
-        int barH = visible * rowStep;
-        DrawRectangle(barX, listY, (int)(3*s), barH, Fade(GRAY, 0.25f));
-        float frac = (SELECT_TRACK_N > 1) ? (float)s_sel / (float)(SELECT_TRACK_N - 1) : 0.0f;
-        int knobH = (int)((float)barH / (float)SELECT_TRACK_N * 2.0f);
-        if (knobH < (int)(18*s)) knobH = (int)(18*s);
-        int knobY = listY + (int)(frac * (float)(barH - knobH));
-        DrawRectangle(barX, knobY, (int)(3*s), knobH, UI_ACCENT);
-    }
-
-    /* Ficha derecha estilo GT: thumbnail grande con banda de titulo sobre
-       la imagen, chip de dificultad y datos etiqueta/valor. */
-    const TrackCard *c = &kCards[s_sel];
-    int panelX = sw - (int)(SELECT_THUMB_W*s) - (int)(60*s);
-    int panelY = (int)(118*s);
-    int panelW = (int)(SELECT_THUMB_W*s) + (int)(24*s);
-    int panelH = (int)(SELECT_THUMB_H*s) + (int)(196*s);
-    DrawRectangle(panelX - (int)(12*s), panelY - (int)(12*s), panelW, panelH, Fade(BLACK, 0.60f));
-    DrawRectangle(panelX - (int)(12*s), panelY - (int)(12*s), panelW, (int)(3*s), UI_ACCENT);
-    DrawRectangleLinesEx((Rectangle){ (float)(panelX - (int)(12*s)), (float)(panelY - (int)(12*s)),
-                                      (float)panelW, (float)panelH }, 1.0f, Fade(UI_ACCENT_DIM, 0.7f));
-
-    const Texture2D *th = ThumbOf(s_sel);
-    Rectangle dst = { (float)panelX, (float)panelY, SELECT_THUMB_W*s, SELECT_THUMB_H*s };
-    if (th) {
-        DrawTexturePro(*th, (Rectangle){ 0, 0, (float)th->width, (float)th->height }, dst,
+    /* Captura de la pista seleccionada A PANTALLA COMPLETA de fondo. */
+    const Texture2D *bg = ThumbOf(s_sel);
+    if (bg) {
+        DrawTexturePro(*bg,
+                       (Rectangle){ 0, 0, (float)bg->width, (float)bg->height },
+                       (Rectangle){ 0, 0, (float)sw, (float)sh },
                        (Vector2){ 0, 0 }, 0.0f, WHITE);
     } else {
-        DrawRectangleRec(dst, (Color){ 30, 30, 38, 255 });
-        UIText("sin captura", panelX + (int)(120*s), panelY + (int)(101*s), (int)(18*s), GRAY);
+        DrawRectangle(0, 0, sw, sh, (Color){ 18, 18, 24, 255 });
     }
-    DrawRectangleLinesEx(dst, 1.0f, Fade(RAYWHITE, 0.4f));
-    /* Banda de titulo sobre la imagen (legibilidad sobre la captura). */
-    int bandH = (int)(40*s);
-    Rectangle band = { dst.x, dst.y + dst.height - (float)bandH, dst.width, (float)bandH };
-    DrawRectangleRec(band, Fade(BLACK, 0.72f));
-    DrawRectangleRec((Rectangle){ band.x, band.y, (float)(int)(3*s), band.height }, UI_ACCENT);
-    UIText(c->name, (int)band.x + (int)(12*s), (int)band.y + (int)(8*s), (int)(20*s), RAYWHITE);
-    /* Chip de dificultad arriba-derecha de la imagen. */
-    int chipW = UIMeasureMenu(c->diff, (int)(15*s)) + (int)(20*s);
-    int chipX = (int)dst.x + (int)dst.width - chipW - (int)(10*s);
-    DrawRectangle(chipX, (int)dst.y + (int)(10*s), chipW, (int)(22*s), Fade(BLACK, 0.65f));
-    DrawRectangle(chipX, (int)dst.y + (int)(10*s), (int)(3*s), (int)(22*s), DiffColor(c->diff));
-    UITextMenu(c->diff, chipX + (int)(10*s), (int)dst.y + (int)(12*s), (int)(15*s),
-               DiffColor(c->diff));
-
-    int dy = panelY + (int)(SELECT_THUMB_H*s) + (int)(16*s);
-    for (int i = 0; i < 5; i++) {
-        Color col = LIGHTGRAY;
-        if (i == 0) col = SKYBLUE;
-        else if (i == 1) col = UI_ACCENT;
-        else if (i == 3) col = ORANGE;
-        UIText(c->data[i], panelX, dy, (int)(13*s), col);
-        dy += (int)(19*s);
-    }
-    float rec = SaveGetBestRecordForTrack(TrackName(s_sel));
-    char recBuf[32];
-    if (rec > 0.0f) {
-        int m = (int)(rec / 60.0f);
-        snprintf(recBuf, sizeof(recBuf), "Record: %d:%05.2f", m, rec - 60.0f * m);
-    } else {
-        snprintf(recBuf, sizeof(recBuf), "Record: --:--.--");
-    }
-    UITextTech(recBuf, panelX, dy, (int)(15*s), UI_ACCENT);
-    dy += (int)(22*s);
-
-    /* P6/duelo: quien te espera en esta pista */
-    const RivalDef *rv = RivalForTrack(TrackName(s_sel));
-    if (rv != NULL && rv->nombre[0] != '\0') {
-        char vs[80];
-        snprintf(vs, sizeof(vs), "Te espera: %s", rv->nombre);
-        UIText(vs, panelX, dy, (int)(14*s), SKYBLUE);
+    /* Velo para legibilidad + degradado hacia la banda inferior. */
+    DrawRectangle(0, 0, sw, sh, Fade(BLACK, 0.45f));
+    for (int k = 0; k < 26; k++) {
+        float f = (float)k / 26.0f;
+        DrawRectangle(0, (int)(sh * (0.55f + 0.45f * f)), sw, 1,
+                      Fade(BLACK, 0.15f + 0.75f * f));
     }
 
-    UIText("ENTER/ESPACIO: elegir coche   -   ESC: volver al modo",
-             (int)(36*s), sh - (int)(30*s), (int)(14*s), Fade(WHITE, 0.8f));
+    /* Cabecera GT: breadcrumb + titulo + ficha compacta. */
+    UITextMenu("CARRERA RAPIDA  >  SELECCION DE PISTA",
+               (int)(36*s), (int)(18*s), (int)(17*s), UI_ACCENT_SOFT);
+    UITextTech("PISTAS", (int)(34*s), (int)(38*s), (int)(34*s), RAYWHITE);
+    const TrackCard *c = &kCards[s_sel];
+    {
+        /* J1/A2: evento de campana manda; si no, modo de carrera rapida. */
+        bool sprintSel = EventosSprintActivo(TrackName(s_sel));
+        const QrModo *qm = QrModos();
+        const char *modoNombre = sprintSel ? "SPRINT (evento armado)"
+                                           : qm[QrGetModo()].nombre;
+        int chipW = UIMeasureMenu(modoNombre, (int)(14*s)) + (int)(18*s);
+        int chipX = (int)(34*s);
+        int chipY = (int)(84*s);
+        DrawRectangle(chipX, chipY, chipW, (int)(22*s), Fade(BLACK, 0.65f));
+        DrawRectangle(chipX, chipY, (int)(3*s), (int)(22*s), UI_ACCENT);
+        UITextMenu(modoNombre, chipX + (int)(10*s), chipY + (int)(2*s),
+                   (int)(14*s), UI_ACCENT);
+        /* Chip de dificultad + record, a la derecha del modo. */
+        int dX = chipX + chipW + (int)(10*s);
+        int dW = UIMeasureMenu(c->diff, (int)(14*s)) + (int)(18*s);
+        DrawRectangle(dX, chipY, dW, (int)(22*s), Fade(BLACK, 0.65f));
+        DrawRectangle(dX, chipY, (int)(3*s), (int)(22*s), DiffColor(c->diff));
+        UITextMenu(c->diff, dX + (int)(10*s), chipY + (int)(2*s), (int)(14*s),
+                   DiffColor(c->diff));
+        float rec = SaveGetBestRecordForTrack(TrackName(s_sel));
+        char recBuf[32];
+        if (rec > 0.0f) {
+            int m = (int)(rec / 60.0f);
+            snprintf(recBuf, sizeof(recBuf), "Record: %d:%05.2f", m, rec - 60.0f * m);
+        } else {
+            snprintf(recBuf, sizeof(recBuf), "Record: --:--.--");
+        }
+        int rX = dX + dW + (int)(10*s);
+        int rW = UIMeasureText(recBuf, (int)(14*s)) + (int)(18*s);
+        DrawRectangle(rX, chipY, rW, (int)(22*s), Fade(BLACK, 0.65f));
+        UITextTech(recBuf, rX + (int)(9*s), chipY + (int)(2*s), (int)(14*s),
+                   UI_ACCENT);
+    }
+
+    /* Banda inferior: carrete de tarjetas centrado en la seleccion. */
+    int cardW = (int)(150*s), cardH = (int)(84*s), gap = (int)(14*s);
+    int stripY = sh - (int)(120*s);
+    float t = GetTime();
+    for (int i = 0; i < SELECT_TRACK_N; i++) {
+        float d = (float)i - s_carousel;
+        if (fabsf(d) > 7.5f) continue;
+        /* escala y alfa por distancia (foco en la tarjeta elegida) */
+        float focus = 1.0f - fminf(fabsf(d), 3.0f) / 3.0f;
+        float scale = 0.82f + 0.28f * focus;
+        int w = (int)(cardW * scale), h = (int)(cardH * scale);
+        int x = sw / 2 + (int)(d * (cardW + gap) * s) - w / 2;
+        int y = stripY + (cardH - h) / 2 - (int)(14 * s * focus);
+        const Texture2D *th = ThumbOf(i);
+        Rectangle dst = { (float)x, (float)y, (float)w, (float)h };
+        if (th) {
+            DrawTexturePro(*th,
+                           (Rectangle){ 0, 0, (float)th->width, (float)th->height },
+                           dst, (Vector2){ 0, 0 }, 0.0f,
+                           i == s_sel ? WHITE : Fade(WHITE, 0.55f));
+        } else {
+            DrawRectangleRec(dst, (Color){ 30, 30, 38, 255 });
+        }
+        Color bcol = (i == s_sel)
+            ? UI_ACCENT
+            : (fabsf(d) < 1.5f ? Fade(UI_ACCENT_DIM, 0.7f) : Fade(GRAY, 0.4f));
+        DrawRectangleLinesEx(dst, i == s_sel ? 2.0f : 1.0f, bcol);
+        /* punto de dificultad + nombre corto bajo la tarjeta focal */
+        if (i == s_sel) {
+            DrawCircle(x + (int)(10*s), y + h + (int)(10*s), (float)(3*s),
+                       DiffColor(c->diff));
+            UITextMenu(c->name, x + (int)(20*s), y + h + (int)(2*s),
+                       (int)(17*s), RAYWHITE);
+        } else if (fabsf(d) < 1.5f) {
+            DrawCircle(x + (int)(10*s), y + h + (int)(9*s), (float)(3*s),
+                       DiffColor(kCards[i].diff));
+            UITextMenu(kCards[i].name, x + (int)(20*s), y + h + (int)(1*s),
+                       (int)(13*s), Fade(LIGHTGRAY, 0.75f));
+        }
+    }
+
+    /* Chevrons laterales (mas de una pista). */
+    if (SELECT_TRACK_N > 1) {
+        float a = 0.35f + 0.35f * sinf(t * 4.0f);
+        int cy = stripY + cardH / 2 - (int)(10*s);
+        DrawText("<", (int)(26*s), cy - (int)(14*s), (int)(34*s), Fade(UI_ACCENT, a));
+        DrawText(">", sw - (int)(26*s) - (int)(20*s), cy - (int)(14*s),
+                 (int)(34*s), Fade(UI_ACCENT, a));
+    }
+
+    /* Datos de la pista seleccionada (2 lineas clave) + rival de la pista. */
+    {
+        int dx = (int)(36*s), dy = sh - (int)(52*s);
+        UIText(c->data[1], dx, dy, (int)(13*s), UI_ACCENT);
+        UIText(c->data[4], dx + (int)(280*s), dy, (int)(13*s), LIGHTGRAY);
+        const RivalDef *rv = RivalForTrack(TrackName(s_sel));
+        if (rv != NULL && rv->nombre[0] != '\0') {
+            const char *vs = TextFormat("Te espera: %s", rv->nombre);
+            UIText(vs, sw - (int)(36*s) - UIMeasureText(vs, (int)(13*s)), dy,
+                   (int)(13*s), SKYBLUE);
+        }
+    }
+
+    UIText("< > elegir pista   -   ENTER/ESPACIO: condiciones   -   ESC: volver al modo",
+           (int)(36*s), sh - (int)(24*s), (int)(13*s), Fade(WHITE, 0.8f));
 }
 static void PersistTuning(const ModelSlot *sl, const char *carId)
 {
@@ -492,7 +475,7 @@ void DrawCarSelectScene(const ModelSlot *slots, int curSlot)
         TuningDraw(sl);
         rlPopMatrix();
     } else {
-        DrawCube((Vector3){ 0, 0.55f, 0 }, 1.8f, 0.7f, 4.0f, GRAY);
+        ModelDrawPlaceholder((Color){ 120, 126, 138, 255 });
     }
     EndMode3D();
 }
@@ -519,7 +502,7 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
                (int)(74*s), (int)(15*s), UI_ACCENT);
     }
 
-    char name[160] = "cubo por defecto";
+    char name[160] = "cargando modelo...";
     if (curSlot >= 0 && slots[curSlot].loaded) {
         const char *disp = ModelDisplayName(curSlot);
         if (disp) {

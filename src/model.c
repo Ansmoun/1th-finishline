@@ -564,6 +564,22 @@ bool ModelSplitWheels(ModelSlot *slot)
     return slot->hasWheels;
 }
 
+void ModelDrawPlaceholder(Color body)
+{
+    const float w = 1.8f, len = 4.0f;
+    Color dark = { (unsigned char)(body.r * 55 / 100),
+                   (unsigned char)(body.g * 55 / 100),
+                   (unsigned char)(body.b * 55 / 100), 255 };
+    DrawCube((Vector3){ 0, 0.55f, 0 }, w, 0.55f, len, body);
+    DrawCube((Vector3){ 0, 1.05f, 0.15f }, w * 0.82f, 0.48f, len * 0.45f, dark);
+    DrawCube((Vector3){ 0, 0.55f, -len * 0.5f - 0.03f }, w * 0.92f, 0.30f, 0.06f,
+             (Color){ 240, 240, 210, 255 });
+    for (int sx = -1; sx <= 1; sx += 2)
+        for (int sz = -1; sz <= 1; sz += 2)
+            DrawCylinder((Vector3){ sx * w * 0.5f, 0.34f, sz * 1.35f },
+                         0.34f, 0.34f, 0.24f, 12, (Color){ 22, 22, 24, 255 });
+}
+
 void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint)
 {
     if (slot == 0 || !slot->loaded) return;
