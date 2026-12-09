@@ -2,6 +2,8 @@ build/
 *.o
 *.a
 *.out
+*.apk
+*.idsig
 assets/kenny/
 assets/kenney
 assets/*.zip
