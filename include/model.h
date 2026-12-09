@@ -102,6 +102,20 @@ typedef struct {
     bool    dimsBodyValid;
     VinylState vinyl;
     TuningState tuning;
+    /* Pintura inteligente (peticion del admin): albedo original de
+       interior/rines en CPU para repintar por similitud de color.
+       intMat/whMat = material exclusivo de la zona (-1 si no hay o si
+       comparte material con otra region: entonces cae al color plano
+       por region de siempre). paintIntIdx/paintWhIdx: indice de paleta
+       (0 = original); paintIntIdx[0]/[1] = tono 1/2 del interior. */
+    Image  intBase;
+    bool   intBaseHas;
+    int    intMat;
+    int    paintIntIdx[2];
+    Image  whBase;
+    bool   whBaseHas;
+    int    whMat;
+    int    paintWhIdx;
 } ModelSlot;
 
 void TuningCycleSpoiler(ModelSlot *slot);
@@ -122,6 +136,7 @@ void ModelCycleBack(ModelSlot *slots, int *curSlot);
 const char *ModelPathOf(int i);
 const char *ModelDisplayName(int i);
 void ModelCycleTint(ModelSlot *slots, int curSlot);
+void ModelApplySavedTint(ModelSlot *slot, const char *carId);
 void ModelToggleUvFlipV(void);
 bool ModelUvFlipActive(void);
 bool ModelTryLoadRel(const char *rel, Model *out);
@@ -130,6 +145,14 @@ void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt);
 void ModelUnloadAll(ModelSlot *slots);
 void ModelUnloadSlot(ModelSlot *slots, int i);
 bool ModelSplitWheels(ModelSlot *slot);
+/* Estado de vinilo del slot cargado (NULL si no esta cargado). La
+   pintura inteligente de la carroceria compone a traves de el. */
+VinylState *ModelVinyl(int carId);
+ModelSlot *ModelSlotAt(int carId);
+/* Repintado por bake del interior (2 tonos) y del rin (tono claro del
+   albedo de la rueda; el neumatico oscuro se conserva). idx 0 = original. */
+void ModelBakeInteriorRepaint(ModelSlot *s, int idx1, int idx2);
+void ModelBakeWheelRepaint(ModelSlot *s, int idx);
 void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint);
 /* Coche placeholder low-poly (carroceria + cabina + 4 ruedas) para cuando
    el GLB del slot no carga: sustituye al cubo/caja que el admin veia como

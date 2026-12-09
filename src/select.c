@@ -6,6 +6,7 @@
 #include "track.h"
 #include "save.h"
 #include "vinyl.h"
+#include "garage.h"
 #include "audio_sys.h"
 #include "rival.h"
 #include "japon.h"
@@ -399,12 +400,96 @@ static void PersistVinyl(const ModelSlot *sl, const char *carId)
 {
     if (!sl || !carId) return;
     const VinylState *v = &sl->vinyl;
-    if (v->decal < 0) {
+    if (v->layCount <= 0) {
+        SaveSetCarVinylLayers(carId, "");
         SaveSetCarVinyl(carId, "", 0.0f, 0.0f, 0.0f, 0, 0);
         return;
     }
-    SaveSetCarVinyl(carId, v->name, v->x, v->y, v->scale,
-                    v->rotSteps, v->flipH ? 1 : 0);
+    char packed[640];
+    VinylPackLayers(v, packed, (int)sizeof(packed));
+    SaveSetCarVinylLayers(carId, packed);
+    /* Espejo de la capa 1 en el formato antiguo (compatibilidad con
+       herramientas y saves previos). */
+    const VinylLayer *l = &v->lay[0];
+    if (l->decal >= 0)
+        SaveSetCarVinyl(carId, VinylNameOf(l->decal), l->x, l->y, l->scale,
+                        l->rotSteps, l->flipH ? 1 : 0);
+}
+
+/* --- Selector por grupos (peticion del admin): los coches tuneados por
+   el jugador se separan de los STOCK, con chips de grupo y carrusel de
+   tarjetas abajo (mismo easing exponencial que el carrusel de pistas). -- */
+enum { CARSEL_TODOS = 0, CARSEL_MIOS, CARSEL_STOCK, CARSEL_GROUP_N };
+static const char *kGroupNames[CARSEL_GROUP_N] = { "TODOS", "MIS COCHES", "STOCK" };
+static int   s_group = CARSEL_TODOS;
+static int   s_list[MODEL_COUNT];
+static int   s_listN = 0;
+static int   s_selPos = 0;
+static float s_carCar = 0.0f;
+
+/* Un coche es "tuneado" si el jugador toco algo en el save: aleron/llantas,
+   color, pintura (1 o 2 tonos, rin), llantas de otro coche, vinilos o
+   etapas de rendimiento. */
+static bool SelectCarTuned(int carIdx)
+{
+    const char *id = ModelPathOf(carIdx);
+    if (id == NULL) return false;
+    int sp = 0, spc = 0, ws = 0;
+    SaveGetCarTuning(id, &sp, &spc, &ws);
+    if (sp != 0 || spc != 0 || ws != 0) return true;
+    if (SaveGetCarColor(id) > 0) return true;
+    if (SaveGetCarPaint(id, 0) > 0 || SaveGetCarPaint(id, 1) > 0) return true;
+    if (SaveGetCarPaint2(id, 0) > 0 || SaveGetCarPaint2(id, 1) > 0
+        || SaveGetCarPaint2(id, 2) > 0) return true;
+    if (SaveGetCarWheelFrom(id) > 0) return true;
+    for (int c = 0; c < GAR_PERF_COUNT; c++)
+        if (GaragePerfStage(carIdx, c) > 0) return true;
+    for (int w = 1; w <= TUNING_WHEELSET_COUNT + ModelRimStyleCount(); w++)
+        if (GarageWsetOwned(carIdx, w)) return true;
+    char buf[640];
+    if (SaveGetCarVinylLayers(id, buf, (int)sizeof(buf)) > 0 && buf[0]) return true;
+    char png[160];
+    float x, y, sc;
+    int rot, flip;
+    if (SaveGetCarVinyl(id, png, (int)sizeof(png), &x, &y, &sc, &rot, &flip)
+        && png[0]) return true;
+    return false;
+}
+
+static void SelectRebuildList(int curSlot)
+{
+    (void)curSlot;
+    s_listN = 0;
+    for (int i = 0; i < MODEL_COUNT; i++) {
+        bool tuned = SelectCarTuned(i);
+        if (s_group == CARSEL_MIOS && !tuned) continue;
+        if (s_group == CARSEL_STOCK && tuned) continue;
+        s_list[s_listN++] = i;
+    }
+    s_selPos = 0;
+    for (int k = 0; k < s_listN; k++)
+        if (s_list[k] == curSlot) { s_selPos = k; break; }
+}
+
+static int SelectPosOf(int carIdx)
+{
+    for (int k = 0; k < s_listN; k++)
+        if (s_list[k] == carIdx) return k;
+    return -1;
+}
+
+static void SelectGotoPos(ModelSlot *slots, int *curSlot, int pos)
+{
+    if (s_listN <= 0) return;
+    if (pos < 0) pos = s_listN - 1;
+    if (pos >= s_listN) pos = 0;
+    int idx = s_list[pos];
+    if (idx != *curSlot) {
+        if (idx >= 0 && !slots[idx].attempted)
+            slots[idx].loaded = ModelLoadSlot(slots, idx);
+        if (slots[idx].loaded) *curSlot = idx;
+    }
+    s_selPos = pos;
 }
 
 void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, float dt)
@@ -423,8 +508,26 @@ void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, floa
         VinylHandleInput(v, &sl->model);
         PersistVinyl(sl, ModelPathOf(*curSlot));
     } else {
-        if (IsMenuLeftPressed())  ModelCycleBack(slots, curSlot);
-        if (IsMenuRightPressed()) ModelCycle(slots, curSlot);
+        SelectRebuildList(*curSlot);
+        if (IsKeyPressed(KEY_TAB)) {
+            s_group = (s_group + 1) % CARSEL_GROUP_N;
+            SelectRebuildList(*curSlot);
+            if (s_listN > 0 && s_list[s_selPos] != *curSlot)
+                SelectGotoPos(slots, curSlot, s_selPos);
+            s_carCar = (float)s_selPos;
+            AudioSysUiNavigate();
+        }
+        int pos = SelectPosOf(*curSlot);
+        if (pos < 0) pos = (s_selPos < s_listN) ? s_selPos : 0;
+        if (IsMenuLeftPressed())  SelectGotoPos(slots, curSlot, pos - 1);
+        if (IsMenuRightPressed()) SelectGotoPos(slots, curSlot, pos + 1);
+        s_selPos = SelectPosOf(*curSlot);
+        if (s_selPos < 0) s_selPos = 0;
+    }
+    if (!(v && v->editMode)) {
+        s_carCar += ((float)s_selPos - s_carCar) * (1.0f - expf(-9.0f * dt));
+        if (fabsf(s_carCar - (float)s_selPos) < 0.002f)
+            s_carCar = (float)s_selPos;
     }
     /* en modo vinilo las teclas de tuning no aplican: el foco es el decal
        (flechas mueven, S/A escala, R rota, F refleja) y C/T/Y/U podrían
@@ -485,21 +588,50 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
     float s = UIGetScale();
     int sw = GetScreenWidth(), sh = GetScreenHeight();
 
-    UIText("SELECCION DE COCHE", sw/2 - UIMeasureText("SELECCION DE COCHE", (int)(36*s))/2,
-             (int)(30*s), (int)(36*s), UI_ACCENT);
+    bool vinEdit = (curSlot >= 0 && slots[curSlot].loaded
+                    && slots[curSlot].vinyl.editMode);
+
+    if (!vinEdit) {
+        /* Breadcrumb + titulo (jerarquia del CONTRATO-UI: regla de tercios). */
+        UIText("CARRERA RAPIDA  >  SELECCION DE COCHE", (int)(24*s), (int)(22*s),
+               (int)(13*s), Fade(LIGHTGRAY, 0.85f));
+        UITextTech("COCHE", (int)(24*s), (int)(38*s), (int)(34*s), UI_ACCENT);
+
+        /* Chips de grupo: TODOS / MIS COCHES (tuneados) / STOCK. */
+        int chipY = (int)(88*s), cx = (int)(24*s);
+        for (int g = 0; g < CARSEL_GROUP_N; g++) {
+            int n = 0;
+            for (int i = 0; i < MODEL_COUNT; i++) {
+                bool t = SelectCarTuned(i);
+                if (g == CARSEL_TODOS || (g == CARSEL_MIOS && t)
+                    || (g == CARSEL_STOCK && !t)) n++;
+            }
+            char lab[48];
+            snprintf(lab, sizeof(lab), "%s (%d)", kGroupNames[g], n);
+            int fs = (int)(15*s);
+            int wd = UIMeasureText(lab, fs) + (int)(20*s);
+            bool act = (g == s_group);
+            Rectangle r = { (float)cx, (float)chipY, (float)wd, (float)(26*s) };
+            DrawRectangleRec(r, act ? UI_ACCENT : Fade(BLACK, 0.55f));
+            if (!act) DrawRectangleLinesEx(r, 1.0f, Fade(WHITE, 0.35f));
+            UITextMenu(lab, cx + (int)(10*s), chipY + (int)(3*s), fs,
+                       act ? BLACK : Fade(RAYWHITE, 0.85f));
+            cx += wd + (int)(8*s);
+        }
+        UIText("TAB: grupo", cx + (int)(4*s), chipY + (int)(6*s),
+               (int)(12*s), Fade(GRAY, 0.95f));
+    }
 
     /* Continuidad del bucle: recordar el evento armado (sprint) al entrar */
     const EventoDef *aev = EventosArmada();
-    if (aev != NULL && strcmp(aev->pista, TrackName(TrackCurrent())) == 0) {
+    if (!vinEdit && aev != NULL && strcmp(aev->pista, TrackName(TrackCurrent())) == 0) {
         char d[48];
         snprintf(d, sizeof(d), "%.44s", aev->desc[0] ? aev->desc : aev->id);
         if (strlen(aev->desc) > 44) { d[41] = '\0'; strcat(d, "..."); }
         int mn = (int)(aev->objetivo / 60.0f);
         float sc = aev->objetivo - 60.0f * mn;
         UIText(TextFormat("Evento armado: %s  -  objetivo %d:%05.2f", d, mn, sc),
-               sw/2 - UIMeasureText(TextFormat("Evento armado: %s  -  objetivo %d:%05.2f", d, mn, sc),
-                                   (int)(15*s))/2,
-               (int)(74*s), (int)(15*s), UI_ACCENT);
+               (int)(24*s), (int)(124*s), (int)(14*s), UI_ACCENT);
     }
 
     char name[160] = "cargando modelo...";
@@ -516,13 +648,72 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
             if (dot) *dot = '\0';
         }
     }
-    UIText(name, sw/2 - UIMeasureText(name, (int)(26*s))/2, sh - (int)(150*s), (int)(26*s), RAYWHITE);
 
-    if (curSlot >= 0 && slots[curSlot].loaded)
-        UIText(TextFormat("tinte: %s   (C para cambiar)", slots[curSlot].tintName),
-                 sw/2 - UIMeasureText(TextFormat("tinte: %s   (C para cambiar)", slots[curSlot].tintName),
-                                    (int)(16*s))/2,
-                 sh - (int)(112*s), (int)(16*s), SKYBLUE);
+    /* Carrusel de tarjetas abajo (easing exponencial, como el de pistas). */
+    if (s_listN <= 0) {
+        SelectRebuildList(curSlot);
+        s_carCar = (float)s_selPos;
+    }
+    int posCur = SelectPosOf(curSlot);
+    float cw = 132*s, chh = 84*s, gap = 10*s;
+    float yTop = (float)sh - 148*s;
+    float cx0 = (float)sw/2.0f - cw/2.0f;
+    for (int k = 0; k < s_listN; k++) {
+        float off = (float)k - s_carCar;
+        if (fabsf(off) > 4.5f) continue;
+        bool act = (k == posCur);
+        float aoff = (off < 0.0f) ? -off : off;
+        float lift = aoff * 6.0f * s;
+        float a2 = (aoff > 2.0f) ? 2.0f : aoff;
+        float w = cw * (1.0f - 0.06f * a2), hh = chh * (1.0f - 0.06f * a2);
+        Rectangle r = { cx0 + off * (cw + gap) + (cw - w) * 0.5f, yTop + lift,
+                        w, hh };
+        DrawRectangleRec(r, act ? Fade(BLACK, 0.78f) : Fade(BLACK, 0.45f));
+        DrawRectangleLinesEx(r, act ? 2.0f : 1.0f,
+                             act ? UI_ACCENT : Fade(WHITE, 0.28f));
+        int ci = s_list[k];
+        bool tuned = SelectCarTuned(ci);
+        const char *disp = ModelDisplayName(ci);
+        char nm[64] = "?";
+        if (disp) snprintf(nm, sizeof(nm), "%.60s", disp);
+        int nfs = (int)(13*s);
+        while (nfs > 8 && UIMeasureText(nm, nfs) > (int)(w - 12*s)) nfs -= 1;
+        UITextMenu(nm, (int)(r.x + 6*s), (int)(r.y + 8*s), nfs,
+                   act ? RAYWHITE : Fade(RAYWHITE, 0.7f));
+        const CarBuild *bi = PartsBuildFor(ci);
+        if (bi) {
+            UITextTech(TextFormat("%d CV", PartsPowerHp(bi)),
+                       (int)(r.x + 6*s), (int)(r.y + r.height - 22*s),
+                       (int)(13*s), act ? UI_ACCENT : Fade(UI_ACCENT, 0.7f));
+        }
+        if (tuned) {
+            const char *tag = "TUNEADO";
+            int tw = UIMeasureText(tag, (int)(10*s));
+            DrawRectangle((int)(r.x + r.width) - tw - (int)(12*s),
+                          (int)(r.y + r.height) - (int)(18*s),
+                          tw + (int)(8*s), (int)(14*s), Fade(UI_ACCENT, 0.9f));
+            UIText(tag, (int)(r.x + r.width) - tw - (int)(8*s),
+                   (int)(r.y + r.height) - (int)(17*s), (int)(10*s), BLACK);
+        }
+    }
+    if (s_listN > 1) {
+        char nb[24];
+        snprintf(nb, sizeof(nb), "%d / %d", posCur + 1, s_listN);
+        UIText(nb, sw/2 - UIMeasureText(nb, (int)(12*s))/2,
+               (int)(yTop - (int)(16*s)), (int)(12*s), Fade(LIGHTGRAY, 0.9f));
+    }
+    UITextTech(name, sw/2 - UIMeasureText(name, (int)(24*s))/2,
+               sh - (int)(200*s), (int)(24*s), RAYWHITE);
+
+    if (curSlot >= 0 && slots[curSlot].loaded) {
+        const TuningState *tu = &slots[curSlot].tuning;
+        char sub[256];
+        snprintf(sub, sizeof(sub), "tinte: %s   |   aleron: %s (%s)   |   llantas: %s",
+                 slots[curSlot].tintName, TuningSpoilerName(tu->spoiler),
+                 TuningSpoilerColorName(tu->colorIdx), TuningWheelName(tu->wheelSet));
+        UIText(sub, sw/2 - UIMeasureText(sub, (int)(14*s))/2,
+               sh - (int)(224*s), (int)(14*s), Fade(SKYBLUE, 0.95f));
+    }
 
     if (curSlot >= 0 && slots[curSlot].loaded && slots[curSlot].vinyl.editMode) {
         const VinylState *v = &slots[curSlot].vinyl;
@@ -533,8 +724,11 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
                              1.5f, Fade(SKYBLUE, 0.9f));
         int dy = py + (int)(16*s);
         UIText("MODO VINILO", px + (int)(14*s), dy, (int)(17*s), SKYBLUE);
-        /* miniatura del decal seleccionado (o el primero si es -1) */
-        int pvIdx = (v->decal >= 0) ? v->decal : (VinylCount() > 0 ? 0 : -1);
+        /* miniatura del decal de la capa activa */
+        VinylClampActive((VinylState *)v);
+        const VinylLayer *lay = &v->lay[v->active];
+        int pvIdx = (v->layCount > 0) ? lay->decal
+                                      : (VinylCount() > 0 ? 0 : -1);
         if (pvIdx >= 0) {
             Texture2D pv = VinylGetTexture(pvIdx);
             if (pv.id != 0) {
@@ -558,40 +752,38 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
             }
         }
         dy += (int)(28*s);
-        UIText(TextFormat("decal: %s", v->name), px + (int)(14*s), dy, (int)(14*s), RAYWHITE);
+        UIText(TextFormat("capa %d/%d: %s", v->active + 1, v->layCount,
+                          (v->layCount > 0 && lay->decal >= 0)
+                              ? VinylNameOf(lay->decal) : "(vacia)"),
+               px + (int)(14*s), dy, (int)(14*s), RAYWHITE);
         dy += (int)(22*s);
-        UIText(TextFormat("pos %.2f,%.2f  esc %.2f  rot %d  flip %s",
-                          v->x, v->y, v->scale, v->rotSteps * 90,
-                          v->flipH ? "si" : "no"),
-               px + (int)(14*s), dy, (int)(13*s), LIGHTGRAY);
+        if (v->layCount > 0)
+            UIText(TextFormat("pos %.2f,%.2f  esc %.2f  rot %d  flip %s",
+                              lay->x, lay->y, lay->scale, lay->rotSteps * 90,
+                              lay->flipH ? "si" : "no"),
+                   px + (int)(14*s), dy, (int)(13*s), LIGHTGRAY);
         dy += (int)(22*s);
         if (VinylCount() <= 0)
             UIText("sin PNGs: ponlos en vinilos/ o VINYL_DIR",
                    px + (int)(14*s), dy, (int)(12*s), ORANGE);
-        else
-            UIText("V: decal   flechas: mover   S/A: escala",
+        else if (v->layCount > 0)
+            UIText("TAB: capa   DEL: borrar   flechas: mover   S/A: escala",
                    px + (int)(14*s), dy, (int)(12*s), GRAY);
+        else
+            UIText("anade una capa en el TALLER (pestana VINILOS)",
+                   px + (int)(14*s), dy, (int)(12*s), ORANGE);
         dy += (int)(20*s);
         UIText("R: rotar 90   F: reflejar   ESC: salir",
                px + (int)(14*s), dy, (int)(12*s), GRAY);
     } else {
-        UIText("C: tinte   V: vinilos (PNG propios)   T/Y: aleron+color   U: llantas",
-               sw/2 - UIMeasureText("C: tinte   V: vinilos (PNG propios)   T/Y: aleron+color   U: llantas",
-                                    (int)(14*s))/2,
-               sh - (int)(88*s), (int)(14*s), Fade(SKYBLUE, 0.9f));
-    }
-
-    if (curSlot >= 0 && slots[curSlot].loaded) {
-        const TuningState *tu = &slots[curSlot].tuning;
-        UIText(TextFormat("aleron: %s (%s)   llantas: %s", TuningSpoilerName(tu->spoiler),
-                          TuningSpoilerColorName(tu->colorIdx),
-                          TuningWheelName(tu->wheelSet)),
-               sw/2 - UIMeasureText(TextFormat("aleron: %s (%s)   llantas: %s",
-                                   TuningSpoilerName(tu->spoiler),
-                                   TuningSpoilerColorName(tu->colorIdx),
-                                   TuningWheelName(tu->wheelSet)),
-                                   (int)(14*s))/2,
-               sh - (int)(66*s), (int)(14*s), Fade(UI_ACCENT, 0.9f));
+        UIText("IZQ/DER: coche   TAB: grupo   ENTER: correr   ESC: volver",
+               sw/2 - UIMeasureText("IZQ/DER: coche   TAB: grupo   ENTER: correr   ESC: volver",
+                                    (int)(13*s))/2,
+               sh - (int)(44*s), (int)(13*s), Fade(LIGHTGRAY, 0.95f));
+        UIText("C: tinte   V: vinilos   T/Y: aleron+color   U: llantas",
+               sw/2 - UIMeasureText("C: tinte   V: vinilos   T/Y: aleron+color   U: llantas",
+                                    (int)(12*s))/2,
+               sh - (int)(26*s), (int)(12*s), Fade(GRAY, 0.9f));
     }
 
     if (curSlot >= 0 && PartsBuildFor(curSlot)) {
@@ -697,9 +889,4 @@ void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots)
                  hpMe, me.mass, vals[3]);
         UIText(line, dx, dyy, (int)(11*s), RAYWHITE);
     }
-
-    UIText("IZQ/DER: cambiar coche   -   ENTER: correr   -   ESC: volver",
-             sw/2 - UIMeasureText("IZQ/DER: cambiar coche   -   ENTER: correr   -   ESC: volver",
-                                (int)(15*s))/2,
-             sh - (int)(60*s), (int)(15*s), Fade(WHITE, 0.8f));
 }

@@ -169,17 +169,52 @@ static void MsgBad(const char *fmt, ...)
 }
 
 /* B1: la paleta de pintura vive ahora en src/paint.c (compartida con la
-   restauracion en carga); el garage solo cicla indices y aplica. */
+   restauracion en carga); el garage solo cicla indices y aplica.
+   Pintura INTELIGENTE: 2 tonos por zona repintados por similitud de color
+   sobre el albedo (las lineas oscuras conservan su tono), no tinte global. */
 
-static void CyclePaint(int carIdx, int region, int dir)
+typedef enum {
+    GAR_ZONE_BODY1 = 0,
+    GAR_ZONE_BODY2,
+    GAR_ZONE_INT1,
+    GAR_ZONE_INT2,
+    GAR_ZONE_WHEEL,
+    GAR_ZONE_COUNT
+} GarageZone;
+
+static const char *kZoneNames[GAR_ZONE_COUNT] = {
+    "Pintura (tono 1)", "Pintura (tono 2)",
+    "Interior (tono 1)", "Interior (tono 2)", "Color de rines",
+};
+
+static int ZoneGet(int carIdx, int zone)
 {
-    const char *carId = CarIdOf(carIdx);
-    int cur = SaveGetCarPaint(carId, region);
+    switch (zone) {
+    case GAR_ZONE_BODY1: return PaintBodyGet(carIdx, 0);
+    case GAR_ZONE_BODY2: return PaintBodyGet(carIdx, 1);
+    case GAR_ZONE_INT1:  return PaintInteriorGet(carIdx, 0);
+    case GAR_ZONE_INT2:  return PaintInteriorGet(carIdx, 1);
+    default:             return PaintWheelsGet(carIdx);
+    }
+}
+
+static void ZoneSet(int carIdx, int zone, int idx)
+{
+    switch (zone) {
+    case GAR_ZONE_BODY1: PaintBodySet(carIdx, 0, idx); break;
+    case GAR_ZONE_BODY2: PaintBodySet(carIdx, 1, idx); break;
+    case GAR_ZONE_INT1:  PaintInteriorSet(carIdx, 0, idx); break;
+    case GAR_ZONE_INT2:  PaintInteriorSet(carIdx, 1, idx); break;
+    default:             PaintWheelsSet(carIdx, idx); break;
+    }
+}
+
+static void CycleZone(int carIdx, int zone, int dir)
+{
+    int cur = ZoneGet(carIdx, zone);
     int nxt = (cur + dir + PaintCount()) % PaintCount();
-    SaveSetCarPaint(carId, region, nxt);
-    PaintApply(carIdx, region, nxt);
-    Msg("Pintura %s: %s",
-        region == 0 ? "del cuerpo" : "del interior", PaintName(nxt));
+    ZoneSet(carIdx, zone, nxt);
+    Msg("%s: %s", kZoneNames[zone], PaintName(nxt));
 }
 
 static void CycleWheelFrom(int carIdx, int dir)
@@ -187,9 +222,10 @@ static void CycleWheelFrom(int carIdx, int dir)
     int cur = SaveGetCarWheelFrom(CarIdOf(carIdx));
     int nxt = (cur + dir + MODEL_COUNT) % MODEL_COUNT;
     SaveSetCarWheelFrom(CarIdOf(carIdx), nxt);
-    ModelSetWheelFrom(carIdx, nxt, 0);
-    Msg("Rin desde: %s (placeholder hasta integracion)",
-        ModelDisplayName(nxt));
+    if (ModelSetWheelFrom(carIdx, nxt, 0) == 0)
+        Msg("Llantas de %s montadas", ModelDisplayName(nxt));
+    else
+        MsgBad("%s no tiene llantas montables", ModelDisplayName(nxt));
 }
 
 static void PersistVisual(int carIndex, const ModelSlot *sl)
@@ -199,31 +235,34 @@ static void PersistVisual(int carIndex, const ModelSlot *sl)
                      sl->tuning.colorIdx, sl->tuning.wheelSet);
 }
 
-bool VinylPersistable(const VinylState *v);
+/* Un decal es persistible si es del jugador, del catalogo ya comprado,
+   o si no hay decal. */
+static bool LayerPersistable(int decal)
+{
+    if (decal < 0) return true;
+    return !VinylEsTienda(decal) || VinylComprado(decal);
+}
 
 static void PersistVinyl(int carIndex, const VinylState *v)
 {
     if (!v) return;
     /* Preview de un decal de tienda sin comprar: NO persiste. */
-    if (v->decal >= 0 && !VinylPersistable(v)) return;
+    for (int i = 0; i < v->layCount; i++)
+        if (!LayerPersistable(v->lay[i].decal)) return;
     const char *carId = CarIdOf(carIndex);
-    if (v->decal < 0) {
+    char packed[640];
+    VinylPackLayers(v, packed, sizeof(packed));
+    SaveSetCarVinylLayers(carId, packed);
+    /* Compatibilidad: espejo de la capa 1 en el formato antiguo. */
+    if (v->layCount > 0 && v->lay[0].decal >= 0)
+        SaveSetCarVinyl(carId, v->name, v->lay[0].x, v->lay[0].y,
+                        v->lay[0].scale, v->lay[0].rotSteps,
+                        v->lay[0].flipH ? 1 : 0);
+    else
         SaveSetCarVinyl(carId, "", 0.0f, 0.0f, 0.0f, 0, 0);
-        return;
-    }
-    SaveSetCarVinyl(carId, v->name, v->x, v->y, v->scale,
-                    v->rotSteps, v->flipH ? 1 : 0);
 }
 
 /* ---- A4 (#31): helpers de la galeria de vinilos ---- */
-
-/* Un decal es persistible si es del jugador, del catalogo ya comprado,
-   o si no hay decal. */
-bool VinylPersistable(const VinylState *v)
-{
-    if (v == NULL || v->decal < 0) return true;
-    return !VinylEsTienda(v->decal) || VinylComprado(v->decal);
-}
 
 /* Lista de categorias: [0] = "Todas", luego las unicas del catalogo. */
 static int VinCats(char cats[][24], int max)
@@ -322,11 +361,16 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
         if (vinylEdit) { v->editMode = false; PersistVinyl(*curSlot, v); return; }
         /* Salir con un preview de tienda sin comprar: se deshace y vuelve
            lo que estaba guardado para ese coche. */
-        if (v != NULL && !VinylPersistable(v) && sl && sl->loaded) {
-            v->decal = -1;
-            VinylBake(v, &sl->model);
-            VinylRestore(v, &sl->model, CarIdOf(*curSlot));
-            PersistVinyl(*curSlot, v);
+        if (v != NULL && sl && sl->loaded) {
+            bool unpersist = false;
+            for (int i = 0; i < v->layCount; i++)
+                if (!LayerPersistable(v->lay[i].decal)) { unpersist = true; break; }
+            if (unpersist) {
+                VinylClearLayers(v);
+                VinylBake(v, &sl->model);
+                VinylRestore(v, &sl->model, CarIdOf(*curSlot));
+                PersistVinyl(*curSlot, v);
+            }
         }
         *state = GAME_STATE_MENU;
         GarageFreeRimPreview();
@@ -363,32 +407,30 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
         break;
     }
     case GAR_TAB_CARROCERIA: {
-        if (s_item >= 5) s_item = 4;
+        if (s_item > 6) s_item = 6;
         if (!vinylEdit && sl && sl->loaded) {
-            if (s_item == 0 && (IsMenuLeftPressed() || IsMenuRightPressed()))
-                ModelCycleTint(slots, carIdx);
-            if (s_item == 1 && (IsMenuLeftPressed() || IsMenuRightPressed()))
+            /* Pintura inteligente de 2 tonos por zona + carroceria. */
+            if (s_item <= GAR_ZONE_COUNT - 1
+                && (IsMenuLeftPressed() || IsMenuRightPressed()))
+                CycleZone(carIdx, s_item, IsMenuRightPressed() ? 1 : -1);
+            if (s_item == GAR_ZONE_COUNT && (IsMenuLeftPressed() || IsMenuRightPressed()))
                 TuningCycleSpoiler(sl);
-            if (s_item == 2 && (IsMenuLeftPressed() || IsMenuRightPressed()))
+            if (s_item == GAR_ZONE_COUNT + 1 && (IsMenuLeftPressed() || IsMenuRightPressed()))
                 TuningCycleSpoilerColor(sl);
-            /* A5 (#25): pintura por region contra el contrato con BRAVO. */
-            if (s_item == 3 && (IsMenuLeftPressed() || IsMenuRightPressed()))
-                CyclePaint(carIdx, 0, IsMenuRightPressed() ? 1 : -1);
-            if (s_item == 4 && (IsMenuLeftPressed() || IsMenuRightPressed()))
-                CyclePaint(carIdx, 1, IsMenuRightPressed() ? 1 : -1);
-            if (s_item <= 2
+            if (s_item >= GAR_ZONE_COUNT
                 && (IsMenuLeftPressed() || IsMenuRightPressed() || IsMenuConfirmPressed()))
                 PersistVisual(carIdx, sl);
         }
         break;
     }
     case GAR_TAB_VINILOS: {
-        if (s_item >= 4) s_item = 3;
+        if (s_item >= 6) s_item = 5;
         if (v && !vinylEdit && sl && sl->loaded) {
             if (VinylCount() <= 0) VinylScan();
             char cats[16][24];
             int ncats = VinCats(cats, 16);
             int nfil = VinFilteredCount();
+            VinylClampActive(v);
             if (IsMenuLeftPressed() || IsMenuRightPressed()) {
                 int dir = IsMenuRightPressed() ? 1 : -1;
                 if (s_item == 0) {
@@ -397,18 +439,20 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
                     AudioSysUiNavigate();
                 } else if (s_item == 1 && nfil > 0) {
                     s_vinSel = (s_vinSel + dir + nfil) % nfil;
-                    /* Preview en vivo: el decal se hornea en el coche. */
-                    v->decal = VinFiltered(s_vinSel);
-                    v->rotSteps = 0;
-                    v->flipH = false;
-                    if (v->decal >= 0) {
-                        v->x = 0.5f; v->y = 0.5f; v->scale = 0.35f;
+                    /* Preview en vivo sobre la capa activa (o capa nueva). */
+                    int idx = VinFiltered(s_vinSel);
+                    if (v->layCount <= 0) VinylAddLayer(v, idx);
+                    else v->lay[v->active].decal = idx;
+                    if (idx >= 0) {
+                        v->lay[v->active].rotSteps = 0;
+                        v->lay[v->active].flipH = false;
                     }
                     VinylBake(v, &sl->model);
                     AudioSysUiNavigate();
                 }
             }
             if (s_item == 2 && IsMenuConfirmPressed()) {
+                /* ANADIR CAPA: compra el decal si hace falta y lo apila. */
                 int idx = VinFiltered(s_vinSel);
                 if (idx >= 0) {
                     if (!VinylComprado(idx)) {
@@ -422,14 +466,37 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
                             return;
                         }
                     }
-                    v->decal = idx;
+                    if (!VinylAddLayer(v, idx)) {
+                        MsgBad("Maximo %d capas", VINYL_MAX_LAYERS);
+                        break;
+                    }
                     VinylBake(v, &sl->model);
                     PersistVinyl(carIdx, v);
+                    Msg("Capa %d/%d anadida", v->layCount, VINYL_MAX_LAYERS);
                 }
             }
             if (s_item == 3 && IsMenuConfirmPressed()) {
                 if (VinylCount() <= 0) VinylScan();
+                if (v->layCount <= 0) {
+                    int idx = VinFiltered(s_vinSel);
+                    VinylAddLayer(v, idx >= 0 ? idx : 0);
+                    VinylBake(v, &sl->model);
+                }
                 v->editMode = true;
+                Msg("Editando capa %d/%d (TAB cambia, DEL borra)",
+                    v->active + 1, v->layCount);
+            }
+            if (s_item == 4 && IsMenuConfirmPressed() && v->layCount > 0) {
+                VinylRemoveActive(v);
+                VinylBake(v, &sl->model);
+                PersistVinyl(carIdx, v);
+                Msg("Capa quitada (%d restantes)", v->layCount);
+            }
+            if (s_item == 5 && IsMenuConfirmPressed() && v->layCount > 0) {
+                VinylClearLayers(v);
+                VinylBake(v, &sl->model);
+                PersistVinyl(carIdx, v);
+                Msg("Vinilos limpios");
             }
         }
         if (v && vinylEdit && sl && sl->loaded) {
@@ -440,14 +507,21 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
     }
     case GAR_TAB_RINES: {
         int rimN = ModelRimStyleCount();
-        int lastItem = TUNING_WHEELSET_COUNT + 1 + rimN;   /* "rin desde otro coche" */
-        if (s_item > lastItem) s_item = lastItem;
+        int lastItem = TUNING_WHEELSET_COUNT + 1 + rimN;   /* "llantas de otro coche" */
+        int whColItem = lastItem + 1;                      /* color de rines */
+        if (s_item > whColItem) s_item = whColItem;
         s_wsetSel = (s_item <= TUNING_WHEELSET_COUNT) ? s_item : 0;
         if (!vinylEdit && sl && sl->loaded) {
-            /* A5 (#26): rin montado desde otro coche del catalogo. */
+            /* A5 (#26): llantas montadas desde otro coche del catalogo. */
             if (s_item == lastItem
                 && (IsMenuLeftPressed() || IsMenuRightPressed()))
                 CycleWheelFrom(carIdx, IsMenuRightPressed() ? 1 : -1);
+            /* Color del rin por repintado del albedo (el neumatico se
+               conserva); fallback a color plano por region. */
+            if (s_item == whColItem
+                && (IsMenuLeftPressed() || IsMenuRightPressed()))
+                CycleZone(carIdx, GAR_ZONE_WHEEL,
+                          IsMenuRightPressed() ? 1 : -1);
             if (IsMenuConfirmPressed() && s_item < lastItem) {
                 int idx = s_item;
                 if (GarageWsetOwned(carIdx, idx)) {
@@ -733,31 +807,31 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
                px + (int)(12 * s), py + ph - (int)(22 * s), (int)(11 * s),
                Fade(SKYBLUE, 0.9f));
     } else if (s_tab == GAR_TAB_CARROCERIA) {
-        const char *items[5] = { "Tinte", "Aleron", "Color del aleron",
-                                 "Pintura del cuerpo", "Color del interior" };
-        char vals[5][64];
+        const char *items[7] = {
+            kZoneNames[0], kZoneNames[1], kZoneNames[2], kZoneNames[3],
+            kZoneNames[4], "Aleron", "Color del aleron",
+        };
+        char vals[7][64];
         if (carIdx >= 0 && slots[carIdx].loaded) {
             const ModelSlot *sl = &slots[carIdx];
-            snprintf(vals[0], sizeof(vals[0]), "%s", sl->tintName);
-            snprintf(vals[1], sizeof(vals[1]), "%s", TuningSpoilerName(sl->tuning.spoiler));
-            snprintf(vals[2], sizeof(vals[2]), "%s",
+            for (int i = 0; i < GAR_ZONE_COUNT; i++)
+                snprintf(vals[i], sizeof(vals[i]), "%s",
+                         PaintName(ZoneGet(carIdx, i)));
+            snprintf(vals[5], sizeof(vals[5]), "%s", TuningSpoilerName(sl->tuning.spoiler));
+            snprintf(vals[6], sizeof(vals[6]), "%s",
                      TuningSpoilerColorName(sl->tuning.colorIdx));
-            int pb = SaveGetCarPaint(CarIdOf(carIdx), 0);
-            int pi = SaveGetCarPaint(CarIdOf(carIdx), 1);
-            snprintf(vals[3], sizeof(vals[3]), "%s", PaintName(pb));
-            snprintf(vals[4], sizeof(vals[4]), "%s", PaintName(pi));
         } else {
-            for (int i = 0; i < 5; i++) snprintf(vals[i], sizeof(vals[i]), "-");
+            for (int i = 0; i < 7; i++) snprintf(vals[i], sizeof(vals[i]), "-");
         }
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 7; i++) {
             bool sel = (i == s_item);
             if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(4 * s),
-                                   pw - (int)(12 * s), (int)(30 * s), Fade(UI_ACCENT, 0.22f));
+                                   pw - (int)(12 * s), (int)(26 * s), Fade(UI_ACCENT, 0.22f));
             snprintf(line, sizeof(line), "%s%s: %s", sel ? "> " : "  ",
                      items[i], vals[i]);
-            UIText(line, px + (int)(12 * s), dy, (int)(13 * s),
+            UIText(line, px + (int)(12 * s), dy, (int)(12 * s),
                    sel ? UI_ACCENT : LIGHTGRAY);
-            dy += (int)(30 * s);
+            dy += (int)(26 * s);
         }
         UIText("IZQ/DER: cambiar   (gratis)",
                px + (int)(12 * s), py + ph - (int)(22 * s), (int)(11 * s),
@@ -772,9 +846,9 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
         int nfil = VinFilteredCount();
         if (s_vinSel >= nfil) s_vinSel = 0;
 
-        const char *items[4] = { "Categoria", "Decal", "Comprar y aplicar",
-                                 "Editar en el coche" };
-        char vals[4][96];
+        const char *items[6] = { "Categoria", "Decal", "ANADIR CAPA",
+                                 "EDITAR CAPAS", "Quitar capa", "Quitar todas" };
+        char vals[6][96];
         int idx = VinFiltered(s_vinSel);
         if (v) {
             snprintf(vals[0], sizeof(vals[0]), "%s", cats[s_vinCat]);
@@ -785,7 +859,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
                 if (!VinylEsTienda(idx))
                     snprintf(vals[2], sizeof(vals[2]), "tuyo (gratis)");
                 else if (VinylComprado(idx))
-                    snprintf(vals[2], sizeof(vals[2]), "COMPRADO - ENTER aplica");
+                    snprintf(vals[2], sizeof(vals[2]), "COMPRADO - ENTER anade");
                 else
                     snprintf(vals[2], sizeof(vals[2]), "$ %d - ENTER compra",
                              VinylPrecio(idx));
@@ -794,18 +868,47 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
             }
             snprintf(vals[3], sizeof(vals[3]), "%s",
                      v->editMode ? "EDITANDO (ESC termina)" : "pulsar ENTER");
+            snprintf(vals[4], sizeof(vals[4]), "%d/%d capas", v->layCount,
+                     VINYL_MAX_LAYERS);
+            snprintf(vals[5], sizeof(vals[5]), "%s", v->layCount > 0 ? "limpiar" : "-");
         } else {
-            for (int i = 0; i < 4; i++) snprintf(vals[i], sizeof(vals[i]), "(sin coche)");
+            for (int i = 0; i < 6; i++) snprintf(vals[i], sizeof(vals[i]), "(sin coche)");
         }
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 6; i++) {
             bool sel = (i == s_item);
             if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(4 * s),
-                                   pw - (int)(12 * s), (int)(30 * s), Fade(UI_ACCENT, 0.22f));
-            snprintf(line, sizeof(line), "%s%s: %s", sel ? "> " : "  ",
-                     items[i], vals[i]);
-            UIText(line, px + (int)(12 * s), dy, (int)(13 * s),
+                                   pw - (int)(12 * s), (int)(26 * s), Fade(UI_ACCENT, 0.22f));
+            snprintf(line, sizeof(line), "%s%s", sel ? "> " : "  ", items[i]);
+            UIText(line, px + (int)(12 * s), dy, (int)(12 * s),
                    sel ? UI_ACCENT : LIGHTGRAY);
-            dy += (int)(30 * s);
+            UIText(vals[i], px + pw - (int)(12 * s)
+                       - UIMeasureText(vals[i], (int)(11 * s)), dy + (int)(1 * s),
+                   (int)(11 * s), Fade(RAYWHITE, 0.85f));
+            dy += (int)(26 * s);
+        }
+        /* Capas apiladas: miniaturas con la activa resaltada. */
+        if (v && v->layCount > 0) {
+            int lw = (int)(52 * s), lh = (int)(26 * s);
+            for (int i = 0; i < v->layCount && i < VINYL_MAX_LAYERS; i++) {
+                int lx = px + (int)(12 * s) + i * (lw + (int)(6 * s));
+                bool act = (i == v->active);
+                DrawRectangle(lx - 2, dy - 2, lw + 4, lh + 4,
+                              act ? Fade(UI_ACCENT, 0.9f) : Fade(BLACK, 0.5f));
+                if (v->lay[i].decal >= 0) {
+                    Texture2D t = VinylGetTexture(v->lay[i].decal);
+                    if (t.id != 0)
+                        DrawTexturePro(t,
+                                       (Rectangle){ 0, 0, (float)t.width, (float)t.height },
+                                       (Rectangle){ (float)lx, (float)dy,
+                                                    (float)lw, (float)lh },
+                                       (Vector2){ 0, 0 }, 0.0f, WHITE);
+                }
+                char nb[8];
+                snprintf(nb, sizeof(nb), "%d", i + 1);
+                UIText(nb, lx + (int)(2 * s), dy + (int)(1 * s), (int)(10 * s),
+                       act ? BLACK : Fade(WHITE, 0.7f));
+            }
+            dy += lh + (int)(14 * s);
         }
         /* Galeria: miniaturas de la categoria con el decal marcado.
            La fila hace wrap dentro del panel (pw = 300*s): 7 miniaturas
@@ -892,17 +995,29 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
                    sel ? UI_ACCENT : (owned ? LIGHTGRAY : Fade(GRAY, 0.9f)));
             dy += (int)(26 * s);
         }
-        /* A5 (#26): selector de rin desde otro coche del catalogo. */
+        /* A5 (#26): selector de llantas desde otro coche del catalogo. */
         {
             bool sel = (s_item == TUNING_WHEELSET_COUNT + 1 + rimN);
             int src = SaveGetCarWheelFrom(carIdx >= 0 ? CarIdOf(carIdx) : "?");
             if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(3 * s),
                                    pw - (int)(12 * s), (int)(26 * s), Fade(UI_ACCENT, 0.22f));
-            snprintf(line, sizeof(line), "%sRin desde: %s%s",
+            snprintf(line, sizeof(line), "%sLlantas de otro coche: %s",
                      sel ? "> " : "  ",
                      (carIdx >= 0 && slots[carIdx].loaded)
-                         ? ModelDisplayName(src) : "-",
-                     src != 0 ? "  (placeholder)" : "  (propias)");
+                         ? ModelDisplayName(src) : "-");
+            UIText(line, px + (int)(12 * s), dy, (int)(13 * s),
+                   sel ? UI_ACCENT : LIGHTGRAY);
+            dy += (int)(26 * s);
+        }
+        /* Color del rin por repintado del albedo (el neumatico se conserva). */
+        {
+            bool sel = (s_item == TUNING_WHEELSET_COUNT + 2 + rimN);
+            if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(3 * s),
+                                   pw - (int)(12 * s), (int)(26 * s), Fade(UI_ACCENT, 0.22f));
+            snprintf(line, sizeof(line), "%sColor de rines: %s",
+                     sel ? "> " : "  ",
+                     (carIdx >= 0 && slots[carIdx].loaded)
+                         ? PaintName(PaintWheelsGet(carIdx)) : "-");
             UIText(line, px + (int)(12 * s), dy, (int)(13 * s),
                    sel ? UI_ACCENT : LIGHTGRAY);
             dy += (int)(26 * s);

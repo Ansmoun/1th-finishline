@@ -33,6 +33,8 @@ int  GaragePerfStage(int carIndex, int cat);
 int   GaragePerfPrecio(int cat, int etapa);
 float GaragePerfMult(int cat, int etapa);
 int   GarageWsetPrecio(int idx);
+/* true si el jugador compro ese juego/rin para ese coche (save). */
+bool  GarageWsetOwned(int carIndex, int idx);
 
 /* Categorias de rendimiento (indices estables para save). */
 enum {

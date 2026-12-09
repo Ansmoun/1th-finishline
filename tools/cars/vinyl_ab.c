@@ -94,11 +94,19 @@ int main(int argc, char **argv)
     if (VinylCount() <= 0 && !VinylScan()) { printf("FAIL sin vinilos\n"); return 1; }
     float ux, uy;
     DensaUV(sl, carId, &ux, &uy);
-    SaveSetCarVinyl(carId, VinylNameOf(0), ux, uy, 0.30f, 0, 0);
+    VinylAddLayer(&sl->vinyl, 0);
+    sl->vinyl.lay[0].x = ux;
+    sl->vinyl.lay[0].y = uy;
+    sl->vinyl.lay[0].scale = 0.30f;
+    char packed[640];
+    VinylPackLayers(&sl->vinyl, packed, (int)sizeof(packed));
+    SaveSetCarVinylLayers(carId, packed);
     VinylRestore(&sl->vinyl, &sl->model, carId);
-    printf("vinilo: decal=%d name=%s bodyMat=%d hint=%d\n", sl->vinyl.decal,
-           VinylNameOf(0), sl->vinyl.bodyMat, sl->vinyl.bodyMeshHint);
-    if (sl->vinyl.decal < 0) { printf("FAIL vinilo no restaurado\n"); return 1; }
+    printf("vinilo: capas=%d decal0=%d bodyMat=%d hint=%d\n", sl->vinyl.layCount,
+           sl->vinyl.layCount > 0 ? sl->vinyl.lay[0].decal : -1,
+           sl->vinyl.bodyMat, sl->vinyl.bodyMeshHint);
+    if (sl->vinyl.layCount <= 0 || sl->vinyl.lay[0].decal < 0)
+        { printf("FAIL vinilo no restaurado\n"); return 1; }
     if (sl->vinyl.hasBase && sl->vinyl.hasCanvas) {
         int n = GetPixelDataSize(sl->vinyl.canvas.width, sl->vinyl.canvas.height,
                                  sl->vinyl.canvas.format);
