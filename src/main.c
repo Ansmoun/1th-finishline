@@ -99,9 +99,10 @@ static Music *MusicActive(void)
     return NULL;
 }
 
-static void MusicPickPiece(int which)
+static void MusicPickPiece(int which, bool forceRotate)
 {
     int sel = (which == 1) ? OptionsGetMusicMenu() : OptionsGetMusicRace();
+    if (forceRotate) sel = 0;
     if (sel == MUSIC_PIECES) {
         if (which == 1) { s_musicPiece = s_musicRotMenu; s_musicRotMenu = (s_musicRotMenu + 1) % MUSIC_PIECES; }
         else {
@@ -118,9 +119,14 @@ static void MusicPickPiece(int which)
              s_musicPiece, which, sel);
 }
 
+static bool s_musicSkip = false;
+
 static void MusicUpdate(GameState state, float dt)
 {
     if (!IsAudioDeviceReady()) return;
+    /* Peticion del admin: boton para pasar la cancion (M, en cualquier
+       estado con musica; rota la pieza aunque haya una fija en OPCIONES). */
+    if (IsKeyPressed(KEY_M)) s_musicSkip = true;
     int want = 0;
     if (state == GAME_STATE_GAMEPLAY || state == GAME_STATE_PAUSE
         || state == GAME_STATE_DIALOG)
@@ -133,11 +139,24 @@ static void MusicUpdate(GameState state, float dt)
         Music *cur = MusicActive();
         if (cur && IsMusicStreamPlaying(*cur)) StopMusicStream(*cur);
         s_musicWhich = want;
-        MusicPickPiece(want);
+        MusicPickPiece(want, false);
         Music *nxt = MusicActive();
         if (nxt) {
             PlayMusicStream(*nxt);
             SeekMusicStream(*nxt, 0.0f);
+        }
+    }
+    if (s_musicSkip) {
+        s_musicSkip = false;
+        if (s_musicWhich != 0) {
+            Music *old = MusicActive();
+            if (old && IsMusicStreamPlaying(*old)) StopMusicStream(*old);
+            MusicPickPiece(s_musicWhich, true);
+            Music *nxt = MusicActive();
+            if (nxt) {
+                PlayMusicStream(*nxt);
+                SeekMusicStream(*nxt, 0.0f);
+            }
         }
     }
     Music *cur = MusicActive();
