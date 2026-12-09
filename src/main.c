@@ -1308,7 +1308,7 @@ int main(void) {
     ChaseCamSnap(&cc, &car);
 
     GameState state = GAME_STATE_LOGO;
-    bool showHud = true;
+    bool showHud = false;   /* telemetria solo bajo F1 (peticion admin) */
     bool devMode = false;
     bool restart = false;
 
@@ -1497,6 +1497,29 @@ int main(void) {
                                   (Color){ 0, 0, 0,
                                            (unsigned char)(-br * 18) });
             }
+            /* Bamboleo sutil del HUD (peticion del admin, estilo juegos
+             * modernos): amplitud escala con velocidad; entran la g lateral,
+             * la longitudinal y el roll de la carroceria. Suave y pequeno
+             * (<= ~4 px, <= 2 deg) con filtro exponencial. */
+            {
+                float spdF = fmaxf(0.0f, fminf(fabsf(car.t_vF) / 40.0f, 1.0f));
+                float latG = fmaxf(-2.0f, fminf(car.accelLocal.y / 9.81f, 2.0f));
+                float longG = fmaxf(-2.0f, fminf(car.accelLocal.x / 9.81f, 2.0f));
+                static float smX = 0.0f, smY = 0.0f, smR = 0.0f;
+                float k = 1.0f - expf(-5.0f * dt);
+                smX += ((-latG * 3.0f) * spdF - smX) * k;
+                smY += ((longG * 2.0f) * spdF - smY) * k;
+                smR += (fmaxf(-0.035f, fminf(car.roll * 8.0f - latG * 0.8f,
+                                             0.035f)) * spdF - smR) * k;
+                Camera2D hc = { 0 };
+                hc.target = (Vector2){ GetScreenWidth() * 0.5f,
+                                       GetScreenHeight() * 0.5f };
+                hc.offset = (Vector2){ GetScreenWidth() * 0.5f + smX,
+                                       GetScreenHeight() * 0.5f + smY };
+                hc.rotation = smR * 57.2957795f;
+                hc.zoom = 1.0f;
+                BeginMode2D(hc);
+            }
             DrawCarHUD(&car);
             DrawLapHud(&(LapHudInfo){
                 .cur = s_lap.cur, .last = s_lap.last, .best = s_lap.best,
@@ -1518,6 +1541,7 @@ int main(void) {
                     s_spMsgT -= dt;
                 }
             }
+            EndMode2D();
             EventosToastDraw();
             TutorialDraw();
             /* A7: mientras dura un derrape activo el panel de resultados se
