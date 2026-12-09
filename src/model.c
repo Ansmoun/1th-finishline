@@ -758,6 +758,11 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
         TuningRestore(slot, g_modelPaths[i]);
         VinylRestore(&slot->vinyl, &slot->model, g_modelPaths[i]);
         PaintRestoreSlot(slot, g_modelPaths[i]);
+        {
+            int wsrc = SaveGetCarWheelFrom(g_modelPaths[i]);
+            if (wsrc > 0 && wsrc < MODEL_COUNT && wsrc != i)
+                ModelSetWheelFrom(i, wsrc, 1);
+        }
         return true;
     }
     snprintf(g_status, sizeof(g_status), "no encontrado: %s", g_modelPaths[i]);
