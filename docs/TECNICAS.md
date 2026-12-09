@@ -51,6 +51,27 @@ en pruebas, revisar aquí primero.
 - Consecuencia practica: toda verificacion visual de color en sandbox debe
   interpretarse con R/B intercambiado (rojo se ve azul y viceversa). La forma
   de segmento de color (gris, negro, blanco) si es fiable.
+- **RESUELTO (sesion 2026-12-09)**: la causa raiz NO es el sampler ni la subida
+  de texturas (el render interno de rlsw siempre fue correcto); es la ruta de
+  SALIDA del framebuffer: `RLSW_FRAMEBUFFER_OUTPUT_BGRA` vale `true` por
+  defecto en rlsw.h, asi que `sw_framebuffer_output_fast/copy/blit` entregan
+  BGRA cuando se pide GL_RGBA, y TODO lo que lee el framebuffer
+  (`rlReadScreenPixels`, `LoadImageFromScreen`, `rlCopyFramebuffer` hacia
+  `platform.pixels` de `rcore_memory.c`, que declara RGBA8888) sale con R y B
+  intercambiados. FIX aplicado al raylib del sandbox: definir
+  `RLSW_FRAMEBUFFER_OUTPUT_BGRA false` en rlsw.h y recompilar. Verificado con
+  probe de textura roja (200,40,30): en pantalla salen exactamente
+  (200,40,30), y el albedo naranja del evo9 (232,136,8) se ve naranja. Este
+  bug afectaba tambien al juego visto por el admin via PLATFORM_MEMORY (coches
+  con colores cambiados, pintura que "no hacia nada" porque PaintDominant
+  elegia basura, y los supuestos "fallos de texturas" de color).
+- Ademas se parcheo `swGetTexImage` de rlsw.h (leia siempre el formato del
+  framebuffer R8G8B8A8, 4 B/px, ignorando el formato pedido, desbordando el
+  buffer de `rlReadTexturePixels` para texturas de 2 B/px como el albedo del
+  evo9: `malloc(): invalid size (unsorted)`). Ahora convierte del formato
+  interno de la textura al pedido con `sw_pixel_get_read/write_color_func`,
+  sin flip Y. `PaintDominant` sobre el albedo del evo9 devuelve ahora
+  d1=(232,136,8) naranja carroceria y d2=(8,8,8) contornos oscuros.
 
 #### 4. RLSW guarda los screenshots invertidos verticalmente (framebuffer Y-flip)
 
