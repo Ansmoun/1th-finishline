@@ -1497,20 +1497,21 @@ int main(void) {
                                   (Color){ 0, 0, 0,
                                            (unsigned char)(-br * 18) });
             }
-            /* Bamboleo sutil del HUD (peticion del admin, estilo juegos
-             * modernos): amplitud escala con velocidad; entran la g lateral,
-             * la longitudinal y el roll de la carroceria. Suave y pequeno
-             * (<= ~4 px, <= 2 deg) con filtro exponencial. */
+            /* Bamboleo del HUD (peticion del admin: MAS notorio, estilo
+             * juegos modernos): amplitud escala con velocidad; entran la g
+             * lateral, la longitudinal, el roll y un vaiven lento. Hasta
+             * ~9 px y ~3.5 deg, con filtro exponencial. */
             {
                 float spdF = fmaxf(0.0f, fminf(fabsf(car.t_vF) / 40.0f, 1.0f));
                 float latG = fmaxf(-2.0f, fminf(car.accelLocal.y / 9.81f, 2.0f));
                 float longG = fmaxf(-2.0f, fminf(car.accelLocal.x / 9.81f, 2.0f));
                 static float smX = 0.0f, smY = 0.0f, smR = 0.0f;
                 float k = 1.0f - expf(-5.0f * dt);
-                smX += ((-latG * 3.0f) * spdF - smX) * k;
-                smY += ((longG * 2.0f) * spdF - smY) * k;
-                smR += (fmaxf(-0.035f, fminf(car.roll * 8.0f - latG * 0.8f,
-                                             0.035f)) * spdF - smR) * k;
+                float bob = sinf((float)GetTime() * 1.4f) * 2.0f;
+                smX += ((-latG * 7.5f) * spdF - smX) * k;
+                smY += ((longG * 5.0f + bob) * spdF - smY) * k;
+                smR += (fmaxf(-0.06f, fminf(car.roll * 14.0f - latG * 1.6f,
+                                            0.06f)) * spdF - smR) * k;
                 Camera2D hc = { 0 };
                 hc.target = (Vector2){ GetScreenWidth() * 0.5f,
                                        GetScreenHeight() * 0.5f };
