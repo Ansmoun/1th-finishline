@@ -64,9 +64,6 @@
 #define CAR_DRIFT_ASSIST_W  0.9f   /* escala simetrica de banda en drift */
 #define CAR_DRIFT_TH_MIN    0.75f  /* acelerador que sostiene el drift al 100% */
 #define CAR_DRIFT_CS_FEED   1.00f  /* contra-volante des-sostiene el drift */
-#define CAR_DRIFT_TRAIL_BR  0.70f  /* A2: freno parcial que suelta trasero (trail);
-                                    * queja admin 2026-12-11: 0.45 soltaba el
-                                    * eje trasero con girar+frenar suave */
 #define CAR_REAR_STABILITY  1.06f  /* margen de estabilidad del eje trasero:
                                     * agarra ~6% mas que el delantero, el
                                     * limite normal es subviraje y el trasero
@@ -448,7 +445,6 @@ static void CarPhysicsStep(Car *c, float dt) {
     float thFactor   = clampf((th - CAR_DRIFT_TH_KNEE)
                             / (CAR_DRIFT_TH_MIN - CAR_DRIFT_TH_KNEE), 0.0f, 1.0f);
     thFactor *= thFactor;
-    float trailFactor = clampf(br / CAR_DRIFT_TRAIL_BR, 0.0f, 1.0f);
     float vxFactor   = clampf((fabsf(vx) - CAR_DRIFT_MIN_VX) / 3.0f, 0.0f, 1.0f);
     float betaIn     = clampf((fabsf(betaDrift) - 0.08f) / 0.10f, 0.0f, 1.0f);
     float betaOut    = clampf((CAR_SPIN_BETA - fabsf(betaDrift)) / 0.20f, 0.0f, 1.0f);
@@ -456,12 +452,18 @@ static void CarPhysicsStep(Car *c, float dt) {
                               0.0f, 1.0f);
     float slipOut    = clampf((CAR_SPIN_BETA * 1.10f - fabsf(slipRear)) / 0.25f,
                               0.0f, 1.0f);
-    /* Queja admin 2026-12-11: con trailFactor a peso completo, frenar al
-     * 50% abria TODO el paquete de drift (-27% agarre trasero + techo de
-     * slip) y girar+frenar era un trompo seguro. El freno ahora media a la
-     * mitad: la rotacion de trail-braking existe pero no sostiene un
-     * derrape; eso sigue siendo del acelerador. */
-    float powerIn    = fmaxf(thFactor, trailFactor * 0.5f);
+    /* QUEJA ADMIN 2026-12-12: "no puedo frenar". Con trail-braking en el
+     * paquete (antes fmaxf(thFactor, trailFactor*0.5)), frenar abria el
+     * soltado completo (techo de slip 0.55, -27% FyR) en CUALQUIER
+     * traccion en cuanto existia slip inicial, y el drift se iniciaba
+     * "de cualquier forma". El derrape ahora es SOLO de acelerador
+     * (power-over) o freno de mano: bajo freno driftHold=0, el techo de
+     * slip queda en 0.26, el agarre trasero no se reduce y el par de
+     * alineacion vuelve completo -> el coche frena en linea y la rotacion
+     * de entrada (trail) sale de la transferencia de carga y del circulo
+     * de friccion del eje trasero, que son fisica real del modelo, no un
+     * paquete extra. */
+    float powerIn    = thFactor;
     float driveSide  = 1.0f - sp->driveBias;
     /* Contra-volante activo des-sostiene el derrape: con el volante en el
        sentido del derrape (mismo signo que betaDrift: girar a derecha deja
