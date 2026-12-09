@@ -51,10 +51,10 @@ void JaponDebugMinimapSetSize(float px)
 static Vector2 MapCenter(void)
 {
     /* Peticion del admin: el mapa vive abajo-izquierda (la telemetria se
-       mudo a arriba-derecha). 88 px sobre el borde deja sitio a la barra
-       de progreso de ruta y su etiqueta. */
+       mudo a arriba-derecha). 91 px sobre el borde dejan la columna
+       ordenada: mapa -> panel del rival -> barra de progreso. */
     return (Vector2) { s_mapPx * 0.5f + 12.0f,
-                       (float)GetScreenHeight() - s_mapPx * 0.5f - 88.0f };
+                       (float)GetScreenHeight() - s_mapPx * 0.5f - 91.0f };
 }
 
 Rectangle JaponDebugMinimapRect(void)

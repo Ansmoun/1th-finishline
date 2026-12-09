@@ -49,10 +49,9 @@ void DrawMoneyHud(int money)
     int x, y;
     UIAnchor(0.0f, 0.0f, 12, 8, &x, &y);
     int fs = (int)(24 * s);
-    int w = UIMeasureText(buf, fs) + (int)(18 * s);
-    int h = (int)(32 * s);
-    Panel((Rectangle){ (float)x - 6 * s, (float)y - 4 * s, (float)w, (float)h },
-          (Color){ 90, 90, 110, 255 });
+    /* sin caja (queja admin 2026-12-12: la parte superior rompia la
+       composicion): dinero con sombra dura, texto como unico peso */
+    UIText(buf, x + 2, y + 2, fs, Fade(BLACK, 0.85f));
     UIText(buf, x, y, fs, UI_ACCENT);
 
     /* Pulido (juice del cobro): al subir el dinero, "+$N" flotante que
@@ -72,7 +71,7 @@ void DrawMoneyHud(int money)
         char fb[24];
         snprintf(fb, sizeof(fb), "+ $ %d", delta);
         int ffs = (int)(16 * s);
-        int fx = x + w + (int)(8 * s);
+        int fx = x + UIMeasureText(buf, fs) + (int)(8 * s);
         int fy = y - (int)((1.0f - k) * 18.0f * s);
         UIText(fb, fx, fy, ffs, Fade(LIME, k > 1.0f ? 1.0f : k));
     }
@@ -100,7 +99,12 @@ void DrawLapHud(const LapHudInfo *info)
             (hasGhost ? (int)(18 * s) : 0);
     int x, y;
     UIAnchor(0.5f, 0.0f, -126.0f, 8, &x, &y);
-    Panel((Rectangle){ (float)x, (float)y, (float)w, (float)h }, RAYWHITE);
+    /* panel silencioso (CONTRATO-UI 1.2: la mayoria silenciosa; el tiempo
+       actual domina por tamano, la caja no compite) */
+    DrawRectangleRec((Rectangle){ (float)x, (float)y, (float)w, (float)h },
+                     Fade(BLACK, 0.42f));
+    DrawRectangleLinesEx((Rectangle){ (float)x, (float)y, (float)w, (float)h },
+                         1.0f, Fade(RAYWHITE, 0.25f));
 
     int pad = (int)(12 * s);
     int y0 = y + (int)(8 * s);
@@ -248,7 +252,7 @@ static void DrawClusterLFAContent(const Car *car, int speedKmh, float w, float h
        mismo punto que el velocimetro clasico. Sombra bajo el texto para
        legibilidad sin panel. */
     const float cx = w * 0.5f, cy = h * 0.5f;
-    float radius = h * 0.36f;
+    float radius = h * 0.40f;
 
     float rpmRatio = car->spec.redline > 0.0f ? car->rpm / car->spec.redline : 0.0f;
     if (rpmRatio < 0.0f) rpmRatio = 0.0f;
@@ -267,6 +271,27 @@ static void DrawClusterLFAContent(const Car *car, int speedKmh, float w, float h
                           : (lit ? (Color){ 255, 179, 0, 255 }
                                  : (Color){ 60, 60, 70, 255 });
         DrawRing((Vector2){ cx, cy }, radius * 0.80f, radius * 0.94f, f0, f1, 6, c);
+    }
+
+    /* nitro integrado al dial: arco exterior izquierdo (peticion admin:
+       representacion alternativa a la barra) */
+    {
+        float nf = car->nitro / 100.0f;
+        if (nf < 0.0f) nf = 0.0f;
+        if (nf > 1.0f) nf = 1.0f;
+        float na0 = 150.0f, na1 = 215.0f;
+        Color nc = car->nitroActive ? SKYBLUE
+                 : (nf > 0.25f ? (Color){ 255, 179, 0, 255 }
+                               : (Color){ 235, 30, 20, 255 });
+        DrawRing((Vector2){ cx, cy }, radius * 1.02f, radius * 1.12f,
+                 na0, na1, 8, (Color){ 40, 40, 46, 160 });
+        if (nf > 0.004f)
+            DrawRing((Vector2){ cx, cy }, radius * 1.02f, radius * 1.12f,
+                     na0, na0 + (na1 - na0) * nf, 8, nc);
+        const char *nl = "N";
+        int nfsN = (int)(11 * s);
+        UIText(nl, (int)(cx - radius * 1.22f), (int)(cy - nfsN * 0.5f),
+               nfsN, car->nitroActive ? SKYBLUE : Fade(GRAY, 0.9f));
     }
 
     /* marchas + velocidad grandes en el centro (LFA: digital, alta jerarquia) */
@@ -392,9 +417,10 @@ void DrawCarHUD(const Car *car)
     float radius = gs * 0.5f - 4.0f * s;
     float ccx = gx + gs * 0.5f, ccy = gy + gs * 0.5f;
     if (cluStyle == 0) {
-        float cw = 300.0f * s, ch = 160.0f * s;
-        /* peticion del admin: posicion similar al velocimetro original de
-           raylib: mismo centro (ccx, ccy), sin caja que lo encierre */
+        float cw = 330.0f * s, ch = 190.0f * s;
+        /* peticion del admin: mas grande, posicion similar al velocimetro
+           original de raylib: mismo centro (ccx, ccy), sin caja que lo
+           encierre. El nitro va integrado al dial (arco), no en barra */
         DrawClusterLFA(car, speedKmh, ccx - cw * 0.5f, ccy - ch * 0.5f, cw, ch, s);
     } else if (cluStyle == 2) {
         float mw = 150.0f * s, mh = 70.0f * s;
@@ -404,7 +430,9 @@ void DrawCarHUD(const Car *car)
         DrawSpeedoCode(car, speedKmh, ccx, ccy, radius, s);
     }
 
-    /* nitro compacto: barra vertical junto al cluster (los 3 estilos) */
+    /* nitro compacto: barra vertical junto al cluster. En el LFA el nitro
+       es un arco integrado al dial (peticion admin), no barra */
+    if (cluStyle != 0) {
     float clLeft = (cluStyle == 0) ? ccx - 150.0f * s : ccx - radius;
     float clMidY = ccy;
     float nbw = 9.0f * s, nbh = radius * 1.1f;
@@ -431,6 +459,7 @@ void DrawCarHUD(const Car *car)
     UIText(npct, (int)(nbx + nbw * 0.5f - UIMeasureText(npct, nfs) * 0.5f),
            (int)(nby + nbh + 3.0f * s), nfs,
            car->nitro <= 0.5f ? RED : (car->nitroActive ? SKYBLUE : LIGHTGRAY));
+    }
 
     /* J5 (#29): HUD de derrape visible: angulo, cadena, banco y
        multiplicador. Los puntos crecen en vivo (Economy_DriftPending) con
@@ -511,7 +540,9 @@ void DrawCarHUD(const Car *car)
             if (prog < 0.0f) prog = 0.0f;
             if (prog > 1.0f) prog = 1.0f;
             int bx, by;
-            UIAnchor(0.0f, 1.0f, 12.0f, -64.0f, &bx, &by);
+            /* ultima fila de la columna abajo-izquierda (mapa -> rival ->
+               barra); -22 deja la etiqueta entre panel rival y barra */
+            UIAnchor(0.0f, 1.0f, 12.0f, -22.0f, &bx, &by);
             int bw = (int)(220 * s), bh = (int)(6 * s);
             Rectangle rb = { (float)bx, (float)by, (float)bw, (float)bh };
             DrawRectangleRec(rb, (Color){ 0, 0, 0, 190 });
@@ -945,14 +976,14 @@ void DrawRivalHud(const Vector3 *player)
     if (!RivalCarActive() || !player) return;
     const RivalCarState *rv = RivalCarGet();
     float s = UIHudS();
-    int sw = GetScreenWidth();
+    int sh = GetScreenHeight();
     int box = (int)(150 * s);
-    int x0 = sw - box - (int)(14 * s);
-    /* U12: en Japon el minimapa es de tamano fijo (220 px, hoy sin
-       escalar): la caja va debajo del mapa, no del minimapa escalado */
+    /* peticion admin 2026-12-12: panel del rival DEBAJO del minimapa
+       (columna abajo-izquierda: mapa -> rival -> barra de ruta) */
+    int x0 = (int)(12 * s);
     int y0 = TrackIsJaponTrack()
-           ? 12 + 220 + (int)(8 * s)
-           : (int)(64 * s) + box + (int)(8 * s);
+           ? sh - (int)(83 * s)
+           : sh - box - (int)(84 * s);
 
     float dP = 0.0f;
     float uPlayer = (!TrackIsJaponTrack() && !TrackIsModelTrack())
