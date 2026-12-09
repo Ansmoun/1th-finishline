@@ -1,5 +1,6 @@
 #include "input.h"
 #include "car.h"
+#include "vbuttons.h"
 #include <stddef.h>
 
 /* U10: gamepad en menus y conduccion. Stick izquierdo con umbral y
@@ -77,6 +78,7 @@ void SetActionKey(GameAction action, int key) {
 bool IsActionDown(GameAction action) {
     if (action < 0 || action >= INPUT_ACTION_COUNT) return false;
     if (s_virtualOn) return s_virtual[action];
+    if (VbEnabled() && VbActionDown(action)) return true;
     if (IsKeyDown(actionMapping[action])) return true;
     if (!IsGamepadAvailable(0)) return false;
     switch (action) {
@@ -106,28 +108,33 @@ bool IsActionPressed(GameAction action) {
 
 bool IsMenuUpPressed(void) {
     return (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)
+         || VbMenuPressed(VB_MENU_UP)
          || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_UP)
          || AxisCrossed(GAMEPAD_AXIS_LEFT_Y, -1.0f));
 }
 bool IsMenuDownPressed(void) {
     return (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)
+         || VbMenuPressed(VB_MENU_DOWN)
          || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN)
          || AxisCrossed(GAMEPAD_AXIS_LEFT_Y, 1.0f));
 }
 bool IsMenuLeftPressed(void) {
     return (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)
+         || VbMenuPressed(VB_MENU_LEFT)
          || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT)
          || PadPressed(GAMEPAD_BUTTON_LEFT_TRIGGER_1)
          || AxisCrossed(GAMEPAD_AXIS_LEFT_X, -1.0f));
 }
 bool IsMenuRightPressed(void) {
     return (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)
+         || VbMenuPressed(VB_MENU_RIGHT)
          || PadPressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT)
          || PadPressed(GAMEPAD_BUTTON_LEFT_TRIGGER_2)
          || AxisCrossed(GAMEPAD_AXIS_LEFT_X, 1.0f));
 }
 bool IsMenuConfirmPressed(void) {
     return (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE)
+         || VbMenuPressed(VB_MENU_CONFIRM)
          || PadPressed(GAMEPAD_BUTTON_RIGHT_FACE_DOWN)
          || PadPressed(GAMEPAD_BUTTON_MIDDLE_RIGHT));
 }
@@ -152,7 +159,9 @@ void UpdateDeveloperShortcuts(bool *devMode, struct Car *playerCar) {
 }
 
 bool IsGameplayExitPressed(void) {
-    return IsKeyPressed(KEY_ESCAPE) || PadPressed(GAMEPAD_BUTTON_MIDDLE_LEFT);
+    return IsKeyPressed(KEY_ESCAPE) || VbPausePressed()
+         || VbMenuPressed(VB_MENU_BACK)
+         || PadPressed(GAMEPAD_BUTTON_MIDDLE_LEFT);
 }
 
 const char *GetKeyNameStr(int key) {
