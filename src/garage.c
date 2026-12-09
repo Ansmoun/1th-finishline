@@ -220,12 +220,20 @@ static void CycleZone(int carIdx, int zone, int dir)
 static void CycleWheelFrom(int carIdx, int dir)
 {
     int cur = SaveGetCarWheelFrom(CarIdOf(carIdx));
-    int nxt = (cur + dir + MODEL_COUNT) % MODEL_COUNT;
+    /* 0 = llantas originales; 1..MODEL_COUNT-1 = coche fuente. */
+    int nxt = cur + dir;
+    if (nxt >= MODEL_COUNT) nxt = 0;
+    if (nxt < 0) nxt = MODEL_COUNT - 1;
     SaveSetCarWheelFrom(CarIdOf(carIdx), nxt);
-    if (ModelSetWheelFrom(carIdx, nxt, 0) == 0)
-        Msg("Llantas de %s montadas", ModelDisplayName(nxt));
-    else
-        MsgBad("%s no tiene llantas montables", ModelDisplayName(nxt));
+    if (nxt > 0) {
+        if (ModelSetWheelFrom(carIdx, nxt, 1) == 0)
+            Msg("Llantas de %s montadas", ModelDisplayName(nxt));
+        else
+            MsgBad("%s no tiene llantas montables", ModelDisplayName(nxt));
+    } else {
+        ModelSetWheelFrom(carIdx, 0, 0);
+        Msg("Llantas originales restauradas");
+    }
 }
 
 static void PersistVisual(int carIndex, const ModelSlot *sl)
@@ -999,12 +1007,12 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
         {
             bool sel = (s_item == TUNING_WHEELSET_COUNT + 1 + rimN);
             int src = SaveGetCarWheelFrom(carIdx >= 0 ? CarIdOf(carIdx) : "?");
+            const char *srcName = (src > 0 && src < MODEL_COUNT)
+                                      ? ModelDisplayName(src) : "originales";
             if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(3 * s),
                                    pw - (int)(12 * s), (int)(26 * s), Fade(UI_ACCENT, 0.22f));
             snprintf(line, sizeof(line), "%sLlantas de otro coche: %s",
-                     sel ? "> " : "  ",
-                     (carIdx >= 0 && slots[carIdx].loaded)
-                         ? ModelDisplayName(src) : "-");
+                     sel ? "> " : "  ", srcName);
             UIText(line, px + (int)(12 * s), dy, (int)(13 * s),
                    sel ? UI_ACCENT : LIGHTGRAY);
             dy += (int)(26 * s);
