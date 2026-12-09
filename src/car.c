@@ -394,7 +394,10 @@ static void CarPhysicsStep(Car *c, float dt) {
     float frontLoadF = clampf(loadFront / staticFront, 0.6f, 1.5f);
     inputCap *= fmaxf(1.0f, 0.85f + 0.15f * frontLoadF);
     float targetSteer = c->steer * fminf(sp->maxSteer * speedFactor, inputCap);
-    float steerSlew = sp->steerRate * fmaxf(0.40f, speedFactor);
+    /* Queja admin 2026-12-12: mas tiempo en el cambio de angulo de las
+       ruedas (menos sensibilidad). Escala global sobre el steerRate de la
+       pieza de direccion: un solo knob para afinar. */
+    float steerSlew = sp->steerRate * 0.8f * fmaxf(0.40f, speedFactor);
     float dSteer = clampf(targetSteer - c->steerRad, -steerSlew * dt, steerSlew * dt);
     c->steerRad += dSteer;
     float steerEff = c->steerRad;
@@ -670,14 +673,16 @@ void CarUpdate(Car *c, float dt) {
     if (c->drifting) c->driftTime += dt; else c->driftTime = 0.0f;
 
     /* A1: el rollo en drift es continuo con driftAmount (medida), no con
-     * la bandera binaria drifting. */
-    float rollTarget = clampf(c->accelLocal.y * 0.008f, -0.24f, 0.24f);
-    rollTarget -= c->slipRear * 0.25f * c->driftAmount;
-    rollTarget  = clampf(rollTarget, -0.24f, 0.24f);
+     * la bandera binaria drifting. Queja admin 2026-12-12: la carroceria
+     * se inclinaba exagerada en cada giro (0.24 rad = 14 deg de balanceo
+     * mas el termino de slip). Reducido ~40% y respuesta mas lenta. */
+    float rollTarget = clampf(c->accelLocal.y * 0.005f, -0.15f, 0.15f);
+    rollTarget -= c->slipRear * 0.12f * c->driftAmount;
+    rollTarget  = clampf(rollTarget, -0.15f, 0.15f);
     float pitchAccel = clampf(c->accelLocal.x * 0.009f, -0.12f, 0.12f);
     rollTarget += c->terrainRoll;
     rollTarget  = clampf(rollTarget, -0.60f, 0.60f);
-    float bodyBlend = 1.0f - expf(-8.0f * dt);
+    float bodyBlend = 1.0f - expf(-6.0f * dt);
     c->roll  += (rollTarget  - c->roll)  * bodyBlend;
     c->sus_pitchA += (pitchAccel - c->sus_pitchA) * bodyBlend;
     /* A3: cabeceo total = via + suspension dinamica + carga (aceleracion);
