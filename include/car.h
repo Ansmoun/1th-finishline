@@ -21,6 +21,7 @@ typedef struct CarSpec {
     float tireE;
     float loadSens;
     float maxTorque;
+    float engineBrake;   /* par de arrastre a pie levantado (N*m al ciguenal) */
     float redline;
     float idle;
     float shiftUp;

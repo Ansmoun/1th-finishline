@@ -231,6 +231,10 @@ void PartsCompose(CarSpec *out, const CarBuild *b)
     out->yawFriction = ch->yawFriction;
 
     out->maxTorque = en->maxTorque;
+    /* Freno motor (queja admin 2026-12-12): ~7.5% del par maximo al
+       ciguenal; crece con el RPM y se multiplica por la relacion de marcha
+       en CarPhysicsStep (mas fuerte en marchas cortas, como en la realidad) */
+    out->engineBrake = 0.075f * en->maxTorque;
     out->redline = en->redline;
     out->idle = en->idle;
 

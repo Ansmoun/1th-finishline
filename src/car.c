@@ -112,6 +112,7 @@ static const CarSpec kDefaultSpec = {
     .tireE = -0.33f,
     .loadSens = -0.06f,
     .maxTorque = 440.0f,
+    .engineBrake = 33.0f,
     .redline = 7200.0f,
     .idle = 900.0f,
     .shiftUp = 0.95f,
@@ -361,6 +362,19 @@ static void CarPhysicsStep(Car *c, float dt) {
         driveForce = -br * sp->reverseForce * revScale;
     } else {
         c->reversing = false;
+    }
+    /* Freno motor (queja admin 2026-12-12: sin el, la desaceleracion era
+     * lenta y surrealista y no existia buena trazada). Al levantar el pie
+     * el motor arrastrado frena con par creciente con RPM, multiplicado
+     * por la relacion de marcha REAL: fuerte en marchas cortas, suave en
+     * largas; pasa por el reparto de traccion y el circulo de friccion
+     * (FWD frena de morro, RWD puede soltar trasero en corte) y desaparece
+     * por debajo de ralenti. No actua en reversa ni con gas. */
+    if (th <= 0.0f && !c->reversing && c->gear >= 1 && fabsf(vx) > 0.5f
+        && c->rpm > sp->idle + 1.0f) {
+        float ebT = sp->engineBrake
+                  * (0.35f + 0.65f * clampf(c->rpm / sp->redline, 0.0f, 1.0f));
+        driveForce += -signf(vx) * ebT * ratio / sp->wheelRadius;
     }
     bool reversing = c->reversing;
 
