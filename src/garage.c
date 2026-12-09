@@ -105,9 +105,58 @@ static const char *kRootDesc[GAR_TAB_COUNT] = {
     "Llantas, rines y montaje entre coches",
 };
 
-static Rectangle GarageRootItemRect(int i, float s)
+/* Geometria del taller renovado (referencias: Tune Shop de GT4, columna
+   izquierda de categorias + lista de piezas a la derecha; NFSU2, coche
+   en showroom entre ambos). Todo en base 960x540 escalado por s. */
+#define GAR_TOP_H     36
+#define GAR_NAV_X     10
+#define GAR_NAV_Y     44
+#define GAR_NAV_W     248
+#define GAR_CARD_H    58
+#define GAR_CARD_GAP  8
+#define GAR_PANEL_W   360
+#define GAR_BOT_H     28
+
+static Rectangle GarageNavRect(int i, float s)
 {
-    return (Rectangle){ 24.0f * s, (90 + i * 56) * s, 344.0f * s, 48.0f * s };
+    return (Rectangle){ GAR_NAV_X * s,
+                        (GAR_NAV_Y + i * (GAR_CARD_H + GAR_CARD_GAP)) * s,
+                        GAR_NAV_W * s, GAR_CARD_H * s };
+}
+
+static Rectangle GaragePanelRect(float s, int sw, int sh)
+{
+    return (Rectangle){ (float)sw - (GAR_PANEL_W + GAR_NAV_X) * s,
+                        GAR_NAV_Y * s, GAR_PANEL_W * s,
+                        (float)sh - (GAR_NAV_Y + GAR_BOT_H + 6) * s };
+}
+
+/* RENDIMIENTO estilo GT4: 3 cabeceras de categoria + 4 etapas cada una
+   (12 filas planas; s_item = cat*4 + etapa). El contenido empieza bajo
+   el titulo de seccion (30 px). */
+static Rectangle GaragePerfRowRect(int cat, int stage, float s, Rectangle pn)
+{
+    float y = pn.y + (40 + cat * (24 + 4 * 22 + 6)
+                       + 24 + stage * 22) * s;
+    return (Rectangle){ pn.x + 6 * s, y, pn.width - 12 * s, 22 * s };
+}
+
+static Rectangle GarageBodyRowRect(int i, float s, Rectangle pn)
+{
+    return (Rectangle){ pn.x + 6 * s, pn.y + (40 + i * 26) * s,
+                        pn.width - 12 * s, 26 * s };
+}
+
+static Rectangle GarageVinRowRect(int i, float s, Rectangle pn)
+{
+    return (Rectangle){ pn.x + 6 * s, pn.y + (40 + i * 26) * s,
+                        pn.width - 12 * s, 24 * s };
+}
+
+static Rectangle GarageRimRowRect(int i, float s, Rectangle pn)
+{
+    return (Rectangle){ pn.x + 6 * s, pn.y + (40 + i * 24) * s,
+                        pn.width - 12 * s, 21 * s };
 }
 
 /* Lienzo UV del editor de vinilos: mismo calculo en update y draw. */
@@ -115,11 +164,13 @@ static Rectangle GarageVinylCanvasRect(const VinylState *v, float s, int sw, int
 {
     float aspect = (v && v->hasBase && v->base.height > 0)
                        ? (float)v->base.width / (float)v->base.height : 1.0f;
-    float hgt = sh * 0.56f;
-    if (hgt > sw * 0.40f) hgt = sw * 0.40f;
+    /* A la derecha de la columna de navegacion (258) y sin invadir el
+       panel de seccion (sw - 370). */
+    float x0 = (GAR_NAV_X + GAR_NAV_W + 10) * s;
+    float hgt = sh * 0.54f;
     float wid = hgt * aspect;
-    if (wid > sw * 0.42f) { wid = sw * 0.42f; hgt = wid / aspect; }
-    return (Rectangle){ 40.0f * s, (sh - hgt) * 0.5f, wid, hgt };
+    if (wid > sw * 0.30f) { wid = sw * 0.30f; hgt = wid / aspect; }
+    return (Rectangle){ x0, (sh - hgt) * 0.5f, wid, hgt };
 }
 
 static Rectangle GarageVinLayerThumb(int i, float s, int px, int py)
@@ -561,7 +612,7 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
             float scr = UIGetScale();
             Vector2 mp = GetMousePosition();
             for (int i = 0; i < GAR_TAB_COUNT; i++) {
-                if (CheckCollisionPointRec(mp, GarageRootItemRect(i, scr))) {
+                if (CheckCollisionPointRec(mp, GarageNavRect(i, scr))) {
                     if (s_rootSel == i && sl && sl->loaded) {
                         s_tab = (GarageTab)i;
                         s_item = 0;
@@ -582,6 +633,22 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
         if (IsMenuUpPressed())   s_item--;
         if (IsMenuDownPressed()) s_item++;
         if (s_item < 0) s_item = 0;
+        /* Cambiar de seccion con clic en la columna de navegacion. */
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            float scr = UIGetScale();
+            Vector2 mp = GetMousePosition();
+            for (int i = 0; i < GAR_TAB_COUNT; i++) {
+                if (!CheckCollisionPointRec(mp, GarageNavRect(i, scr))) continue;
+                if ((int)s_tab != i) {
+                    s_tab = (GarageTab)i;
+                    s_item = 0;
+                    GarageFreeRimPreview();
+                    GarageCamSnap();
+                    AudioSysUiNavigate();
+                }
+                break;
+            }
+        }
     }
 
     int carIdx = *curSlot;
@@ -590,19 +657,75 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
 
     switch (s_tab) {
     case GAR_TAB_RENDIMIENTO: {
-        if (s_item >= GAR_PERF_COUNT) s_item = GAR_PERF_COUNT - 1;
+        /* Lista GT4: 12 filas planas (cat*4 + etapa); la fila resaltada
+           ES el candidato y ENTER lo instala. */
+        int nrows = GAR_PERF_COUNT * 4;
+        if (s_item >= nrows) s_item = nrows - 1;
         if (!vinylEdit && sl && sl->loaded) {
-            if (IsMenuLeftPressed())
-                s_perfCand[s_item] = (s_perfCand[s_item] + 3) % 4;
-            if (IsMenuRightPressed())
-                s_perfCand[s_item] = (s_perfCand[s_item] + 1) % 4;
-            if (IsMenuConfirmPressed()) TryInstallPerf(carIdx, s_item);
+            int cat = s_item / 4;
+            s_perfCand[cat] = s_item % 4;
+            if (IsMenuLeftPressed()) {
+                s_item = cat * 4 + (s_item % 4 + 3) % 4;
+                s_perfCand[cat] = s_item % 4;
+                AudioSysUiNavigate();
+            }
+            if (IsMenuRightPressed()) {
+                s_item = cat * 4 + (s_item % 4 + 1) % 4;
+                s_perfCand[cat] = s_item % 4;
+                AudioSysUiNavigate();
+            }
+            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                float scr = UIGetScale();
+                Rectangle pn2 = GaragePanelRect(scr, GetScreenWidth(),
+                                                GetScreenHeight());
+                Vector2 mp = GetMousePosition();
+                for (int c = 0; c < GAR_PERF_COUNT; c++) {
+                    bool done = false;
+                    for (int st = 0; st < 4; st++) {
+                        if (!CheckCollisionPointRec(mp,
+                                GaragePerfRowRect(c, st, scr, pn2))) continue;
+                        int idx = c * 4 + st;
+                        if (s_item == idx) TryInstallPerf(carIdx, c);
+                        else {
+                            s_item = idx;
+                            s_perfCand[c] = st;
+                            AudioSysUiNavigate();
+                        }
+                        done = true;
+                        break;
+                    }
+                    if (done) break;
+                }
+            }
+            if (IsMenuConfirmPressed()) TryInstallPerf(carIdx, s_item / 4);
         }
         break;
     }
     case GAR_TAB_CARROCERIA: {
         if (s_item > 6) s_item = 6;
         if (!vinylEdit && sl && sl->loaded) {
+            /* Ratón: clic selecciona la fila; sobre la ya seleccionada
+               aplica (cambia hacia la derecha). */
+            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                float scr = UIGetScale();
+                Rectangle pn2 = GaragePanelRect(scr, GetScreenWidth(),
+                                                GetScreenHeight());
+                Vector2 mp = GetMousePosition();
+                for (int i = 0; i < 7; i++) {
+                    if (!CheckCollisionPointRec(mp,
+                            GarageBodyRowRect(i, scr, pn2))) continue;
+                    if (s_item == i) {
+                        if (i <= GAR_ZONE_COUNT - 1) CycleZone(carIdx, i, 1);
+                        else if (i == GAR_ZONE_COUNT) TuningCycleSpoiler(sl);
+                        else TuningCycleSpoilerColor(sl);
+                        PersistVisual(carIdx, sl);
+                    } else {
+                        s_item = i;
+                        AudioSysUiNavigate();
+                    }
+                    break;
+                }
+            }
             /* Pintura inteligente de 2 tonos por zona + carroceria. */
             if (s_item <= GAR_ZONE_COUNT - 1
                 && (IsMenuLeftPressed() || IsMenuRightPressed()))
@@ -625,6 +748,23 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
             int ncats = VinCats(cats, 16);
             int nfil = VinFilteredCount();
             VinylClampActive(v);
+            bool vinAct = IsMenuConfirmPressed();
+            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                float scr = UIGetScale();
+                Rectangle pn2 = GaragePanelRect(scr, GetScreenWidth(),
+                                                GetScreenHeight());
+                Vector2 mp = GetMousePosition();
+                for (int i = 0; i < 6; i++) {
+                    if (!CheckCollisionPointRec(mp,
+                            GarageVinRowRect(i, scr, pn2))) continue;
+                    if (s_item == i && i >= 2) vinAct = true;
+                    else if (s_item != i) {
+                        s_item = i;
+                        AudioSysUiNavigate();
+                    }
+                    break;
+                }
+            }
             if (IsMenuLeftPressed() || IsMenuRightPressed()) {
                 int dir = IsMenuRightPressed() ? 1 : -1;
                 if (s_item == 0) {
@@ -645,7 +785,7 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
                     AudioSysUiNavigate();
                 }
             }
-            if (s_item == 2 && IsMenuConfirmPressed()) {
+            if (s_item == 2 && vinAct) {
                 /* ANADIR CAPA: compra el decal si hace falta y lo apila. */
                 int idx = VinFiltered(s_vinSel);
                 if (idx >= 0) {
@@ -669,7 +809,7 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
                     Msg("Capa %d/%d anadida", v->layCount, VINYL_MAX_LAYERS);
                 }
             }
-            if (s_item == 3 && IsMenuConfirmPressed()) {
+            if (s_item == 3 && vinAct) {
                 if (VinylCount() <= 0) VinylScan();
                 if (v->layCount <= 0) {
                     int idx = VinFiltered(s_vinSel);
@@ -680,13 +820,13 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
                 Msg("Editando capa %d/%d (TAB cambia, DEL borra)",
                     v->active + 1, v->layCount);
             }
-            if (s_item == 4 && IsMenuConfirmPressed() && v->layCount > 0) {
+            if (s_item == 4 && vinAct && v->layCount > 0) {
                 VinylRemoveActive(v);
                 VinylBake(v, &sl->model);
                 PersistVinyl(carIdx, v);
                 Msg("Capa quitada (%d restantes)", v->layCount);
             }
-            if (s_item == 5 && IsMenuConfirmPressed() && v->layCount > 0) {
+            if (s_item == 5 && vinAct && v->layCount > 0) {
                 VinylClearLayers(v);
                 VinylBake(v, &sl->model);
                 PersistVinyl(carIdx, v);
@@ -712,19 +852,21 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
                     }
                 }
             }
-            /* Raton: clic en miniaturas de capas y galeria. */
+            /* Raton: clic en miniaturas de capas y galeria (misma
+               geometria que el draw: filas, capas, galeria). */
             if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
                 float scr = UIGetScale();
                 int sw2 = GetScreenWidth(), sh2 = GetScreenHeight();
-                int px2 = sw2 - (int)(330 * scr), py2 = (int)(90 * scr);
-                int pw2 = (int)(300 * scr);
+                Rectangle pn2 = GaragePanelRect(scr, sw2, sh2);
+                int px2 = (int)pn2.x, pw2 = (int)pn2.width;
+                int ly2 = (int)(pn2.y + (40 + 6 * 26) * scr);
+                int gy2 = ly2 + (int)((v->layCount > 0 ? 40 : 0) * scr);
                 Vector2 mp = GetMousePosition();
                 Rectangle cvr = GarageVinylCanvasRect(v, scr, sw2, sh2);
                 if (!CheckCollisionPointRec(mp, cvr)) {
                     bool used = false;
                     for (int i = 0; i < v->layCount; i++) {
-                        Rectangle r = GarageVinLayerThumb(i, scr, px2,
-                                                          py2 + (int)(44 * scr));
+                        Rectangle r = GarageVinLayerThumb(i, scr, px2, ly2);
                         if (CheckCollisionPointRec(mp, r)) {
                             v->active = i;
                             used = true;
@@ -734,7 +876,6 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
                     if (!used) {
                         if (VinylCount() <= 0) VinylScan();
                         int nf2 = VinFilteredCount();
-                        int gy2 = py2 + (int)(90 * scr);
                         for (int k = 0; k < nf2 && k < 8; k++) {
                             Rectangle r = GarageVinGalThumb(k, scr, px2, gy2, pw2);
                             if (!CheckCollisionPointRec(mp, r)) continue;
@@ -762,6 +903,24 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
         if (s_item > whColItem) s_item = whColItem;
         s_wsetSel = (s_item <= TUNING_WHEELSET_COUNT) ? s_item : 0;
         if (!vinylEdit && sl && sl->loaded) {
+            bool act = IsMenuConfirmPressed();
+            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                float scr = UIGetScale();
+                Rectangle pn2 = GaragePanelRect(scr, GetScreenWidth(),
+                                                GetScreenHeight());
+                Vector2 mp = GetMousePosition();
+                for (int i = 0; i <= whColItem; i++) {
+                    if (!CheckCollisionPointRec(mp,
+                            GarageRimRowRect(i, scr, pn2))) continue;
+                    if (s_item == i && i < lastItem) act = true;
+                    else if (s_item != i) {
+                        s_item = i;
+                        s_wsetSel = (i <= TUNING_WHEELSET_COUNT) ? i : 0;
+                        AudioSysUiNavigate();
+                    }
+                    break;
+                }
+            }
             /* A5 (#26): llantas montadas desde otro coche del catalogo. */
             if (s_item == lastItem
                 && (IsMenuLeftPressed() || IsMenuRightPressed()))
@@ -772,7 +931,7 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
                 && (IsMenuLeftPressed() || IsMenuRightPressed()))
                 CycleZone(carIdx, GAR_ZONE_WHEEL,
                           IsMenuRightPressed() ? 1 : -1);
-            if (IsMenuConfirmPressed() && s_item < lastItem) {
+            if (act && s_item < lastItem) {
                 int idx = s_item;
                 if (GarageWsetOwned(carIdx, idx)) {
                     if (!TuningApplyWheelSet(sl, idx)) {
@@ -863,7 +1022,10 @@ static void DrawRimPreview(const ModelSlot *slots, int curSlot)
 void DrawGarageScene(const ModelSlot *slots, int curSlot)
 {
     /* Camara orbital de la renovacion: posicion derivada de
-       yaw/pitch/distancia alrededor del coche (target fijo). */
+       yaw/pitch/distancia alrededor del coche (target fijo). En una
+       seccion, el encuadre se desplaza para centrar el coche en la zona
+       libre entre la columna de navegacion y el panel (como el showroom
+       de NFSU2). */
     Camera3D cam = { 0 };
     cam.target = (Vector3){ 0.0f, 0.55f, 0.0f };
     cam.position.x = cam.target.x + cosf(s_camPitch) * sinf(s_camYaw) * s_camDist;
@@ -871,6 +1033,21 @@ void DrawGarageScene(const ModelSlot *slots, int curSlot)
     cam.position.z = cam.target.z + cosf(s_camPitch) * cosf(s_camYaw) * s_camDist;
     cam.up = (Vector3){ 0.0f, 1.0f, 0.0f };
     cam.fovy = 45.0f;
+    if (!s_root) {
+        Vector3 fwd = { cam.target.x - cam.position.x,
+                        cam.target.y - cam.position.y,
+                        cam.target.z - cam.position.z };
+        Vector3 right = { fwd.z, 0.0f, -fwd.x };
+        float len = sqrtf(right.x * right.x + right.z * right.z);
+        if (len > 0.0001f) {
+            right.x /= len; right.z /= len;
+            float shift = 0.46f * (s_camDist / 5.4f);
+            cam.position.x += right.x * shift;
+            cam.position.z += right.z * shift;
+            cam.target.x += right.x * shift;
+            cam.target.z += right.z * shift;
+        }
+    }
     BeginMode3D(cam);
     DrawPlane((Vector3){ 0, 0, 0 }, (Vector2){ 24, 24 }, (Color){ 26, 26, 32, 255 });
     DrawGrid(24, 1.0f);
@@ -928,7 +1105,7 @@ static void DrawMoneyTag(float s, int x, int y)
     }
 }
 
-static void DrawStatsPanel(float s, int x, int y, int carIdx)
+static void DrawStatsPanel(float s, int x, int y, int pw, int carIdx)
 {
     const CarBuild *b = PartsBuildFor(carIdx);
     if (!b) return;
@@ -938,7 +1115,8 @@ static void DrawStatsPanel(float s, int x, int y, int carIdx)
     GarageApplyPerf(carIdx, &inst);
     cand = inst;
     if (s_tab == GAR_TAB_RENDIMIENTO) {
-        int cat = (s_item >= 0 && s_item < GAR_PERF_COUNT) ? s_item : 0;
+        /* s_item es una fila plana (cat*4 + etapa) desde la renovacion. */
+        int cat = (s_item >= 0 && s_item < GAR_PERF_COUNT * 4) ? s_item / 4 : 0;
         int c = s_perfCand[cat];
         if (cat == GAR_PERF_MOTOR) {
             cand.maxTorque *= kMotorTorque[c];
@@ -956,8 +1134,8 @@ static void DrawStatsPanel(float s, int x, int y, int carIdx)
                  * kMotorTorque[GaragePerfStage(carIdx, GAR_PERF_MOTOR)];
     float hpCand = hpInst * (cand.maxTorque / inst.maxTorque);
 
-    int pw = (int)(250 * s), ph = (int)(160 * s);
-    DrawRectangle(x - pw, y, pw, ph, Fade(BLACK, 0.55f));
+    int ph = (int)(160 * s);
+    DrawRectangle(x - pw, y, pw, ph, Fade(BLACK, 0.62f));
     DrawRectangleLinesEx((Rectangle){ (float)(x - pw), (float)y,
                           (float)pw, (float)ph }, 1.5f, Fade(UI_ACCENT, 0.8f));
     int dx = x - pw + (int)(12 * s), dy = y + (int)(10 * s);
@@ -1100,21 +1278,6 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
        para herramientas uisnap headless. */
     GarageApplyDebugEnv();
 
-    DrawRectangle(0, 0, sw, (int)(44 * s), Fade(BLACK, 0.65f));
-    UIText("TALLER", (int)(16 * s), (int)(10 * s), (int)(24 * s), UI_ACCENT);
-    DrawMoneyTag(s, sw - (int)(10 * s), (int)(8 * s));
-
-    int tabX = (int)(140 * s);
-    for (int i = 0; i < GAR_TAB_COUNT; i++) {
-        bool on = (i == (int)s_tab);
-        int w = UIMeasureText(kTabNames[i], (int)(16 * s)) + (int)(20 * s);
-        DrawRectangle(tabX, (int)(8 * s), w, (int)(28 * s),
-                      on ? Fade(UI_ACCENT, 0.9f) : Fade(BLACK, 0.55f));
-        UIText(kTabNames[i], tabX + (int)(10 * s), (int)(14 * s), (int)(16 * s),
-               on ? RAYWHITE : LIGHTGRAY);
-        tabX += w + (int)(6 * s);
-    }
-
     int carIdx = curSlot;
     char carName[96] = "(sin coche)";
     if (carIdx >= 0 && slots[carIdx].loaded) {
@@ -1129,94 +1292,145 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
             if (dot) *dot = '\0';
         }
     }
-    UIText(carName, (int)(16 * s), (int)(54 * s), (int)(17 * s), RAYWHITE);
 
-    /* Pantalla raiz del taller: elige seccion; cada una tiene su propia
-       pantalla con su encuadre de camara. */
-    if (s_root) {
-        int inst = (carIdx >= 0 && slots[carIdx].loaded)
-                 ? slots[carIdx].tuning.wheelSet : 0;
-        char val[GAR_TAB_COUNT][96];
-        if (carIdx >= 0 && slots[carIdx].loaded) {
-            snprintf(val[0], sizeof(val[0]), "Motor E%d  Neu E%d  Fre E%d",
-                     GaragePerfStage(carIdx, 0), GaragePerfStage(carIdx, 1),
-                     GaragePerfStage(carIdx, 2));
-            snprintf(val[1], sizeof(val[1]), "%s", PaintName(ZoneGet(carIdx, 0)));
-            snprintf(val[2], sizeof(val[2]), "%d capa%s",
-                     slots[carIdx].vinyl.layCount,
-                     slots[carIdx].vinyl.layCount == 1 ? "" : "s");
-            snprintf(val[3], sizeof(val[3]), "%s", TuningWheelName(inst));
-        } else {
-            for (int i = 0; i < GAR_TAB_COUNT; i++)
-                snprintf(val[i], sizeof(val[i]), "-");
-        }
-        for (int i = 0; i < GAR_TAB_COUNT; i++) {
-            Rectangle r = GarageRootItemRect(i, s);
-            bool sel = (i == s_rootSel);
-            DrawRectangleRec(r, Fade(BLACK, 0.55f));
-            if (sel) DrawRectangleRec(r, Fade(UI_ACCENT, 0.14f));
-            DrawRectangleLinesEx(r, 1.5f, sel ? UI_ACCENT : Fade(WHITE, 0.18f));
-            UIText(kRootNames[i], (int)r.x + (int)(14 * s), (int)r.y + (int)(6 * s),
-                   (int)(17 * s), sel ? UI_ACCENT : RAYWHITE);
-            UIText(kRootDesc[i], (int)r.x + (int)(14 * s), (int)r.y + (int)(27 * s),
-                   (int)(11 * s), LIGHTGRAY);
-            int vw = UIMeasureText(val[i], (int)(11 * s));
-            UIText(val[i], (int)(r.x + r.width) - vw - (int)(12 * s),
-                   (int)r.y + (int)(8 * s), (int)(11 * s), Fade(RAYWHITE, 0.8f));
-        }
-        const char *h = "ENTER/clic: entrar   E/Q: coche   raton: orbitar   C: recentrar   ESC: menu";
-        UIText(h, sw / 2 - UIMeasureText(h, (int)(14 * s)) / 2,
-               sh - (int)(40 * s), (int)(14 * s), Fade(WHITE, 0.8f));
-        if (s_msgClock > 0.0f) {
-            Color c = s_msgBad ? ORANGE : LIME;
-            int w = UIMeasureText(s_msg, (int)(15 * s));
-            DrawRectangle(sw / 2 - w / 2 - (int)(10 * s), sh - (int)(86 * s),
-                          w + (int)(20 * s), (int)(24 * s), Fade(BLACK, 0.7f));
-            UIText(s_msg, sw / 2 - w / 2, sh - (int)(82 * s), (int)(15 * s), c);
-        }
-        return;
+    /* Franja superior fina: titulo + coche + dinero. Sin tabs: la
+       navegacion por secciones vive en la columna izquierda (Tune Shop
+       de GT4), que se ve en TODOS los estados. */
+    DrawRectangle(0, 0, sw, (int)(GAR_TOP_H * s), Fade(BLACK, 0.72f));
+    DrawRectangle(0, (int)(GAR_TOP_H * s), sw, 1, Fade(UI_ACCENT, 0.35f));
+    UITextTech("TALLER", (int)(14 * s), (int)(3 * s), (int)(26 * s), UI_ACCENT);
+    UIText(carName, (int)(128 * s), (int)(11 * s), (int)(13 * s), LIGHTGRAY);
+    DrawMoneyTag(s, sw - (int)(10 * s), (int)(3 * s));
+
+    /* Columna de navegacion (siempre visible): nombre, descripcion y
+       valor actual de cada seccion. */
+    int instW = (carIdx >= 0 && slots[carIdx].loaded)
+              ? slots[carIdx].tuning.wheelSet : 0;
+    char val[GAR_TAB_COUNT][96];
+    if (carIdx >= 0 && slots[carIdx].loaded) {
+        snprintf(val[0], sizeof(val[0]), "Motor E%d  Neu E%d  Fre E%d",
+                 GaragePerfStage(carIdx, 0), GaragePerfStage(carIdx, 1),
+                 GaragePerfStage(carIdx, 2));
+        snprintf(val[1], sizeof(val[1]), "%s", PaintName(ZoneGet(carIdx, 0)));
+        snprintf(val[2], sizeof(val[2]), "%d capa%s",
+                 slots[carIdx].vinyl.layCount,
+                 slots[carIdx].vinyl.layCount == 1 ? "" : "s");
+        snprintf(val[3], sizeof(val[3]), "%s", TuningWheelName(instW));
+    } else {
+        for (int i = 0; i < GAR_TAB_COUNT; i++)
+            snprintf(val[i], sizeof(val[i]), "-");
+    }
+    for (int i = 0; i < GAR_TAB_COUNT; i++) {
+        Rectangle r = GarageNavRect(i, s);
+        bool act = !s_root && (i == (int)s_tab);
+        bool sel = s_root ? (i == s_rootSel) : act;
+        DrawRectangleRec(r, Fade(BLACK, 0.52f));
+        if (sel) DrawRectangleRec(r, Fade(UI_ACCENT, act ? 0.16f : 0.10f));
+        if (sel) DrawRectangle((int)r.x, (int)r.y, (int)(3 * s),
+                               (int)r.height, UI_ACCENT);
+        DrawRectangleLinesEx(r, 1.0f,
+                             sel ? Fade(UI_ACCENT, 0.55f) : Fade(WHITE, 0.14f));
+        UIText(kRootNames[i], (int)r.x + (int)(12 * s), (int)r.y + (int)(5 * s),
+               (int)(17 * s), sel ? UI_ACCENT : RAYWHITE);
+        UIText(kRootDesc[i], (int)r.x + (int)(12 * s), (int)r.y + (int)(26 * s),
+               (int)(10 * s), LIGHTGRAY);
+        UIText(val[i], (int)r.x + (int)(12 * s), (int)r.y + (int)(41 * s),
+               (int)(10 * s), Fade(UI_ACCENT, 0.80f));
     }
 
-    int px = sw - (int)(330 * s), py = (int)(90 * s);
-    int pw = (int)(300 * s), ph = (int)(330 * s);
-    DrawRectangle(px, py, pw, ph, Fade(BLACK, 0.55f));
-    DrawRectangleLinesEx((Rectangle){ (float)px, (float)py, (float)pw, (float)ph },
-                         1.5f, Fade(UI_ACCENT_DIM, 0.9f));
+    /* Ficha de rendimiento bajo la columna (usa el espacio vacio y da
+       contexto en cualquier estado, raiz incluida). */
+    if (carIdx >= 0 && slots[carIdx].loaded)
+        DrawStatsPanel(s,
+                       (int)((GAR_NAV_X + GAR_NAV_W) * s),
+                       sh - (int)((GAR_BOT_H + 8) * s) - (int)(160 * s),
+                       (int)(GAR_NAV_W * s), carIdx);
 
-    int dy = py + (int)(12 * s);
+    /* Franja inferior: hints contextuales. */
+    const char *hint = s_root
+        ? "ENTER/clic: entrar a la seccion   E/Q: coche   raton: orbitar   C: recentrar"
+        : (s_tab == GAR_TAB_RENDIMIENTO
+            ? "Fila = etapa candidata   IZQ/DER: elegir   ENTER/clic 2x: instalar"
+            : (s_tab == GAR_TAB_CARROCERIA
+                ? "IZQ/DER: cambiar   clic 2x: aplicar   (gratis)"
+                : (s_tab == GAR_TAB_VINILOS
+                    ? "ENTER: anadir/editar capas   TAB: capa   DEL: borrar   raton: lienzo y galeria"
+                    : "ENTER/clic 2x: comprar y montar   IZQ/DER: fuente y color")));
+    DrawRectangle(0, sh - (int)(GAR_BOT_H * s), sw, (int)(GAR_BOT_H * s),
+                  Fade(BLACK, 0.65f));
+    UIText(hint, (int)(14 * s), sh - (int)(21 * s), (int)(13 * s),
+           Fade(WHITE, 0.80f));
+    const char *esc = s_root ? "ESC: menu" : "ESC: atras   TAB: seccion";
+    UIText(esc, sw - (int)(14 * s) - UIMeasureText(esc, (int)(13 * s)),
+           sh - (int)(21 * s), (int)(13 * s), Fade(GRAY, 0.9f));
+
+    if (s_msgClock > 0.0f) {
+        Color c = s_msgBad ? ORANGE : LIME;
+        int w = UIMeasureText(s_msg, (int)(15 * s));
+        DrawRectangle(sw / 2 - w / 2 - (int)(10 * s), sh - (int)(66 * s),
+                      w + (int)(20 * s), (int)(24 * s), Fade(BLACK, 0.7f));
+        UIText(s_msg, sw / 2 - w / 2, sh - (int)(62 * s), (int)(15 * s), c);
+    }
+
+    if (s_root) return;
+
+    Rectangle pn = GaragePanelRect(s, sw, sh);
+    int px = (int)pn.x, py = (int)pn.y;
+    int pw = (int)pn.width, ph = (int)pn.height;
+    DrawRectangleRec(pn, Fade(BLACK, 0.60f));
+    DrawRectangleLinesEx(pn, 1.5f, Fade(UI_ACCENT_DIM, 0.9f));
+    DrawRectangle(px, py, pw, (int)(30 * s), Fade(UI_ACCENT, 0.10f));
+    DrawRectangle(px, py + (int)(30 * s), pw, 1, Fade(UI_ACCENT, 0.35f));
+    UITextTech(kTabNames[s_tab], px + (int)(12 * s), py + (int)(3 * s),
+               (int)(20 * s), UI_ACCENT);
+
+    int dy = py + (int)(40 * s);
     char line[256];
 
     if (s_tab == GAR_TAB_RENDIMIENTO) {
-        for (int i = 0; i < GAR_PERF_COUNT; i++) {
-            int inst = GaragePerfStage(carIdx, i);
-            bool sel = (i == s_item);
-            if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(4 * s),
-                                   pw - (int)(12 * s), (int)(30 * s), Fade(UI_ACCENT, 0.22f));
-            snprintf(line, sizeof(line), "%s", kPerfCat[i]);
-            UIText(line, px + (int)(12 * s), dy, (int)(15 * s),
-                   sel ? UI_ACCENT : LIGHTGRAY);
-            dy += (int)(22 * s);
-            int cand = s_perfCand[i];
-            int coste = (cand > inst)
-                      ? kPerfPrecio[i][cand] - kPerfPrecio[i][inst] : 0;
-            snprintf(line, sizeof(line), "%s%s -> %s%s",
-                     sel ? "> " : "  ",
-                     kPerfEtapa[i][inst],
-                     kPerfEtapa[i][cand],
-                     cand == inst ? " (montado)" : (coste > 0 ? "" : " (desmontar)"));
-            UIText(line, px + (int)(12 * s), dy, (int)(12 * s), RAYWHITE);
-            dy += (int)(18 * s);
-            if (coste > 0) {
-                snprintf(line, sizeof(line), "  precio: $ %d %s", coste,
-                         SaveGetMoney() < coste ? "(sin dinero)" : "");
-                UIText(line, px + (int)(12 * s), dy, (int)(12 * s),
-                       SaveGetMoney() < coste ? ORANGE : LIME);
+        /* Lista de piezas estilo Tune Shop (GT4): cabecera por categoria
+           con la etapa montada, y debajo las 4 etapas con precio; la
+           fila resaltada es el candidato y ENTER/clic lo instala. */
+        for (int c = 0; c < GAR_PERF_COUNT; c++) {
+            int inst = GaragePerfStage(carIdx, c);
+            snprintf(line, sizeof(line), "%s", kPerfCat[c]);
+            UITextTech(line, px + (int)(12 * s), dy, (int)(15 * s),
+                       Fade(UI_ACCENT, 0.95f));
+            snprintf(line, sizeof(line), "montado: %s",
+                     kPerfEtapa[c][inst]);
+            UIText(line, px + pw - (int)(12 * s)
+                       - UIMeasureText(line, (int)(11 * s)), dy + (int)(3 * s),
+                   (int)(11 * s), LIGHTGRAY);
+            dy += (int)(24 * s);
+            for (int st = 0; st < 4; st++) {
+                Rectangle rr = GaragePerfRowRect(c, st, s, pn);
+                int idx = c * 4 + st;
+                bool sel = (idx == s_item);
+                bool mounted = (st == inst);
+                if (sel) DrawRectangleRec(rr, Fade(UI_ACCENT, 0.22f));
+                else if (mounted) DrawRectangleRec(rr, Fade(WHITE, 0.05f));
+                UIText(kPerfEtapa[c][st], (int)rr.x + (int)(14 * s),
+                       (int)rr.y + (int)(4 * s), (int)(13 * s),
+                       mounted ? Fade(RAYWHITE, 0.55f)
+                               : (sel ? RAYWHITE : LIGHTGRAY));
+                const char *tag = mounted ? "MONTADO"
+                                : (st < inst ? "desmontar (gratis)"
+                                             : TextFormat("$ %d",
+                                 kPerfPrecio[c][st] - kPerfPrecio[c][inst]));
+                int tw = UIMeasureText(tag, (int)(11 * s));
+                Color tc = mounted ? Fade(GRAY, 0.8f)
+                         : (st < inst ? SKYBLUE
+                         : (SaveGetMoney() >= kPerfPrecio[c][st]
+                                              - kPerfPrecio[c][inst]
+                                               ? LIME : ORANGE));
+                UIText(tag, (int)rr.x + (int)rr.width - tw - (int)(10 * s),
+                       (int)rr.y + (int)(6 * s), (int)(11 * s), tc);
+                if (sel) UIText(">", (int)rr.x + (int)(2 * s),
+                                (int)rr.y + (int)(4 * s), (int)(13 * s),
+                                UI_ACCENT);
             }
-            dy += (int)(26 * s);
+            dy += (int)(4 * 22 + 6) * (int)s;
         }
-        UIText("IZQ/DER: elegir etapa   ENTER: instalar",
-               px + (int)(12 * s), py + ph - (int)(22 * s), (int)(11 * s),
-               Fade(SKYBLUE, 0.9f));
     } else if (s_tab == GAR_TAB_CARROCERIA) {
         const char *items[7] = {
             kZoneNames[0], kZoneNames[1], kZoneNames[2], kZoneNames[3],
@@ -1235,18 +1449,34 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
             for (int i = 0; i < 7; i++) snprintf(vals[i], sizeof(vals[i]), "-");
         }
         for (int i = 0; i < 7; i++) {
+            Rectangle rr = GarageBodyRowRect(i, s, pn);
             bool sel = (i == s_item);
-            if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(4 * s),
-                                   pw - (int)(12 * s), (int)(26 * s), Fade(UI_ACCENT, 0.22f));
-            snprintf(line, sizeof(line), "%s%s: %s", sel ? "> " : "  ",
-                     items[i], vals[i]);
-            UIText(line, px + (int)(12 * s), dy, (int)(12 * s),
-                   sel ? UI_ACCENT : LIGHTGRAY);
+            if (sel) DrawRectangleRec(rr, Fade(UI_ACCENT, 0.22f));
+            if (i < GAR_ZONE_COUNT) {
+                Color sw = PaintColor(ZoneGet(carIdx, i));
+                DrawRectangle((int)rr.x + (int)(12 * s),
+                              (int)rr.y + (int)(6 * s), (int)(14 * s),
+                              (int)(14 * s), sw);
+                DrawRectangleLinesEx((Rectangle){ rr.x + 12 * s,
+                                      rr.y + 6 * s, 14 * s, 14 * s },
+                                      1.0f, Fade(BLACK, 0.6f));
+                UIText(items[i], (int)rr.x + (int)(34 * s),
+                       (int)rr.y + (int)(5 * s), (int)(14 * s),
+                       sel ? UI_ACCENT : RAYWHITE);
+            } else {
+                UIText(items[i], (int)rr.x + (int)(14 * s),
+                       (int)rr.y + (int)(5 * s), (int)(14 * s),
+                       sel ? UI_ACCENT : RAYWHITE);
+            }
+            int vw2 = UIMeasureText(vals[i], (int)(12 * s));
+            UIText(vals[i], (int)rr.x + (int)rr.width - vw2 - (int)(10 * s),
+                   (int)rr.y + (int)(6 * s), (int)(12 * s),
+                   sel ? UI_ACCENT : Fade(RAYWHITE, 0.85f));
+            if (sel) UIText(">", (int)rr.x + (int)(2 * s),
+                            (int)rr.y + (int)(5 * s), (int)(14 * s),
+                            UI_ACCENT);
             dy += (int)(26 * s);
         }
-        UIText("IZQ/DER: cambiar   (gratis)",
-               px + (int)(12 * s), py + ph - (int)(22 * s), (int)(11 * s),
-               Fade(SKYBLUE, 0.9f));
     } else if (s_tab == GAR_TAB_VINILOS) {
         const VinylState *v = (carIdx >= 0 && slots[carIdx].loaded)
                             ? &slots[carIdx].vinyl : NULL;
@@ -1370,91 +1600,57 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
             if (VinylCount() <= 0)
                 UIText("sin PNGs: ponlos en vinilos/ o VINYL_DIR",
                        px + (int)(12 * s), dy, (int)(11 * s), ORANGE);
-        } else {
-            UIText("IZQ/DER: elegir   ENTER: comprar/aplicar (preview en el coche)",
-                   px + (int)(12 * s), py + ph - (int)(22 * s), (int)(11 * s),
-                   Fade(SKYBLUE, 0.9f));
         }
         }
     } else {
         int inst = (carIdx >= 0 && slots[carIdx].loaded)
                  ? slots[carIdx].tuning.wheelSet : 0;
         int rimN = ModelRimStyleCount();
-        for (int i = 0; i <= TUNING_WHEELSET_COUNT; i++) {
+        for (int i = 0; i <= TUNING_WHEELSET_COUNT + 2 + rimN; i++) {
+            Rectangle rr = GarageRimRowRect(i, s, pn);
             bool sel = (i == s_item);
-            if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(3 * s),
-                                   pw - (int)(12 * s), (int)(26 * s), Fade(UI_ACCENT, 0.22f));
-            bool owned = GarageWsetOwned(carIdx, i);
-            snprintf(line, sizeof(line), "%s%s %d%s%s",
-                     sel ? "> " : "  ",
-                     i == 0 ? "Llantas originales" : "Juego de llantas",
-                     i,
-                     owned ? " (tuyas)" : TextFormat("  $ %d", kWsetPrecio[i]),
-                     inst == i ? "  [montadas]" : "");
-            UIText(line, px + (int)(12 * s), dy, (int)(13 * s),
-                   sel ? UI_ACCENT : (owned ? LIGHTGRAY : Fade(GRAY, 0.9f)));
-            dy += (int)(26 * s);
+            const char *name;
+            int precio = -1;
+            if (i == 0) name = "Llantas originales";
+            else if (i <= TUNING_WHEELSET_COUNT) {
+                name = TextFormat("Juego de llantas %d", i);
+                precio = kWsetPrecio[i];
+            } else if (i == TUNING_WHEELSET_COUNT + 1 + rimN) {
+                int src = SaveGetCarWheelFrom(carIdx >= 0 ? CarIdOf(carIdx) : "?");
+                name = TextFormat("Llantas de otro coche: %s",
+                                  (src > 0 && src < MODEL_COUNT)
+                                      ? ModelDisplayName(src) : "originales");
+            } else if (i == TUNING_WHEELSET_COUNT + 2 + rimN) {
+                name = TextFormat("Color de rines: %s",
+                                  (carIdx >= 0 && slots[carIdx].loaded)
+                                      ? PaintName(PaintWheelsGet(carIdx)) : "-");
+            } else {
+                int r = i - (TUNING_WHEELSET_COUNT + 1);
+                name = TextFormat("Rin procedural: %s", TuningWheelName(i));
+                precio = kRimPrecio[r];
+            }
+            bool owned = (precio >= 0) && GarageWsetOwned(carIdx, i);
+            bool mounted = (i == inst);
+            if (sel) DrawRectangleRec(rr, Fade(UI_ACCENT, 0.22f));
+            else if (mounted) DrawRectangleRec(rr, Fade(WHITE, 0.05f));
+            UIText(name, (int)rr.x + (int)(14 * s), (int)rr.y + (int)(3 * s),
+                   (int)(13 * s), sel ? UI_ACCENT
+                                      : (mounted ? Fade(RAYWHITE, 0.55f)
+                                                 : LIGHTGRAY));
+            const char *tag = mounted ? "MONTADO"
+                            : (precio < 0 ? "IZQ/DER"
+                            : (owned ? "tuyo - ENTER monta"
+                                     : TextFormat("$ %d", precio)));
+            int tw = UIMeasureText(tag, (int)(11 * s));
+            Color tc = mounted ? Fade(GRAY, 0.8f)
+                     : (precio < 0 ? SKYBLUE
+                     : (owned ? LIME
+                     : (SaveGetMoney() >= precio ? LIME : ORANGE)));
+            UIText(tag, (int)rr.x + (int)rr.width - tw - (int)(10 * s),
+                   (int)rr.y + (int)(4 * s), (int)(11 * s), tc);
+            if (sel) UIText(">", (int)rr.x + (int)(2 * s),
+                            (int)rr.y + (int)(3 * s), (int)(13 * s),
+                            UI_ACCENT);
         }
-        /* A4: rines procedurales generados por codigo (sin GLB). */
-        for (int r = 0; r < rimN; r++) {
-            int idx = TUNING_WHEELSET_COUNT + 1 + r;
-            bool sel = (idx == s_item);
-            if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(3 * s),
-                                   pw - (int)(12 * s), (int)(26 * s), Fade(UI_ACCENT, 0.22f));
-            bool owned = GarageWsetOwned(carIdx, idx);
-            snprintf(line, sizeof(line), "%sRin procedural: %s%s%s",
-                     sel ? "> " : "  ",
-                     TuningWheelName(idx),
-                     owned ? " (tuyos)" : TextFormat("  $ %d", kRimPrecio[r]),
-                     inst == idx ? "  [montados]" : "");
-            UIText(line, px + (int)(12 * s), dy, (int)(13 * s),
-                   sel ? UI_ACCENT : (owned ? LIGHTGRAY : Fade(GRAY, 0.9f)));
-            dy += (int)(26 * s);
-        }
-        /* A5 (#26): selector de llantas desde otro coche del catalogo. */
-        {
-            bool sel = (s_item == TUNING_WHEELSET_COUNT + 1 + rimN);
-            int src = SaveGetCarWheelFrom(carIdx >= 0 ? CarIdOf(carIdx) : "?");
-            const char *srcName = (src > 0 && src < MODEL_COUNT)
-                                      ? ModelDisplayName(src) : "originales";
-            if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(3 * s),
-                                   pw - (int)(12 * s), (int)(26 * s), Fade(UI_ACCENT, 0.22f));
-            snprintf(line, sizeof(line), "%sLlantas de otro coche: %s",
-                     sel ? "> " : "  ", srcName);
-            UIText(line, px + (int)(12 * s), dy, (int)(13 * s),
-                   sel ? UI_ACCENT : LIGHTGRAY);
-            dy += (int)(26 * s);
-        }
-        /* Color del rin por repintado del albedo (el neumatico se conserva). */
-        {
-            bool sel = (s_item == TUNING_WHEELSET_COUNT + 2 + rimN);
-            if (sel) DrawRectangle(px + (int)(6 * s), dy - (int)(3 * s),
-                                   pw - (int)(12 * s), (int)(26 * s), Fade(UI_ACCENT, 0.22f));
-            snprintf(line, sizeof(line), "%sColor de rines: %s",
-                     sel ? "> " : "  ",
-                     (carIdx >= 0 && slots[carIdx].loaded)
-                         ? PaintName(PaintWheelsGet(carIdx)) : "-");
-            UIText(line, px + (int)(12 * s), dy, (int)(13 * s),
-                   sel ? UI_ACCENT : LIGHTGRAY);
-            dy += (int)(26 * s);
-        }
-        UIText("ENTER: comprar o montar   IZQ/DER: elegir",
-               px + (int)(12 * s), py + ph - (int)(22 * s), (int)(11 * s),
-               Fade(SKYBLUE, 0.9f));
     }
-
-    DrawStatsPanel(s, px - (int)(10 * s), py, carIdx);
-
-    if (s_msgClock > 0.0f) {
-        Color c = s_msgBad ? ORANGE : LIME;
-        int w = UIMeasureText(s_msg, (int)(15 * s));
-        DrawRectangle(sw / 2 - w / 2 - (int)(10 * s), sh - (int)(86 * s),
-                      w + (int)(20 * s), (int)(24 * s), Fade(BLACK, 0.7f));
-        UIText(s_msg, sw / 2 - w / 2, sh - (int)(82 * s), (int)(15 * s), c);
-    }
-
-    UIText("ESC: atras   TAB: seccion   E/Q: coche   raton: orbitar   C: recentrar",
-           sw / 2 - UIMeasureText("ESC: atras   TAB: seccion   E/Q: coche   raton: orbitar   C: recentrar",
-                                  (int)(14 * s)) / 2,
-           sh - (int)(40 * s), (int)(14 * s), Fade(WHITE, 0.8f));
 }
