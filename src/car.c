@@ -63,7 +63,7 @@
 #define CAR_DRIFT_CS_EXT    0.55f  /* banda extra de contra-volante en drift */
 #define CAR_DRIFT_ASSIST_W  0.9f   /* escala simetrica de banda en drift */
 #define CAR_DRIFT_TH_MIN    0.75f  /* acelerador que sostiene el drift al 100% */
-#define CAR_DRIFT_CS_FEED   0.80f  /* contra-volante des-sostiene el drift */
+#define CAR_DRIFT_CS_FEED   1.00f  /* contra-volante des-sostiene el drift */
 #define CAR_DRIFT_TRAIL_BR  0.70f  /* A2: freno parcial que suelta trasero (trail);
                                     * queja admin 2026-12-11: 0.45 soltaba el
                                     * eje trasero con girar+frenar suave */
@@ -455,8 +455,19 @@ static void CarPhysicsStep(Car *c, float dt) {
        con el volante del lado del giro no afecta (power-over intacto).
        Con puerta por |beta|: en oscilaciones cerca de 0 el signo de beta
        flipea y mataria el power-over de un drift recien asentado. */
-    float csGate = clampf((fabsf(betaDrift) - 0.15f) / 0.10f, 0.0f, 1.0f);
-    float csFeedback = clampf(steerEff * copysignf(1.0f, betaDrift) * 3.0f,
+    /* Queja admin 2026-12-12: en drift, aunque sea de poco angulo, el
+     * coche era incorregible con contra-volante (todo lo contrario a un
+     * drift real). Causa: la puerta del contra-volante no abria hasta
+     * ~9 deg de deriva (csGate 0.15/0.10) y con 3.0 de escala nunca
+     * llegaba a 1.0 dentro del inputCap de alta velocidad -> el power-over
+     * seguia sosteniendo el eje trasero con el volante dado la vuelta.
+     * Ahora la puerta abre desde ~3.5 deg (llena a ~11) y la escala 4.0
+     * + CS_FEED 1.0 sueltan el trasero COMPLETO con contra-volante a
+     * fondo: el morro tira, el eje vuelve y el drift se corrige como en
+     * un coche de verdad (y sostener el volante hacia el lado del giro
+     * sigue manteniendo el derrape). */
+    float csGate = clampf((fabsf(betaDrift) - 0.06f) / 0.08f, 0.0f, 1.0f);
+    float csFeedback = clampf(steerEff * copysignf(1.0f, betaDrift) * 4.0f,
                               0.0f, 1.0f) * csGate;
     float driftHold  = powerIn * vxFactor * betaIn * betaOut * slipIn * slipOut
                      * driveSide * clampf(1.0f - hb * 4.0f, 0.0f, 1.0f)

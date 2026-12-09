@@ -939,9 +939,9 @@ void DrawDuelSpHud(void)
     int sw = GetScreenWidth();
     int bw = (int)(260 * s);
     int bx = sw / 2 - bw / 2;
-    /* U2: debajo del panel de vuelta (8+78) - antes en y=64*s tapaba la
-       fila MEJOR en todas las resoluciones */
-    int by = (int)(96 * s);
+    /* arriba-centro (peticion admin: mas arriba); el centro de la parte
+       alta quedo libre con la columna de tiempos a la derecha */
+    int by = (int)(14 * s);
     int bh = (int)(13 * s);
     int gap = (int)(7 * s);
 
@@ -978,7 +978,9 @@ void DrawRivalHud(const Vector3 *player)
     int x0 = (int)(12 * s);
     int y0 = TrackIsJaponTrack()
            ? sh - 83                      /* mapa Japon: px FIJOS, sin escala */
-           : sh - box - (int)(84 * s);
+           : sh - (int)(84 * s);   /* debajo del borde INFERIOR del mapa
+                                      (sh-92s): antes -box-84s caia DENTRO
+                                      del mapa (solape que vio el admin) */
 
     float dP = 0.0f;
     float uPlayer = (!TrackIsJaponTrack() && !TrackIsModelTrack())
