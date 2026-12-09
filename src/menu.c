@@ -256,9 +256,9 @@ void DrawPauseState(void) {
         int fs = (int)(15 * ps);
         int lh = (int)(22 * ps);
         UIText("W/S A/D conducir   ESPACIO freno de mano   SHIFT nitro", x, cy + (int)(12*ps), fs, LIGHTGRAY);
-        UIText("R reset   C color   TAB modelo   F7 uv-flip   F1 telemetria", x, cy + (int)(12*ps) + lh, fs, LIGHTGRAY);
+        UIText("R reset   C color   TAB modelo   M pasar cancion   F1 telemetria", x, cy + (int)(12*ps) + lh, fs, LIGHTGRAY);
         UIText("1-9/0 pista   PG-UP/DN escala   HOME/END altura   INS/DEL giro", x, cy + (int)(12*ps) + 2*lh, fs, LIGHTGRAY);
-        UIText("F9 marcar bug   F10 volcar bugs (mundo japon)", x, cy + (int)(12*ps) + 3*lh, fs, LIGHTGRAY);
+        UIText("F9 marcar bug   F10 volcar bugs (mundo japon)   F7 uv-flip", x, cy + (int)(12*ps) + 3*lh, fs, LIGHTGRAY);
     }
     UIDrawFooter("[ENTER] Seleccionar    [ESC] Continuar");
 }
