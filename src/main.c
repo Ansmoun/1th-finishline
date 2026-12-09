@@ -368,10 +368,12 @@ static void DrawPanelBg(Rectangle r, Color fill, Color border) {
 static void DrawTelemetry(const Car *car, int curSlot, const ModelSlot *slots,
                           bool devMode) {
     float s = UIHudS();
-    int sh = GetScreenHeight();
+    int sw = GetScreenWidth();
     int W = (int)(340 * s), H = (int)(200 * s);
-    int px = (int)(10 * s);
-    int py = sh - H - (int)(70 * s);
+    /* peticion del admin: fuera de abajo-izquierda (el mapa vive alli);
+       arriba-derecha, sitio que dejo libre el minimapa */
+    int px = sw - W - (int)(12 * s);
+    int py = (int)(12 * s);
     DrawPanelBg((Rectangle){ (float)px, (float)py, (float)W, (float)H },
                 (Color){ 0, 0, 0, 190 }, RAYWHITE);
 

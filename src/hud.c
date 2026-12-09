@@ -243,34 +243,17 @@ static bool s_clusterTexBroken = false;
 
 static void DrawClusterLFAContent(const Car *car, int speedKmh, float w, float h, float s)
 {
-    const float cx = w * 0.5f, cy = h * 0.56f;
+    /* Peticion del admin: sin recuadro negro (no encerrado) y sin las
+       luces de arriba (LED shift-light fuera). El gauge se centra en el
+       mismo punto que el velocimetro clasico. Sombra bajo el texto para
+       legibilidad sin panel. */
+    const float cx = w * 0.5f, cy = h * 0.5f;
     float radius = h * 0.36f;
 
-    /* marco: panel negro con borde duro ambar apagado */
-    DrawRectangle(0, 0, (int)w, (int)h, (Color){ 8, 8, 12, 215 });
-    DrawRectangleLinesEx((Rectangle){ 0.5f, 0.5f, w - 1.0f, h - 1.0f }, 2.0f, UI_ACCENT_DIM);
-    DrawRectangle(0, 0, (int)(4 * s), (int)h, UI_ACCENT);
-
-    /* shift-light: LEDS arriba, secuencia verde->ambar->rojo, parpadeo en corte */
     float rpmRatio = car->spec.redline > 0.0f ? car->rpm / car->spec.redline : 0.0f;
     if (rpmRatio < 0.0f) rpmRatio = 0.0f;
     if (rpmRatio > 1.0f) rpmRatio = 1.0f;
-    const int leds = 8;
     bool blink = (rpmRatio > 0.94f) && (((int)(GetTime() * 12.0f)) & 1);
-    for (int k = 0; k < leds; k++) {
-        float t = (float)k / (float)(leds - 1);
-        float lx = w * 0.5f + (t - 0.5f) * radius * 1.7f;
-        float ly = h * 0.10f;
-        float on = rpmRatio * 1.35f - t;
-        Color c = (t < 0.45f) ? (Color){ 60, 200, 90, 255 }
-                : (t < 0.75f) ? (Color){ 255, 179, 0, 255 }
-                              : (Color){ 235, 30, 20, 255 };
-        float lr = 3.4f * s;
-        if (on > 0.0f && !blink)
-            DrawCircle((int)lx, (int)ly, lr * 1.8f, Fade(c, 0.25f));
-        DrawCircle((int)lx, (int)ly, on > 0.0f ? lr : lr * 0.7f,
-                   (on > 0.0f && !blink) ? c : (Color){ 40, 40, 46, 255 });
-    }
 
     /* tacometro circular: 24 segmentos, zona roja real del coche (>= 85%) */
     const int segs = 24;
@@ -298,20 +281,29 @@ static void DrawClusterLFAContent(const Car *car, int speedKmh, float w, float h
     int fsGear = (int)(40 * s);
     int fsSpeed = (int)(30 * s);
     Color gearCol = (rpmRatio > 0.92f && blink) ? (Color){ 235, 30, 20, 255 } : UI_ACCENT;
-    UITextDisplay(gearStr, (int)(cx - UIMeasureDisplay(gearStr, fsGear) * 0.5f - radius * 0.48f),
-                  (int)(cy - fsGear * 0.62f), fsGear, gearCol);
+    /* sombra dura 1px bajo cada texto: legible sin panel */
+    int gx = (int)(cx - UIMeasureDisplay(gearStr, fsGear) * 0.5f - radius * 0.48f);
+    int gy2 = (int)(cy - fsGear * 0.62f);
+    UITextDisplay(gearStr, gx + 1, gy2 + 1, fsGear, Fade(BLACK, 0.85f));
+    UITextDisplay(gearStr, gx, gy2, fsGear, gearCol);
     const char *spd = TextFormat("%d", speedKmh);
-    UITextDisplay(spd, (int)(cx + radius * 0.30f - UIMeasureDisplay(spd, fsSpeed) * 0.5f),
-                  (int)(cy - fsSpeed * 0.55f), fsSpeed, RAYWHITE);
+    int sx = (int)(cx + radius * 0.30f - UIMeasureDisplay(spd, fsSpeed) * 0.5f);
+    int sy = (int)(cy - fsSpeed * 0.55f);
+    UITextDisplay(spd, sx + 1, sy + 1, fsSpeed, Fade(BLACK, 0.85f));
+    UITextDisplay(spd, sx, sy, fsSpeed, RAYWHITE);
     const char *kmh = "km/h";
     int fsKmh = (int)(12 * s);
-    UIText(kmh, (int)(cx + radius * 0.30f - UIMeasureText(kmh, fsKmh) * 0.5f),
-           (int)(cy + fsSpeed * 0.55f), fsKmh, LIGHTGRAY);
+    int kx = (int)(cx + radius * 0.30f - UIMeasureText(kmh, fsKmh) * 0.5f);
+    int ky = (int)(cy + fsSpeed * 0.55f);
+    UIText(kmh, kx + 1, ky + 1, fsKmh, Fade(BLACK, 0.85f));
+    UIText(kmh, kx, ky, fsKmh, LIGHTGRAY);
     /* RPM textual compacto bajo el arco */
     const char *rpmTxt = TextFormat("%d RPM", (int)car->rpm);
     int fsRpm = (int)(11 * s);
-    UIText(rpmTxt, (int)(cx - UIMeasureText(rpmTxt, fsRpm) * 0.5f),
-           (int)(cy + radius * 0.62f), fsRpm, Fade(GRAY, 0.9f));
+    int rx = (int)(cx - UIMeasureText(rpmTxt, fsRpm) * 0.5f);
+    int ry = (int)(cy + radius * 0.62f);
+    UIText(rpmTxt, rx + 1, ry + 1, fsRpm, Fade(BLACK, 0.85f));
+    UIText(rpmTxt, rx, ry, fsRpm, Fade(GRAY, 0.9f));
 }
 
 static void DrawClusterLFA(const Car *car, int speedKmh, float x, float y, float w, float h, float s)
@@ -401,7 +393,9 @@ void DrawCarHUD(const Car *car)
     float ccx = gx + gs * 0.5f, ccy = gy + gs * 0.5f;
     if (cluStyle == 0) {
         float cw = 300.0f * s, ch = 160.0f * s;
-        DrawClusterLFA(car, speedKmh, gx - 150.0f * s, gy - 10.0f * s, cw, ch, s);
+        /* peticion del admin: posicion similar al velocimetro original de
+           raylib: mismo centro (ccx, ccy), sin caja que lo encierre */
+        DrawClusterLFA(car, speedKmh, ccx - cw * 0.5f, ccy - ch * 0.5f, cw, ch, s);
     } else if (cluStyle == 2) {
         float mw = 150.0f * s, mh = 70.0f * s;
         DrawClusterMinimal(car, speedKmh, ccx - radius - (mw - 2.0f * radius),
@@ -411,8 +405,8 @@ void DrawCarHUD(const Car *car)
     }
 
     /* nitro compacto: barra vertical junto al cluster (los 3 estilos) */
-    float clLeft = (cluStyle == 0) ? gx - 150.0f * s : ccx - radius;
-    float clMidY = (cluStyle == 0) ? gy + 70.0f * s : ccy;
+    float clLeft = (cluStyle == 0) ? ccx - 150.0f * s : ccx - radius;
+    float clMidY = ccy;
     float nbw = 9.0f * s, nbh = radius * 1.1f;
     float nbx = clLeft - 16.0f * s - nbw;
     float nby = clMidY - nbh * 0.5f;
@@ -794,8 +788,9 @@ void DrawMinimap(const Vector3 *player, float playerYaw)
                     if (myJ < 0.0f) myJ = 0.0f;
                     if (mxJ > 1.0f) mxJ = 1.0f;
                     if (myJ > 1.0f) myJ = 1.0f;
-                    float jxJ = (float)GetScreenWidth() - 220.0f - 12.0f;
-                    DrawCircleV((Vector2){ jxJ + 220.0f * mxJ, 12.0f + 220.0f * myJ },
+                    Rectangle mrJ = JaponDebugMinimapRect();
+                    DrawCircleV((Vector2){ mrJ.x + mrJ.width * mxJ,
+                                           mrJ.y + mrJ.height * myJ },
                                 4.0f, UI_ACCENT);
                 }
             }
@@ -808,8 +803,9 @@ void DrawMinimap(const Vector3 *player, float playerYaw)
             if (my < 0.0f) my = 0.0f;
             if (mx > 1.0f) mx = 1.0f;
             if (my > 1.0f) my = 1.0f;
-            float jx = (float)GetScreenWidth() - 220.0f - 12.0f;
-            DrawCircleV((Vector2){ jx + 220.0f * mx, 12.0f + 220.0f * my },
+            Rectangle mr = JaponDebugMinimapRect();
+            DrawCircleV((Vector2){ mr.x + mr.width * mx,
+                                   mr.y + mr.height * my },
                         4.0f, ORANGE);
         }
         return;
@@ -817,14 +813,15 @@ void DrawMinimap(const Vector3 *player, float playerYaw)
     int n = TrackIsModelTrack() ? RouteCount() : WorldRouteCount();
     if (n < 2 || !player) return;
     float s = UIHudS();
-    int sw = GetScreenWidth();
 
     static int serial = -1;
     static float minx = 0, minz = 0, scale = 1.0f, offx = 0, offy = 0;
     int box = (int)(150 * s);
     int pad = (int)(10 * s);
-    int x0 = sw - box - (int)(14 * s);
-    int y0 = (int)(64 * s);
+    /* abajo-izquierda (peticion del admin; misma altura que el mapa de
+       Japon para que el layout sea coherente entre pistas) */
+    int x0 = (int)(12 * s);
+    int y0 = GetScreenHeight() - box - (int)(92 * s);
 
     int curSerial = TrackBuildSerial();
     if (serial != curSerial) {
