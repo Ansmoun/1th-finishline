@@ -11,6 +11,7 @@
 #include "japon.h"
 #include "world.h"
 #include "eventos.h"
+#include "qrsetup.h"
 #include "raylib.h"
 #include "rlgl.h"
 #include "raymath.h"
@@ -214,7 +215,7 @@ void UpdateTrackSelectState(GameState *state)
     if (s_sel != prev && (s_sel == 0 || s_sel == SELECT_TRACK_N - 1)) s_scroll = s_sel <= SELECT_VISIBLE - 1 ? 0 : s_sel - SELECT_VISIBLE + 1;
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
         AudioSysUiBack();
-        *state = GAME_STATE_MENU;
+        *state = GAME_STATE_MODE_SELECT;
         return;
     }
     /* J1: modo DUELO (con rival) / CONTRARRELOJ (solo record), persistente */
@@ -246,9 +247,10 @@ void UpdateTrackSelectState(GameState *state)
         const EventoDef *aev = EventosArmada();
         if (aev != NULL && strcmp(aev->pista, TrackName(s_sel)) != 0)
             EventosDisarm();
-        SelectApplyRaceAmbience();
         TrackSelect(s_sel);
-        *state = GAME_STATE_CAR_SELECT;
+        /* Cascada de carrera rapida: las condiciones del evento se eligen
+           en la pantalla siguiente (QrConfirmTrack arma el modo). */
+        *state = GAME_STATE_EVENT_SETUP;
     }
 }
 
@@ -262,27 +264,24 @@ void DrawTrackSelectState(void)
              (int)(28*s), (int)(40*s), UI_ACCENT);
     UIText("Carrera rapida", sw/2 - UIMeasureText("Carrera rapida", (int)(15*s))/2,
              (int)(78*s), (int)(15*s), LIGHTGRAY);
-    /* J1: modo de carrera. A2 (#16): si el evento armado es un sprint de
-       la pista elegida, el modo es SPRINT y excluye duelo SP/crono. */
-    bool crono = SaveGetOptionInt("modo", 0) == 1;
+    /* J1/A2: si hay evento de la campana armado para esta pista, manda;
+       si no, el modo elegido en el selector de carrera rapida. */
     bool sprintSel = EventosSprintActivo(TrackName(s_sel));
-    if (sprintSel) {
-        const char *mSprint = "MODO: SPRINT (evento armado, sin duelo SP)";
-        UIText(mSprint, sw/2 - UIMeasureText(mSprint, (int)(16*s))/2,
+    const QrModo *qm = QrModos();
+    const char *modoNombre = sprintSel ? "SPRINT (evento armado)"
+                                       : qm[QrGetModo()].nombre;
+    {
+        const char *modoLinea = TextFormat("MODO: %s", modoNombre);
+        UIText(modoLinea, sw/2 - UIMeasureText(modoLinea, (int)(16*s))/2,
                (int)(100*s), (int)(16*s), UI_ACCENT);
-    } else {
-        UIText(TextFormat("MODO: %s [T]", crono ? "CONTRARRELOJ" : "DUELO"),
-               sw/2 - UIMeasureText(TextFormat("MODO: %s [T]",
-                                     crono ? "CONTRARRELOJ" : "DUELO"), (int)(16*s))/2,
-               (int)(100*s), (int)(16*s), crono ? SKYBLUE : UI_ACCENT);
     }
-    /* F2: setup de ambiente, centrado bajo MODO (sin solape: la lista
-       empieza en 142*s). Visible tambien con evento armado. */
+    /* F2: setup de ambiente elegido (editable en la pantalla de
+       condiciones que sigue a esta). */
     const char *amb = TextFormat(
-        "HORA: %s [Y]  CLIMA: %s [C]  TRAFICO: %s [V]",
-        kHoras[SaveGetOptionInt("hora_sel", 0)].nombre,
-        kClimas[SaveGetOptionInt("clima_sel", 0)].nombre,
-        kTraficos[SaveGetOptionInt("trafico_sel", 0)].nombre);
+        "HORA: %s   CLIMA: %s   TRAFICO: %s",
+        QrCondNombre(0, SaveGetOptionInt("hora_sel", 0)),
+        QrCondNombre(1, SaveGetOptionInt("clima_sel", 0)),
+        QrCondNombre(2, SaveGetOptionInt("trafico_sel", 0)));
     UIText(amb, sw/2 - UIMeasureText(amb, (int)(13*s))/2,
            (int)(118*s), (int)(13*s), UI_ACCENT_SOFT);
 
