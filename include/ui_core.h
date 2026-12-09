@@ -38,6 +38,14 @@ int UIMeasureText(const char *text, int fontSize);
    encabezados de seccion. CONTRATO-UI §1.5: jerarquia de 4 niveles. */
 void UITextDisplay(const char *text, int x, int y, int fontSize, Color color);
 int UIMeasureDisplay(const char *text, int fontSize);
+/* Fuente TECH (Orbitron ExtraBold, OFL): titulos de pantalla y cifras
+   protagonistas (racing-tech, U1 opcion A). Fallback: display/Rajdhani. */
+void UITextTech(const char *text, int x, int y, int fontSize, Color color);
+int UIMeasureTech(const char *text, int fontSize);
+/* Fuente MENU (Teko SemiBold, OFL): items de menu y listas largas
+   (condensada alta, economica en filas). Fallback: Rajdhani. */
+void UITextMenu(const char *text, int x, int y, int fontSize, Color color);
+int UIMeasureMenu(const char *text, int fontSize);
 /* Logo arcade: display italica con sombra dura, banda de acento con muesca
    y subtitulo con tracking. Centrado horizontal en cx. */
 void UIDrawLogo(const char *mainTitle, const char *subtitle, int cx, int y,

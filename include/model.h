@@ -128,6 +128,7 @@ bool ModelTryLoadRel(const char *rel, Model *out);
 void ModelApplyCarShader(Model *m);
 void ModelHandleAdjust(ModelSlot *slots, int curSlot, float dt);
 void ModelUnloadAll(ModelSlot *slots);
+void ModelUnloadSlot(ModelSlot *slots, int i);
 bool ModelSplitWheels(ModelSlot *slot);
 void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint);
 void ModelDrawWheels(ModelSlot *slot, Vector3 offset, float steerAngle, float spinAngle);

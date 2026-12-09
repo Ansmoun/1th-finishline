@@ -892,6 +892,13 @@ void ModelUnloadAll(ModelSlot *slots) {
     }
 }
 
+/* Libera UN slot (vitrina del menu, previews puntuales): liberacion
+   completa + reset, igual que ModelUnloadAll pero para un solo slot. */
+void ModelUnloadSlot(ModelSlot *slots, int i) {
+    if (i < 0 || i >= MODEL_COUNT) return;
+    ModelFreeSlot(&slots[i]);
+}
+
 /* --- C8: rines procedurales --------------------------------------------
    3 estilos generados por codigo (sin GLB): la malla se construye en CPU
    con pushQuad/pushTri y colores por vertico (tinte del coche). El eje del

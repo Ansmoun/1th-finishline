@@ -237,6 +237,33 @@ static void FillEngineWav(float rpm, float vol)
     }
 }
 
+/* A1(d): UI con samples reales de OpenGameArt (Kenney Interface Sounds,
+   CC0, assets/audio/sfx/ui/). Si un sample falta, ese sonido cae al
+   sintetizador procedural de FillUi (kind 1..4). kind 5+ (crash, jingle)
+   sigue sintetizado siempre. */
+#define UI_SFX_KIND_MAX 4
+static Sound s_uiSfx[UI_SFX_KIND_MAX + 1];
+static bool s_uiSfxOk[UI_SFX_KIND_MAX + 1] = { false };
+
+static void AudioSysUiSfxLoad(void)
+{
+    static const char *kFiles[UI_SFX_KIND_MAX + 1] = {
+        NULL,
+        "assets/audio/sfx/ui/ui_nav.ogg",
+        "assets/audio/sfx/ui/ui_confirm.ogg",
+        "assets/audio/sfx/ui/ui_back.ogg",
+        "assets/audio/sfx/ui/ui_cash.ogg",
+    };
+    for (int k = 1; k <= UI_SFX_KIND_MAX; k++) {
+        if (!FileExists(kFiles[k])) continue;
+        s_uiSfx[k] = LoadSound(kFiles[k]);
+        if (s_uiSfx[k].frameCount > 0) {
+            SetSoundVolume(s_uiSfx[k], 0.55f);
+            s_uiSfxOk[k] = true;
+        }
+    }
+}
+
 bool AudioSysInit(void)
 {
     InitAudioDevice();
@@ -266,6 +293,7 @@ bool AudioSysInit(void)
     PlayAudioStream(s_noise);
     PlayAudioStream(s_ui);
     PlayAudioStream(s_amb);
+    AudioSysUiSfxLoad();
     s_ready = true;
     TRACELOG(LOG_INFO, "AUDIO: motor, ruido, UI y ambiente procedurales activos (%d Hz)", SR);
     return true;
@@ -460,6 +488,11 @@ void AudioSysUpdate(const Car *car, int curSlot, float dt)
 void AudioSysUi(int kind)
 {
     if (!s_ready) return;
+    if (kind >= 1 && kind <= UI_SFX_KIND_MAX && s_uiSfxOk[kind]) {
+        SetSoundVolume(s_uiSfx[kind], 0.55f * s_busSfx);
+        PlaySound(s_uiSfx[kind]);
+        return;
+    }
     s_uiKind = kind;
     s_uiPos = 0;
     s_uiAmp = 1.0f;
@@ -531,6 +564,10 @@ void AudioSysShutdown(void)
     if (s_bufNoise) MemFree(s_bufNoise);
     if (s_bufUi) MemFree(s_bufUi);
     if (s_bufAmb) MemFree(s_bufAmb);
+    for (int k = 1; k <= UI_SFX_KIND_MAX; k++) {
+        if (s_uiSfxOk[k]) UnloadSound(s_uiSfx[k]);
+        s_uiSfxOk[k] = false;
+    }
     s_bufEngine = NULL;
     s_bufNoise = NULL;
     s_bufUi = NULL;
