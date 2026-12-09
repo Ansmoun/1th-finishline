@@ -102,7 +102,7 @@ static void MenuShowcaseEnsure(void)
         MenuShowcaseLoadAt((start + k) % MODEL_COUNT);
     s_menuShot = GetRandomValue(0, MENU_SHOT_N - 1);
     s_menuShotT = 0.0f;
-    s_menuCut = 1.0f;
+    s_menuCut = 0.0f;   /* fundido de entrada al entrar al menu */
 }
 
 static void MenuShowcaseNextShot(void)
@@ -172,12 +172,13 @@ static void MenuDrawShowcase(void)
     EndMode3D();
 }
 
-/* Fundido de corte entre planos (250 ms a negro por lado). */
+/* Fundido de corte entre planos: entra desde negro y queda limpio.
+   El triángulo anterior (negro->claro->negro) terminaba en negro y
+   saltaba a pantalla limpia al completar: el "parpadeo" reportado. */
 static float MenuDrawShowcaseCut(void)
 {
     if (s_menuCut >= 1.0f) return 0.0f;
-    float c = s_menuCut;
-    return (c < 0.5f) ? (1.0f - c * 2.0f) : ((c - 0.5f) * 2.0f);
+    return 1.0f - s_menuCut;
 }
 static bool showExitConfirm = false;
 static int pauseLine = PAUSE_CONTINUE;
