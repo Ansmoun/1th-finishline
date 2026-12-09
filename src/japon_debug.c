@@ -50,8 +50,18 @@ void JaponDebugMinimapSetSize(float px)
 
 static Vector2 MapCenter(void)
 {
-    return (Vector2) { (float)GetScreenWidth() - s_mapPx * 0.5f - 12.0f,
-                       12.0f + s_mapPx * 0.5f };
+    /* Peticion del admin: el mapa vive abajo-izquierda (la telemetria se
+       mudo a arriba-derecha). 88 px sobre el borde deja sitio a la barra
+       de progreso de ruta y su etiqueta. */
+    return (Vector2) { s_mapPx * 0.5f + 12.0f,
+                       (float)GetScreenHeight() - s_mapPx * 0.5f - 88.0f };
+}
+
+Rectangle JaponDebugMinimapRect(void)
+{
+    Vector2 ctr = MapCenter();
+    float half = s_mapPx * 0.5f;
+    return (Rectangle) { ctr.x - half, ctr.y - half, s_mapPx, s_mapPx };
 }
 
 /* mundo -> pantalla del minimapa rotativo: el delta del jugador se rota
