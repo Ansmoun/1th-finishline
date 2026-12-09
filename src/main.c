@@ -1497,27 +1497,39 @@ int main(void) {
                                   (Color){ 0, 0, 0,
                                            (unsigned char)(-br * 18) });
             }
-            /* Bamboleo del HUD (peticion del admin: MAS notorio, estilo
-             * juegos modernos): amplitud escala con velocidad; entran la g
-             * lateral, la longitudinal, el roll y un vaiven lento. Hasta
-             * ~9 px y ~3.5 deg, con filtro exponencial. */
+            /* Bamboleo del HUD (peticion del admin). Como se logra el
+             * efecto en juegos modernos: el HUD va colgado del movimiento
+             * del coche por un MUELLE SUBAMORTIGUADO (spring-lag, igual
+             * que la camara): persigue un objetivo (g lateral/longitudinal
+             * + roll + vaiven lento) con omega/zeta dados, y el rebote del
+             * resorte es el bamboleo visible en transientes (entrada de
+             * curva, chicane, bache). Integracion semi-implicita. */
             {
                 float spdF = fmaxf(0.0f, fminf(fabsf(car.t_vF) / 40.0f, 1.0f));
                 float latG = fmaxf(-2.0f, fminf(car.accelLocal.y / 9.81f, 2.0f));
                 float longG = fmaxf(-2.0f, fminf(car.accelLocal.x / 9.81f, 2.0f));
-                static float smX = 0.0f, smY = 0.0f, smR = 0.0f;
-                float k = 1.0f - expf(-5.0f * dt);
-                float bob = sinf((float)GetTime() * 1.4f) * 2.0f;
-                smX += ((-latG * 7.5f) * spdF - smX) * k;
-                smY += ((longG * 5.0f + bob) * spdF - smY) * k;
-                smR += (fmaxf(-0.06f, fminf(car.roll * 14.0f - latG * 1.6f,
-                                            0.06f)) * spdF - smR) * k;
+                static float px = 0.0f, vx = 0.0f;
+                static float py = 0.0f, vy = 0.0f;
+                static float pr = 0.0f, vr = 0.0f;
+                const float omega = 7.0f, zeta = 0.30f;
+                float w2 = omega * omega, twoZW = 2.0f * zeta * omega;
+                float bob = sinf((float)GetTime() * 1.4f) * 2.5f;
+                float tx = (-latG * 14.0f) * spdF;
+                float ty = ((longG * 8.0f + bob) * spdF);
+                float tr = fmaxf(-0.09f, fminf(car.roll * 20.0f - latG * 2.4f,
+                                               0.09f)) * spdF;
+                vx += (tx - px) * w2 * dt - vx * twoZW * dt;
+                vy += (ty - py) * w2 * dt - vy * twoZW * dt;
+                vr += (tr - pr) * w2 * dt - vr * twoZW * dt;
+                px += vx * dt;
+                py += vy * dt;
+                pr += vr * dt;
                 Camera2D hc = { 0 };
                 hc.target = (Vector2){ GetScreenWidth() * 0.5f,
                                        GetScreenHeight() * 0.5f };
-                hc.offset = (Vector2){ GetScreenWidth() * 0.5f + smX,
-                                       GetScreenHeight() * 0.5f + smY };
-                hc.rotation = smR * 57.2957795f;
+                hc.offset = (Vector2){ GetScreenWidth() * 0.5f + px,
+                                       GetScreenHeight() * 0.5f + py };
+                hc.rotation = pr * 57.2957795f;
                 hc.zoom = 1.0f;
                 BeginMode2D(hc);
             }
