@@ -88,11 +88,14 @@ build uisnap_hud tools/uisnap_hud.c
 build uisnap_dialogo tools/uisnap_dialogo.c
 build uisnap_extras tools/uisnap_extras.c
 build uisnap_garage tools/uisnap_garage.c
+build uisnap_dialog tools/uisnap_dialog.c
 build music_audit tools/music_audit.c
 build music_loop_test tools/music_loop_test.c
 build uisnap_select tools/uisnap_select.c
 build branding_snap tools/branding_snap.c
 build portrait_debug tools/portrait_debug.c
+build vrt_probe tools/vrt_probe.c
+build pt_calib tools/pt_calib.c
 build codigos_test tools/codigos_test.c
 build liga_test tools/liga_test.c
 build worldprog_test tools/worldprog_test.c

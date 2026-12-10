@@ -1,5 +1,6 @@
 # Capitulo 1: el reto de Rin (PROPUESTA H3, pendiente de veredicto)
 [escena cap1]
+fondo = pixel_night_city
 
 [retrato rio]
 vrm = 1017081504982463872

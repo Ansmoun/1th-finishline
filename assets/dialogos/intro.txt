@@ -1,6 +1,7 @@
 # PROLOGO - escena expandida (PROPUESTA H3 de ALFA, pendiente de veredicto)
 # El guion definitivo lo escribe el admin; este borrador demuestra el arco completo.
 [escena intro]
+fondo = citynight
 
 [retrato rio]
 vrm = 1017081504982463872
@@ -17,6 +18,7 @@ texto = Ultima clase del semestre terminada... y el telefono no deja de vibrar. 
 siguiente = kai_aparece
 
 [kai_aparece]
+anim = stretch
 hablante = kai
 texto = Oye! Tu, ese es el que apura el cambio de marcha en las bajadas, no? Me han hablado de ti. Kai. Hoy traigo el Evo preparado.
 siguiente = reto
@@ -39,6 +41,7 @@ texto = Esta vez solo miro. Pero prometo aprender la trazada antes de la proxima
 siguiente = megumi
 
 [megumi]
+anim = thinking
 hablante = megumi
 texto = Megumi. Organizo el meet de esta noche. El que gana su manga se lleva la bolsa chica... y una reputacion que aqui se paga bien.
 siguiente = megumi2
@@ -49,6 +52,8 @@ texto = El taller de la entrada abre de noche: piezas, vinilos, llantas. Empezar
 siguiente = cierre
 
 [cierre]
+fondo = night_fullmoon
+anim = stretch
 hablante = rio
 texto = Once de la noche, pie de montana. Que decida el asfalto.
 siguiente = fin

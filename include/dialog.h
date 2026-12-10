@@ -24,6 +24,8 @@
      opcion = Ahora no -> fin
      cond = bandera_x          (solo se entra si la bandera esta activa)
      set = bandera_x           (activa la bandera al entrar al nodo)
+     fondo = citynight         (fondo 2D del nodo; vacio = el de la escena)
+     anim = thinking           (clip de pose del nodo; vacio = el de la escena)
    Un nodo con "fin" como objetivo (o sin siguiente/opciones) cierra. */
 
 #define DIALOG_MAX_NODES 64
@@ -45,6 +47,10 @@ typedef struct {
     char text[DIALOG_MAX_TEXT];
     char next[DIALOG_MAX_ID];
     char set[DIALOG_MAX_ID];
+    /* Novela visual (prototipo): fondo 2D y clip de animacion del nodo.
+       Vacios = heredan el de la escena / el clip por defecto. */
+    char fondo[64];
+    char anim[32];
     DialogOption options[DIALOG_MAX_OPTIONS];
     int optionCount;
 } DialogNode;
@@ -57,6 +63,7 @@ typedef struct {
 typedef struct {
     char name[96];
     char anim[32];                /* P5: clip de pose de escena (opcional) */
+    char fondo[64];               /* novela visual: assets/backgrounds/<fondo>.png */
     DialogNode nodes[DIALOG_MAX_NODES];
     int nodeCount;
     DialogPortrait portraits[DIALOG_MAX_PORTRAITS];

@@ -26,6 +26,46 @@ static GameState s_returnState = GAME_STATE_EXTRAS;
 static float s_reveal = 0.0f;
 static char s_revealNode[DIALOG_MAX_ID] = "";
 static bool s_talking = false;
+/* Novela visual: hablante ANTERIOR (se dibuja atenuado a la derecha mientras
+   el actual habla a la izquierda) y cache de fondos 2D de la escena. */
+static char s_prevSpeaker[DIALOG_MAX_ID] = "";
+static char s_clipName[32] = "";
+#define VN_BG_MAX 4
+static struct { char name[64]; Texture2D tex; } s_bg[VN_BG_MAX];
+static int s_bgCount = 0;
+
+static Texture2D VnBackground(const char *name)
+{
+    for (int i = 0; i < s_bgCount; i++)
+        if (strcmp(s_bg[i].name, name) == 0) return s_bg[i].tex;
+    Texture2D t = { 0 };
+    if (s_bgCount >= VN_BG_MAX) return t;
+    if (name[0] != '\0'
+        && strchr(name, '/') == NULL && strstr(name, "..") == NULL) {
+        char rel[128];
+        snprintf(rel, sizeof(rel), "assets/backgrounds/%s.png", name);
+        t = LoadTexture(rel);
+    }
+    snprintf(s_bg[s_bgCount].name, sizeof(s_bg[0].name), "%s", name);
+    s_bg[s_bgCount].tex = t;
+    return s_bg[s_bgCount++].tex;
+}
+
+static void VnDrawCover(Texture2D bg, float veil)
+{
+    int sw = GetScreenWidth(), sh = GetScreenHeight();
+    if (bg.id != 0) {
+        float k = (float)sw / bg.width;
+        float ky = (float)sh / bg.height;
+        if (ky > k) k = ky;
+        float w = bg.width * k, h = bg.height * k;
+        DrawTexturePro(bg,
+                       (Rectangle){ 0, 0, (float)bg.width, (float)bg.height },
+                       (Rectangle){ (sw - w) * 0.5f, (sh - h) * 0.5f, w, h },
+                       (Vector2){ 0, 0 }, 0.0f, WHITE);
+    }
+    DrawRectangle(0, 0, sw, sh, Fade(BLACK, veil));
+}
 
 static float DialogRevealTarget(const DialogNode *n)
 {
@@ -69,6 +109,17 @@ void DialogUiLoad(const char *sceneRel)
             DialogJump(&s_dlg, s_dlg.scene.nodes[0].id);
         s_loaded = !s_dlg.finished;
         PortraitsSetClip(s_dlg.scene.anim);
+        snprintf(s_clipName, sizeof(s_clipName), "%s", s_dlg.scene.anim);
+        s_prevSpeaker[0] = '\0';
+        s_bgCount = 0;
+        /* fondos 2D de la escena ANTES de precargar VRM: los modelos
+           consumen muchos slots de textura del renderer por software y el
+           fondo cargado despues falla en silencio. */
+        if (s_dlg.scene.fondo[0] != '\0')
+            VnBackground(s_dlg.scene.fondo);
+        for (int i = 0; i < s_dlg.scene.nodeCount; i++)
+            if (s_dlg.scene.nodes[i].fondo[0] != '\0')
+                VnBackground(s_dlg.scene.nodes[i].fondo);
         /* A6 (#14): precarga de todos los retratos de la escena fuera del
            primer frame de dialogo (la carga sincrona de un VRM traba). */
         for (int i = 0; i < s_dlg.scene.portraitCount; i++) {
@@ -101,10 +152,23 @@ void UpdateDialogState(GameState *state, float dt)
         return;
     }
     const DialogNode *n = DialogCurrent(&s_dlg);
-    /* nuevo nodo -> reiniciar revelado */
+    /* nuevo nodo -> reiniciar revelado, recordar el hablante anterior
+       (se dibuja atenuado a la derecha) y aplicar su clip de animacion */
     if (n != NULL && strcmp(s_revealNode, n->id) != 0) {
+        for (int i = 0; i < s_dlg.scene.nodeCount; i++) {
+            if (strcmp(s_dlg.scene.nodes[i].id, s_revealNode) == 0) {
+                snprintf(s_prevSpeaker, sizeof(s_prevSpeaker), "%s",
+                         s_dlg.scene.nodes[i].speaker);
+                break;
+            }
+        }
         snprintf(s_revealNode, sizeof(s_revealNode), "%s", n->id);
         s_reveal = 0.0f;
+        const char *clip = (n->anim[0] != '\0') ? n->anim : s_dlg.scene.anim;
+        if (strcmp(s_clipName, clip) != 0) {
+            PortraitsSetClip(clip);
+            snprintf(s_clipName, sizeof(s_clipName), "%s", clip);
+        }
     }
     if (n != NULL) {
         float target = DialogRevealTarget(n);
@@ -191,13 +255,46 @@ static int WrapTextLines(const char *text, int fontSize, int maxW,
     return line;
 }
 
+/* Novela visual (prototipo, peticion del admin): fondo 2D a pantalla
+   completa, personajes 3D ANIMADOS en primer plano (hablante grande a la
+   izquierda, hablante anterior atenuado a la derecha) y caja de texto
+   con placa de nombre. Los retratos VRM salen del cache de portrait.c
+   (busto, clip idle/talking/pose del nodo). */
+static void VnDrawChar(const char *speaker, int baseX, int sh, int drawH,
+                       float alpha, bool flip)
+{
+    const char *vrm = DialogPortraitVrm(&s_dlg, speaker);
+    if (vrm == NULL) return;
+    RenderTexture pr;
+    if (!LoadPortraitVrm(vrm, &pr)) return;
+    float aspect = (float)pr.texture.width / (float)pr.texture.height;
+    int w = (int)(drawH * aspect);
+    int x = flip ? baseX - w : baseX;
+    DrawTexturePro(pr.texture,
+                   (Rectangle){ 0.0f, 0.0f, (float)pr.texture.width,
+                                -(float)pr.texture.height },
+                   (Rectangle){ (float)x, (float)(sh - drawH),
+                                (float)w, (float)drawH },
+                   (Vector2){ 0, 0 }, 0.0f,
+                   Fade(WHITE, alpha));
+}
+
 void DrawDialogState(void)
 {
     float s = UIGetScale();
     int sw = GetScreenWidth(), sh = GetScreenHeight();
-    ClearBackground((Color){ 12, 12, 16, 255 });
-    UIDrawTitle("HISTORIA (PROTO)", s_dlg.scene.name[0] ? s_dlg.scene.name : "intro",
-                28, 14);
+
+    const DialogNode *n = s_loaded ? DialogCurrent(&s_dlg) : NULL;
+
+    /* fondo 2D de la escena/nodo a pantalla completa (novela visual). */
+    const char *fondo = NULL;
+    if (n != NULL && n->fondo[0] != '\0') fondo = n->fondo;
+    else if (s_dlg.scene.fondo[0] != '\0') fondo = s_dlg.scene.fondo;
+    if (fondo != NULL)
+        VnDrawCover(VnBackground(fondo), 0.30f);
+    else {
+        ClearBackground((Color){ 12, 12, 16, 255 });
+    }
 
     if (!s_loaded) {
         UIText("Escena de dialogo no disponible (assets/dialogos/intro.txt)",
@@ -206,8 +303,6 @@ void DrawDialogState(void)
         UIDrawFooter("[ESC] Volver");
         return;
     }
-
-    const DialogNode *n = DialogCurrent(&s_dlg);
     if (n == NULL) {
         UIDrawFooter("[ESC] Volver");
         return;
@@ -215,52 +310,45 @@ void DrawDialogState(void)
 
     /* U13: el panel crece con las opciones para que el texto + opciones
        no desborden por debajo (capado al alto de pantalla). */
-    int panelH = (int)(210*s) + n->optionCount * (int)(22*s);
+    int panelH = (int)(200*s) + n->optionCount * (int)(24*s);
     if (panelH > sh - (int)(60*s)) panelH = sh - (int)(60*s);
-    int panelY = sh - panelH - (int)(30*s);
+    int panelY = sh - panelH - (int)(24*s);
     int panelX = (int)(40*s);
     int panelW = sw - 2 * panelX;
-    DrawRectangle(panelX, panelY, panelW, panelH, Fade(BLACK, 0.72f));
+
+    /* personajes en primer plano, anclados al borde superior del panel.
+       Hablante actual a la izquierda; el hablante anterior aparece a la
+       derecha y atenuado para que el intercambio se lea como VN. */
+    int bigH = (int)(sh * 0.66f);
+    if (panelY + (int)(40*s) < bigH) bigH = panelY + (int)(40*s);
+    if (n->speaker[0] != '\0')
+        VnDrawChar(n->speaker, (int)(46*s), sh, bigH, 1.0f, false);
+    if (s_prevSpeaker[0] != '\0'
+        && strcmp(s_prevSpeaker, n->speaker) != 0)
+        VnDrawChar(s_prevSpeaker, sw - (int)(46*s), sh,
+                   (int)(bigH * 0.86f), 0.42f, true);
+
+    /* caja de texto con placa de nombre. */
+    DrawRectangle(panelX, panelY, panelW, panelH, Fade(BLACK, 0.78f));
     DrawRectangleLinesEx((Rectangle){ (float)panelX, (float)panelY,
                                       (float)panelW, (float)panelH },
-                         1.5f, Fade(RED, 0.85f));
-
-    /* retrato */
-    const char *vrm = DialogPortraitVrm(&s_dlg, n->speaker);
-    RenderTexture pr;
-    bool havePortrait = (vrm != NULL) && LoadPortraitVrm(vrm, &pr);
-    int portraitSize = panelH - (int)(24*s);
-    int portraitX = panelX + (int)(14*s);
-    int portraitY = panelY + (int)(12*s);
-    if (havePortrait) {
-        /* U13-fix: escalar el retrato al hueco del panel (antes se dibujaba
-           a tamano natural de la textura y desbordaba el panel por debajo
-           en toda resolucion con portraitSize < textura, incluida la base
-           960x540). */
-        DrawTexturePro(pr.texture,
-                       (Rectangle){ 0.0f, 0.0f, (float)pr.texture.width,
-                                    -(float)pr.texture.height },
-                       (Rectangle){ (float)portraitX, (float)portraitY,
-                                    (float)portraitSize, (float)portraitSize },
-                       (Vector2){ 0, 0 }, 0.0f, WHITE);
-        DrawRectangleLinesEx((Rectangle){ (float)portraitX, (float)portraitY,
-                                          (float)portraitSize, (float)portraitSize },
-                             1.0f, Fade(SKYBLUE, 0.8f));
-    } else {
-        DrawRectangle(portraitX, portraitY, portraitSize, portraitSize,
-                      (Color){ 26, 26, 32, 255 });
-    }
-
-    int textX = portraitX + portraitSize + (int)(18*s);
-    int textW = panelX + panelW - textX - (int)(16*s);
-    int dy = panelY + (int)(14*s);
-
+                         1.5f, Fade(UI_ACCENT, 0.55f));
     char speaker[96];
     snprintf(speaker, sizeof(speaker), "%s",
              n->speaker[0] ? n->speaker : "(narrador)");
     speaker[0] = (char)toupper((unsigned char)speaker[0]);
-    UIText(speaker, textX, dy, (int)(18*s), UI_ACCENT);
-    dy += (int)(30*s);
+    int plateH = (int)(30*s);
+    int plateW = UIMeasureText(speaker, (int)(18*s)) + (int)(28*s);
+    DrawRectangle(panelX + (int)(10*s), panelY - plateH + (int)(2*s),
+                  plateW, plateH, Fade(BLACK, 0.85f));
+    DrawRectangle(panelX + (int)(10*s), panelY - plateH + (int)(2*s),
+                  (int)(4*s), plateH, UI_ACCENT);
+    UIText(speaker, panelX + (int)(24*s), panelY - plateH + (int)(7*s),
+           (int)(18*s), UI_ACCENT);
+
+    int textX = panelX + (int)(24*s);
+    int textW = panelX + panelW - textX - (int)(20*s);
+    int dy = panelY + (int)(16*s);
 
     /* texto parcialmente revelado (maquina de escribir) */
     char shown[DIALOG_MAX_TEXT];
