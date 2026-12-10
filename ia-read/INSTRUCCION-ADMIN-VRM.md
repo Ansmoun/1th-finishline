@@ -63,3 +63,20 @@ Los 4 ids que se recortaron por peso en el aligerado siguen fuera del repo
 (1620000625477528222, 3490374042844579208, 3899746757365845562,
 8385614449951240169); sus derivados nuevos quedaron en el sandbox por si
 los quieres re-agregar.
+
+
+## PRUEBA A/B en tu GPU real (nuevo, 2026-12-10)
+
+Para distinguir si un defecto que veas viene de la OPTIMIZACION o del
+MAPEADO (convencion V de texturas), el VRM ORIGINAL de megumi ahora esta
+en assets/characters/2892192094985798905.vrm. Mueve temporalmente sus
+derivados (2892192094985798905__lo16000.vrm y __lo6000.vrm) fuera de
+assets/characters_opt, abre el modo historia y compara:
+
+- El ORIGINAL se ve mal en tu GPU (bien en las capturas del sandbox):
+  problema de mapeado/carga, no de optimizacion. Si los rasgos faciales
+  salen verticalmente invertidos -> regenerar con --flip-uv.
+- El ORIGINAL se ve bien y el optimizado mal: reportar con captura
+  (en el sandbox ambos son practicamente identicos).
+
+Restaura los derivados despues del test.
