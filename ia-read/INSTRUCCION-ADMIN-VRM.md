@@ -35,6 +35,21 @@ aplicado y verificado:
 4. **La RT de retratos era 512x640** y se escala a la altura de la
    pantalla (pixelado/borroso). FIX: 1024x1280 (mismo aspecto).
 
+5. **La DECIMACION del LOD de retratos deformaba pelo y torso en el
+   plano busto** (megumi: Hair 17601->2300 tris, Body 6776->903): era la
+   deformacion residual que veias tras los fixes anteriores. FIX: nueva
+   variante __hq para retratos = geometria COMPLETA (sin decimar) +
+   texturas a 1024. El peso lo aportan las texturas, no la geometria, y
+   a 1024 la cara es visualmente indistinguible del original (verificado
+   con laminas 1:1 del peor caso). PortraitPathOf prefiere
+   __hq -> __lo16000 -> __lo6000; los __lo16000 se eliminaron del repo
+   (quedan los __lo6000 como LOD ligero para otros usos). Verificacion
+   por id (render __hq vs ORIGINAL, RT 1024x1280): megumi diff 0.0
+   exacto; los demas 0.01-0.75 mean atribuido INTEGRAMENTE al
+   remuestreo de textura 2048->1024, demostrado con un control a
+   textura completa (diff 0.0) y geometria 100% intacta en los 17 ids.
+   El render es determinista (misma escena dos veces = diff 0.0).
+
 ## UNA verificacion que SOLO puedes hacer tu (GPU real)
 
 El renderer software del sandbox (RLSW) muestrea las texturas con v
@@ -70,7 +85,7 @@ los quieres re-agregar.
 Para distinguir si un defecto que veas viene de la OPTIMIZACION o del
 MAPEADO (convencion V de texturas), el VRM ORIGINAL de megumi ahora esta
 en assets/characters/2892192094985798905.vrm. Mueve temporalmente sus
-derivados (2892192094985798905__lo16000.vrm y __lo6000.vrm) fuera de
+derivados (2892192094985798905__hq.vrm y __lo6000.vrm) fuera de
 assets/characters_opt, abre el modo historia y compara:
 
 - El ORIGINAL se ve mal en tu GPU (bien en las capturas del sandbox):

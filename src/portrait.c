@@ -149,8 +149,17 @@ static const char *PortraitPathOf(const char *vrmName, char *rel, size_t n)
         char *dot = strrchr(baseNoExt, '.');
         if (dot != NULL) *dot = '\0';
         char cand[160];
-        snprintf(cand, sizeof(cand), "assets/characters_opt/%s__lo16000.vrm",
+        /* 2026-12-10: __hq = geometria COMPLETA (sin decimar) + texturas a
+           1024. La decimacion grid deformaba pelo/torso en el plano busto
+           (megumi: Hair 17601->2300 tris, Body 6776->903) y el admin lo
+           percibia como "deforme"; el peso lo aportan las texturas, no la
+           geometria, asi que el LOD de retratos ya no decima. Orden de
+           preferencia: __hq -> __lo16000 -> __lo6000. */
+        snprintf(cand, sizeof(cand), "assets/characters_opt/%s__hq.vrm",
                  baseNoExt);
+        if (!FileExists(cand))
+            snprintf(cand, sizeof(cand), "assets/characters_opt/%s__lo16000.vrm",
+                     baseNoExt);
         if (!FileExists(cand))
             snprintf(cand, sizeof(cand), "assets/characters_opt/%s__lo6000.vrm",
                      baseNoExt);
