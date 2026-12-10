@@ -6,12 +6,23 @@
 # y escribe assets/characters_opt/<nombre>__lo<LOD>.vrm (gzip GLB, que
 # vrm_loader.h ya sabe descomprimir y verificar por CRC32).
 #
-# Metodo de decimate: clustering de vertices por rejilla (grid clustering).
+# Metodo de decimate: clustering de vertices por rejilla con clave
+# ATRIBUTO-CONSCIENTE: solo se fusionan vertices de la misma celda espacial
+# QUE ADEMAS compartan celda UV (rejilla absoluta fina) y celda de normal
+# (gruesa). Asi NUNCA se cruza una costura UV (cara/pelo/ojos) ni un borde
+# duro de normales: el melt de la version anterior venia de agrupar solo por
+# posicion y quedarse con un UV/normal arbitrario del cluster (ojos a ~20
+# tris, cara fundida). Los materiales de cara (VRoid: Face/Eye/Mayu/Mouth/
+# Hoho/Tang...) van PROTEGIDOS: rejilla UV x2 mas fina y la busqueda nunca
+# baja de rejillas gruesas, para que los rasgos pequenos sobrevivan aunque
+# el budget apriete. Si un prim no alcanza el budget sin cruzar costuras se
+# deja SIN decimar (mejor pesado que derretido).
+#
 # Preserva esqueleto/skinning (JOINTS_0/WEIGHTS_0), materiales y jerarquia de
 # nodos; los morph targets (expresiones, sin uso en el juego) se eliminan para
-# que las arrays queden coherentes con los vertices nuevos. Las UV/NORMALES del
-# cluster salen promediadas; el skinning se toma del vertice mas cercano al
-# centroide del cluster (evita mezclar joints de regiones distintas).
+# que las arrays queden coherentes con los vertices nuevos. El skinning se
+# toma del vertice mas cercano al centroide del cluster (evita mezclar joints
+# de regiones distintas).
 #
 # Uso: python3 tools/chars/vrm_optimize.py [--in DIR] [--out DIR]
 #      [--lod tris:maxtex ...]   (default "--lod 16000:1024 --lod 6000:512")
@@ -103,9 +114,16 @@ def write_accessor(js, bins, arr, target):
     return len(js['accessors']) - 1
 
 
-def decimate_primitive(js, binc, prim, budget, grid):
-    """Grid clustering (clave = celda + UV/NORMAL cuantizadas, preserva seams).
-    grid = (mn, ext, axis) GLOBALES del modelo. Devuelve (attrs, indices) o None."""
+# materiales de rasgos faciales (convencion VRoid y similares): se protegen
+# con rejilla fina para que ojos/boca/cejas no colapsen
+FACE_HINTS = ('face', 'eye', 'iris', 'mayu', 'mouth', 'tang', 'hoho',
+              'lash', 'brow', 'lip')
+
+
+def decimate_primitive(js, binc, prim, budget, grid, protect=False):
+    """Grid clustering con clave atributo-consciente (posicion + UV + normal).
+    grid = (mn, ext, axis) GLOBALES del modelo. Devuelve (attrs, indices) o
+    None si no se alcanza el budget sin cruzar costuras (prim queda intacto)."""
     at = prim['attributes']
     pos = read_accessor(js, binc, at['POSITION']).astype(np.float32)
     idx = read_accessor(js, binc, prim['indices']).astype(np.int64).reshape(-1, 3)
@@ -113,11 +131,47 @@ def decimate_primitive(js, binc, prim, budget, grid):
         return None
 
     mn, ext, axis = grid
+    uv = None
+    for uvname in ('TEXCOORD_0', 'TEXCOORD_1'):
+        if uvname in at:
+            uv = read_accessor(js, binc, at[uvname]).astype(np.float32)
+            break
+    nrm = None
+    if 'NORMAL' in at:
+        nrm = read_accessor(js, binc, at['NORMAL']).astype(np.float32)
+        nl = np.linalg.norm(nrm, axis=1, keepdims=True)
+        nrm = nrm / np.maximum(nl, 1e-8)
+    n_levels = 4
+
+    # densidad de texels del prim: unidades UV por unidad de mundo (mediana
+    # perimetral por triangulo). La celda UV se deriva de la celda espacial
+    # para que ambas se muevan en bloque: la reduccion dentro de una isla es
+    # tan eficaz como solo-posicion, y una costura (hueco UV > celda) JAMAS
+    # se cruza. En prim protegidos la celda UV se afina x4.
+    uv_scale = 0.0
+    if uv is not None:
+        e0 = pos[idx[:, 1]] - pos[idx[:, 0]]
+        e1 = pos[idx[:, 2]] - pos[idx[:, 0]]
+        warea = 0.5 * np.abs(e0[:, 0] * e1[:, 1] - e0[:, 1] * e1[:, 0])
+        f0 = uv[idx[:, 1]] - uv[idx[:, 0]]
+        f1 = uv[idx[:, 2]] - uv[idx[:, 0]]
+        uarea = 0.5 * np.abs(f0[:, 0] * f1[:, 1] - f0[:, 1] * f1[:, 0])
+        ok = warea > 1e-12
+        if ok.any():
+            uv_scale = float(np.median(np.sqrt(uarea[ok] / warea[ok])))
 
     def cluster(cells):
         cell = ext[axis] / cells
-        key = np.floor((pos - mn) / cell).astype(np.int64)
-        np.clip(key, 0, cells - 1, out=key)
+        cols = [np.floor((pos - mn) / cell).astype(np.int64)]
+        np.clip(cols[0], 0, cells - 1, out=cols[0])
+        if uv is not None and uv_scale > 0.0:
+            ucell = cell * uv_scale * (0.25 if protect else 0.5)
+            cols.append(np.floor(uv / ucell).astype(np.int64))
+        if nrm is not None:
+            nk = np.floor((nrm * 0.5 + 0.5) * n_levels).astype(np.int64)
+            np.clip(nk, 0, n_levels - 1, out=nk)
+            cols.append(nk)
+        key = np.concatenate(cols, axis=1)
         _, inv = np.unique(key, axis=0, return_inverse=True)
         inv = inv.reshape(-1)
         k = int(inv.max()) + 1
@@ -134,7 +188,10 @@ def decimate_primitive(js, binc, prim, budget, grid):
                 & (nidx[:, 0] != nidx[:, 2]))
         return rep, nidx[keep], int(keep.sum())
 
-    lo, hi, best = 2, 4096, 2
+    # prim protegido: nunca se busca por debajo de rejillas que preserven
+    # los rasgos pequenos de la cara (96 divisiones ~ celdas de 1.7 cm)
+    lo = 96 if protect else 2
+    hi, best = 4096, lo
     while lo <= hi:
         mid = (lo + hi) // 2
         _, idx_mid, tris_mid = cluster(mid)
@@ -255,7 +312,15 @@ def optimize_vrm(src, dst, tri_budget, maxtex):
         prim.pop('targets', None)
         prim.pop('extras', None)
         mesh_budget = max(24, int(tri_budget * n / max(total_tris, 1)))
-        r = decimate_primitive(js0, binc, prim, mesh_budget, grid)
+        mat_name = ''
+        mi = prim.get('material')
+        if mi is not None and mi < len(js0.get('materials', [])):
+            mat_name = (js0['materials'][mi].get('name') or '').lower()
+        protect = any(h in mat_name for h in FACE_HINTS)
+        r = decimate_primitive(js0, binc, prim, mesh_budget, grid, protect)
+        if r is None and n > mesh_budget:
+            print(f'  prim material="{mat_name}" se queda SIN decimar '
+                  f'({n} tris > budget {mesh_budget}; preserva costuras)')
         old = prim['attributes']
         new = {}
         if r is None:

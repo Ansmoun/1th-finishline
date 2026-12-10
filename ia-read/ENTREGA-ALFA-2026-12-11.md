@@ -106,9 +106,12 @@ Capturas de verificacion (sandbox, no versionadas): `build/vn_step0/1/2_*
 - `vrt_probe` + `pt_calib` compilan y corren limpios.
 
 ## 4. Pendientes para la proxima sesion
-1. **Reescritura del decimador** (`vrm_optimize.py`: preservar seams/normales)
-   + regeneracion de `characters_opt/` POR EL ADMIN con los originales
-   (resuelve 1a, el "plastico derretido").
+1. **Regeneracion de `characters_opt/` POR EL ADMIN con los originales**
+   (resuelve 1a, el "plastico derretido"). La reescritura del decimador YA
+   ESTA HECHA (commit posterior de esta sesion: claves posicion+UV+normal,
+   costuras jamas se cruzan, materiales de cara protegidos; verificado con
+   GLB sintetico: 0 tris cruzando costuras, 0 UVs inventadas). Instrucciones
+   exactas para el admin en `ia-read/INSTRUCCION-ADMIN-VRM.md`.
 2. El admin debe probar la VN en su PC (los retratos con GL se ven mejor que
    en el renderer software del sandbox) y dar el guion definitivo de la
    historia; el prototipo usa el borrador de `assets/dialogos/intro.txt`.
