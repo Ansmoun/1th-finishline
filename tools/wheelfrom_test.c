@@ -79,6 +79,15 @@ int main(void)
     if (SlotVertSig(&slots[dst]) == sOrig)
         return Fail("recarga no reaplica llantas del save");
 
+    /* 5) montaje con el coche fuente SIN cargar (queja del admin: en el
+       juego solo esta cargado el coche actual; el recargado del juego
+       fallaba en silencio). ModelLoadSlot debe cargar la fuente. */
+    ModelUnloadSlot(slots, src);
+    ModelUnloadSlot(slots, dst);
+    if (!ModelLoadSlot(slots, dst)) return Fail("recarga sin fuente");
+    if (SlotVertSig(&slots[dst]) == sOrig)
+        return Fail("recarga sin fuente cargada no monta");
+
     printf("OK wheelfrom: dst=%s src=%s vOrig=%d vSrc=%d\n",
            ModelDisplayName(dst), ModelDisplayName(src), vOrig, vSrc);
     return 0;

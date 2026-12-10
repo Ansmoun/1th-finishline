@@ -48,8 +48,9 @@ static const float kTireGrip[4]    = { 1.00f, 1.06f, 1.12f, 1.18f };
 static const float kBrakeForce[4]  = { 1.00f, 1.15f, 1.30f, 1.50f };
 static const float kBrakeHand[4]   = { 1.00f, 1.10f, 1.20f, 1.35f };
 
-/* Llantas: 8 juegos GLB (1..8) + originales (0, gratis) + rines
-   procedurales (A4, 9..11). */
+/* Precios historicos de llantas/rines: ya no se usan en la UI (la
+   seccion RINES solo monta llantas reales del catalogo, gratis); el
+   accesor queda para tests y claves de save antiguas. */
 static const int kWsetPrecio[TUNING_WHEELSET_COUNT + 1] = {
     0, 350, 420, 500, 560, 640, 720, 800, 900
 };
@@ -58,7 +59,6 @@ static const int kRimPrecio[3] = { 950, 1400, 1900 };
 static GarageTab s_tab = GAR_TAB_RENDIMIENTO;
 static int s_item = 0;
 static int s_perfCand[GAR_PERF_COUNT] = { 0, 0, 0 };
-static int s_wsetSel = 0;
 static float s_yaw = 0.0f;
 static char s_msg[96] = "";
 static float s_msgClock = 0.0f;
@@ -102,7 +102,7 @@ static const char *kRootDesc[GAR_TAB_COUNT] = {
     "Motor, neumaticos y frenos por etapas",
     "Pintura de 2 tonos, aleron y color",
     "Pegatinas multi-capa con editor en lienzo",
-    "Llantas, rines y montaje entre coches",
+    "Llantas de otros coches y color de rin",
 };
 
 /* Geometria del taller renovado (referencias: Tune Shop de GT4, columna
@@ -339,25 +339,6 @@ static void CycleZone(int carIdx, int zone, int dir)
     Msg("%s: %s", kZoneNames[zone], PaintName(nxt));
 }
 
-static void CycleWheelFrom(int carIdx, int dir)
-{
-    int cur = SaveGetCarWheelFrom(CarIdOf(carIdx));
-    /* 0 = llantas originales; 1..MODEL_COUNT-1 = coche fuente. */
-    int nxt = cur + dir;
-    if (nxt >= MODEL_COUNT) nxt = 0;
-    if (nxt < 0) nxt = MODEL_COUNT - 1;
-    SaveSetCarWheelFrom(CarIdOf(carIdx), nxt);
-    if (nxt > 0) {
-        if (ModelSetWheelFrom(carIdx, nxt, 1) == 0)
-            Msg("Llantas de %s montadas", ModelDisplayName(nxt));
-        else
-            MsgBad("%s no tiene llantas montables", ModelDisplayName(nxt));
-    } else {
-        ModelSetWheelFrom(carIdx, 0, 0);
-        Msg("Llantas originales restauradas");
-    }
-}
-
 static void PersistVisual(int carIndex, const ModelSlot *sl)
 {
     if (!sl || !sl->loaded) return;
@@ -455,7 +436,7 @@ static void TryInstallPerf(int carIndex, int cat)
     SaveSetOptionInt(PerfKey(carIndex, cat), cand);
 }
 
-/* Gancho de verificacion headless (uisnap_garage, uisnap_rimcycle): pestana/item
+/* Gancho de verificacion headless (uisnap_garage): pestana/item
    via 1TH_GARAGE_TAB (0..3) y 1TH_GARAGE_ITEM; re-aplica si el env cambia para
    poder ciclar estados entre pasos de un mismo proceso. */
 void GarageApplyDebugEnv(void)
@@ -473,8 +454,6 @@ void GarageApplyDebugEnv(void)
     s_root = false;
     if (item >= 0) s_item = item;
 }
-
-static void GarageFreeRimPreview(void);
 
 void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float dt)
 {
@@ -559,7 +538,6 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
         if (!s_root) {
             s_root = true;
             s_rootSel = (int)s_tab;
-            GarageFreeRimPreview();
             GarageCamSnap();
             return;
         }
@@ -577,16 +555,16 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
             }
         }
         *state = GAME_STATE_MENU;
-        GarageFreeRimPreview();
         return;
     }
 
-    if (IsKeyPressed(KEY_TAB)) {
+    /* TAB cicla secciones SOLO fuera del editor de vinilos: dentro del
+       editor TAB cambia de capa (VinylHandleInput). */
+    if (IsKeyPressed(KEY_TAB) && !vinylEdit) {
         s_tab = (GarageTab)((s_tab + 1) % GAR_TAB_COUNT);
         s_item = 0;
         s_root = false;
         s_rootSel = (int)s_tab;
-        GarageFreeRimPreview();
         GarageCamSnap();
         AudioSysUiNavigate();
     }
@@ -604,7 +582,6 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
             s_tab = (GarageTab)s_rootSel;
             s_item = 0;
             s_root = false;
-            GarageFreeRimPreview();
             GarageCamSnap();
             AudioSysUiNavigate();
         }
@@ -617,7 +594,6 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
                         s_tab = (GarageTab)i;
                         s_item = 0;
                         s_root = false;
-                        GarageFreeRimPreview();
                         GarageCamSnap();
                     } else {
                         s_rootSel = i;
@@ -642,7 +618,6 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
                 if ((int)s_tab != i) {
                     s_tab = (GarageTab)i;
                     s_item = 0;
-                    GarageFreeRimPreview();
                     GarageCamSnap();
                     AudioSysUiNavigate();
                 }
@@ -897,11 +872,13 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
         break;
     }
     case GAR_TAB_RINES: {
-        int rimN = ModelRimStyleCount();
-        int lastItem = TUNING_WHEELSET_COUNT + 1 + rimN;   /* "llantas de otro coche" */
-        int whColItem = lastItem + 1;                      /* color de rines */
-        if (s_item > whColItem) s_item = whColItem;
-        s_wsetSel = (s_item <= TUNING_WHEELSET_COUNT) ? s_item : 0;
+        /* Solo quedan las llantas REALES del catalogo (queja del admin:
+           "ni existen mas ruedas que las que tienen los coches").
+           0 = originales; 1..MODEL_COUNT-1 = llantas de ese coche, montadas
+           en vivo (carga bajo demanda de la fuente, gratis); MODEL_COUNT =
+           color del rin. */
+        int lastItem = MODEL_COUNT;   /* color de rines */
+        if (s_item > lastItem) s_item = lastItem;
         if (!vinylEdit && sl && sl->loaded) {
             bool act = IsMenuConfirmPressed();
             if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
@@ -909,53 +886,49 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
                 Rectangle pn2 = GaragePanelRect(scr, GetScreenWidth(),
                                                 GetScreenHeight());
                 Vector2 mp = GetMousePosition();
-                for (int i = 0; i <= whColItem; i++) {
+                for (int i = 0; i <= lastItem; i++) {
                     if (!CheckCollisionPointRec(mp,
                             GarageRimRowRect(i, scr, pn2))) continue;
-                    if (s_item == i && i < lastItem) act = true;
-                    else if (s_item != i) {
+                    if (s_item == i) {
+                        if (i == lastItem)
+                            CycleZone(carIdx, GAR_ZONE_WHEEL, 1);
+                        else
+                            act = true;
+                    } else {
                         s_item = i;
-                        s_wsetSel = (i <= TUNING_WHEELSET_COUNT) ? i : 0;
                         AudioSysUiNavigate();
                     }
                     break;
                 }
             }
-            /* A5 (#26): llantas montadas desde otro coche del catalogo. */
-            if (s_item == lastItem
-                && (IsMenuLeftPressed() || IsMenuRightPressed()))
-                CycleWheelFrom(carIdx, IsMenuRightPressed() ? 1 : -1);
             /* Color del rin por repintado del albedo (el neumatico se
                conserva); fallback a color plano por region. */
-            if (s_item == whColItem
+            if (s_item == lastItem
                 && (IsMenuLeftPressed() || IsMenuRightPressed()))
                 CycleZone(carIdx, GAR_ZONE_WHEEL,
                           IsMenuRightPressed() ? 1 : -1);
             if (act && s_item < lastItem) {
-                int idx = s_item;
-                if (GarageWsetOwned(carIdx, idx)) {
-                    if (!TuningApplyWheelSet(sl, idx)) {
-                        MsgBad("No se pudo montar el rin");
-                        break;
-                    }
+                int src = s_item;
+                if (src == 0) {
+                    ModelSetWheelFrom(carIdx, 0, 0);
+                    SaveSetCarWheelFrom(CarIdOf(carIdx), 0);
                     PersistVisual(carIdx, sl);
-                    Msg("Montadas las llantas %s", TuningWheelName(idx));
+                    Msg("Llantas originales restauradas");
                 } else {
-                    int precio = GarageWsetPrecio(idx);
-                    if (SaveGetMoney() < precio) {
-                        MsgBad("Dinero insuficiente: faltan %d",
-                               precio - SaveGetMoney());
+                    /* Carga bajo demanda del coche fuente: las mallas de
+                       rueda se COMPARTEN por puntero con el slot fuente, y
+                       ModelSetWheelFrom exige que este cargado. */
+                    if (!slots[src].loaded) ModelLoadSlot(slots, src);
+                    if (!slots[src].loaded || !slots[src].hasWheels
+                        || !slots[carIdx].hasWheels) {
+                        MsgBad("%s no tiene llantas montables",
+                               ModelDisplayName(src));
+                    } else if (ModelSetWheelFrom(carIdx, src, 1) != 0) {
+                        MsgBad("No se pudieron montar");
                     } else {
-                        SaveAddMoney(-precio);
-                        AudioSysUiCash();
-                        SaveSetOptionInt(WsetOwnKey(carIdx, idx), 1);
-                        if (!TuningApplyWheelSet(sl, idx)) {
-                            MsgBad("No se pudo montar el rin");
-                            break;
-                        }
+                        SaveSetCarWheelFrom(CarIdOf(carIdx), src);
                         PersistVisual(carIdx, sl);
-                        Msg("Compradas las llantas %s (-%d)",
-                            TuningWheelName(idx), precio);
+                        Msg("Llantas de %s montadas", ModelDisplayName(src));
                     }
                 }
             }
@@ -966,58 +939,8 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
     }
 }
 
-/* A9: preview 3D del rin procedural bajo el cursor (pestana RINES). */
-static Model s_rimPrev = { 0 };
-static int s_rimPrevStyle = -1;
-static Color s_rimPrevTint = { 0, 0, 0, 0 };
-static int s_rimPrevGen = 0;
-
-int GarageRimPreviewStyle(void) { return s_rimPrevStyle; }
-int GarageRimPreviewGen(void) { return s_rimPrevGen; }
 int GarageDebugTab(void) { return (int)s_tab; }
 int GarageDebugItem(void) { return s_item; }
-
-static void GarageFreeRimPreview(void)
-{
-    if (s_rimPrevStyle >= 0) UnloadModel(s_rimPrev);
-    s_rimPrev = (Model){ 0 };
-    s_rimPrevStyle = -1;
-    s_rimPrevTint = (Color){ 0, 0, 0, 0 };
-}
-
-static void DrawRimPreview(const ModelSlot *slots, int curSlot)
-{
-    int rimN = ModelRimStyleCount();
-    if (s_tab != GAR_TAB_RINES || rimN <= 0) { GarageFreeRimPreview(); return; }
-    int first = TUNING_WHEELSET_COUNT + 1;
-    if (s_item < first || s_item >= first + rimN)
-    {
-        GarageFreeRimPreview();
-        return;
-    }
-    int style = s_item - first;
-    Color tint = (curSlot >= 0 && slots[curSlot].loaded) ? slots[curSlot].tint
-                                                         : WHITE;
-    if (style != s_rimPrevStyle || s_rimPrevTint.r != tint.r
-        || s_rimPrevTint.g != tint.g || s_rimPrevTint.b != tint.b
-        || s_rimPrevTint.a != tint.a) {
-        Model m;
-        if (ModelRimMake(style, 0.66f, 0.30f, tint, &m)) {
-            GarageFreeRimPreview();
-            s_rimPrev = m;
-            s_rimPrevStyle = style;
-            s_rimPrevTint = tint;
-            s_rimPrevGen++;
-        }
-    }
-    if (s_rimPrevStyle < 0) return;
-    rlPushMatrix();
-    rlTranslatef(2.35f, 0.9f, 0.0f);
-    rlRotatef(30.0f, 0.0f, 1.0f, 0.0f);
-    rlRotatef((float)(GetTime() * 70.0), 1.0f, 0.0f, 0.0f);
-    DrawModel(s_rimPrev, (Vector3){ 0, 0, 0 }, 1.0f, WHITE);
-    rlPopMatrix();
-}
 
 void DrawGarageScene(const ModelSlot *slots, int curSlot)
 {
@@ -1064,7 +987,6 @@ void DrawGarageScene(const ModelSlot *slots, int curSlot)
     } else {
         ModelDrawPlaceholder((Color){ 120, 126, 138, 255 });
     }
-    DrawRimPreview(slots, curSlot);
     EndMode3D();
 }
 
@@ -1304,10 +1226,9 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
 
     /* Columna de navegacion (siempre visible): nombre, descripcion y
        valor actual de cada seccion. */
-    int instW = (carIdx >= 0 && slots[carIdx].loaded)
-              ? slots[carIdx].tuning.wheelSet : 0;
     char val[GAR_TAB_COUNT][96];
     if (carIdx >= 0 && slots[carIdx].loaded) {
+        int wsrcNav = SaveGetCarWheelFrom(CarIdOf(carIdx));
         snprintf(val[0], sizeof(val[0]), "Motor E%d  Neu E%d  Fre E%d",
                  GaragePerfStage(carIdx, 0), GaragePerfStage(carIdx, 1),
                  GaragePerfStage(carIdx, 2));
@@ -1315,7 +1236,10 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
         snprintf(val[2], sizeof(val[2]), "%d capa%s",
                  slots[carIdx].vinyl.layCount,
                  slots[carIdx].vinyl.layCount == 1 ? "" : "s");
-        snprintf(val[3], sizeof(val[3]), "%s", TuningWheelName(instW));
+        snprintf(val[3], sizeof(val[3]), "%s",
+                 (wsrcNav > 0 && wsrcNav < MODEL_COUNT)
+                     ? TextFormat("de %s", ModelDisplayName(wsrcNav))
+                     : "originales");
     } else {
         for (int i = 0; i < GAR_TAB_COUNT; i++)
             snprintf(val[i], sizeof(val[i]), "-");
@@ -1603,34 +1527,22 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
         }
         }
     } else {
-        int inst = (carIdx >= 0 && slots[carIdx].loaded)
-                 ? slots[carIdx].tuning.wheelSet : 0;
-        int rimN = ModelRimStyleCount();
-        for (int i = 0; i <= TUNING_WHEELSET_COUNT + 2 + rimN; i++) {
+        /* RINES simplificado (peticion admin): las unicas llantas reales
+           son las que traen los coches del catalogo. 0 = originales,
+           1..MODEL_COUNT-1 = llantas de ese coche, MODEL_COUNT = color. */
+        int wsrc = (carIdx >= 0) ? SaveGetCarWheelFrom(CarIdOf(carIdx)) : 0;
+        for (int i = 0; i <= MODEL_COUNT; i++) {
             Rectangle rr = GarageRimRowRect(i, s, pn);
             bool sel = (i == s_item);
             const char *name;
-            int precio = -1;
             if (i == 0) name = "Llantas originales";
-            else if (i <= TUNING_WHEELSET_COUNT) {
-                name = TextFormat("Juego de llantas %d", i);
-                precio = kWsetPrecio[i];
-            } else if (i == TUNING_WHEELSET_COUNT + 1 + rimN) {
-                int src = SaveGetCarWheelFrom(carIdx >= 0 ? CarIdOf(carIdx) : "?");
-                name = TextFormat("Llantas de otro coche: %s",
-                                  (src > 0 && src < MODEL_COUNT)
-                                      ? ModelDisplayName(src) : "originales");
-            } else if (i == TUNING_WHEELSET_COUNT + 2 + rimN) {
+            else if (i < MODEL_COUNT)
+                name = TextFormat("Llantas de %s", ModelDisplayName(i));
+            else
                 name = TextFormat("Color de rines: %s",
                                   (carIdx >= 0 && slots[carIdx].loaded)
                                       ? PaintName(PaintWheelsGet(carIdx)) : "-");
-            } else {
-                int r = i - (TUNING_WHEELSET_COUNT + 1);
-                name = TextFormat("Rin procedural: %s", TuningWheelName(i));
-                precio = kRimPrecio[r];
-            }
-            bool owned = (precio >= 0) && GarageWsetOwned(carIdx, i);
-            bool mounted = (i == inst);
+            bool mounted = (i == 0) ? (wsrc == 0) : (i == wsrc);
             if (sel) DrawRectangleRec(rr, Fade(UI_ACCENT, 0.22f));
             else if (mounted) DrawRectangleRec(rr, Fade(WHITE, 0.05f));
             UIText(name, (int)rr.x + (int)(14 * s), (int)rr.y + (int)(3 * s),
@@ -1638,14 +1550,10 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
                                       : (mounted ? Fade(RAYWHITE, 0.55f)
                                                  : LIGHTGRAY));
             const char *tag = mounted ? "MONTADO"
-                            : (precio < 0 ? "IZQ/DER"
-                            : (owned ? "tuyo - ENTER monta"
-                                     : TextFormat("$ %d", precio)));
+                            : (i == MODEL_COUNT ? "IZQ/DER" : "ENTER monta");
             int tw = UIMeasureText(tag, (int)(11 * s));
             Color tc = mounted ? Fade(GRAY, 0.8f)
-                     : (precio < 0 ? SKYBLUE
-                     : (owned ? LIME
-                     : (SaveGetMoney() >= precio ? LIME : ORANGE)));
+                     : (i == MODEL_COUNT ? SKYBLUE : LIME);
             UIText(tag, (int)rr.x + (int)rr.width - tw - (int)(10 * s),
                    (int)rr.y + (int)(4 * s), (int)(11 * s), tc);
             if (sel) UIText(">", (int)rr.x + (int)(2 * s),
