@@ -760,8 +760,17 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
         PaintRestoreSlot(slot, g_modelPaths[i]);
         {
             int wsrc = SaveGetCarWheelFrom(g_modelPaths[i]);
-            if (wsrc > 0 && wsrc < MODEL_COUNT && wsrc != i)
-                ModelSetWheelFrom(i, wsrc, 1);
+            if (wsrc > 0 && wsrc < MODEL_COUNT && wsrc != i) {
+                /* Las mallas de rueda se comparten por puntero con el
+                   slot fuente: si no esta cargado (el juego solo carga el
+                   coche actual), cargarlo bajo demanda o el montaje
+                   fallaba en silencio (queja: "sigue sin cambiar las
+                   ruedas" tras cerrar y abrir). */
+                if (g_slots != NULL && !g_slots[wsrc].loaded)
+                    LoadSlotModel(wsrc, &g_slots[wsrc]);
+                if (g_slots != NULL && g_slots[wsrc].loaded)
+                    ModelSetWheelFrom(i, wsrc, 1);
+            }
         }
         return true;
     }

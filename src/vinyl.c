@@ -428,9 +428,11 @@ static void VinylUpload(VinylState *v, Model *m)
                    && (memcmp(rb.data, v->canvas.data, (size_t)n) == 0);
             UnloadImage(rb);
             if (ok) return;
-        } else {
-            return;
         }
+        /* Readback NULL o no verificado: recargar la textura entera
+           (funciona en GL real y en el renderer por software). Antes un
+           readback NULL abortaba SIN recargar y el cambio de pintura no
+           se veia hasta reiniciar el juego. */
     }
     UnloadTexture(*tex);
     *tex = LoadTextureFromImage(v->canvas);

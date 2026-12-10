@@ -88,7 +88,6 @@ build uisnap_hud tools/uisnap_hud.c
 build uisnap_dialogo tools/uisnap_dialogo.c
 build uisnap_extras tools/uisnap_extras.c
 build uisnap_garage tools/uisnap_garage.c
-build uisnap_rimcycle tools/uisnap_rimcycle.c
 build music_audit tools/music_audit.c
 build music_loop_test tools/music_loop_test.c
 build uisnap_select tools/uisnap_select.c
