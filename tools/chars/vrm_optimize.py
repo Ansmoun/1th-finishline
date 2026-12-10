@@ -123,10 +123,14 @@ def write_accessor(js, bins, arr, target, normalized=False):
     return len(js['accessors']) - 1
 
 
-# materiales de rasgos faciales (convencion VRoid y similares): se protegen
-# con rejilla fina para que ojos/boca/cejas no colapsen
+# materiales de rasgos faciales y pelo (convencion VRoid y similares): se
+# protegen con rejilla fina para que ojos/boca/cejas/melena no colapsen.
+# NOTA 2026-12-10: 'hair' se agrega porque el pelo es lo mas visible en el
+# plano busto de la novela visual y con decimacion agresiva se ve derretido
+# (megumi: Hair_01 17601 -> 2300 tris). El torso (Body) no se puede proteger
+# por nombre sin proteger toda la piel, asi que se mantiene por budget alto.
 FACE_HINTS = ('face', 'eye', 'iris', 'mayu', 'mouth', 'tang', 'hoho',
-              'lash', 'brow', 'lip')
+              'lash', 'brow', 'lip', 'hair')
 
 
 def decimate_primitive(js, binc, prim, budget, grid, protect=False):
@@ -542,7 +546,12 @@ def main():
             tot_old += os.path.getsize(src)
         for lod in lods:
             tris_b, tex_b = (int(x) for x in lod.split(':'))
-            dst = os.path.join(args.dst, f'{stem}__lo{tris_b}.vrm')
+            # budget >= 99000 = sin decimacion efectiva: variante __hq de
+            # retratos (geometria completa, solo texturas comprimidas). El
+            # nombre deja de llevar el budget porque es fijo por diseno:
+            # PortraitPathOf prefiere __hq y cae a __lo16000/__lo6000.
+            suffix = 'hq' if tris_b >= 99000 else f'lo{tris_b}'
+            dst = os.path.join(args.dst, f'{stem}__{suffix}.vrm')
             tris, tb, outsz = optimize_vrm(src, dst, tris_b, tex_b,
                                            flip_uv=args.flip_uv)
             tot_new += outsz
