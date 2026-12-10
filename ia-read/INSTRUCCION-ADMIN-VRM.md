@@ -1,53 +1,53 @@
-# INSTRUCCION AL ADMIN — regenerar los VRM optimizados en tu maquina
+# VRM: causa raiz FINAL del "plastico derretido" (2026-12-10)
 
-Los VRM originales (31-62k tris) SOLO existen en tu maquina: en el sandbox y
-en el repo `assets/characters/` esta vacio. Los `assets/characters_opt/*`
-actuales fueron generados con un decimador que agrupaba vertices SOLO por
-posicion y se quedaba un UV/normal arbitrario por cluster: eso colapsaba las
-costuras de cara/pelo/ojos y producia el efecto "plastico derretido" (ojos a
-~20 tris, cara fundida). El decimador YA ESTA REESCRITO (claves
-posicion+UV+normal: jamas cruza una costura; materiales de cara protegidos).
+## Resumen para el admin
 
-## Pasos en tu maquina (una vez)
+El "plastico derretido" NO era (solo) el decimador. Esta sesion se
+demostraron con harnesses dos causas reales y se aplicaron fixes:
 
-```bash
-cd <tu-copia-del-repo>
-git pull                      # trae el decimador nuevo
+1. **La camara de retratos mostraba la ESPALDA.** Los VRM de VRoid miran
+   hacia -Z; PortraitRender tenia la camara en +Z. Los retratos del modo
+   historia mostraban la parte de atras del personaje (pelo y ropa sin
+   cara). FIX: camara en -Z en src/portrait.c. Verificado con bind y con
+   animacion: los rasgos del atlas facial salen en posicion anatomica
+   correcta.
 
-# 1. asegurarte de que los VRM ORIGINALES estan en assets/characters/
-ls assets/characters/*.vrm    # deben listar tus modelos originales
-#    (si los tienes en otro lado, copialos a assets/characters/)
+2. **El GLB reempaquetado tenia 3 skins identicas** (VRoid emite una skin
+   por nodo mesh: Face/Body/Hair). raylib solo carga skins[0]
+   ("can only load one skin"). FIX: vrm_optimize.py ahora colapsa las
+   skins identicas a una sola al reempaquetar (verificado en los 21 VRM
+   originales: todas comparten exactamente el mismo array de joints).
+   Los characters_opt del repo ya estan REGENERADOS con esto (34 archivos,
+   133 MB, proteccion facial activa).
 
-# 2. regenerar las variantes optimizadas
-python3 tools/chars/vrm_optimize.py
-#    genera assets/characters_opt/<nombre>__lo16000.vrm y __lo6000.vrm
-#    (requiere python3 con numpy y Pillow)
+3. **La RT de retratos era 512x640** y se escala a la altura de la
+   pantalla (pixelado/borroso). FIX: 1024x1280 (mismo aspecto).
 
-# 3. mirar el log: cada prim de cara debe decir "se queda SIN decimar
-#    (preserva costuras)" o decimarse sin quejas; los de cuerpo/pelo se
-#    reducen normalmente.
+## UNA verificacion que SOLO puedes hacer tu (GPU real)
 
-# 4. PROBAR EN EL JUEGO antes de subir: los personajes en el selector,
-#    el taller y un dialogo. La cara NO debe verse fundida.
+El renderer software del sandbox (RLSW) muestrea las texturas con v
+invertido respecto a raylib real (demostrado con un quad GLB sintetico de
+gradiente en /tmp, no commiteado). NO se cambio ninguna UV: en raylib real
+la convencion glTF se cumple y los rasgos deben verse bien.
 
-# 5. si el veredicto visual es bueno:
-git add assets/characters_opt
-git commit -m "Regenerar characters_opt con el decimador nuevo (sin melt)"
-git push origin main
+**Al abrir el juego en tu PC**: mira un retrato del modo historia.
+- Si ojos/cejas/boca estan bien -> nada mas que hacer.
+- Si los ves verticalmente invertidos (boca arriba, ojos abajo) ->
+  regenerar con el flip: `python3 tools/chars/vrm_optimize.py
+  --in assets/characters --out assets/characters_opt --flip-uv`
+  (bandera nueva, apagada por defecto; razon documentada en el codigo).
+
+## Dato util
+
+Los originales de los 21 personajes siguen en el ref del PR #12
+(`refs/pull/12/head`, rama borrada pero GitHub conserva el head). Asi fue
+como se regeneraron los characters_opt del repo sin acceso a tu PC:
 ```
-
-## Que cambia respecto a los lo16000 actuales
-
-- Las UVs de salida son SIEMPRE UVs exactas de la entrada (nunca promedios):
-  0 triangulos cruzan costuras (verificado con GLB sintetico en sandbox).
-- Ojos/cejas/boca (materiales Face/Eye/Mayu/Mouth/Hoho/Tang/Lash/Brow/Iris/
-  Lip) van protegidos: si su budget no alcanza sin perder rasgos, el prim se
-  queda SIN decimar completo. Puede que el total supere los 16000 tris
-  declarados: es a proposito, pesado pero bonito gana a ligero pero derretido.
-- El tamaño de archivo baja igual por el dedupe/resize de texturas.
-
-## Si aun asi algo se ve mal
-
-Guarda captura y dimelo QUÉ personaje y QUÉ zona (cara/pelo/ropa): el
-decimador tiene dos perillas (`FACE_HINTS` y `min_cells` del prim protegido,
-en `tools/chars/vrm_optimize.py`) que se pueden ajustar sin reescribir nada.
+git fetch origin refs/pull/12/head:pr12
+git ls-tree -r pr12 --name-only | grep 'assets/characters/.*\.vrm$'
+git show pr12:<ruta> > <id>.vrm
+```
+Los 4 ids que se recortaron por peso en el aligerado siguen fuera del repo
+(1620000625477528222, 3490374042844579208, 3899746757365845562,
+8385614449951240169); sus derivados nuevos quedaron en el sandbox por si
+los quieres re-agregar.

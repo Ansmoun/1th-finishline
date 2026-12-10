@@ -283,7 +283,7 @@ def optimize_textures(js0, js, binc, maxdim):
     return new_images, img_map, total
 
 
-def optimize_vrm(src, dst, tri_budget, maxtex):
+def optimize_vrm(src, dst, tri_budget, maxtex, flip_uv=False):
     js, binc = read_glb(src)
     js0 = json.loads(json.dumps(js))
     bins = []
@@ -321,6 +321,13 @@ def optimize_vrm(src, dst, tri_budget, maxtex):
         if r is None and n > mesh_budget:
             print(f'  prim material="{mat_name}" se queda SIN decimar '
                   f'({n} tris > budget {mesh_budget}; preserva costuras)')
+        # NOTA 2026-12-10: NO invertir UVs aqui. Verificado con quad GLB
+        # sintetico de gradiente: raylib real sube la textura con fila 0 =
+        # v=0, que ES la convencion glTF (uv 0,0 = top-left) -> correcto sin
+        # flip. El renderer software RLSW del sandbox muestrea v invertido
+        # (bug del sandbox, igual que su framebuffer: las capturas de pistas
+        # salian "al reves"); flippear UVs aqui arreglaria el sandbox pero
+        # romperia la GPU real del admin y Android.
         old = prim['attributes']
         new = {}
         if r is None:
@@ -328,6 +335,9 @@ def optimize_vrm(src, dst, tri_budget, maxtex):
                          'COLOR_0', 'JOINTS_0', 'WEIGHTS_0'):
                 if name in old:
                     arr = read_accessor(js0, binc, old[name])
+                    if flip_uv and name in ('TEXCOORD_0', 'TEXCOORD_1'):
+                        arr = arr.astype(np.float32)
+                        arr[:, 1] = 1.0 - arr[:, 1]
                     new[name] = write_accessor(js, bins, arr, 34962)
             iarr = read_accessor(js0, binc, prim['indices'])
             prim['indices'] = write_accessor(js, bins, iarr, 34963)
@@ -336,6 +346,8 @@ def optimize_vrm(src, dst, tri_budget, maxtex):
             for name in ('POSITION', 'NORMAL', 'TEXCOORD_0', 'TEXCOORD_1',
                          'COLOR_0'):
                 if name in attrs:
+                    if flip_uv and name in ('TEXCOORD_0', 'TEXCOORD_1'):
+                        attrs[name][:, 1] = 1.0 - attrs[name][:, 1]
                     new[name] = write_accessor(js, bins, attrs[name], 34962)
             for name in ('JOINTS_0', 'WEIGHTS_0'):
                 if name in attrs:
@@ -429,12 +441,37 @@ def optimize_vrm(src, dst, tri_budget, maxtex):
         js['extensions']['VRM'] = ext
     js.pop('extensionsUsed', None) if False else None
 
-    # --- skins: inverseBindMatrices apuntaba a accessors viejos ---
-    for skin in js.get('skins', []):
-        ibm = skin.get('inverseBindMatrices')
+    # --- skins: colapsar las skins duplicadas + reescribir IBM ---
+    # VRoid emite una skin IDENTICA por nodo mesh (Face/Body/Hair, mismo array
+    # de joints verificado en los 21 VRM originales). raylib solo carga
+    # skins[0] ("can only load one skin") y los meshes de las otras skins
+    # pierden su mapeo de huesos -> deformacion con huesos ajenos. Conservar
+    # una sola skin corregirlo sin remapear JOINTS_0 (identicos por indice).
+    sk = js.get('skins', [])
+    if len(sk) > 1:
+        jsets = {tuple(s.get('joints', [])) for s in sk}
+        if len(jsets) == 1:
+            ibm = sk[0].get('inverseBindMatrices')
+            if ibm is not None:
+                arr = read_accessor(js0, binc, ibm)
+                sk[0]['inverseBindMatrices'] = write_accessor(js, bins, arr, 0)
+            js['skins'] = [sk[0]]
+            for node in js.get('nodes', []):
+                if 'skin' in node:
+                    node['skin'] = 0
+            print(f'  skins: {len(sk)} -> 1 (joints identicos, colapsadas)')
+        else:
+            print(f'  AVISO: {len(sk)} skins con joints distintos: no colapsadas')
+            for skin in sk:
+                ibm = skin.get('inverseBindMatrices')
+                if ibm is not None:
+                    arr = read_accessor(js0, binc, ibm)
+                    skin['inverseBindMatrices'] = write_accessor(js, bins, arr, 0)
+    elif sk:
+        ibm = sk[0].get('inverseBindMatrices')
         if ibm is not None:
             arr = read_accessor(js0, binc, ibm)
-            skin['inverseBindMatrices'] = write_accessor(js, bins, arr, 0)
+            sk[0]['inverseBindMatrices'] = write_accessor(js, bins, arr, 0)
 
     # buffer final
     body = b''.join(d for d, _ in bins)
@@ -469,6 +506,13 @@ def main():
     ap.add_argument('--lod', action='append', default=None,
                     help='tris:maxtex, repetible (default 16000:1024 y 6000:512)')
     ap.add_argument('--only', default=None)
+    ap.add_argument('--flip-uv', dest='flip_uv', action='store_true',
+                    help='invertir UV v (1-v). OFF por defecto: raylib real '
+                         'sube fila 0 de la imagen a v=0, que es la convencion '
+                         'glTF. Usar SOLO si en la GPU real se observan los '
+                         'rasgos faciales verticalmente invertidos (el '
+                         'renderer software RLSW del sandbox muestrea v al '
+                         'reves y NO es senal de nada).')
     args = ap.parse_args()
     lods = args.lod or ['16000:1024', '6000:512']
 
@@ -486,7 +530,8 @@ def main():
         for lod in lods:
             tris_b, tex_b = (int(x) for x in lod.split(':'))
             dst = os.path.join(args.dst, f'{stem}__lo{tris_b}.vrm')
-            tris, tb, outsz = optimize_vrm(src, dst, tris_b, tex_b)
+            tris, tb, outsz = optimize_vrm(src, dst, tris_b, tex_b,
+                                           flip_uv=args.flip_uv)
             tot_new += outsz
             print(f'{fn} -> {os.path.basename(dst)}: {tris} tris, tex={tb/1e6:.1f}MB, '
                   f'{outsz/1e6:.1f}MB gzip')

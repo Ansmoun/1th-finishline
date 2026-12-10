@@ -170,9 +170,14 @@ static void PortraitRender(PortraitEntry *e)
     /* Encuadre verificado con tools/pt_calib y vrt_probe (bind/idle/stretch):
        cabeza al ~15% del alto de la RT, plano medio hasta las rodillas; los
        clips animados (hips convencion absoluta, ver anim_vrm.c) se mantienen
-       dentro del encuadre. */
+       dentro del encuadre. Camara en -Z (2026-12-10): los VRM de VRoid
+       miran hacia -Z; con la camara en +Z los retratos mostraban la ESPALDA
+       del personaje (pelo/ropa sin cara), causa raiz del "plastico
+       derretido" reportado por el admin. Verificado con vrt_probe: con -Z
+       los rasgos del atlas facial salen en posicion anatomica correcta,
+       incluso con la animacion aplicada. */
     float dist = 1.30f * h;
-    Camera3D cam = { { 0.0f, headY, dist }, { 0.0f, headY - 0.155f * h, 0.0f },
+    Camera3D cam = { { 0.0f, headY, -dist }, { 0.0f, headY - 0.155f * h, 0.0f },
                      { 0, 1, 0 }, 32.0f, 0 };
 
     BeginTextureMode(e->tex);
@@ -232,7 +237,11 @@ bool LoadPortraitVrm(const char *vrmName, RenderTexture *out)
     e = &s_cache[s_count++];
     memset(e, 0, sizeof(*e));
     snprintf(e->vrmName, sizeof(e->vrmName), "%s", vrmName);
-    e->tex = LoadRenderTexture(512, 640);
+    /* 1024x1280 (2026-12-10): la RT anterior de 512x640 se escalaba a la
+       altura de la pantalla y se veia pixelada/borrosa, lo que sumaba a la
+       percepcion de "plastico derretido". Mismo aspecto 0.8: el encuadre no
+       cambia. Coste: ~5MB de VRAM por retrato activo. */
+    e->tex = LoadRenderTexture(1024, 1280);
 
     char rel[160];
     PortraitPathOf(vrmName, rel, sizeof(rel));
