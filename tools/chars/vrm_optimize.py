@@ -69,20 +69,27 @@ def read_accessor(js, binc, idx):
 
 
 def read_accessor_ex(accs, views, binc, idx):
+    # NOTA 2026-12-10 (fix "texturas rotas"): el array se devuelve con su dtype
+    # ORIGINAL (u16/u32/u8/f32). Antes se convertia todo a float32 salvo u16:
+    # los INDICES u32 salian como float32 y write_accessor los reescribia con
+    # componentType FLOAT (5126), prohibido por glTF para indices -> raylib
+    # los rechazaba ("Indices data format not supported"), quedaba
+    # mesh.indices=NULL y dibujaba la malla como NO indexada (triangleCount*3
+    # vertices de un buffer menor) = trianguillos basura = "plastico
+    # derretido". Tampoco se toca 'normalized' aqui: newbyteorder() era un bug
+    # (intercambiaria endianness); los valores crudos se reescriben tal cual y
+    # el flag normalized se propaga en write_accessor.
     acc = accs[idx]
     ncomp = VTYPES[acc['type']]
     dt = NDTYPE[acc['componentType']]
-    if acc.get('normalized'):
-        dt = np.dtype(dt).newbyteorder()
     bv = views[acc['bufferView']]
     base = bv.get('byteOffset', 0) + acc.get('byteOffset', 0)
     count = acc['count']
     arr = np.frombuffer(binc, dtype=dt, count=count * ncomp, offset=base)
-    arr = arr.astype(np.float32 if dt != np.uint16 else np.uint16)
     return arr.reshape(count, ncomp)
 
 
-def write_accessor(js, bins, arr, target):
+def write_accessor(js, bins, arr, target, normalized=False):
     arr = np.ascontiguousarray(arr)
     if arr.dtype == np.int64:
         arr = arr.astype(np.uint32 if arr.min() >= 0 else np.int32)
@@ -107,6 +114,8 @@ def write_accessor(js, bins, arr, target):
     js['bufferViews'].append(bv)
     acc = {'bufferView': len(js['bufferViews']) - 1,
            'componentType': comp, 'count': len(arr), 'type': itype}
+    if normalized:
+        acc['normalized'] = True
     if arr.ndim > 1 and arr.shape[1] == 3:
         acc['min'] = [float(v) for v in arr.min(axis=0)]
         acc['max'] = [float(v) for v in arr.max(axis=0)]
@@ -338,9 +347,13 @@ def optimize_vrm(src, dst, tri_budget, maxtex, flip_uv=False):
                     if flip_uv and name in ('TEXCOORD_0', 'TEXCOORD_1'):
                         arr = arr.astype(np.float32)
                         arr[:, 1] = 1.0 - arr[:, 1]
-                    new[name] = write_accessor(js, bins, arr, 34962)
+                    new[name] = write_accessor(
+                        js, bins, arr, 34962,
+                        normalized=bool(js0['accessors'][old[name]].get('normalized')))
             iarr = read_accessor(js0, binc, prim['indices'])
-            prim['indices'] = write_accessor(js, bins, iarr, 34963)
+            prim['indices'] = write_accessor(
+                js, bins, iarr, 34963,
+                normalized=bool(js0['accessors'][prim['indices']].get('normalized')))
         else:
             attrs, nidx = r
             for name in ('POSITION', 'NORMAL', 'TEXCOORD_0', 'TEXCOORD_1',

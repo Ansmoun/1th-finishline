@@ -1,9 +1,9 @@
-# VRM: causa raiz FINAL del "plastico derretido" (2026-12-10)
+# VRM: causa raiz FINAL del "plastico derretido" (2026-12-10, ACTUALIZADA)
 
 ## Resumen para el admin
 
-El "plastico derretido" NO era (solo) el decimador. Esta sesion se
-demostraron con harnesses dos causas reales y se aplicaron fixes:
+El "plastico derretido" tenia CUATRO causas reales, todas con fix
+aplicado y verificado:
 
 1. **La camara de retratos mostraba la ESPALDA.** Los VRM de VRoid miran
    hacia -Z; PortraitRender tenia la camara en +Z. Los retratos del modo
@@ -12,15 +12,27 @@ demostraron con harnesses dos causas reales y se aplicaron fixes:
    animacion: los rasgos del atlas facial salen en posicion anatomica
    correcta.
 
-2. **El GLB reempaquetado tenia 3 skins identicas** (VRoid emite una skin
+2. **LOS INDICES SE REESCRIBIAN COMO FLOAT (CAUSA PRINCIPAL DE LAS
+   "TEXTURAS COMPLETAMENTE ROTAS").** vrm_optimize.py convertia los
+   indices u32 a float32 al reempaquetar y los escribia con
+   componentType FLOAT (5126), prohibido por glTF. Raylib los rechazaba
+   ("Indices data format not supported"), quedaba mesh.indices = NULL y
+   dibujaba cada prim como malla NO indexada (triangleCount*3 vertices
+   de un buffer con menos) = triangulos basura superpuestos = modelo
+   fragmentado/derretido en CUALQUIER GPU. FIX: read_accessor preserva
+   el dtype original (u32 indices -> u32, joints u16 -> u16) y se
+   propaga el flag normalized. Verificacion: reempaquetado sin decimar
+   vs original = render identico PIXEL A PIXEL (diff 0.0 sobre
+   1024x1280). Los 34 characters_opt del repo YA ESTAN regenerados con
+   el fix.
+
+3. **El GLB reempaquetado tenia 3 skins identicas** (VRoid emite una skin
    por nodo mesh: Face/Body/Hair). raylib solo carga skins[0]
    ("can only load one skin"). FIX: vrm_optimize.py ahora colapsa las
    skins identicas a una sola al reempaquetar (verificado en los 21 VRM
    originales: todas comparten exactamente el mismo array de joints).
-   Los characters_opt del repo ya estan REGENERADOS con esto (34 archivos,
-   133 MB, proteccion facial activa).
 
-3. **La RT de retratos era 512x640** y se escala a la altura de la
+4. **La RT de retratos era 512x640** y se escala a la altura de la
    pantalla (pixelado/borroso). FIX: 1024x1280 (mismo aspecto).
 
 ## UNA verificacion que SOLO puedes hacer tu (GPU real)
