@@ -3,8 +3,9 @@
      "VRMA1" | u8 res | u16 fps | u32 frames | u32 boneCount
      boneCount x 32B nombre | frames x (boneCount x 4f32 quat, 3f32 hips)
    Los quats son reemplazo de la rotacion LOCAL del hueso humanoide respecto
-   a la T-pose (convencion VRMA/UniVRM); la traslacion de hips es relativa a
-   su posicion de T-pose, en metros, Y arriba.
+   a la T-pose (convencion VRMA/UniVRM); la traslacion de hips es la altura
+   ABSOLUTA en espacio normalizado (T-pose = 1.0), Y arriba: se escala por
+   la altura real de hips del modelo (verificado con los 3 clips).
    Aplicacion: se reconstruyen poses MUNDO por hueso (cadena de padres) y se
    genera un ModelAnimation de raylib; UpdateModelAnimation hace el skinning
    (CPU o GPU segun shader). Los huesos sin canal quedan en bind pose, asi
@@ -197,7 +198,9 @@ bool VrmPlayerBuildAnim(const VrmPlayer *p, Model *model, ModelAnimation *out)
        respecto a la T-pose (los huesos humanoide de un VRM normalizado tienen
        rotacion local identidad en reposo), y la traslacion de hips viene en
        espacio normalizado con la altura de T-pose = 1.0, asi que se escala
-       por la altura real de hips del modelo y REEMPLAZA su posicion local. */
+       por la altura real de hips del modelo y REEMPLAZA su posicion local.
+       Verificado con thinking/idle/stretch: hips y ≈ 1.0-1.03 constante
+       (altura absoluta, no delta), t*hipsH reproduce la pose correcta. */
     float hipsH = 1.0f;
     if (hipsClip >= 0 && p->boneIdx[hipsClip] >= 0) {
         float y = model->skeleton.bindPose[p->boneIdx[hipsClip]].translation.y;

@@ -163,12 +163,17 @@ static void PortraitRender(PortraitEntry *e)
 {
     float h = e->bb.max.y - e->bb.min.y;
     if (h <= 0.001f) h = 1.0f;
-    /* primer plano: rostro y hombros (queja admin: el retrato se veia
-       lejano y borroso; encuadre mas cerrado y textura 512) */
+    /* Novela visual: plano BUSTO (cabeza + pecho), peticion del admin
+       "personajes en primer plano 3D". Margen superior holgado: los clips
+       balancean las caderas y la cabeza sube/baja respecto al bbox. */
     float headY = e->bb.max.y - 0.10f * h;
-    float dist = 0.78f * h;
-    Camera3D cam = { { 0.0f, headY, dist }, { 0.0f, headY - 0.015f * h, 0.0f },
-                     { 0, 1, 0 }, 30.0f, 0 };
+    /* Encuadre verificado con tools/pt_calib y vrt_probe (bind/idle/stretch):
+       cabeza al ~15% del alto de la RT, plano medio hasta las rodillas; los
+       clips animados (hips convencion absoluta, ver anim_vrm.c) se mantienen
+       dentro del encuadre. */
+    float dist = 1.30f * h;
+    Camera3D cam = { { 0.0f, headY, dist }, { 0.0f, headY - 0.155f * h, 0.0f },
+                     { 0, 1, 0 }, 32.0f, 0 };
 
     BeginTextureMode(e->tex);
     ClearBackground((Color){ 22, 22, 28, 255 });
@@ -227,7 +232,7 @@ bool LoadPortraitVrm(const char *vrmName, RenderTexture *out)
     e = &s_cache[s_count++];
     memset(e, 0, sizeof(*e));
     snprintf(e->vrmName, sizeof(e->vrmName), "%s", vrmName);
-    e->tex = LoadRenderTexture(512, 512);
+    e->tex = LoadRenderTexture(512, 640);
 
     char rel[160];
     PortraitPathOf(vrmName, rel, sizeof(rel));

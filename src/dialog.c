@@ -81,6 +81,8 @@ bool DialogSceneLoad(const char *path, DialogState *d)
                 Trim(k); Trim(v);
                 if (strcmp(k, "anim") == 0)
                     snprintf(d->scene.anim, sizeof(d->scene.anim), "%.31s", v);
+                else if (strcmp(k, "fondo") == 0)
+                    snprintf(d->scene.fondo, sizeof(d->scene.fondo), "%.63s", v);
             }
             continue;
         }
@@ -96,6 +98,10 @@ bool DialogSceneLoad(const char *path, DialogState *d)
                 snprintf(node->next, DIALOG_MAX_ID, "%.*s", DIALOG_MAX_ID - 1, v);
             else if (strcmp(k, "set") == 0)
                 snprintf(node->set, DIALOG_MAX_ID, "%.*s", DIALOG_MAX_ID - 1, v);
+            else if (strcmp(k, "fondo") == 0)
+                snprintf(node->fondo, sizeof(node->fondo), "%.63s", v);
+            else if (strcmp(k, "anim") == 0)
+                snprintf(node->anim, sizeof(node->anim), "%.31s", v);
             else if (strcmp(k, "opcion") == 0 && node->optionCount < DIALOG_MAX_OPTIONS) {
                 DialogOption *o = &node->options[node->optionCount];
                 char *arr = strstr(v, "->");
