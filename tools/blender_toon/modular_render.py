@@ -1,73 +1,125 @@
 #!/usr/bin/env python3
-"""Modularidad del evo9 (peticion del admin): separa aleron y ruedas en GLBs
-propios, carroceria blanca, y un modulo de luces emisivo NUEVO (el GLB original
-no tiene geometria de luces: eran pintura de la textura, por eso en toon se
-ven negras). Exporta a assets/cars/evo9_modular/ en coordenadas de coche
-(montar = importar los 4 en el origen):
+"""Modularidad del evo9 v2 (feedback del admin, 16/20): NADA de geometria de
+cubos. Todo sale de la textura original (Image_0 del body):
 
-  evo9_body.glb    carroceria blanca + cristales + interior
-  evo9_wing.glb    aleron (blanco)
-  evo9_wheels.glb  4 ruedas + 4 pinzas, materiales originales
-  evo9_lights.glb  2 faros (blanco calido) + 2 pilotos (rojo), EMISIVOS
+  1) RECOLOR SELECTIVO: naranja -> blanco en la textura (S->0.04, V se
+     conserva para mantener sombras/AO). Los grises, negros y demas detalles
+     de la textura NO se tocan. Las regiones UV de las luces quedan EXCLUIDAS
+     del recolor (los pilotos pintados son naranja y deben seguir como el
+     modelo original).
+  2) LUCES POR TEXTURA: las zonas UV de faros/pilotos (determinadas por la
+     posicion 3D de las caras del mesh, no a ojo) se rasterizan a una mascara
+     luces_mask.png; en el render toon esa mascara modula la EMISION con el
+     color de la propia textura -> las luces se ven con su textura toonizada
+     y encendidas.
 
-Renders toon (misma receta que toon_render.py): aleron solo, rueda sola,
-coche armado en 3/4 y de frente (verificacion de los faros).
+Exporta a assets/cars/evo9_modular/ (coordenadas de coche):
+  evo9_body.glb    carroceria (textura recolorizada) + cristales + interior
+  evo9_wing.glb    aleron (misma textura recolorizada)
+  evo9_wheels.glb  4 ruedas + 4 pinzas (texturas originales)
+  luces_mask.png   mascara de emision (faros+pilotos), 1024x1024
 
   blender -b --factory-startup -P modular_render.py -- build
   blender -b --factory-startup -P modular_render.py -- wing|wheel|car
+  MOD_NOGLOW=1 ... -- car   # emision apagada (A/B de verificacion)
 """
 import math
 import os
 import sys
 
 import bpy
+import numpy as np
 
 GLB = os.environ.get("EVO9_GLB", "assets/cars/evo9.glb")
 OUT = os.environ.get("MOD_OUT", "assets/cars/evo9_modular")
 RENDER_OUT = os.environ.get("MOD_RENDER_OUT", ".")
 
-# criterio de aleron medido por sonda: blade z~0.4-0.75, y -2.1..-1.5,
-# endplates hasta z 0.75; la tapa del maletero esta en z<=0.33 (NO tocar)
 WING_Y_MAX = -1.40
 WING_Z_MIN = 0.35
 
-WHITE = (0.92, 0.92, 0.94)
+# cajas de luces en espacio de coche (medidas con sondas de la malla):
+#   faros: cara frontal, bumper z=-0.46..0.06
+#   pilotos: cola real y=-2.084, fender bulge hasta y~-2.13
+HEAD = dict(y_min=2.05, y_max=3.0, z_min=-0.20, z_max=0.12, ax_min=0.15)
+TAIL = dict(y_min=-3.0, y_max=-1.95, z_min=0.00, z_max=0.22)
 
 
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def build_paint_white():
-    mat = bpy.data.materials.new("paint_white")
-    mat.use_nodes = True
-    p = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    p.inputs["Base Color"].default_value = (*WHITE, 1.0)
-    p.inputs["Metallic"].default_value = 0.10
-    p.inputs["Roughness"].default_value = 0.35
-    return mat
+def img_pixels(im):
+    w, h = im.size
+    a = np.array(im.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    return a[::-1]          # Blender pone el origen abajo; lo paso arriba
 
 
-def build_light_mat(name, color, strength):
-    mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
-    nt = mat.node_tree
-    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
-    em = nt.nodes.new("ShaderNodeEmission")
-    em.inputs["Color"].default_value = (*color, 1.0)
-    em.inputs["Strength"].default_value = strength
-    nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
-    return mat
+def set_img_pixels(im, a):
+    w, h = im.size
+    im.pixels = a[::-1].ravel().tolist()
 
 
-def add_box(name, size, loc, mat):
-    bpy.ops.mesh.primitive_cube_add(size=2.0, location=loc)
-    o = bpy.context.object
-    o.name = name
-    o.scale = (size[0] / 2, size[1] / 2, size[2] / 2)
-    o.data.materials.append(mat)
-    bpy.ops.object.transform_apply(scale=True)
-    return o
+def rgb_to_hsv(px):
+    r, g, b = px[..., 0], px[..., 1], px[..., 2]
+    mx = px.max(axis=-1)
+    mn = px.min(axis=-1)
+    d = mx - mn
+    s = np.where(mx > 0, d / np.maximum(mx, 1e-9), 0)
+    h = np.zeros_like(mx)
+    m = (mx == r) & (d > 0)
+    h[m] = ((g - b)[m] / d[m]) % 6
+    m = (mx == g) & (d > 0)
+    h[m] = ((b - r)[m] / d[m]) + 2
+    m = (mx == b) & (d > 0)
+    h[m] = ((r - g)[m] / d[m]) + 4
+    return h * 60, s, mx
+
+
+def light_uv_mask(body):
+    """Mascara 1024x1024 con las islas UV de las caras de faros/pilotos."""
+    uv = body.data.uv_layers[0]
+    mw = body.matrix_world
+    mask = np.zeros((1024, 1024), dtype=np.float32)
+    regions = []
+    for poly in body.data.polygons:
+        ws = [mw @ body.data.vertices[vi].co for vi in poly.vertices]
+        y = sum(p.y for p in ws) / len(ws)
+        z = sum(p.z for p in ws) / len(ws)
+        ax = abs(sum(p.x for p in ws) / len(ws))
+        inhead = (HEAD["y_min"] < y < HEAD["y_max"]
+                  and HEAD["z_min"] < z < HEAD["z_max"] and ax > HEAD["ax_min"])
+        intail = (TAIL["y_min"] < y < TAIL["y_max"]
+                  and TAIL["z_min"] < z < TAIL["z_max"])
+        if not (inhead or intail):
+            continue
+        regions.append(0 if inhead else 1)
+        loops = [uv.data[li].uv for li in poly.loop_indices]
+        # triangulacion en abanico + rasterizado barycentrico
+        for k in range(1, len(loops) - 1):
+            tri = [loops[0], loops[k], loops[k + 1]]
+            xs = np.array([t[0] for t in tri]) * 1024
+            ys = np.array([t[1] for t in tri]) * 1024
+            x0, x1 = int(max(0, xs.min())), int(min(1023, xs.max()) + 1)
+            y0, y1 = int(max(0, ys.min())), int(min(1023, ys.max()) + 1)
+            if x1 <= x0 or y1 <= y0:
+                continue
+            gx, gy = np.meshgrid(np.arange(x0, x1) + 0.5,
+                                 np.arange(y0, y1) + 0.5)
+            d = ((ys[1] - ys[2]) * (xs[0] - xs[2])
+                 + (xs[2] - xs[1]) * (ys[0] - ys[2]))
+            if abs(d) < 1e-9:
+                continue
+            w0 = ((ys[1] - ys[2]) * (gx - xs[2])
+                  + (xs[2] - xs[1]) * (gy - ys[2])) / d
+            w1 = ((ys[2] - ys[0]) * (gx - xs[2])
+                  + (xs[0] - xs[2]) * (gy - ys[2])) / d
+            w2 = 1 - w0 - w1
+            inside = (w0 >= -0.001) & (w1 >= -0.001) & (w2 >= -0.001)
+            sub = mask[y0:y1, x0:x1]
+            sub[inside] = 1.0
+    # la rasterizacion usa fila 0 = V=0 (abajo); px esta en fila 0 = arriba:
+    # voltear para que la mascara viva en el MISMO espacio que la textura
+    return np.flipud(mask), regions
 
 
 def do_build():
@@ -75,8 +127,69 @@ def do_build():
     bpy.ops.import_scene.gltf(filepath=GLB)
     body = bpy.data.objects["body_realtime"]
 
-    # --- separar aleron reconstruyendo mallas con from_pydata (sin verts
-    #     sueltos): caras con TODOS los verts en la zona trasera-alta
+    # --- textura del body: recolor naranja->blanco salvo islas de luces
+    img = next(n.image for m in bpy.data.materials
+               if m.name == "body_realtime"
+               for n in getattr(m, "node_tree", []).nodes
+               if n.type == "TEX_IMAGE" and n.image and n.image.size[0] > 0)
+    px = img_pixels(img)
+    h, s, v = rgb_to_hsv(px[..., :3])
+    orange = (h > 15) & (h < 50) & (s > 0.35) & (v > 0.35)
+
+    lmask, regions = light_uv_mask(body)
+    nhead, ntail = regions.count(0), regions.count(1)
+    print("LIGHT regions: faros=%d caras, pilotos=%d caras" % (nhead, ntail))
+    # las luces estan pintadas como lentes ahumadas OSCURAS dentro de esas
+    # zonas (sonda: V p50=0.00 en faros; el naranja brillante de la zona es
+    # carroceria de alrededor). mascara final = zona & pixel oscuro
+    h_, s_, v_ = rgb_to_hsv(px[..., :3])
+    lens = lmask > 0
+    lens = lens & (v_ < 0.45)
+    print("LIGHT lens mask: %.3f%% de la textura" % (lens.mean() * 100))
+    print("LENS color medio: RGB", px[lens][:, :3].mean(axis=0).round(3)
+          if lens.any() else "-")
+
+    recolor = orange & ~lens
+    print("RECOLOR: %.2f%% de la textura (naranja fuera de lentes)" % (recolor.mean() * 100))
+    out = px.copy()
+    out[recolor, 1] = 0.04                       # S
+    out[recolor, 2] = np.clip(out[recolor, 2], 0, 0.97)  # V conservado
+    out[recolor, 0] = out[recolor, 2] * (1 - 0.04)       # R=G=B~V
+
+    # escribir recolor + mascara como imagenes nuevas (no tocar Image_0).
+    # OJO: el colorspace se fija ANTES de asignar pixels (cambiarlo despues
+    # RESETEA el buffer a negro: verificado 4096 -> 0 px no-cero)
+    new = bpy.data.images.new("body_white", width=img.size[0], height=img.size[1], alpha=True)
+    os.makedirs(OUT, exist_ok=True)
+    new.filepath_raw = os.path.join(OUT, "body_white.png")
+    new.file_format = "PNG"
+    set_img_pixels(new, out)
+    new.save()
+
+    mimg = bpy.data.images.new("luces_mask", width=1024, height=1024, alpha=False)
+    mimg.colorspace_settings.name = "Non-Color"
+    m4 = np.zeros((1024, 1024, 4), dtype=np.float32)
+    m4[..., 0] = lens.astype(np.float32)
+    m4[..., 3] = 1.0
+    mimg.filepath_raw = os.path.join(OUT, "luces_mask.png")
+    mimg.file_format = "PNG"
+    set_img_pixels(mimg, m4)
+    mimg.save()
+
+    # verificacion inmediata del roundtrip en disco
+    for nm in ("body_white.png", "luces_mask.png"):
+        chk = bpy.data.images.load(os.path.join(OUT, nm))
+        arr = np.array(chk.pixels[:]).reshape(-1, 4)
+        print("DISKCHECK %s: no-cero=%d" % (nm, int((arr[:, :3].max(axis=1) > 0.01).sum())))
+        bpy.data.images.remove(chk)
+
+    # asignar textura recolorizada al material del body
+    mat = bpy.data.materials["body_realtime"]
+    for n in mat.node_tree.nodes:
+        if n.type == "TEX_IMAGE" and n.image == img:
+            n.image = new
+
+    # --- separar aleron (from_pydata, sin verts sueltos)
     from mathutils import Vector
     mw = body.matrix_world
 
@@ -96,37 +209,34 @@ def do_build():
         me.from_pydata([body.data.vertices[vi].co for vi in used], [],
                        [[remap[vi] for vi in p.vertices] for p in polys])
         me.validate()
+        # from_pydata NO copia UVs: reconstruirlas loop a loop (si faltan,
+        # la textura muestrea un solo texel y el cuerpo sale plano)
+        if body.data.uv_layers:
+            src_uv = body.data.uv_layers[0]
+            dst_uv = me.uv_layers.new(name="UVMap")
+            for new_poly, old_poly in zip(me.polygons, polys):
+                for k in range(new_poly.loop_total):
+                    dst_uv.data[new_poly.loop_start + k].uv = \
+                        src_uv.data[old_poly.loop_start + k].uv
         return me
 
     wing_me = rebuild(wing_polys, "aleron")
     body_me = rebuild(rest_polys, "body_realtime")
+    # from_pydata no copia slots de material: sin esto el cuerpo sale con el
+    # gris por defecto de Cycles y sin textura (bug de la v3)
+    for m in list(body.data.materials):
+        body_me.materials.append(m)
     body.data = body_me
 
     wing = bpy.data.objects.new("aleron", wing_me)
     wing.matrix_world = mw
     bpy.context.scene.collection.objects.link(wing)
+    for m in list(bpy.data.materials):
+        if m.name == "body_realtime":
+            wing_me.materials.append(m)
     print("WING verts:", len(wing_me.vertices))
 
-    # --- pintura blanca en cuerpo y aleron (cristal/interior intactos)
-    paint = build_paint_white()
-    for o in (body, wing):
-        o.data.materials.clear()
-        o.data.materials.append(paint)
-
-    # --- modulo de luces NUEVO (superficies medidas por sonda)
-    head = build_light_mat("light_head", (1.0, 0.96, 0.88), 3.0)
-    tail = build_light_mat("light_tail", (0.95, 0.08, 0.05), 3.0)
-    lights = []
-    for x, nm in ((0.38, "L"), (-0.38, "R")):
-        lights.append(add_box(f"headlight_{nm}", (0.34, 0.06, 0.15),
-                              (x, 2.26, -0.02), head))
-    for x, nm in ((0.48, "L"), (-0.48, "R")):
-        lights.append(add_box(f"taillight_{nm}", (0.30, 0.12, 0.11),
-                              (x, -2.14, 0.10), tail))
-
-    # --- exportar 4 GLBs (coordenadas de coche: montar = importar tal cual)
-    os.makedirs(OUT, exist_ok=True)
-
+    # --- exportar (sin modulo de luces: prohibida la geometria de cubos)
     def export(objs, fname):
         bpy.ops.object.select_all(action="DESELECT")
         for o in objs:
@@ -145,7 +255,6 @@ def do_build():
     export([body] + glass + interior, "evo9_body.glb")
     export([wing], "evo9_wing.glb")
     export(wheels, "evo9_wheels.glb")
-    export(lights, "evo9_lights.glb")
 
 
 # ---------------------------------------------------------------- renders
@@ -161,14 +270,21 @@ def find_base_image(mat):
     return None
 
 
-def toonify(objs):
-    """Receta toon de toon_render.py; los emisivos (luces) se conservan."""
+def toonify(objs, glow=True):
+    """Receta toon. El material del body ademas EMITE en las zonas de luces
+    (mascara UV) con el color de la propia textura -> luces toonizadas."""
+    mask_img = None
+    mask_path = os.path.join(OUT, "luces_mask.png")
+    if os.path.exists(mask_path):
+        mask_img = bpy.data.images.load(mask_path, check_existing=True)
+
+    print("TOONIFY glow=%s mask=%s" % (glow, mask_img.name if mask_img else None))
     for o in objs:
         for slot in o.material_slots:
             orig = slot.material
-            if orig and orig.name.startswith(("light_head", "light_tail")):
-                continue
+            is_body = orig and orig.name == "body_realtime"
             img = find_base_image(orig)
+
             base = (0.8, 0.8, 0.8)
             ont = getattr(orig, "node_tree", None) if orig else None
             if not img and ont:
@@ -197,8 +313,40 @@ def toonify(objs):
                 emis.inputs["Color"].default_value = (*base, 1.0)
             links.new(toonb.outputs["BSDF"], add.inputs[0])
             links.new(emis.outputs["Emission"], add.inputs[1])
-            links.new(add.outputs["Shader"], out.inputs["Surface"])
+            surface_in = add.outputs["Shader"]
+
+            if is_body and mask_img is not None and glow:
+                # emision de luces: color textura * mascara, strength 3
+                mtex = nodes.new("ShaderNodeTexImage")
+                mtex.image = mask_img
+                mtex.interpolation = "Closest"
+                sep = nodes.new("ShaderNodeSeparateColor")
+                links.new(mtex.outputs["Color"], sep.inputs["Color"])
+                glowa = nodes.new("ShaderNodeEmission")
+                glowa.inputs["Strength"].default_value = 1.0
+                gam = nodes.new("ShaderNodeGamma")
+                gam.inputs["Gamma"].default_value = 0.45
+                if img:
+                    links.new(tex.outputs["Color"], gam.inputs["Color"])
+                mulc = nodes.new("ShaderNodeVectorMath")
+                mulc.operation = "MULTIPLY"
+                k = float(os.environ.get("MOD_GLOW", "2.2"))
+                mulc.inputs[1].default_value = (k, k, k)
+                links.new(gam.outputs["Color"], mulc.inputs[0])
+                links.new(mulc.outputs["Vector"], glowa.inputs["Color"])
+                mfac = nodes.new("ShaderNodeMath")
+                mfac.operation = "MULTIPLY"
+                mfac.inputs[1].default_value = float(os.environ.get("MOD_GLOW", "2.2"))
+                links.new(sep.outputs["Red"], mfac.inputs[0])
+                mul = nodes.new("ShaderNodeMixShader")
+                links.new(mfac.outputs["Value"], mul.inputs["Fac"])
+                links.new(add.outputs["Shader"], mul.inputs[1])
+                links.new(glowa.outputs["Emission"], mul.inputs[2])
+                surface_in = mul.outputs["Shader"]
+
+            links.new(surface_in, out.inputs["Surface"])
             slot.material = nt
+
 
 
 def setup_world_and_lights(scene, cx, cy, ground_z):
@@ -289,21 +437,27 @@ def render(scene, name):
     print("RENDER OK:", name)
 
 
+def bbox_of(objs):
+    pts = [o.matrix_world @ __import__("mathutils").Vector(c)
+           for o in objs for c in o.bound_box]
+    mins = [min(p[i] for p in pts) for i in range(3)]
+    maxs = [max(p[i] for p in pts) for i in range(3)]
+    cx = (mins[0] + maxs[0]) / 2
+    cy = (mins[1] + maxs[1]) / 2
+    cz = (mins[2] + maxs[2]) / 2
+    dim = max(maxs[i] - mins[i] for i in range(3))
+    return mins, maxs, cx, cy, cz, dim
+
+
 def do_render(mode):
     reset()
     scene = bpy.context.scene
+    glow = not os.environ.get("MOD_NOGLOW")
     if mode == "wing":
         bpy.ops.import_scene.gltf(filepath=os.path.join(OUT, "evo9_wing.glb"))
         objs = [o for o in scene.objects if o.type == "MESH"]
-        toonify(objs)
-        pts = [o.matrix_world @ __import__("mathutils").Vector(c)
-               for o in objs for c in o.bound_box]
-        mins = [min(p[i] for p in pts) for i in range(3)]
-        maxs = [max(p[i] for p in pts) for i in range(3)]
-        cx = (mins[0] + maxs[0]) / 2
-        cy = (mins[1] + maxs[1]) / 2
-        cz = (mins[2] + maxs[2]) / 2
-        dim = max(maxs[i] - mins[i] for i in range(3))
+        toonify(objs, glow=False)
+        mins, maxs, cx, cy, cz, dim = bbox_of(objs)
         print("WING bbox dim=%.2f" % dim)
         setup_world_and_lights(scene, cx, cy, mins[2] - dim * 0.9)
         add_camera(scene, (cx + dim * 1.4, cy - dim * 1.7, cz + dim * 1.1),
@@ -317,50 +471,39 @@ def do_render(mode):
             if not any(k in o.name for k in ("wheel_FR", "brake_FR")):
                 bpy.data.objects.remove(o, do_unlink=True)
         objs = [o for o in scene.objects if o.type == "MESH"]
-        toonify(objs)
-        pts = [o.matrix_world @ __import__("mathutils").Vector(c)
-               for o in objs for c in o.bound_box]
-        mins = [min(p[i] for p in pts) for i in range(3)]
-        maxs = [max(p[i] for p in pts) for i in range(3)]
-        cx = (mins[0] + maxs[0]) / 2
-        cy = (mins[1] + maxs[1]) / 2
-        cz = (mins[2] + maxs[2]) / 2
-        dim = max(maxs[i] - mins[i] for i in range(3))
+        toonify(objs, glow=False)
+        mins, maxs, cx, cy, cz, dim = bbox_of(objs)
         print("WHEEL bbox dim=%.2f" % dim)
         setup_world_and_lights(scene, cx, cy, mins[2])
         add_camera(scene, (cx + dim * 1.6, cy - dim * 1.5, cz + dim * 0.9),
                    (cx, cy, cz))
         setup_render(scene)
         render(scene, "mod_wheel.png")
+    elif mode == "closeup":
+        bpy.ops.import_scene.gltf(filepath=os.path.join(OUT, "evo9_body.glb"))
+        objs = [o for o in scene.objects if o.type == "MESH"]
+        toonify(objs, glow=glow)
+        setup_world_and_lights(scene, 0, 0, -0.7)
+        setup_render(scene)
+        add_camera(scene, (0.0, 3.4, 0.35), (0.0, 2.2, 0.0), lens=60)
+        suf = "_noglow" if not glow else ""
+        render(scene, "closeup%s.png" % suf)
     elif mode == "car":
-        files = ["evo9_body.glb", "evo9_wing.glb", "evo9_wheels.glb"]
-        if not os.environ.get("MOD_NOLIGHTS"):
-            files.append("evo9_lights.glb")
-        for f in files:
+        for f in ("evo9_body.glb", "evo9_wing.glb", "evo9_wheels.glb"):
             bpy.ops.import_scene.gltf(filepath=os.path.join(OUT, f))
         objs = [o for o in scene.objects if o.type == "MESH"]
-        toonify(objs)
-        pts = [o.matrix_world @ __import__("mathutils").Vector(c)
-               for o in objs for c in o.bound_box]
-        mins = [min(p[i] for p in pts) for i in range(3)]
-        maxs = [max(p[i] for p in pts) for i in range(3)]
-        cx = (mins[0] + maxs[0]) / 2
-        cy = (mins[1] + maxs[1]) / 2
-        cz = (mins[2] + maxs[2]) / 2
-        dim = max(maxs[i] - mins[i] for i in range(3))
+        toonify(objs, glow=glow)
+        mins, maxs, cx, cy, cz, dim = bbox_of(objs)
         print("CAR bbox dim=%.2f  z %.2f..%.2f" % (dim, mins[2], maxs[2]))
         setup_world_and_lights(scene, cx, cy, mins[2] + 0.001)
         setup_render(scene)
-        # 3/4 trasera-derecha (pilotos visibles)
+        suf = "_noglow" if not glow else ""
         add_camera(scene, (cx + dim * 1.05, cy - dim * 1.35, cz + dim * 0.42),
                    (cx, cy, cz + dim * 0.12))
-        suf = "_nolights" if os.environ.get("MOD_NOLIGHTS") else ""
         render(scene, "mod_car%s.png" % suf)
-        # frente (faros visibles)
         add_camera(scene, (cx, cy + dim * 1.55, cz + dim * 0.30),
                    (cx, cy, cz + dim * 0.06))
         render(scene, "mod_car_frente%s.png" % suf)
-        # trasera recta (pilotos visibles de frente)
         add_camera(scene, (cx, cy - dim * 1.55, cz + dim * 0.30),
                    (cx, cy, cz + dim * 0.06))
         render(scene, "mod_car_trasera%s.png" % suf)
