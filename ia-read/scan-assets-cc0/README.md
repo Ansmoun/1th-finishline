@@ -17,6 +17,27 @@ en el sandbox. Generadas con `render_batch.py` (cámara auto-enframed).
 - lamina_carkit.png (50 elementos), lamina_racingkit.png (13),
   lamina_rgs.png (21).
 
+## GARAJE LEXYC16 — el estándar propuesto (un solo autor, 16 coches, todos CC-BY)
+Familia completa y consistente que cubre la mayoría de la wishlist del admin.
+Lámina: `lamina_garaje_lexyc16.png`.
+
+- BMW M3 Coupe (E30) 1986 — 272300 caras, CC Attribution (uid 8fa21fe97a6042a2a09e0b09fd546b91)
+- BMW M3 E46 — 32822 caras, CC Attribution (uid a067132c75f5456daa4f60c4001337d7)
+- Classic Muscle car — 5594 caras, CC-BY (uid 641efc889e5f4543bae51d0922e6f4b3)
+- Honda Integra Type-R DB8 [Updated] — 24505 caras, CC Attribution (uid c592bf582a1b430daaef753418fab22f)
+- Honda NSX 1990 — 101006 caras, CC-BY (uid 1cc15628a00a4739a6b6c01128927c8d)
+- Mazda Miata MX-5 NA — 52340 caras, CC-BY (uid d51fcd44b74f4daf8012c41e0400c041)
+- Mazda RX-7 FC — 40928 caras, CC-BY (uid 8ac0df459f514950ab83ac37109a06ab)
+- Mazda RX-7 FD — 37114 caras, CC-BY (uid d35ff630df614771b82e7b2f59035b1e)
+- Nissan 200SX Silvia S14 — 18231 caras, CC-BY (uid f2a917a924734a89a020e7f970e55e7c)
+- Nissan Fairlady 300ZX (Z32) 1989 — 31339 caras, CC Attribution (uid 8c04336a4ed84f6f836760db8256f9f0)
+- Nissan Fairlady Z S30(240Z) 1978 — 197310 caras, CC Attribution (uid 0d9286ebb8cc426e993e1d398b874a34)
+- Nissan Silvia S13 [Updated] — 31512 caras, CC Attribution (uid e398ad20e83d42e581ab43438d5b6e49)
+- Nissan Skyline (R32) GT-R — 24612 caras, CC Attribution (uid 8810e677eca543a6b840cf67dd064aa4)
+- Nissan Skyline R34 GT-R — 62484 caras, CC-BY (uid ff8fb2251dfa4bb9979e7022c5a6666c)
+- Toyota Corolla AE86 Trueno — 27212 caras, CC-BY (uid fe02fba6302e450ea8424591493341ea)
+- Toyota Supra (A80) 1993 — 29981 caras, CC Attribution (uid dd897d7823784bc5893c183c1328e8cb)
+
 ## `sketchfab/` — autos JDM por lista del admin (Sketchfab, con token propio)
 33 capturas crudas. Todas CC-BY (o CC-BY-SA). Créditos obligatorios por modelo
 (auto, autor y licencia) en `capturas_sketchfab_creditos.json` y aquí abajo.
