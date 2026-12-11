@@ -327,24 +327,74 @@ def toonify(objs, glow=True):
                 glowa = nodes.new("ShaderNodeEmission")
                 glowa.inputs["Strength"].default_value = 1.0
                 gam = nodes.new("ShaderNodeGamma")
-                gam.inputs["Gamma"].default_value = 0.45
+                gam.inputs["Gamma"].default_value = 0.40
                 if img:
                     links.new(tex.outputs["Color"], gam.inputs["Color"])
                 mulc = nodes.new("ShaderNodeVectorMath")
                 mulc.operation = "MULTIPLY"
-                k = float(os.environ.get("MOD_GLOW", "2.2"))
+                k = float(os.environ.get("MOD_GLOW", "3.5"))
                 mulc.inputs[1].default_value = (k, k, k)
                 links.new(gam.outputs["Color"], mulc.inputs[0])
                 links.new(mulc.outputs["Vector"], glowa.inputs["Color"])
                 mfac = nodes.new("ShaderNodeMath")
                 mfac.operation = "MULTIPLY"
-                mfac.inputs[1].default_value = float(os.environ.get("MOD_GLOW", "2.2"))
+                mfac.inputs[1].default_value = float(os.environ.get("MOD_GLOW", "3.5"))
                 links.new(sep.outputs["Red"], mfac.inputs[0])
                 mul = nodes.new("ShaderNodeMixShader")
                 links.new(mfac.outputs["Value"], mul.inputs["Fac"])
                 links.new(add.outputs["Shader"], mul.inputs[1])
                 links.new(glowa.outputs["Emission"], mul.inputs[2])
                 surface_in = mul.outputs["Shader"]
+
+            if orig and "glass" in orig.name.lower():
+                # el mesh de cristal TAPA las lentes pintadas (sonda: 26 verts
+                # en la caja de faros, 16 en pilotos): agujero transparente
+                # por posicion mundial, sin UVs ni geometria nueva
+                geo = nodes.new("ShaderNodeNewGeometry")
+                gsep = nodes.new("ShaderNodeSeparateXYZ")
+                links.new(geo.outputs["Position"], gsep.inputs["Vector"])
+
+                def in_range(node_in, axis, lo, hi):
+                    gt = nodes.new("ShaderNodeMath")
+                    gt.operation = "GREATER_THAN"
+                    lt = nodes.new("ShaderNodeMath")
+                    lt.operation = "LESS_THAN"
+                    links.new(gsep.outputs[axis], gt.inputs[0])
+                    links.new(gsep.outputs[axis], lt.inputs[0])
+                    gt.inputs[1].default_value = lo
+                    lt.inputs[1].default_value = hi
+                    both = nodes.new("ShaderNodeMath")
+                    both.operation = "MULTIPLY"
+                    links.new(gt.outputs["Value"], both.inputs[0])
+                    links.new(lt.outputs["Value"], both.inputs[1])
+                    return both
+
+                hy = in_range(None, "Y", 2.05, 3.00)
+                hz = in_range(None, "Z", -0.20, 0.12)
+                hm = nodes.new("ShaderNodeMath")
+                hm.operation = "MULTIPLY"
+                links.new(hy.outputs["Value"], hm.inputs[0])
+                links.new(hz.outputs["Value"], hm.inputs[1])
+                ty = in_range(None, "Y", -3.00, -1.95)
+                tz = in_range(None, "Z", 0.00, 0.22)
+                tm = nodes.new("ShaderNodeMath")
+                tm.operation = "MULTIPLY"
+                links.new(ty.outputs["Value"], tm.inputs[0])
+                links.new(tz.outputs["Value"], tm.inputs[1])
+                mask = nodes.new("ShaderNodeMath")
+                mask.operation = "MAXIMUM"
+                links.new(hm.outputs["Value"], mask.inputs[0])
+                links.new(tm.outputs["Value"], mask.inputs[1])
+
+                transp = nodes.new("ShaderNodeBsdfTransparent")
+                gmix = nodes.new("ShaderNodeMixShader")
+                if os.environ.get("GLASS_MODE") == "clear":
+                    gmix.inputs["Fac"].default_value = 0.70
+                else:
+                    links.new(mask.outputs["Value"], gmix.inputs["Fac"])
+                links.new(surface_in, gmix.inputs[1])
+                links.new(transp.outputs["BSDF"], gmix.inputs[2])
+                surface_in = gmix.outputs["Shader"]
 
             links.new(surface_in, out.inputs["Surface"])
             slot.material = nt
@@ -500,6 +550,8 @@ def do_render(mode):
         setup_world_and_lights(scene, cx, cy, mins[2] + 0.001)
         setup_render(scene)
         suf = "_noglow" if not glow else ""
+        if os.environ.get("GLASS_MODE") == "clear":
+            suf += "_clear"
         add_camera(scene, (cx + dim * 1.05, cy - dim * 1.35, cz + dim * 0.42),
                    (cx, cy, cz + dim * 0.12))
         render(scene, "mod_car%s.png" % suf)
