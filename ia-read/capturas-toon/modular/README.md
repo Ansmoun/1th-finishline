@@ -1,57 +1,62 @@
-# evo9 modular (peticion del admin: modularidad + carroceria blanca + luces)
+# evo9 modular v2 (feedback del admin: 16/20 -> recolor selectivo + luces por textura)
 
 Lamina: `lamina_evo9_modular.png` (6 paneles: aleron solo, rueda sola, coche
-armado 3/4, frente con faros, frente sin modulo, trasera con pilotos).
+armado 3/4, frente con luces encendidas, frente sin emision, trasera).
 
-## Que es
+## Correcciones respecto a la v1 (cubos prohibidos, todo-blanco)
 
-El `evo9.glb` original NO tiene nodo de aleron ni de luces: el aleron esta
-fusionado dentro de `body_realtime` y las luces eran SOLO pintura de la
-textura (por eso en el render toon se veian negras: nada emitia). Este
-modulo lo desglosa en 4 GLBs en `assets/cars/evo9_modular/`, todos en
-coordenadas de coche (montar = importar los 4 en el origen, sin offsets):
+1. **Recolor SELECTIVO en la textura**: naranja -> blanco (S->0.04, V se
+   conserva para mantener sombras/AO) sobre `Image_0` (que era 48.3% naranja).
+   Los grises, negros y demas zonas de la textura NO se tocan. Resultado
+   medido en el render: naranja 0.01%, detalle de textura vivo (gradiente
+   medio 1.10; el blanco plano de la v1 daba ~2% de oscuros, ahora 15.2%).
+2. **CERO geometria de cubos**: el modulo `evo9_lights.glb` de la v1 esta
+   ELIMINADO. Las luces salen de la textura pintada del coche.
+3. **Luces por textura, toonizadas**: las luces del GLB original son lentes
+   pintadas OSCURAS (sonda: V p50=0.00 en la zona de faros) -> por eso el toon
+   las aplastaba a negro. Fix: mascara UV (`luces_mask.png`, 23204 px) que
+   modula una EMISION con el color de la PROPIA textura (gamma 0.45 + x2.2,
+   sin inventar colores): las lentes conservan su textura toonizada y se ven
+   encendidas.
 
-| GLB | Contenido | Notas |
-|---|---|---|
-| `evo9_body.glb` | carroceria + cristales + interior | pintura `paint_white` (0.92, 0.92, 0.94), sin textura de color |
-| `evo9_wing.glb` | aleron (172 caras, 144 verts) | blanco, separado por criterio geometrico |
-| `evo9_wheels.glb` | 4 ruedas + 4 pinzas | materiales/texturas originales |
-| `evo9_lights.glb` | 2 faros + 2 pilotos | GEOMETRIA NUEVA, emisiva (faros blanco calido, pilotos rojo, strength 3.0) |
+## Como se determino la mascara (por datos, no a ojo)
 
-## Como se separo el aleron (por datos, no a ojo)
+- Zonas: caras del mesh con posicion mundo en la caja de faros (y>2.05,
+  -0.20<z<0.12, |x|>0.15) y pilotos (y<-1.95, 0<z<0.22) -> 474+554 caras.
+- Lente = pixel OSCURO (V<0.45) dentro de esas zonas UV (el naranja brillante
+  de la zona es carroceria de alrededor y SI se recoloriza).
+- Orientacion: la rasterizacion UV vive en fila0=V0 y la textura en
+  fila0=arriba; sin `np.flipud` la mascara muestrea puntos equivocados.
 
-Sondas de vertices del `body_realtime`: el aleron vive en y=-2.1..-1.5,
-z=0.35..0.75, x+-0.65 (blade en z~0.5, endplates hasta z 0.75); la tapa del
-maletero esta en z<=0.33. Criterio de corte: caras con TODOS sus vertices en
-y < -1.40 y z > 0.35. Las mallas se reconstruyen con `from_pydata` (sin
-vertices sueltos: la version con bmesh dejaba 6202 verts fantasma y un bbox
-de coche entero). El cuerpo queda con el hueco, tapado por el modulo al
-montar.
+## Bugs de Blender encontrados y documentados
 
-## Luces: colocacion medida
+- `colorspace_settings` DESPUES de asignar pixels RESETEA el buffer a negro
+  (verificado 4096 -> 0 px). Fijarlo ANTES.
+- `from_pydata` no copia NI UVs NI slots de material: sin copiarlos el cuerpo
+  sale con el gris por defecto de Cycles y sin textura (la v3 renderizaba
+  "blanco" que era gris default con un solo texel).
+- La via bmesh (v1) dejaba 6202 verts fantasma: quedarse con from_pydata +
+  copia manual de UVs/materiales.
 
-- Faros: parachoques frontal plano en z=-0.46..0.06 (sonda por franjas x);
-  cajas 0.34x0.06x0.15 en (x+-0.38, y=2.26, z=-0.02).
-- Pilotos: cola real en y=-2.084 a la altura z=0.10 y fender bulge hasta
-  y~-2.13 en x+-0.48; cajas 0.30x0.12x0.11 en (x+-0.48, y=-2.14, z=0.10)
-  para salir proud del cuerpo. Nota: `primitive_cube_add(size=2.0)` con
-  `scale=size/2` (con size=1.0 las cajas salian a media medida y quedaban
-  enterradas).
+## GLBs en assets/cars/evo9_modular/ (coordenadas de coche)
 
-## Verificacion por datos (A/B con/sin modulo de luces)
+| GLB | Contenido |
+|---|---|
+| `evo9_body.glb` | carroceria con textura recolorizada (`body_white` empaquetada) + cristales + interior |
+| `evo9_wing.glb` | aleron (172 caras/144 verts), misma textura |
+| `evo9_wheels.glb` | 4 ruedas + 4 pinzas, texturas originales |
+| `luces_mask.png` | mascara de emision (uso del render toon; 1.76% de la textura) |
 
-- Frontal: diff con-vs-sin modulo = 26193 px, brillo 156 vs 142, con 2
-  clusters simetricos de faros.
-- Trasera recta: 294 px rojos (R>150, G<90, B<90) en 2 clusters (x~259 y
-  x~540, simetricos); SIN modulo: 0 px rojos.
-- Camara frontal centrada (cx=0.499), coche abarcando el ancho.
+## Verificacion A/B (glow on vs MOD_NOGLOW=1)
+
+- Frontal: 2596 px cambian, brillo 142 vs 38.
+- Trasera: 161 px cambian, brillo 99 vs 61.
+- Recolor: 0.01% naranja restante; recolor aplicado al 48.39% de la textura.
 
 ## Reproducir
 
-    blender -b --factory-startup -P modular_render.py -- build   # exporta los 4 GLBs
-    blender -b --factory-startup -P modular_render.py -- wing|wheel|car
-    MOD_NOLIGHTS=1 ... -- car    # variante sin modulo (A/B)
+    blender -b --factory-startup -P modular_render.py -- build
+    blender -b --factory-startup -P modular_render.py -- wing|wheel|car|closeup
+    MOD_NOGLOW=1 ... -- car    # A/B de las luces
 
-Veredicto estetico: SOLO del admin. Si aprueba, el siguiente paso es que el
-motor cargue las piezas por separado (taller: cambiar aleron/ruedas/color
-sin tocar el GLB base).
+Veredicto estetico: SOLO del admin.
