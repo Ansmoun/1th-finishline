@@ -29,3 +29,11 @@ Veredicto del admin sobre la lamina. Si aprueba la direccion: F2/F3 de
 P2-TOON (posterizacion en engine + contornos solo GL desktop) y estilizar
 pistas/props con la misma gramatica. Si rechaza: la linea toon se cierra y
 el prototipo de diversion se hace con los assets tal cual.
+
+## Vista frontal (2a lamina, a peticion del admin)
+
+`lamina_evo9_frente_ab.png` — misma receta toon, camara FRONTAL exacta (mitades: `evo9_original_frente.png` / `evo9_toon_frente.png`).
+
+- El frente NO se adivina: se detecta por datos del propio GLB. Los nodos `wheel_FR`/`wheel_FL` (F = front, centroid en y=+1.43 tras importar a Blender) contra `wheel_RR`/`wheel_RL` (y=-1.21) definen el vector frontal; el script lo normaliza y coloca la camara en ese eje (loc (0, 7.07, 1.44), target (0, 0.11, 0.36) medido con CAM-PROBE).
+- Verificacion por datos: camara centrada en X (cx=0.500 del frame en ambas mitades), coche abarcando el ancho, contornos Freestyle presentes 11.2% de pixeles oscuros en la toon.
+- Activacion: `TOON_VIEW=front TOON_OUT=<dir>` (por defecto sigue la 3/4). En `tools/blender_toon/toon_render.py`.
