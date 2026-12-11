@@ -30,7 +30,7 @@ static void Frame(const char *snapName)
     rlRotatef(35.0f, 0.0f, 1.0f, 0.0f);
     rlScalef(g_slot.scale, g_slot.scale, g_slot.scale);
     ModelDrawBody(&g_slot, (Vector3){ g_slot.ox, g_slot.oy, g_slot.oz }, WHITE);
-    ModelDrawWheels(&g_slot, (Vector3){ g_slot.ox, g_slot.oy, g_slot.oz }, 0.0f, 0.0f);
+    ModelDrawWheels(&g_slot, (Vector3){ g_slot.ox, g_slot.oy, g_slot.oz }, 0.0f, 0.0f, 0.0f, 0.0f);
     TuningDraw(&g_slot);
     rlPopMatrix();
     EndMode3D();

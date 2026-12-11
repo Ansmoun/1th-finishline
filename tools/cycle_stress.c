@@ -23,7 +23,7 @@ int main(void) {
                 BeginMode3D(cam);
                 ModelSlot *sl = &slots[cur];
                 ModelDrawBody(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, WHITE);
-                ModelDrawWheels(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, 0.0f, 0.0f);
+                ModelDrawWheels(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, 0.0f, 0.0f, 0.0f, 0.0f);
                 TuningDraw(sl);
                 EndMode3D();
                 EndDrawing();

@@ -504,7 +504,11 @@ static void DrawCarSlot(const Car *car, int curSlot, const ModelSlot *slots) {
     rlRotatef(s->yawOffset * RAD2DEG, 0.0f, 1.0f, 0.0f);
     rlScalef(s->scale, s->scale, s->scale);
     ModelDrawBody(s, (Vector3){ s->ox, s->oy, s->oz }, WHITE);
-    ModelDrawWheels((ModelSlot *)s, (Vector3){ s->ox, s->oy, s->oz }, car->steerAngle, car->wheelSpin);
+    /* A3b: las ruedas siguen el terreno con la deflexion real del muelle
+     * (sus_deflF/R, signo invertido: muelle comprimido = rueda arriba
+     * respecto al cuerpo); el cuerpo ya se mueve con heave/pitch/roll. */
+    ModelDrawWheels((ModelSlot *)s, (Vector3){ s->ox, s->oy, s->oz }, car->steerAngle, car->wheelSpin,
+                    -car->sus_deflF, -car->sus_deflR);
     TuningDraw(s);
     rlPopMatrix();
 }

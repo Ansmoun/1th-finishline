@@ -44,7 +44,7 @@ int main(int argc, char **argv)
         rlRotatef(32.0f, 0.0f, 1.0f, 0.0f);
         rlScalef(sl->scale, sl->scale, sl->scale);
         ModelDrawBody(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, WHITE);
-        ModelDrawWheels(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, 0.0f, 0.0f);
+        ModelDrawWheels(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, 0.0f, 0.0f, 0.0f, 0.0f);
         TuningDraw(sl);
         rlPopMatrix();
         EndMode3D();

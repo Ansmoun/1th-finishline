@@ -981,7 +981,7 @@ void DrawGarageScene(const ModelSlot *slots, int curSlot)
         rlRotatef(s_yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
         rlScalef(sl->scale, sl->scale, sl->scale);
         ModelDrawBody(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, WHITE);
-        ModelDrawWheels((ModelSlot *)sl, (Vector3){ sl->ox, sl->oy, sl->oz }, 0.0f, 0.0f);
+        ModelDrawWheels((ModelSlot *)sl, (Vector3){ sl->ox, sl->oy, sl->oz }, 0.0f, 0.0f, 0.0f, 0.0f);
         TuningDraw(sl);
         rlPopMatrix();
     } else {

@@ -27,7 +27,7 @@ static void Frame(const char *name)
     rlTranslatef(0.0f, 0.55f, 0.0f);
     rlScalef(slot.scale, slot.scale, slot.scale);
     ModelDrawBody(&slot, (Vector3){ slot.ox, slot.oy, slot.oz }, WHITE);
-    ModelDrawWheels(&slot, (Vector3){ slot.ox, slot.oy, slot.oz }, steer, spin);
+    ModelDrawWheels(&slot, (Vector3){ slot.ox, slot.oy, slot.oz }, steer, spin, 0.0f, 0.0f);
     TuningDraw(&slot);
     rlPopMatrix();
     EndDrawing();

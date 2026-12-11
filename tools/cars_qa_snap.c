@@ -19,7 +19,7 @@ static void Snap(const char *path, Camera3D cam, ModelSlot *sl)
     rlPushMatrix();
     rlRotatef(35.0f, 0.0f, 1.0f, 0.0f);
     ModelDrawBody(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, WHITE);
-    ModelDrawWheels(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, 0.0f, 0.0f);
+    ModelDrawWheels(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, 0.0f, 0.0f, 0.0f, 0.0f);
     TuningDraw(sl);
     rlPopMatrix();
     EndMode3D();
