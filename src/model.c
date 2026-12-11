@@ -649,7 +649,12 @@ void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint)
 
 
 
-void ModelDrawWheels(ModelSlot *slot, Vector3 offset, float steerAngle, float spinAngle)
+/* A3b: travelF/travelR = desplazamiento vertical de las ruedas por eje en
+ * espacio del cuerpo (m, +arriba): el salto visual del juego pasa -defl
+ * del muelle (car.c sus_deflF/R), asi las ruedas siguen el terreno y el
+ * cuerpo se mueve sobre ellas. 0,0 = comportamiento de siempre. */
+void ModelDrawWheels(ModelSlot *slot, Vector3 offset, float steerAngle, float spinAngle,
+                     float travelF, float travelR)
 {
     if (!slot->loaded || !slot->hasWheels) return;
     ApplyUvFlipForSlot(slot);
@@ -658,6 +663,7 @@ void ModelDrawWheels(ModelSlot *slot, Vector3 offset, float steerAngle, float sp
     for (int k = 0; k < slot->wheelCount; k++) {
         Model *w = &slot->wheelM[k];
         Vector3 ctr = slot->wheelCtr[k];
+        float travel = slot->wheelFront[k] ? travelF : travelR;
         /* convencion raylib: Multiply(A,B) aplica A primero, luego B.
            Pivote en ctr: alejar del pivote -> girar -> volver. B6: las
            ruedas prestadas conservan el pivote del src y se recolocan con
@@ -674,6 +680,8 @@ void ModelDrawWheels(ModelSlot *slot, Vector3 offset, float steerAngle, float sp
         Vector3 off = slot->wheelOff[k];
         if (off.x != 0.0f || off.y != 0.0f || off.z != 0.0f)
             t = MatrixMultiply(t, MatrixTranslate(off.x, off.y, off.z));
+        if (travel != 0.0f)
+            t = MatrixMultiply(t, MatrixTranslate(0.0f, travel, 0.0f));
         w->transform = t;
         DrawModel(*w, offset, 1.0f, colW);
     }

@@ -201,6 +201,12 @@ static void SusSnap(Car *c, float groundY)
     c->sus_heaveV = 0.0f;
     c->sus_pitchD = 0.0f;
     c->sus_pitchV = 0.0f;
+    c->sus_rollD = 0.0f;
+    c->sus_rollV = 0.0f;
+    c->sus_rollA = 0.0f;
+    c->sus_deflF = 0.0f;
+    c->sus_deflR = 0.0f;
+    c->sus_pitchS = 0.0f;
     c->sus_zwF = groundY + sp->wheelRadius - ctF;
     c->sus_zwR = groundY + sp->wheelRadius - ctR;
     c->sus_vwF = 0.0f;
@@ -264,6 +270,10 @@ static void SusStep(Car *c, float dt)
         gF = c->sus_groundY + c->slopeFwd * a;
         gR = c->sus_groundY - c->slopeFwd * b;
     }
+    /* pendiente ESTATICA de la cuerda entre contactos: es el valor al que
+     * equilibra sus_pitchD en rampa constante; la composicion del pitch
+     * (CarUpdate) la descunta para que la rampa no se cuente dos veces */
+    c->sus_pitchS = (gF - gR) / (a + b);
 
     /* cargas estaticas por eje (morro arriba +): a = CG->delantero */
     float wF = sp->mass * g * (b / sp->wheelBase);
@@ -281,6 +291,8 @@ static void SusStep(Car *c, float dt)
 
     float dF = clampf(zBF - c->sus_zwF - d0F, -CAR_SUS_TRAVEL, CAR_SUS_TRAVEL);
     float dR = clampf(zBR - c->sus_zwR - d0R, -CAR_SUS_TRAVEL, CAR_SUS_TRAVEL);
+    c->sus_deflF = dF;
+    c->sus_deflR = dR;
     float FF = wF - CAR_SUS_KS * dF - CAR_SUS_CS * (vBF - c->sus_vwF);
     float FR = wR - CAR_SUS_KS * dR - CAR_SUS_CS * (vBR - c->sus_vwR);
 
@@ -307,6 +319,27 @@ static void SusStep(Car *c, float dt)
     c->sus_pitchD = clampf(c->sus_pitchD, -0.45f, 0.45f);
     c->position.y = c->sus_heave;
     c->sus_groundY = 0.5f * (gF + gR);
+
+    /* A3b: DOF de ROLLO. 1 grado de libertad: el momento de transferencia
+     * de carga lateral (m*a_y*h_cg) contra la rigidez de rotation de los
+     * 4 muelles (2 por eje a +/-via/2: K = KS*via^2 total) y sus
+     * amortiguadores (C = CS*via^2). Inercia de roll ~ caja de la
+     * carroceria. La a_y de entrada EXCLUYE la gravedad del peralte
+     * (slopeSide en forceY): en un peralte parado el cuerpo ya sigue el
+     * terreno via terrainRoll y el DOF solo ve fuerzas de NEUMATICO, si
+     * no se sumarian dos veces. Parametros derivados de los del eje: sin
+     * constantes magicas nuevas. Turismo a 1 g: ~4.6 deg de balanceo. */
+    float track = sp->wheelBase * 0.58f;
+    float kRoll = CAR_SUS_KS * track * track;
+    float cRoll = CAR_SUS_CS * track * track;
+    float iRoll = sp->mass * (track * track
+                              + 4.0f * sp->cgHeight * sp->cgHeight) / 12.0f;
+    float ayDyn = c->accelLocal.y + g * c->slopeRight;
+    float rollMom = sp->mass * ayDyn * sp->cgHeight;
+    float rollAcc = (rollMom - kRoll * c->sus_rollD - cRoll * c->sus_rollV)
+                    / iRoll;
+    c->sus_rollV = clampf(c->sus_rollV + rollAcc * dt, -8.0f, 8.0f);
+    c->sus_rollD = clampf(c->sus_rollD + c->sus_rollV * dt, -0.15f, 0.15f);
 }
 
 static void CarPhysicsStep(Car *c, float dt) {
@@ -756,23 +789,31 @@ void CarUpdate(Car *c, float dt) {
 
     if (c->drifting) c->driftTime += dt; else c->driftTime = 0.0f;
 
-    /* A1: el rollo en drift es continuo con driftAmount (medida), no con
-     * la bandera binaria drifting. Queja admin 2026-12-12: la carroceria
-     * se inclinaba exagerada en cada giro (0.24 rad = 14 deg de balanceo
-     * mas el termino de slip). Reducido ~40% y respuesta mas lenta. */
-    float rollTarget = clampf(c->accelLocal.y * 0.005f, -0.15f, 0.15f);
-    rollTarget -= c->slipRear * 0.12f * c->driftAmount;
-    rollTarget  = clampf(rollTarget, -0.15f, 0.15f);
+    /* A3b: el balanceo por aceleracion lateral ya NO es kinematico: vive
+     * en el DOF de roll de la suspension (sus_rollD, integrado en SusStep
+     * con la transferencia de carga real). Aqui queda solo el lean
+     * estetico de derrape (el angulo de deriva no produce transferencia
+     * de carga en este modelo) y el terreno. Historia: la version
+     * kinematica se recorto dos veces por quejas del admin (0.24 rad ->
+     * 0.15); el DOF fisico da ~4.6 deg a 1 g sin constantes a mano. */
+    float leanTarget = clampf(-c->slipRear * 0.06f * c->driftAmount,
+                              -0.10f, 0.10f);
     float pitchAccel = clampf(c->accelLocal.x * 0.009f, -0.12f, 0.12f);
-    rollTarget += c->terrainRoll;
-    rollTarget  = clampf(rollTarget, -0.60f, 0.60f);
     float bodyBlend = 1.0f - expf(-6.0f * dt);
-    c->roll  += (rollTarget  - c->roll)  * bodyBlend;
+    c->sus_rollA += (leanTarget - c->sus_rollA) * bodyBlend;
     c->sus_pitchA += (pitchAccel - c->sus_pitchA) * bodyBlend;
+    c->roll = clampf(c->terrainRoll + c->sus_rollD + c->sus_rollA,
+                     -0.60f, 0.60f);
     /* A3: cabeceo total = via + suspension dinamica + carga (aceleracion);
-     * la suspension ya es un oscilador de 2o orden, no se re-suaviza */
-    c->pitch = clampf(c->terrainPitch + c->sus_pitchD + c->sus_pitchA,
-                      -0.50f, 0.50f);
+     * la suspension ya es un oscilador de 2o orden, no se re-suaviza.
+     * FIX subidas: la pendiente ESTATICA se contaba DOS VECES (en
+     * terrainPitch y en el equilibrio de sus_pitchD, que en rampa
+     * constante vale la pendiente de la cuerda entre ejes): el morro
+     * apuntaba al doble de la rampa y la trasera atravesaba el suelo.
+     * Se descuenta sus_pitchS (la parte no-oscilatoria medida por la
+     * propia suspension entre sus dos contactos). */
+    c->pitch = clampf(c->terrainPitch + c->sus_pitchD - c->sus_pitchS
+                      + c->sus_pitchA, -0.50f, 0.50f);
 }
 
 void CarSetTerrain(Car *c, float groundY, float slopeFwd, float slopeRight,

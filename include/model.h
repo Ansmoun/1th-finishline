@@ -159,7 +159,8 @@ void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint);
    "coche 2D de raylib". Se dibuja en el origen mirando a -Z (misma
    convencion que CarDraw). */
 void ModelDrawPlaceholder(Color body);
-void ModelDrawWheels(ModelSlot *slot, Vector3 offset, float steerAngle, float spinAngle);
+void ModelDrawWheels(ModelSlot *slot, Vector3 offset, float steerAngle, float spinAngle,
+                     float travelF, float travelR);
 /* C8: rines procedurales (3 estilos sin GLB, eje X, diametro dia en Y/Z,
  * ancho wid en X, color por vertico con el tinte del coche). Para ALFA:
  * en TuningCycleWheels se puede extender wheelSet por encima de

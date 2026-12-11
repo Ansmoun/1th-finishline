@@ -37,7 +37,8 @@ static void ProxyDrawBody(void)
         rlScalef(s->scale, s->scale, s->scale);
         ModelDrawBody(s, (Vector3) { s->ox, s->oy, s->oz }, WHITE);
         ModelDrawWheels((ModelSlot *)s, (Vector3) { s->ox, s->oy, s->oz },
-                        s_proxyCar.steerAngle, s_proxyCar.wheelSpin);
+                        s_proxyCar.steerAngle, s_proxyCar.wheelSpin,
+                        -s_proxyCar.sus_deflF, -s_proxyCar.sus_deflR);
         rlPopMatrix();
         return;
     }

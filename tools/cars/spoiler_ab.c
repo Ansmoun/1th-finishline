@@ -16,7 +16,7 @@ static void Render(Camera3D cam, ModelSlot *sl, const char *path)
     BeginDrawing(); ClearBackground(GRAY); BeginMode3D(cam);
     rlScalef(sl->scale, sl->scale, sl->scale);
     ModelDrawBody(sl, off, WHITE);
-    ModelDrawWheels(sl, off, 0.0f, 0.0f);
+    ModelDrawWheels(sl, off, 0.0f, 0.0f, 0.0f, 0.0f);
     TuningDraw(sl);
     EndMode3D(); EndDrawing();
     Image img = LoadImageFromScreen();

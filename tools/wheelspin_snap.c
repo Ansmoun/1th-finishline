@@ -12,7 +12,7 @@ static void Snap(const char *path, Camera3D cam, ModelSlot *sl, float spin)
     ClearBackground((Color){140, 160, 180, 255});
     BeginMode3D(cam);
     ModelDrawBody(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, WHITE);
-    ModelDrawWheels(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, 0.0f, spin);
+    ModelDrawWheels(sl, (Vector3){ sl->ox, sl->oy, sl->oz }, 0.0f, spin, 0.0f, 0.0f);
     EndMode3D();
     TakeScreenshot(path);
     EndDrawing();

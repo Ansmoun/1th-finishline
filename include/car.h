@@ -106,6 +106,20 @@ typedef struct Car {
     float   sus_zwR;
     float   sus_vwR;
     float   sus_pitchA;      /* cabeceo por aceleracion (blend visual) */
+    float   sus_pitchS;      /* pendiente ESTATICA de la cuerda entre ejes
+                              * (rad): equilibrio de sus_pitchD en rampa
+                              * constante; se descuenta en la composicion
+                              * del pitch para no contar la rampa dos veces */
+    /* A3b: DOF de ROLLO de suspension (1 grado de libertad, integrado en
+     * SusStep con la transferencia de carga lateral real: momento
+     * m*a_y*h_cg contra muelles+barras via rigidez derivada de KS*via^2).
+     * sustituye el roll kinematico falsificado por accelLocal. */
+    float   sus_rollD;       /* balanceo DINAMICO de suspension (rad) */
+    float   sus_rollV;
+    float   sus_rollA;       /* lean estetico de derrape (blend visual) */
+    float   sus_deflF;       /* deflexion de muelle por eje (m, via visual
+                              * de las ruedas: dy_local = -defl) */
+    float   sus_deflR;
     float   sus_groundY;     /* ultimo suelo muestreado (deteccion teleport) */
     bool    sus_airborne;    /* ambos ejes sin contacto */
 

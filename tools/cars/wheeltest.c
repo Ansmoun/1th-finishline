@@ -51,7 +51,7 @@ int main(void)
         Vector3 off = { sl->ox, sl->oy, sl->oz };
         BeginDrawing(); ClearBackground(GRAY); BeginMode3D(cam);
         ModelDrawBody(sl, off, WHITE);
-        ModelDrawWheels(sl, off, 0.0f, 0.0f);
+        ModelDrawWheels(sl, off, 0.0f, 0.0f, 0.0f, 0.0f);
         EndMode3D(); EndDrawing();
         Image img = LoadImageFromScreen();
         memcpy(ref, img.data, sizeof(ref));
@@ -65,7 +65,7 @@ int main(void)
             if (sl->tuning.wheelSet != s) { bad++; break; }
             BeginDrawing(); ClearBackground(GRAY); BeginMode3D(cam);
             ModelDrawBody(sl, off, WHITE);
-            ModelDrawWheels(sl, off, 0.0f, 0.0f);
+            ModelDrawWheels(sl, off, 0.0f, 0.0f, 0.0f, 0.0f);
             EndMode3D(); EndDrawing();
             /* visibilidad: el set debe cambiar px respecto al original */
             Image imgS = LoadImageFromScreen();
@@ -96,7 +96,7 @@ int main(void)
         /* comparar frame restaurado contra el original */
         BeginDrawing(); ClearBackground(GRAY); BeginMode3D(cam);
         ModelDrawBody(sl, off, WHITE);
-        ModelDrawWheels(sl, off, 0.0f, 0.0f);
+        ModelDrawWheels(sl, off, 0.0f, 0.0f, 0.0f, 0.0f);
         EndMode3D(); EndDrawing();
         Image img2 = LoadImageFromScreen();
         int diffpx = 0;

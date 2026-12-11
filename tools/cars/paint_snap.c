@@ -36,7 +36,7 @@ static void Render(Camera3D cam, ModelSlot *sl, Vector3 off, const char *path)
 {
     BeginDrawing(); ClearBackground(GRAY); BeginMode3D(cam);
     ModelDrawBody(sl, off, WHITE);
-    ModelDrawWheels(sl, off, 0.0f, 0.0f);
+    ModelDrawWheels(sl, off, 0.0f, 0.0f, 0.0f, 0.0f);
     EndMode3D(); EndDrawing();
     Image img = LoadImageFromScreen();
     ImageFlipVertical(&img);
