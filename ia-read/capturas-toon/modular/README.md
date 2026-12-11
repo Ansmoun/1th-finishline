@@ -69,3 +69,21 @@ salia negro. Fix: blanco neutro real (R=G=B=V conservado). Metrica que lo
 destapo: luminancia de la ZONA DEL COCHE (no del frame entero, que el cielo
 contaminaba): v0 aprobada mediana 157; v2 rota 35 (negro); v2.1 181 (blanco).
 Glow A/B: frente 2652 px (brillo 41->142).
+
+## v3 (feedback del admin: luces negras = cristal tapando)
+
+El admin acerto: el mesh ES_glass TAPA las lentes pintadas (sonda: 26 verts
+del cristal en la caja de faros, 16 en pilotos) y al toonizarlo quedo opaco
+oscuro -> luces negras. Fix sin geometria nueva: en el shader toon del
+cristal, nodo Geometry->Position + comparaciones por rango -> agujero
+TRANSPARENTE solo donde el cristal cae dentro de las cajas de luces (y el
+resto del cristal queda tal cual, opaco). Ademas el glow de las lentes subio
+a gamma 0.40 x3.5 (frente A/B: 4540 px, brillo 49->189).
+
+Dos variantes (GLASS_MODE):
+- lights (default): cristal opaco + agujeros en luces -> MODELO 1.
+- clear: cristal semitransparente (mix 0.70 con Transparent BSDF) e interior
+  toonizado visible -> MODELO 2. Diff 3/4 entre variantes: 18494 px.
+
+Capturas: lamina_2_modelos.png + modelo_1_opaco_{frente,34}.png +
+modelo_2_transparente_{frente,34}.png
