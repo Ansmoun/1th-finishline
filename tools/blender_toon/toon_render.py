@@ -74,6 +74,24 @@ def build_scene(toon):
     cx, cy, cz = ((mins[i] + maxs[i]) / 2 for i in range(3))
     dim = max(maxs[i] - mins[i] for i in range(3))
 
+    # frente por datos: centroid de las ruedas FR/FL (nombres del GLB) vs centro
+    import mathutils
+    fr = [o for o in meshes if any(k in o.name.upper() for k in ("_FR", "_FL"))]
+    rr = [o for o in meshes if any(k in o.name.upper() for k in ("_RR", "_RL"))]
+    front_dir = __import__("mathutils").Vector((0.0, -1.0, 0.0))
+    if fr and rr:
+        f = __import__("mathutils").Vector((0, 0, 0))
+        for o in fr:
+            f += o.matrix_world.to_translation()
+        f /= len(fr)
+        r = __import__("mathutils").Vector((0, 0, 0))
+        for o in rr:
+            r += o.matrix_world.to_translation()
+        r /= len(rr)
+        front_dir = (f - r)
+        front_dir.z = 0.0
+        front_dir.normalize()
+
     if toon:
         for o in meshes:
             for slot in o.material_slots:
@@ -163,7 +181,16 @@ def build_scene(toon):
     con.target = tgt
     con.track_axis = "TRACK_NEGATIVE_Z"
     con.up_axis = "UP_Y"
+    if os.environ.get("TOON_VIEW", "34") == "front":
+        co.location = (cx + front_dir.x * dim * 1.55,
+                       cy + front_dir.y * dim * 1.55,
+                       cz + dim * 0.30)
+        tgt.location = (cx, cy, cz + dim * 0.06)
+    else:
+        co.location = (cx + dim * 1.05, cy - dim * 1.35, cz + dim * 0.42)
+        tgt.location = (cx, cy, cz + dim * 0.12)
     scene.camera = co
+    print('CAM-PROBE loc=', tuple(round(v,2) for v in co.location), 'tgt=', tuple(round(v,2) for v in tgt.location))
 
     # render
     scene.render.engine = "CYCLES"
