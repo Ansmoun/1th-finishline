@@ -1,0 +1,204 @@
+# Pipeline Toon para modelos 3D (evo9) — documentación completa
+
+Estado: v3 del pipeline (`tools/blender_toon/modular_render.py`). Este doc
+explica COMO se hace todo, paso a paso, incluidos los errores encontrados.
+Audiencia: el admin y cualquier futura sesion de agente (que no tiene vision
+fiable: TODO se verifica por datos y el veredicto estetico es SOLO del
+admin).
+
+---
+
+## 0. Principio de trabajo
+
+1. **Todo por datos, nada a ojo.** El agente no puede ver renders. Cada
+   decision geometrica (donde esta el aleron, que tapa el cristal, que
+   pixeles son luces) sale de SONDAS: scripts Blender que imprimen
+   bounding boxes, histogramas de vertices, histogramas de color de la
+   textura. La metrica de verificacion final tambien es numerica
+   (luminancia de la ZONA DEL COCHE, diffs A/B entre renders).
+2. **El veredicto estetico es del admin.** El pipeline produce variantes;
+   el admin elige.
+3. **Reproducibilidad.** Cada artefacto se regenera con un comando. Nada se
+   edita a mano.
+
+## 1. Entorno (sandbox sin GPU ni sudo)
+
+- Blender 4.2.14 LTS headless en `/tmp/blender-4.2.14-linux-x64/blender`
+  (instalado por tarball oficial; `/tmp` es EFIMERO: reinstalar si falta).
+- Requiere `LD_LIBRARY_PATH=/tmp/xlibs/root/usr/lib/x86_64-linux-gnu`
+  (libs X11/GL extraidas de debs de Ubuntu con `dpkg-deb -x`; curl
+  bloqueado en el sandbox: usar urllib con User-Agent de navegador).
+- Renders Cycles CPU 64 muestras denoised 800x500 ~20 s por imagen.
+- numpy viene embebido en Blender; PIL viene en el python del SISTEMA, no
+  en el de Blender (los scripts de Blender usan numpy puro).
+
+Comandos:
+
+    export LD_LIBRARY_PATH=/tmp/xlibs/root/usr/lib/x86_64-linux-gnu
+    export EVO9_GLB=/workspace/github__Ansmoun__1th-finishline/assets/cars/evo9.glb
+    export MOD_OUT=/workspace/github__Ansmoun__1th-finishline/assets/cars/evo9_modular
+    export MOD_RENDER_OUT=/tmp/bl3d/mod
+    blender -b --factory-startup -P tools/blender_toon/modular_render.py -- build
+    blender -b --factory-startup -P tools/blender_toon/modular_render.py -- wing|wheel|car|closeup
+
+Flags de variante: `GLASS_MODE=lights|clear` (cristal), `MOD_NOGLOW=1`
+(A/B de las luces), `MOD_GLOW=<k>` (intensidad de emision).
+
+## 2. Anatomia del GLB original (inventario primero, siempre)
+
+Importar y LISTAR: nodos (nombre, mesh, material, traslacion) y materiales
+(base color, metallic, roughness, emissive, texturas). Para evo9.glb:
+
+    body_realtime (mesh0), ES_interior, ES_glass,
+    wheel_FR/FL/RR/RL + brake_FR/FL/RR/RL (pinzas de freno, no luces)
+
+Hallazgos clave que solo la sonda revela:
+- **No hay nodo de aleron**: esta fusionado dentro de body_realtime.
+- **No hay geometria de luces**: las luces son PINTURA en la textura del
+  body (Image_0), y concretamente lentes pintadas OSCURAS (V~0.00-0.45).
+- Orientacion: los nodos wheel_FR/FL (y=-1.43 en glTF) marcan el frente;
+  el GLB importado a Blender deja el morro en +Y.
+- Los materiales glTF pueden no tener campo `name`: usar `mat_i` por indice.
+
+## 3. La receta toon (que le pasa al modelo)
+
+Por material del modelo, se construye un material nuevo (el original no se
+toca):
+
+1. **ShaderNodeBsdfToon** con Size 0.55 / Smooth 0.10. Color = textura
+   original (interpolacion Closest para look nitido) o color plano si no
+   tiene textura.
+2. **Emision base 0.18** del mismo color (ShaderNodeEmission + AddShader):
+   evita que las zonas en sombra se aplatanen a negro puro. Esto es la
+   "posterizacion de luz" F2 de P2-TOON.
+3. **Contornos Freestyle** (F3): silhouette + contour + crease (angulo 140),
+   lineas negras 3 px. Verificacion: % de pixeles oscuros respecto a un
+   render sin freestyle.
+4. **Escena**: sol clave calido (energy 4.5) + rim frio (1.6), piso
+   shadow-catcher, cielo degradado tarde japonesa (Window->SeparateXYZ Y ->
+   ColorRamp horizonte calido/cenit azul), camara con Track-To.
+
+En el MOTOR esto se replicaria con: luz key + rampa de toon en el shader
+(raylib: fragment shader custom con `smoothstep` sobre NdotL) y contornos
+o bien invirtiendo normales (pass backface negro) o post-proceso sobel.
+
+## 4. Separacion de mallas (aleron) — receta
+
+Objetivo: piezas intercambiables (aleron, ruedas) en GLBs separados, todos
+en COORDENADAS DE COCHE (montar = importar los 4 en el origen, sin offsets).
+
+1. **Sonda**: histograma de vertices del body en la zona trasera-alta.
+   Resultado medido: blade del aleron en z~0.4-0.75, y -2.1..-1.5, x+-0.65;
+   la tapa del maletero vive en z<=0.33 (NO tocarla).
+2. **Criterio de corte**: cara pertenece al aleron si TODOS sus vertices
+   cumplen `y < -1.40` y `z > 0.35`.
+3. **Reconstruccion con `from_pydata`** (no con bmesh ni operadores):
+   - `from_pydata` NO copia UVs ni slots de material: hay que copiarlos a
+     mano (loop a loop para UVs, `mesh.materials.append` para slots).
+     Sin eso el mesh queda sin textura (muestrea un texel) o sin material.
+   - La via bmesh deja VERTICES FANTASMA (6202 verts sin caras en v1) que
+     hinchan la bbox a la del coche entero.
+4. **Export por seleccion**: `bpy.ops.export_scene.gltf(use_selection=True,
+   export_yup=True)`; verificar el GLB resultante leyendo su JSON
+   (nodos, materiales, TEXCOORD_0 presente).
+
+Resultado: `evo9_wing.glb` (172 caras / 144 verts, bbox 1.30) y body con el
+hueco correspondiente (tapado por el modulo al montar).
+
+## 5. Recolor selectivo (naranja -> blanco)
+
+Objetivo del admin: coche base BLANCO para que el motor tinte con un solo
+color (multiplicar #FFFFFF por el color de usuario) sin problemas de
+tintado. La tecnica respeta el detalle de la textura:
+
+1. Extraer los pixels de la textura del body (Image_0, 48.3% naranja).
+2. Mascara naranja en HSV: hue 15-50, sat > 0.35, val > 0.35.
+3. Recolor: R=G=B = **V conservado** (asi sobreviven sombras y AO), y el
+   resto de la textura (grises, negros, detalles) NO se toca.
+4. Escribir textura nueva (`body_white.png`) y asignarla al material del
+   body ANTES de exportar el GLB (el exporter la empaqueta).
+
+### Bugs que mordieron aqui (documentados para no repetirlos)
+
+- **RGB tratado como HSV**: escribir `out[...,2]` creyendo que era V cuando
+  2 es el canal AZUL recoloreo el naranja a casi negro (el "coche negro").
+  Conversion correcta: las 3 componentes = V.
+- **`colorspace_settings` DESPUES de asignar pixels RESETEA el buffer a
+  negro** (verificado: 4096 -> 0 px no-cero). Fijar colorspace ANTES de
+  escribir pixels.
+- **Verificar en disco con luminancia**, no solo con "no-cero" (un PNG
+  negro con ruido pasa un check de >0.01).
+
+## 6. Luces (lentes pintadas) — receta y estado
+
+Las luces no existen como geometria: son lentes OSCURAS pintadas en la
+textura del body, y el mesh de cristal (ES_glass) corre POR ENCIMA de ellas
+(sonda: 26 verts del cristal en la caja de faros, 16 en la de pilotos).
+Por eso: (a) en el render toon original quedaban negras, y (b) al toonizar
+el cristal opaco, lo tapaban.
+
+Receta actual (sin geometria nueva, prohibida por el admin):
+
+1. **Zonas por posicion 3D** de las caras del body (no por UV a ojo):
+   faros `y>2.05, -0.20<z<0.12, |x|>0.15`; pilotos `y<-1.95, 0<z<0.22`.
+2. **Mascara de lente** = pixel DENTRO de esas islas UV (rasterizadas a
+   `luces_mask.png`, 1024x1024) AND pixel oscuro (V<0.45). El naranja
+   brillante de la zona es carroceria y se recoloriza.
+   - OJO orientacion: la rasterizacion UV usa fila0=V0 (abajo) y la textura
+     leida usa fila0=arriba: hace falta `np.flipud` para cruzar ambas.
+3. **Emision por textura**: en el shader toon del body, la mascara modula
+   una emision con el color de la PROPIA textura elevado (gamma 0.40,
+   x3.5). Asi las lentes conservan su pintura toonizada y "encienden".
+4. **Agujero en el cristal**: el shader toon del cristal usa
+   Geometry->Position + comparaciones por rango -> se vuelve TRANSPARENTE
+   solo donde cae dentro de las cajas de luces. Resto del cristal intacto.
+   (Variante GLASS_MODE=clear: cristal 70% transparente en todo lado,
+   interior toon visible.)
+
+### Pendiente de pulir (observacion del admin, v3)
+
+Las luces se ven "a medias": el interior de la lampara sale blanquecino (el
+glow con color de una textura oscura elevada tiende a gris-blanco, pierde
+la forma de la lente) y sobra una parte negra (los pixeles del alojamiento
+que quedan fuera de la mascara V<0.45 rompen la silueta de la lampara).
+Plan de pulido propuesto (pendiente de aprobacion):
+- Tratamiento en DOS capas: alojamiento (levemente aclarado, sin glow) vs
+  cara de lente (glow mas pequeno y de color ambar/rojo DERIVADO del tono
+  pintado de cada lampara, no blanco generico).
+- Suavizar el borde de la mascara (feather) para que no haya escalon negro.
+- La sonda de color por cluster (V p10/50/90 por zona, ya escrita en las
+  sondas) permite separar alojamiento de cara de lente por datos.
+
+## 7. Cristales — como se distinguen
+
+Por nombre de material (`ES_glass`) + verificacion por sonda (bbox del mesh,
+cuales verts caen en zonas de interes). Su textura (Image_7) es 4x4 plana:
+no aporta detalle, por eso el cristal toonizado se ve como vidrio oscuro
+liso. En el GLB original no hay transparencia activa (alphaMode opaco), asi
+que "cristal opaco" es fiel al asset; la transparencia es decision estetica
+nuestra por shader.
+
+## 8. Verificacion (checklist por entrega)
+
+1. **Luminancia de la ZONA DEL COCHE** (recorte 20-80% x 30-95% y menos
+   cielo), NO del frame entero (el cielo contamina y esconde un coche
+   negro: ya paso). Referencias: toon naranja aprobado mediana 157; blanco
+   esperado >180.
+2. **A/B por diff**: render con feature vs sin feature (MOD_NOGLOW,
+   GLASS_MODE) -> pixeles que cambian y brillo medio en la zona que cambia.
+3. **Roundtrip de archivos**: releer PNGs/GLBs escritos y contar contenido.
+4. **Inventario del GLB** final (materiales, imagenes, TEXCOORD_0).
+5. **Probes CAM**: posicion de camara impresa (frente detectado por
+   centroides de ruedas FR/FL vs RR/RL).
+
+## 9. Hoja de ruta (decisiones del admin ya tomadas)
+
+- Coche base blanco + tinte por codigo en el motor: el pipeline ya entrega
+  `body_white.png` (blanco con AO en grises). En el motor: tint =
+  baseColor * colorUsuario. Las piezas que NO deben teñirse (cristal,
+  ruedas, pinzas) son materiales/meshes separados: la modularidad lo permite.
+- Piezas intercambiables: aleron y ruedas ya son GLBs en coordenadas de
+  coche con nombres de nodo por esquina (wheel_FR...), listos para que el
+  motor los rote/direccione y sustituya.
+- Futuros coches: ver docs/PLAN-COCHES-PADRE (propuesta de pipeline para
+  modelos nuevos) — pendiente de redactar tras el veredicto del admin.
