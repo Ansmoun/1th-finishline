@@ -60,3 +60,12 @@ armado 3/4, frente con luces encendidas, frente sin emision, trasera).
     MOD_NOGLOW=1 ... -- car    # A/B de las luces
 
 Veredicto estetico: SOLO del admin.
+
+## v2.1 (fix del "coche negro")
+
+El recolor de la v2 escribia los canales RGB como si fueran HSV (out[2]=V
+cuando 2 es el canal AZUL): recoloreaba el naranja a casi negro y el coche
+salia negro. Fix: blanco neutro real (R=G=B=V conservado). Metrica que lo
+destapo: luminancia de la ZONA DEL COCHE (no del frame entero, que el cielo
+contaminaba): v0 aprobada mediana 157; v2 rota 35 (negro); v2.1 181 (blanco).
+Glow A/B: frente 2652 px (brillo 41->142).

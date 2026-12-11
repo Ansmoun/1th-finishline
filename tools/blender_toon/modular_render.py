@@ -152,9 +152,11 @@ def do_build():
     recolor = orange & ~lens
     print("RECOLOR: %.2f%% de la textura (naranja fuera de lentes)" % (recolor.mean() * 100))
     out = px.copy()
-    out[recolor, 1] = 0.04                       # S
-    out[recolor, 2] = np.clip(out[recolor, 2], 0, 0.97)  # V conservado
-    out[recolor, 0] = out[recolor, 2] * (1 - 0.04)       # R=G=B~V
+    # blanco neutro conservando V (sombras/AO). OJO: px es RGB; escribir
+    # canales como si fueran HSV (bug de la v2) recoloreaba a casi negro
+    v_keep = np.clip(v, 0, 0.97)
+    for c in range(3):
+        out[recolor, c] = v_keep[recolor]
 
     # escribir recolor + mascara como imagenes nuevas (no tocar Image_0).
     # OJO: el colorspace se fija ANTES de asignar pixels (cambiarlo despues
