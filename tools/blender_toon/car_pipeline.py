@@ -193,6 +193,35 @@ PRESETS = {
         },
         "expect_tris": {"polySurface2_lambert2_0": 5967},
     },
+    # Lotus Elise Series 2 — ImperialBlue3D, uid
+    # 963cb603918245b189717983c5036845, CC-BY. 4.97k tris, 5 mallas con
+    # nombres claros (Body + FL/FR/RL/RR ya separadas, 990 tris por rueda),
+    # UN material "Material.001" compartido + baseColor RGB 512 (metallic 0,
+    # sin normal map, OPAQUE de fabrica). Morro en -Y: la sonda de centros de
+    # ruedas da FL/FR en y=-0.77 y RL/RR en y=+0.78 -> yaw 180 -> morro +Y.
+    "elise": {
+        "yaw_deg": 180.0,
+        "target_len": 3.72,
+        "wheel_split": None,
+        "decimate": None,      # 4.97k tris, muy bajo presupuesto
+        "ao_bake": [],
+        "strip_pbr": True,
+        "force_opaque": [
+            "Body_Material.001_0",
+            "FL_Material.001_0",
+            "FR_Material.001_0",
+            "RL_Material.001_0",
+            "RR_Material.001_0",
+        ],
+        "mat_map": {
+            "Body_Material.001_0": ("carpaint_body", "white_lift_v"),
+            "FL_Material.001_0": ("wheel_rim_fl", None),
+            "FR_Material.001_0": ("wheel_rim_fr", None),
+            "RL_Material.001_0": ("wheel_rim_rl", None),
+            "RR_Material.001_0": ("wheel_rim_rr", None),
+        },
+        "expect_tris": {"Body_Material.001_0": 1008},
+    },
 }
 
 # ------------------------------------------------------------- utilidades

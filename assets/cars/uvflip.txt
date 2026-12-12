@@ -26,3 +26,4 @@ r34_toon=0
 ae86_toon=0
 gt86=0
 rx8_toon=0
+elise_toon=0
