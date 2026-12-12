@@ -75,6 +75,7 @@ sintético (tools/gen_engine_wav.py queda como utilidad histórica).
 | rsx_toon.glb  | Acura RSX               | SidewalkNZ | CC-BY | sketchfab.com/3d-models/58d53d51116347bd8f687204d808e92c |
 | fto_toon.glb  | Mitsubishi FTO GPX      | niev       | CC-BY | sketchfab.com/3d-models/c8bae21837a9423ca2d060cd7580254f |
 | s13_toon.glb  | Nissan Silvia S13 K's   | supercarmodels | CC-BY | sketchfab.com/3d-models/0b6b09fccbcb46f0875699b4e5fece3b |
+| s15_toon.glb  | Nissan Silvia S15 Spec-R | supercarmodels | CC-BY | sketchfab.com/3d-models/86513ca79930451f8f73b1019451c583 |
 
 Toon pipeline del proyecto (tools/blender_toon/car_pipeline.py): orientacion,
 corte de ruedas fusionadas, recolor blanco selectivo, decimado. El AE86 trae
