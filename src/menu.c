@@ -504,6 +504,9 @@ static char s_codeMsg[96];
 static bool s_codeMsgOk = false;
 static bool s_ligaOpen = false;
 static int s_ligaSel = 0;
+/* Scroll de la liga: con LIGA_MAX=16 rivales la lista desbordaria 540 px
+   (106 + 16*28 + 40 = 594); la ventana sigue a la seleccion. */
+static float s_ligaScroll = 0.0f;
 static int s_creditsTop = 0;
 static float s_creditsRepeat = 0.0f;
 
@@ -772,8 +775,22 @@ void DrawExtrasState(void) {
         snprintf(buf, sizeof(buf), "TEMPORADA: %d/%d rivales vencidos", done, n);
         UIText(buf, (int)(24*s), y, (int)(18*s), done >= n && n > 0 ? LIME : UI_ACCENT);
         y += (int)(36*s);
+        float viewTop = (70.0f + 36.0f) * s;
+        float viewBot = (float)sh - 40.0f * s;
+        float rowH = 28.0f * s;
+        int sel = (s_ligaSel >= 0 && s_ligaSel < n) ? s_ligaSel : 0;
+        float selTop = viewTop + (float)sel * rowH - s_ligaScroll;
+        if (selTop < viewTop) s_ligaScroll -= viewTop - selTop;
+        if (selTop + rowH > viewBot) s_ligaScroll += selTop + rowH - viewBot;
+        float maxScroll = ((float)n * rowH + 56.0f * s) - (viewBot - viewTop);
+        if (maxScroll < 0.0f) maxScroll = 0.0f;
+        if (s_ligaScroll < 0.0f) s_ligaScroll = 0.0f;
+        if (s_ligaScroll > maxScroll) s_ligaScroll = maxScroll;
         for (int i = 0; i < n; i++) {
             const LigaEntry *e = LigaGet(i);
+            float ty = viewTop + (float)i * rowH - s_ligaScroll;
+            if (ty > viewBot || ty + rowH < viewTop) continue;
+            y = (int)ty;
             if (i == s_ligaSel)
                 UIText(">", (int)(24*s), y, (int)(16*s), UI_ACCENT);
             snprintf(buf, sizeof(buf), "%d. %s", i + 1, e->nombre);
@@ -789,7 +806,6 @@ void DrawExtrasState(void) {
             }
             UIText(e->done ? "[VENCIDO]" : "[PENDIENTE]", (int)(530*s), y,
                    (int)(14*s), e->done ? LIME : (Color){ 255, 90, 90, 255 });
-            y += (int)(28*s);
         }
         y += (int)(16*s);
         if (n > 0 && done >= n)
