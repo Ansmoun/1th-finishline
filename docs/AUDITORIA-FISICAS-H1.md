@@ -58,3 +58,24 @@ drift arcade sano: el ángulo SE PAGA en tracción disponible, no se pierde.
 - A/B en pista real con el driver virtual (1TH_AUTOPLAY_DRIFT): hoy el
   driver se encaja en horquillas cerradas a baja velocidad (dato para el
   Hito 5, IA). El feel por telemetría in-game queda como A/B del Hito 5.
+
+## 5. Anexo de esta sesión (Hitos 7-8, físicas del contacto)
+
+Cambios de física del CONTACTO con muros (Hito 7b) verificados y sin
+regresión en la respuesta de conducción (phys_test 19/19 sigue en verde):
+
+- Colisión por sondas morro/centro/cola (`CarWallResolve`, car.c): la
+  penetración máxima del morro baja de 0.76 m a 0.00 m (medido en la
+  vía real del Mundo, tools/colision_h7_test 4/4).
+- Respuesta conservadora: rebote con el MISMO factor 1.35 del esquema
+  viejo (el roce a 45° a 24 m/s sale a 10.6 m/s, nunca gana energía) y
+  amortiguación de yawRate *0.80 intacta.
+- NUEVO: par de choque excéntrico (golpe en morro/cola gira el coche:
+  dYaw = lever·jt·masa/inercia, acotado ±2.5 rad/s). Verificado
+  numéricamente: roce rasante en el morro a 18 m/s → yawRate -0.16
+  rad/s. La lectura en pista es que el coche "castiga" el roce con el
+  morro sin trompos espurios (acotado).
+- Hito 8: los impactos >6 m/s deforman la malla (0.096 ms por impacto)
+  y el desgaste castiga agarre (-0.15%/punto) y frenada
+  (-0.08%/punto): la penalización es continua, no binaria (ver
+  tools/danio_h8_test 5/5).
