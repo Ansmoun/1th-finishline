@@ -42,3 +42,4 @@ p930_toon=0
 evo9h_toon=0
 evo6h_toon=0
 s2k_toon=0
+r32dh_toon=0

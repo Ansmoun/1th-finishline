@@ -82,6 +82,17 @@ FALTANTES (búsqueda pendiente):
   CC-BY): 6 mallas / 10249 tris con transformaciones rotas por malla
   (d=(7.6,16.6,4.2) en una de ellas), ruedas fusionadas en la
   carroceria, rip tematico Initial D. Requeriria reconstruccion completa.
+  DESCARTADO 3000GT 1999 throwbackthursdaymodels (uid
+  51bd360e553741caa77b8f85eaf184b1, CC-BY): transformaciones rotas por
+  malla (d=(17.5,7.3,2.5)), Rim x1 + Tire x1 FUSIONADOS (4 ruedas en una
+  malla de 9360 tris). Mismo problema que el MR2.
+  R32 GT-R 1989: RESUELTO con David_Holiday (uid
+  d739b0650f6b49e7a3b80d46106ed749, CC-BY 4.0): 22714 tris SIN decimar,
+  0.59 MB, 25 mallas con ruedas ya separadas x3 piezas (outer/inner/cap,
+  ruedas=12 ciclo exacto, rin_glb_probe 185 sets fallos=0). Cuerpo
+  granate -> blanco, barra trasera roja .011, faros .007/.009/.010
+  (preset r32dh, yaw 180, escala 1.37 normalizada). Integrado como coche
+  37 (assets/cars/r32dh_toon.glb, lamina ia-read/lamina_5t_r32.png).
   DESCARTADOS por licencia NonCommercial: Evo X 2008 outpiston (27.5k,
   9ac3d7be859d4b018c480cf865d5b309, BY-NC-SA) e Impreza 2011 Hatchback
   ddiaz-design (34.3k, f7ce18246466400e8a2b99337b183b74, BY-NC-SA).
