@@ -208,27 +208,33 @@ def resolve_tex(tex, texdirs):
     for d in texdirs:
         for c in cands:
             p = os.path.join(d, c)
-            if os.path.isfile(p) and c.endswith('.png'):
-                return p
-    for d in texdirs:
-        for c in cands:
-            p = os.path.join(d, c)
             if os.path.isfile(p):
-                warn_once('%s solo existe (sin .png), se ignora color' % p)
-                return None
+                # .rgb (SGI) se lee con PIL en load_png_scaled y se
+                # re-empaqueta como PNG dentro del GLB.
+                if c.endswith('.png'):
+                    return p
+                try:
+                    from PIL import Image  # noqa: F401
+                    return p
+                except ImportError:
+                    warn_once('%s solo existe (sin PIL para leer .rgb), se ignora color' % p)
+                    return None
     warn_once('textura no encontrada: %s (gris)' % base)
     return None
 
 
 def load_png_scaled(path, max_dim=384):
-    """Lee un PNG y lo reescala (LANCZOS) si supera max_dim en cualquier lado.
-    Reduce mucho el peso del GLB; raylib muestrea igual."""
+    """Lee un PNG (o .rgb SGI via PIL) y lo reescala (LANCZOS) si supera
+    max_dim en cualquier lado. Reduce mucho el peso del GLB; raylib
+    muestrea igual."""
     try:
         from PIL import Image
         import io
     except ImportError:
         return open(path, 'rb').read()
     im = Image.open(path)
+    if im.mode not in ('RGB', 'RGBA'):
+        im = im.convert('RGBA' if 'A' in im.mode or im.mode == 'P' else 'RGB')
     w, h = im.size
     if max(w, h) > max_dim:
         if w >= h:
@@ -346,7 +352,9 @@ def warn_once(msg):
 
 def main():
     src, texdir, out = sys.argv[1], sys.argv[2], sys.argv[3]
-    texdirs = [texdir, os.path.dirname(src)]
+    # argv[4:]: directorios extra de texturas (torcs-data comparte
+    # texturas en data/textures y en otras pistas).
+    texdirs = [texdir, os.path.dirname(src)] + list(sys.argv[4:])
     materials, world = parse_ac(src)
 
     polys = []
