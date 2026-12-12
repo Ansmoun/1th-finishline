@@ -62,6 +62,8 @@ los coches; audio_sys.c usa la sintesis por defecto.
 | escudo_toon.glb | Suzuki Escudo Pikes Peak 1999 | maregajavier | CC-BY | sketchfab.com/3d-models/84d8aa5caa0441238ff62a1c64f5423a |
 | m3gt2_toon.glb | BMW M3 GT2 | amogusstrikesback2 | CC-BY | sketchfab.com/3d-models/82726cd7ebd04c4f92ab0ce0a1517a98 |
 | i20_toon.glb | Hyundai i20 WRC 2013 | amogusstrikesback2 | CC-BY | sketchfab.com/3d-models/ebed05a17ac14cbdbd8f921864e68f2b |
+| mazda3_toon.glb | Mazda 3 2011 | ImperialBlue3D | CC-BY | sketchfab.com/3d-models/4557b1ab51cc4f5a8c5373a2c5cfc8eb |
+| impreza08_toon.glb | Subaru Impreza WRX STi (GDB) | Car2022 | CC-BY | sketchfab.com/3d-models/0e51cd4c51274256b658ee4b423610cf |
 
 Toon pipeline del proyecto (tools/blender_toon/car_pipeline.py): orientacion,
 corte de ruedas fusionadas, recolor blanco selectivo, decimado. El AE86 trae
