@@ -124,6 +124,31 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
 - Nota interface: TUNING_SPOILER_COUNT 12 → 16 si el admin aprueba estas 4
   (más las 4 evo6 ya avisadas en §Petición 2 → 20).
 
+## 10. Clutter de taller/calle (7 props)
+
+- `assets/decor/clutter/`: pila-llantas.glb (960 tris), bidon-rustido.glb
+  (812), caja-herramientas.glb (616, x0.61 → 1.00 m), basura-01/02/03.glb
+  (3 pilas separadas, 58-122 tris), letrero-neon.glb (7094, x0.0292 →
+  3.00 m). Materiales/UVs originales conservados. Ingesta:
+  `tools/cars/ingesta_clutter.py`. Láminas:
+  `ia-read/laminas-clutter-2026-12-12/`. Créditos etiqueta "Decor".
+  Commit 1bd80d8.
+
+## 11. Props de calle JP (20 piezas)
+
+- `assets/decor/calle/`: poste-electrico.glb (5594 tris, 9.09 m),
+  semaforo-jp.glb (8644, 7.0 m), buzon-jp.glb (13002, 2.81 m) + kit
+  "Japanese Street Props" (alienkatgames, 3245 tris / 29 mallas) separado
+  por prefijo en 17 props: marcas viales (crosswalk/fork/parking/
+  school-zone/stop, planas), poste 11.4 m, sign-pole, farolas completa y
+  media, traffic-light, pedestrian-light, store-sign, transformer,
+  fusebox, cables (wires/thick-wire/wires-free). Ingesta:
+  `tools/cars/ingesta_calle.py`. Láminas:
+  `ia-read/laminas-calle-2026-12-12/` (hoja_calle.png, 20 assets).
+  Créditos etiqueta "Calle". Commit a6befbe. Cubre "postes eléctricos,
+  señales JP, muros/cables" del §3 del inventario; falta integración en
+  decor.c/japon.c (decoraciones ya cargadas ahí: ganchos BUSH_GLBS-like).
+
 ## 4. Hojas de revisión para el admin
 
 - `ia-read/laminas-reemplazos-2026-12-12/`: laminas toon de los 10 coches
@@ -132,6 +157,8 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
   bumpers frear y hoja_bumpers_fr.png.
 - `ia-read/laminas-escapes-2026-12-12/`: 3 escapes + hoja_escapes.png.
 - `ia-read/laminas-capos-2026-12-12/`: 3 capos + hoja_capos.png.
+- `ia-read/laminas-clutter-2026-12-12/`: 7 props de taller + hoja.
+- `ia-read/laminas-calle-2026-12-12/`: 20 props de calle JP + hoja.
 
 ## Verificación final (re-ejecutada tras los 4 commits de tuning)
 
@@ -159,6 +186,8 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
 - 58689a4 Tuning: 3 capos con toma de aire + créditos + láminas
 - 6c20c54 Tuning: parachoques frear separados + créditos + láminas
 - da33943 Tuning: 4 alerones universales nuevos + láminas
+- 1bd80d8 Decor: 7 props de clutter + créditos + láminas
+- a6befbe Decor: 20 props de calle JP + créditos + láminas
 - + commit final de hojas y esta ENTREGA.
 
 ## Peticiones de interface (para ALFA / coordinación)
