@@ -66,6 +66,7 @@ def read_vrma(path):
         off, js, binc = 12, None, b""
         while off < length:
             clen, ctype = struct.unpack_from("<I4s", d, off)
+            ctype = ctype.rstrip(b"\x00")
             off += 8
             c = d[off:off + clen]
             off += clen
