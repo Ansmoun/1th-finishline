@@ -59,7 +59,8 @@ static Vector3 RotY(Vector3 v, float yaw)
 
 void CinePlay(const char *id, Vector3 carPos, float carYaw)
 {
-    if (!s_loadedOk && !CineLoad(id)) return;
+    if (id == NULL || !id[0]) return;
+    if (strcmp(id, s_id) != 0 && !CineLoad(id)) return;
     s_active = true;
     s_clock = 0.0f;
     s_lastKey = -1;
