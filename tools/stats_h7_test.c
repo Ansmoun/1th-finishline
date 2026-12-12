@@ -53,7 +53,11 @@ static float LatGAfter(const CarSpec *sp)
     CarInit(&c);
     CarApplySpec(&c, sp);
     CarSetTerrain(&c, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
-    c.velocity.x = 20.0f;
+    /* velocidad inicial LONGITUDINAL (forward es -z a yaw 0): con
+     * velocity.x el coche arranca en slip 90 y el banco media la fase
+     * de desangre del derrape, no el regimen estable (base 0.27 vs
+     * etapa3 0.08 g: mas agarre scrubbea antes y salia MENOS G). */
+    c.velocity.z = -20.0f;
     float gSum = 0.0f;
     int nS = 0;
     for (float t = 0.0f; t < 2.0f; t += 0.01f) {
