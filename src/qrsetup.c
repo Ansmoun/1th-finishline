@@ -4,6 +4,7 @@
 #include "input.h"
 #include "track.h"
 #include "save.h"
+#include "model.h"
 #include "eventos.h"
 #include "audio_sys.h"
 #include "raylib.h"
@@ -199,19 +200,29 @@ static const CondOpt kClimas[] = {
 static const CondOpt kTraficos[] = {
     { "AUTO", -1.0f }, { "OFF", 0.0f }, { "LIGERO", 0.3f }, { "DENSO", 1.0f },
 };
-#define COND_FILAS 3
+/* Tanda 0.3: coche del rival. 0 = POR PISTA (rival del catalogo),
+   1 = ALEATORIO (sorteo por carrera), >=2 = coche (i-2) del catalogo. */
+#define COND_RIVAL 3
+#define COND_FILAS 4
 static const struct {
     const char *titulo; const char *clave; const CondOpt *opts; int n;
 } kFilas[COND_FILAS] = {
     { "HORA DEL DIA", "hora_sel",    kHoras,    (int)(sizeof(kHoras)/sizeof(kHoras[0])) },
     { "CLIMA",        "clima_sel",   kClimas,   (int)(sizeof(kClimas)/sizeof(kClimas[0])) },
     { "TRAFICO",      "trafico_sel", kTraficos, (int)(sizeof(kTraficos)/sizeof(kTraficos[0])) },
+    { "COCHE DEL RIVAL", "rival_coche_sel", NULL, 2 + MODEL_COUNT },
 };
 static int s_fila = 0;
 
 const char *QrCondNombre(int fila, int i)
 {
     if (fila < 0 || fila >= COND_FILAS || i < 0 || i >= kFilas[fila].n) return "";
+    if (fila == COND_RIVAL) {
+        if (i == 0) return "POR PISTA";
+        if (i == 1) return "ALEATORIO";
+        const char *nm = ModelDisplayName(i - 2);
+        return nm ? nm : "";
+    }
     return kFilas[fila].opts[i].nombre;
 }
 
