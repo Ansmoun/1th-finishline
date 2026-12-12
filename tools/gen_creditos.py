@@ -98,7 +98,8 @@ def tuning_piece_credits():
                           ("assets/tuning/escapes/LICENSES.md", "Escapes"),
                           ("assets/tuning/capos/LICENSES.md", "Capos"),
                           ("assets/decor/clutter/LICENSES.md", "Decor"),
-                          ("assets/decor/calle/LICENSES.md", "Calle")):
+                          ("assets/decor/calle/LICENSES.md", "Calle"),
+                          ("assets/decor/vias/LICENSES.md", "Vias")):
         if not os.path.exists(os.path.join(ROOT, rel)):
             continue
         for r in md_rows(read(rel)):
