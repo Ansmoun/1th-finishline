@@ -71,6 +71,17 @@ FALTANTES (búsqueda pendiente):
   variantes wheel1/wheel2/tyre1/tyre2 (preset evo6h, yaw 180). Integrado
   como coche 35 (assets/cars/evo6h_toon.glb, lamina
   ia-read/lamina_5r_evo6h.png).
+  S2000: RESUELTO con JUSTGAME (uid 35b2e59eddd24c74a9544db7d789a13c,
+  CC-BY 4.0): 25565 tris SIN decimar, 3.56 MB, 341 mallas con ruedas
+  pre-separadas por pivot (tyres/Chrome/caliper x4, ruedas=12 ciclo
+  exacto, rin_glb_probe 180 sets fallos=0). Solo 6 materiales genericos
+  clasificados por nombre de malla (preset s2k, yaw 180). Sin mallas de
+  faros nombradas: sin flares (como Elise). Integrado como coche 36
+  (assets/cars/s2k_toon.glb, lamina ia-read/lamina_5s_s2k.png).
+  DESCARTADO MR2 SW20 supercarmodels (uid 9f063dc76dc64af69b0bea6aec50d63f,
+  CC-BY): 6 mallas / 10249 tris con transformaciones rotas por malla
+  (d=(7.6,16.6,4.2) en una de ellas), ruedas fusionadas en la
+  carroceria, rip tematico Initial D. Requeriria reconstruccion completa.
   DESCARTADOS por licencia NonCommercial: Evo X 2008 outpiston (27.5k,
   9ac3d7be859d4b018c480cf865d5b309, BY-NC-SA) e Impreza 2011 Hatchback
   ddiaz-design (34.3k, f7ce18246466400e8a2b99337b183b74, BY-NC-SA).
