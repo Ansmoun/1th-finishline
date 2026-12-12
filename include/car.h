@@ -172,6 +172,10 @@ void    CarDraw(const Car *c);
  * desde DrawCarSlot DESPUES de rlPopMatrix, con nightF de JaponSkyPalette
  * (0 = dia, 1 = noche). Presupuesto Celeron: 2-4 cubos + 1 quad por coche. */
 void    CarLightsDraw(const Car *c, float nightF);
+/* Hito 6 (rec. 2 INVEST-ATMOSFERA): 2 billboards aditivos en los faros
+ * (necesita la camara para el billboard). Llamar dentro de BeginMode3D
+ * con el nightF de JaponSkyPalette; inerte de dia (nightF <= 0.35). */
+void    CarFlaresDraw(const Car *c, float nightF, Camera3D cam);
 /* ganchos del harness de fisica (C9): inyectar inputs y integrar sin input
  * de teclado (headless) */
 void    CarTestSetInputs(Car *c, float steer, float throttle, float brake,

@@ -44,7 +44,13 @@ se editó en territorio BRAVO: los parches son propuestas con código.
 2. **Añadir 2 flares aditivos** en los anclajes de faro
    (`CAR_ANCHOR_FRONT` de model.h ya da posición/normal) con
    `DrawBillboard` y blend aditivo, tamaño ∝ nightF: visible de noche a
-   200 m, coste 2 quads.
+   200 m, coste 2 quads. **APLICADO (ALFA)**: `CarFlaresDraw` en car.c,
+   billboards desde `DrawScene3D` (main.c). NOTA de plataforma: en
+   PLATFORM_MEMORY/RLSW `rlSetBlendMode` compila a no-op (rlgl usa API
+   1.1) y el aditivo degrada a alpha — verificado con sondas numéricas
+   (quad sólido 484 px vs quad texturizado 2 px; A==B con aditivo). Con
+   GL real (CI) el aditivo sí funciona. El QA (tools/faro_flare_qa.c)
+   mide el núcleo cálido sobre fondo nocturno: día=0, noche>40 px.
 3. **La luz que RECIBE el mundo** es territorio BRAVO (horneado de
    vertex color): ver parche sugerido P1.
 

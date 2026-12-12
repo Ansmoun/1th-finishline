@@ -942,6 +942,56 @@ void CarDraw(const Car *car) {
  * suelo (presupuesto Celeron), teñido por nightF. Los emisivos del coche
  * (pilotos/faros) viven horneados en el GLB; prohibido dibujar formas de
  * raylib sobre el modelo. */
+/* Hito 6 (INVEST-ATMOSFERA, recomendacion 2): flare aditivo de faro.
+ * Textura radial 32x32 generada una vez; 2 billboards con blend aditivo
+ * en los anclajes de faro (local: x=+-0.62, y=0.05, z=-1.90, morro=-Z).
+ * DrawBillboard y no quads rlgl manuales: RLSW no rasteriza quads
+ * inmediatos con textura (sonda numerica: solido 484 px vs textura 2 px). */
+static Texture2D s_flareTex;
+static bool     s_flareTexReady = false;
+
+static Texture2D CarFlareTex(void)
+{
+    if (s_flareTexReady) return s_flareTex;
+    Image img = GenImageColor(32, 32, BLANK);
+    for (int y = 0; y < 32; y++)
+        for (int x = 0; x < 32; x++) {
+            float dx = (float)x - 15.5f, dy = (float)y - 15.5f;
+            float d = sqrtf(dx * dx + dy * dy) / 15.5f;
+            if (d > 1.0f) continue;
+            unsigned char a =
+                (unsigned char)(255.0f * (1.0f - d) * (1.0f - d));
+            ImageDrawPixel(&img, x, y, (Color){ 255, 224, 170, a });
+        }
+    s_flareTex = LoadTextureFromImage(img);
+    UnloadImage(img);
+    s_flareTexReady = true;
+    return s_flareTex;
+}
+
+void CarFlaresDraw(const Car *c, float nightF, Camera3D cam)
+{
+    if (nightF <= 0.35f) return;
+    Texture2D tex = CarFlareTex();
+    float size = 0.55f + 0.75f * nightF;
+    Color col = { 255, 224, 170, (unsigned char)(230.0f * nightF) };
+    float cy = cosf(c->yaw), sy = sinf(c->yaw);
+    float cp = cosf(c->pitch), sp = sinf(c->pitch);
+    float cr = cosf(c->roll), sr = sinf(c->roll);
+    rlSetBlendMode(RL_BLEND_ADDITIVE);
+    for (int side = -1; side <= 1; side += 2) {
+        /* local (x,y,z) -> mundo con yaw/pitch/roll del coche */
+        float lx = 0.62f * (float)side, ly = 0.05f, lz = -1.90f;
+        float x1 = lx, y1 = ly * cp - lz * sp, z1 = ly * sp + lz * cp;
+        float x2 = x1 * cr - y1 * sr, y2 = x1 * sr + y1 * cr;
+        Vector3 p = { c->position.x + x2 * cy - z1 * sy,
+                      c->position.y + y2,
+                      c->position.z + x2 * sy + z1 * cy };
+        DrawBillboard(cam, tex, p, size, col);
+    }
+    rlSetBlendMode(RL_BLEND_ALPHA);
+}
+
 void CarLightsDraw(const Car *c, float nightF) {
     if (nightF <= 0.35f) return;
 
