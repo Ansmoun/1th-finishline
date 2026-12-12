@@ -59,6 +59,31 @@ static bool isFullscreen = false;
 static bool isVsync = true;
 static bool isWaitingForKey = false;
 
+/* Hito 13 (opciones por secciones): matriz opcion->seccion. Los rangos
+   son consecutivos en el enum y la tabla la consume el salto con
+   AVPAG/REPGAG/TAB y el resaltado de cabeceras; el test verifica
+   cobertura completa. */
+typedef struct {
+    int         first;   /* primera linea de la seccion (enum OptionLine) */
+    const char *name;
+} OptSection;
+static const OptSection kSections[] = {
+    { OPT_RESOLUTION, "VIDEO" },
+    { OPT_VOLUME,     "AUDIO" },
+    { OPT_VRM_SIM,    "JUEGO" },
+    { OPT_MAP_ACCEL,  "CONTROLES" },
+    { OPT_BACK,       "SALIR" },
+};
+#define OPT_SECTION_N ((int)(sizeof(kSections) / sizeof(kSections[0])))
+
+static int SectionOf(int line)
+{
+    int sec = 0;
+    for (int i = 0; i < OPT_SECTION_N; i++)
+        if (line >= kSections[i].first) sec = i;
+    return sec;
+}
+
 static const int kDrawDistLevels[] = { 800, 1200, 1600, 2000 };
 static const char *kDrawDistNames[] = { "800 m", "1200 m", "1600 m", "2000 m" };
 #define DRAW_DIST_N ((int)(sizeof(kDrawDistLevels) / sizeof(kDrawDistLevels[0])))
@@ -218,6 +243,16 @@ void UpdateOptionsMenu(GameState *state) {
 
     if (IsMenuDownPressed()) { currentLine = (currentLine + 1) % OPT_TOTAL_COUNT; AudioSysUiNavigate(); }
     if (IsMenuUpPressed())   { currentLine = (currentLine - 1 + OPT_TOTAL_COUNT) % OPT_TOTAL_COUNT; AudioSysUiNavigate(); }
+    /* Hito 13: salto por secciones con AVPAG/REPGAG (y TAB = siguiente) */
+    if (IsKeyPressed(KEY_PAGE_DOWN) || IsKeyPressed(KEY_TAB)) {
+        currentLine = kSections[(SectionOf(currentLine) + 1) % OPT_SECTION_N].first;
+        AudioSysUiNavigate();
+    }
+    if (IsKeyPressed(KEY_PAGE_UP)) {
+        int sec = SectionOf(currentLine);
+        currentLine = kSections[(sec - 1 + OPT_SECTION_N) % OPT_SECTION_N].first;
+        AudioSysUiNavigate();
+    }
 
     switch (currentLine) {
         case OPT_RESOLUTION:
@@ -497,10 +532,17 @@ void DrawOptionsMenu(void) {
     int startY = (int)(132 * s);
     int rowStep = (int)(26 * s);
     int headY = startY - (int)(30 * s);
-    UITextTech("VIDEO", colX[0], headY, (int)(15 * s), UI_ACCENT);
-    UITextTech("AUDIO", colX[1], headY, (int)(15 * s), UI_ACCENT);
-    UITextTech("JUEGO", colX[2], headY, (int)(15 * s), UI_ACCENT);
-    UITextTech("CONTROLES", colX[2], startY + 3 * rowStep, (int)(15 * s), UI_ACCENT);
+    /* Hito 13: la cabecera de la seccion activa se resalta */
+    int secAct = SectionOf(currentLine);
+    Color colOn = UI_ACCENT, colOff = Fade(UI_ACCENT, 0.45f);
+    UITextTech("VIDEO", colX[0], headY, (int)(15 * s),
+               secAct == 0 ? colOn : colOff);
+    UITextTech("AUDIO", colX[1], headY, (int)(15 * s),
+               secAct == 1 ? colOn : colOff);
+    UITextTech("JUEGO", colX[2], headY, (int)(15 * s),
+               secAct == 2 ? colOn : colOff);
+    UITextTech("CONTROLES", colX[2], startY + 3 * rowStep, (int)(15 * s),
+               secAct == 3 ? colOn : colOff);
 
     for (int i = 0; i < OPT_TOTAL_COUNT; i++) {
         Color textColor = (i == currentLine) ? UI_ACCENT : LIGHTGRAY;
@@ -613,7 +655,7 @@ void DrawOptionsMenu(void) {
         UIText(buffer, lx, ly, (int)(15 * s), textColor);
     }
 
-    UIDrawFooter("[Flechas/WASD] Navegar  |  [ENTER] Modificar Tecla / Opcion  |  [ESC] Volver");
+    UIDrawFooter("[Flechas/WASD] Navegar  [AVPAG/REPGAG] Seccion  |  [ENTER] Modificar  |  [ESC] Volver");
 }
 
 int OptionsGetFov(void)
@@ -665,3 +707,16 @@ int OptionsGetMusicRace(void)
         selectedMusicRaceIdx = 0;
     return selectedMusicRaceIdx;
 }
+
+/* Hito 13: matriz opcion->seccion para tests (cobertura completa). */
+int OptionsSectionCount(void) { return OPT_SECTION_N; }
+int OptionsSectionFirst(int sec)
+{
+    return (sec >= 0 && sec < OPT_SECTION_N) ? kSections[sec].first : -1;
+}
+const char *OptionsSectionName(int sec)
+{
+    return (sec >= 0 && sec < OPT_SECTION_N) ? kSections[sec].name : "?";
+}
+int OptionsSectionOf(int line) { return SectionOf(line); }
+int OptionsLineCount(void) { return OPT_TOTAL_COUNT; }
