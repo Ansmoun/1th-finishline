@@ -93,6 +93,12 @@ FALTANTES (búsqueda pendiente):
   granate -> blanco, barra trasera roja .011, faros .007/.009/.010
   (preset r32dh, yaw 180, escala 1.37 normalizada). Integrado como coche
   37 (assets/cars/r32dh_toon.glb, lamina ia-read/lamina_5t_r32.png).
+  DESCARTADOS Civic EK9: Ashminggu/riftocloes (uid
+  e3ed099d798b4c1cbd8cfa3ae1741314, CC-BY: descompuesto en atlas, todas
+  las mallas de 12 tris con UN material compartido, sin semantica para
+  clasificar) y tangwang920 (uid 3c63ce3347a84af6a845c8e31a783bc7,
+  CC-BY: materiales semanticos hM_* PERO transformaciones de objeto
+  rotas, todas las bboxes degeneradas d~0.01).
   DESCARTADOS por licencia NonCommercial: Evo X 2008 outpiston (27.5k,
   9ac3d7be859d4b018c480cf865d5b309, BY-NC-SA) e Impreza 2011 Hatchback
   ddiaz-design (34.3k, f7ce18246466400e8a2b99337b183b74, BY-NC-SA).
