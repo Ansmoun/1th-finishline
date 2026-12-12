@@ -128,6 +128,8 @@ int TuningApplyWheelSet(ModelSlot *slot, int set);
 void TuningRestore(ModelSlot *slot, const char *carId);
 void TuningDraw(const ModelSlot *slot);
 const char *TuningWheelName(int v);
+int     TuningWheelSetCount(void);
+int     TuningWheelSetPrecio(int idx);
 
 void ModelInitSlots(ModelSlot *slots);
 bool ModelLoadPreferred(ModelSlot *slots, int *curSlot);
