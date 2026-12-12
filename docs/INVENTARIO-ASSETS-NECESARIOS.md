@@ -20,7 +20,19 @@ DESCARTADO:
 
 FALTANTES (búsqueda pendiente):
 - Cappuccino (solo piezas/subframes; el "GT Concept" de Manhattanese es un
-  concept, no el kei real — pendiente veredicto del admin).
+  concept, no el kei real — pendiente veredicto del admin). SONDEO 2026-12-12
+  (BRAVO): no existe ningun Cappuccino EA21R descargable completo en
+  Sketchfab (queries "Suzuki Cappuccino"/"EA21R"/"カプチーノ": solo subframe,
+  shifter y downpipes + el concept). Unico candidato completo: "2009 Suzuki
+  Capuccino GT Concept | Manhattanese" (_rememberWHO_yo, uid
+  039e011e4545497ca288f9e131dcfe5b, CC-BY): 97 mallas / 42420 tris, sin
+  extensiones requeridas, materiales genericos (Material.0XX) PERO ruedas ya
+  separadas por esquina y pieza (2 x-centros x 2 y: neumatico d0.42,
+  rin cara d0.343 x2, rin barril d0.399, disco d0.135, buje d0.056, caliper
+  naranja 0.615/0.378/0.015), cristal alpha 0.25, cuerpo rojo (malla mayor
+  9668 tris) con acentos azules 0/0.572/0.837. Clasificable por color/bbox
+  (mismo flujo S15). Lamina cruda: ia-read/lamina_cappu_concept.png. Es un
+  concept widebody, NO el kei real: veredicto del admin (integrar o descartar).
 - Alto Works: RESUELTO con el alternativo supercarmodels "2017 Suzuki
   Alto Works" (uid 0fda9e9048524ddba8f13e64de958f70, CC-BY): 20629 tris,
   clusters de rueda PERFECTAMENTE simetricos (1490x4 rines / 362x4
