@@ -17,4 +17,12 @@ void DriftFxUpdate(float dt);
 void DriftFxDraw(Camera3D cam);
 int  DriftFxAlive(void);
 
+/* Hito 7 (d) anexo: marcas de derrape propias (pool fijo de quads en
+ * batch rlgl, 1 draw call). TrackSkidMark de BRAVO solo pinta en pista
+ * japon; estas cubren Mundo/TORCS. Vida limitada y fade cuadratico. */
+#define DRIFT_MARK_MAX 128
+void DriftMarkAdd(Vector3 pos, float yaw, float strength);
+void DriftMarkDraw(void);
+int  DriftMarkAlive(void);
+
 #endif

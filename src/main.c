@@ -583,6 +583,8 @@ static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const M
     if (curSlot >= 0 && slots[curSlot].loaded) GhostFxSetSlot(&slots[curSlot]);
     GhostFxSetPlayer(car->position);
     TrackDraw();
+    /* Hito 7 (d): marcas de derrape propias (en japon pinta BRAVO). */
+    if (!TrackIsJaponTrack()) DriftMarkDraw();
     DecorDraw(cc->cam.position);
     PoisDraw3D();
     DrawSprintMeta3D();
@@ -1337,6 +1339,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     {
         static float s_fxAcc = 0.0f;
         static int   s_fxWheel = 0;
+        static float s_markAcc = 0.0f;
         Vector3 fwd = CarForward(car);
         Vector3 rgt = CarRight(car);
         float latV = car->velocity.x * rgt.x + car->velocity.z * rgt.z;
@@ -1364,6 +1367,15 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                                car->position.z - fwd.z * 1.30f + rgt.z * side };
                 Vector3 vv = { rgt.x * latV * 0.35f, 1.1f, rgt.z * latV * 0.35f };
                 DriftFxSpawn(wp, vv, 0.45f, 0.7f);
+                if (s_markAcc >= 0.07f) {
+                    s_markAcc = 0.0f;
+                    float sk = strength / 20.0f;
+                    if (sk > 1.0f) sk = 1.0f;
+                    wp.y = TrackHeightAt(wp.x, wp.z) + 0.03f;
+                    if (wp.y > -900.0f)
+                        DriftMarkAdd(wp, car->yaw, sk);
+                }
+                s_markAcc += 0.035f;
             }
         } else {
             s_fxAcc = 0.0f;

@@ -17,10 +17,47 @@ static int       s_cursor = 0;
 static Texture2D s_tex;
 static bool      s_texReady = false;
 
+/* ---- marcas de derrape (pool fijo, batch en 1 draw call rlgl) ---- */
+typedef struct {
+    Vector3 pos;
+    float   yaw;
+    float   strength;
+    float   age;
+    float   life;
+    bool    alive;
+} DriftMark;
+
+static DriftMark s_m[DRIFT_MARK_MAX];
+static int       s_mCur = 0;
+
+void DriftMarkAdd(Vector3 pos, float yaw, float strength)
+{
+    if (strength < 0.05f) return;
+    if (strength > 1.0f) strength = 1.0f;
+    DriftMark *m = &s_m[s_mCur];
+    s_mCur = (s_mCur + 1) % DRIFT_MARK_MAX;
+    m->pos = pos;
+    m->yaw = yaw;
+    m->strength = strength;
+    m->age = 0.0f;
+    m->life = 25.0f;
+    m->alive = true;
+}
+
+int DriftMarkAlive(void)
+{
+    int n = 0;
+    for (int i = 0; i < DRIFT_MARK_MAX; i++)
+        if (s_m[i].alive) n++;
+    return n;
+}
+
 void DriftFxReset(void)
 {
     memset(s_p, 0, sizeof(s_p));
     s_cursor = 0;
+    memset(s_m, 0, sizeof(s_m));
+    s_mCur = 0;
 }
 
 static Texture2D DriftSmokeTex(void)
@@ -68,6 +105,12 @@ void DriftFxUpdate(float dt)
         p->vel.x *= (1.0f - 1.6f * dt);
         p->vel.z *= (1.0f - 1.6f * dt);
     }
+    for (int i = 0; i < DRIFT_MARK_MAX; i++) {
+        DriftMark *m = &s_m[i];
+        if (!m->alive) continue;
+        m->age += dt;
+        if (m->age >= m->life) m->alive = false;
+    }
 }
 
 void DriftFxDraw(Camera3D cam)
@@ -89,4 +132,30 @@ int DriftFxAlive(void)
     for (int i = 0; i < DRIFT_FX_MAX; i++)
         if (s_p[i].alive) n++;
     return n;
+}
+
+void DriftMarkDraw(void)
+{
+    rlSetTexture(0);
+    rlBegin(RL_QUADS);
+    for (int i = 0; i < DRIFT_MARK_MAX; i++) {
+        const DriftMark *m = &s_m[i];
+        if (!m->alive) continue;
+        float t = m->age / m->life;
+        unsigned char a = (unsigned char)(95.0f * m->strength
+                                          * (1.0f - t) * (1.0f - t));
+        if (a == 0) continue;
+        Color c = { 20, 20, 22, a };
+        float c1 = cosf(m->yaw), s1 = sinf(m->yaw);
+        float hw = 0.16f, hl = 0.30f;
+        /* quad orientado por yaw (largo a lo largo de la rodada) */
+        float rx = c1 * hw, rz = -s1 * hw;
+        float fx = s1 * hl, fz = -c1 * hl;
+        rlColor4ub(c.r, c.g, c.b, c.a);
+        rlVertex3f(m->pos.x - fx - rx, m->pos.y, m->pos.z - fz - rz);
+        rlVertex3f(m->pos.x + fx - rx, m->pos.y, m->pos.z + fz - rz);
+        rlVertex3f(m->pos.x + fx + rx, m->pos.y, m->pos.z + fz + rz);
+        rlVertex3f(m->pos.x - fx + rx, m->pos.y, m->pos.z - fz + rz);
+    }
+    rlEnd();
 }
