@@ -39,6 +39,15 @@ FALTANTES (búsqueda pendiente):
   neumaticos, r95 0.75/1.09), wheeltest 8/8 sets. Integrado como coche 27
   (assets/cars/alto2_toon.glb, lamina ia-read/lamina_hito5j_alto2.png). El
   EddyNL sigue descartado (preset alto como registro).
+- S14: RESUELTO con el "Nissan 200SX Silvia S14" de Lexyc16 (uid
+  f2a917a924734a89a020e7f970e55e7c, CC-BY 4.0): 18229 tris, 0.72 MB, ruedas
+  ya separadas 3 piezas x 4 esquinas (ruedas=12 ciclo exacto), materiales
+  genericos Material.0NN clasificados por sonda color+bbox (preset s14lx).
+  Integrado como coche 29 (assets/cars/s14lx_toon.glb, lamina
+  ia-read/lamina_hito5l_s14lx.png). El de ScanGallery sigue descartado.
+  Otros Lexyc16 CC-BY disponibles sin integrar: Miata MX-5 NA (27.8k),
+  RX-7 FC (23.6k), NSX 1990 (53.2k), 911 930 Turbo (34.3k), Z Proto
+  (36.9k), SC300 (51.8k).
 - Más generaciones de Impreza/Lancer si aparecen limpias.
 
 CUBIERTOS 2026-12-12 (sesion BRAVO, pipeline toon, veredicto estetico pendiente
