@@ -50,6 +50,7 @@ int main(void)
         "assets/audio/race_funk_trickstyle.wav",
         "assets/audio/menu_nightneon.wav",
         "assets/audio/menu_latenight.wav",
+        "assets/audio/race_cosmic_accel.wav",
     };
     int n = (int)(sizeof(files) / sizeof(files[0]));
     for (int i = 0; i < n; i++) {

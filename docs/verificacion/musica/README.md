@@ -94,6 +94,25 @@ crédito no obligatorio pero apreciado. BPM estimado por autocorrelación
 
 Adaptación con `tools/ingesta_bgm.py` (mismo pipeline).
 
+## Ingesta H/Mix GALLERY 2026-12-12 (6ª pieza, con flag de licencia)
+
+El catálogo clásico J-rock de H/Mix fue sustituido por una librería nueva
+(36 piezas RPG/fantasía/和風); la candidata de carreras es "Cosmic
+Accelerator" (10:40, 勇壮, ~133 BPM medido, tramos de alta energía en
+30-120 s y 510-600 s). Licencia verificada en http://hmix.net/terms.html
+(rev. 2026-06): uso personal/doujin GRATIS (venta doujin incluida),
+crédito opcional; la VENTA COMERCIAL del juego requeriría su licencia
+Professional de pago. El juego actual es un proyecto abierto sin venta,
+pero la pieza queda FLAGGADA para veredicto del admin (retirarla si se
+planea distribución comercial).
+
+| Pieza integrada (assets/audio) | Candidato (este directorio) | Página | Autor | BPM | Duración loop | Costura (ratio/salto) |
+|---|---|---|---|---|---|---|
+| race_cosmic_accel.wav | candidato_hmix_n121_cosmic_accelerator_EXTRACTO.wav | http://hmix.net/music/n121.html | H/MIX | ~133 | 90.0 s | 1.31 / 1.97 |
+
+Adaptación con `tools/ingesta_bgm.py`; el original completo pesa 15 MB y
+se conserva como extracto del tramo usado (patrón `_EXTRACTO`).
+
 ## Descarte de candidatos
 
 - "06-06-19 Synthwave" (CC-BY-SA): licencia ShareAlike NO permitida por la
