@@ -62,6 +62,7 @@ Coche mazda3_toon.glb © ImperialBlue3D — Sketchfab (CC-BY)
 Coche impreza08_toon.glb © Car2022 — Sketchfab (CC-BY)
 Coche celica_toon.glb © Car2022 — Sketchfab (CC-BY)
 Coche f360_toon.glb © tangwang920 — Sketchfab (CC-BY)
+Coche f11_toon.glb © szymonpasterczyk — Sketchfab (CC-BY)
 
 == MUSICA Y SFX
 Audio assets/audio/race_jrock_battle.wav — OpenTracks (ex DOVA-SYNDROME): "Will you still cry?" de まんぼう二等兵 — https://dova-s.jp/bgm/detail/5060 (adaptado: loop 108.5 s en los puntos de loop declarados por el autor, 10.847-119.322 s) (Licencia de uso libre de OpenTracks (https://opentracks.com/help/articles/license/), comercial incluido)

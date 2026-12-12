@@ -66,6 +66,7 @@ los coches; audio_sys.c usa la sintesis por defecto.
 | impreza08_toon.glb | Subaru Impreza WRX STi (GDB) | Car2022 | CC-BY | sketchfab.com/3d-models/0e51cd4c51274256b658ee4b423610cf |
 | celica_toon.glb | Toyota Celica GT-Four (ST205) | Car2022 | CC-BY | sketchfab.com/3d-models/61dd3dc3c803421f9006102571ce3ffa |
 | f360_toon.glb | Ferrari 360 Modena 1999 | tangwang920 | CC-BY | sketchfab.com/3d-models/47ddc201c2664c518e1058542431663d |
+| f11_toon.glb | BMW Serie 5 F11 Touring 2010 | szymonpasterczyk | CC-BY | sketchfab.com/3d-models/0d67f00d9ab448e9ab1f5d6c4d9d2971 |
 
 Toon pipeline del proyecto (tools/blender_toon/car_pipeline.py): orientacion,
 corte de ruedas fusionadas, recolor blanco selectivo, decimado. El AE86 trae
