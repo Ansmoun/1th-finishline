@@ -1076,6 +1076,50 @@ PRESETS = {
         ],
         "mat_map": {},
     },
+    # Nissan Skyline R32 GT-R 1989 (David_Holiday, uid
+    # d739b0650f6b49e7a3b80d46106ed749, CC-BY): 25 mallas / 22714 tris SIN
+    # decimar, escala ~1.37 (oriented_frame normaliza). Ruedas ya separadas
+    # x3 piezas por esquina (Material.022 outer 1360 = tire, .020 inner
+    # 1960 = rin, .044 cap 66) en ejes y=0/-3.56. Morro en -Y (faros
+    # Material.007/.009 y=-4.43 vs barra roja .011 y=+1.17) -> yaw 180.
+    # Cuerpo granate Material.003 -> blanco; techo .038 -> carpaint;
+    # cristales .004; interior .046. Regla general Material.0 AL FINAL
+    # (sustrito: tambien matchea .022/.020/...).
+    "r32dh": {
+        "yaw_deg": 180.0,
+        "target_len": 4.53,
+        "wheel_split": None,
+        "wheel_split_extra": [],
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("Material.022", "tire", (0.05, 0.05, 0.05)),
+            ("Material.020", "wheel_rim", (0.55, 0.55, 0.58)),
+            ("Material.044", "wheel_rim", (0.30, 0.30, 0.32)),
+            ("Material.003", "carpaint_body", "white"),
+            ("Material.038", "carpaint_body", "white"),
+            ("Material.004", "glass_windows", None),
+            ("Material.046", "interior_shell", (0.18, 0.18, 0.19)),
+            ("Material.001", "exterior_detail", (0.05, 0.05, 0.06)),
+            ("Material.002", "exterior_chassis", (0.10, 0.10, 0.11)),
+            ("Material.007", "light_front", (0.85, 0.85, 0.85)),
+            ("Material.009", "light_front", (0.85, 0.60, 0.10)),
+            ("Material.010", "light_front", (0.85, 0.85, 0.85)),
+            ("Material.011", "light_tail", (0.70, 0.08, 0.05)),
+            ("Material.012", "light_tail", (0.85, 0.85, 0.85)),
+            ("Material.013", "light_tail", (0.85, 0.85, 0.85)),
+            ("Material.005", "exterior_detail", (0.32, 0.32, 0.34)),
+            ("Material.0", "exterior_detail", (0.40, 0.40, 0.42)),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "tire", "light_front",
+            "light_tail", "interior_shell", "exterior_detail",
+            "exterior_chassis",
+        ],
+        "mat_map": {},
+    },
 }
 
 # ------------------------------------------------------------- utilidades
