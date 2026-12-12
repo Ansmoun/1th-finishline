@@ -128,16 +128,78 @@ canaliza (o te transfiere el territorio en una siguiente sesión):
    existe pero es "fea e ilógica por la rapidez que viene y va".
    Investigar métodos baratos (fog por distancia, luz optimizada,
    lluvia persistente con transición) con costo en el presupuesto
-   Celeron 847.
+   Celeron 847. **RECORDATORIO del admin: la niebla y la noche deben
+   ser REALES, no decorado** — reflejarlo en el documento y en los
+   parches sugeridos a BRAVO.
 9. **Optimización de carga/descarga de mallas y objetos** (streaming).
 10. **LOD + frustum culling**: no renderizar lo que la cámara no ve.
-11. **Minimapa: lógica en pistas torcs** (mapeo minimapa↔mundo).
-16. **Árboles de torcs con aura transparente** (se ve el "inframundo"
-    a través): causa probable sorting/alpha; diagnosticar y proponer
-    fix.
 
-12. **Más pistas de torcs** (contenido): mismo grupo de investigación;
-    proponer el pipeline export→juego y la lista de pistas candidatas.
+(MOVIDO A BRAVO por orden del admin: minimapa en torcs (#11), más
+pistas de torcs (#12), aura transparente de árboles torcs (#16).)
+
+### Hito 7 — Coches: partes y estadísticas + colisiones + pulido
+
+- **Sistema de partes y estadísticas por coche**: según la lista de
+  coches del catálogo, cada coche con stats base (velocidad, aceleración,
+  manejo, peso...) y un catálogo de partes que MODIFIQUE esas stats de
+  forma medible. Nada cosmético-disfrazado: cada parte cambia números
+  verificables.
+- **Colisiones más precisas**: reproducir la imprecisión actual
+  (casos concretos), diagnosticar y mejorar; test de regresión por caso.
+- **Humo ligero** de drift (barato, presupuesto Celeron).
+- **Vinilos optimizados**: al mover el vinilo va entrecortado —
+  perfilar la causa (redraw completo, textura regenerada por frame) y
+  dejarlo fluido (medición de frame time A/B).
+
+- **Aceptación**: (a) stats base + deltas por parte verificables por
+  test y visibles en taller; (b) matriz de casos de colisión antes/
+  después; (c) frame time del editor de vinilos antes/después (números);
+  (d) humo visible en drift por A/B con coste medido.
+
+### Hito 8 — Daños: deformación de malla + desgaste y reparación
+
+**OJO del admin (IMPORTANTE): esto SOLO cuando el sistema de físicas
+(Hito 1) esté COMPLETAMENTE pulido.** Si al llegar aquí el Hito 1 no
+está cerrado, primero se cierra el Hito 1.
+
+- Deformación de malla LIGERA para daños del coche (impactos deforman
+  la zona; barata, presupuesto Celeron).
+- Desgaste de las partes del Hito 7 por uso + reparación en taller
+  (economía y persistencia por coche).
+
+- **Aceptación**: (a) impacto medido deforma la zona (sonda de vértices
+  desplazados + captura) y es persistente durante la carrera; (b) ciclo
+  desgaste→reparación con números (estado antes/después, coste) y
+  persistencia en save; (c) frame time dentro de presupuesto.
+
+### Hito 9 — Campeonato por puntos
+
+Modo campeonato: varias carreras, tabla de puntos por posición,
+clasificación general persistente, premio final. Reutiliza eventos/
+modos existentes.
+
+- **Aceptación**: campeonato completo jugable (>= 3 fechas), puntos
+  correctos por test, clasificación sobrevive reinicio (save).
+
+### Hito 10 — Sistema de cinemáticas
+
+Sistema ligero de cinemáticas (cámara scripted sobre rutas: intro de
+carrera, llegada, presentación de coche/trazada) reutilizable, con
+reproductor data-driven (poses/rutas de cámara desde datos) y skip.
+
+- **Aceptación**: (a) 2 cinemáticas de ejemplo reproducidas en juego
+  (sonda de cámara keyframe a keyframe); (b) skip funcional; (c) sin
+  solapes con HUD (uisnap) ni crash al saltar.
+
+### Headlights (recordatorio del admin, integrado a tu front)
+
+Los coches deben tener **faros reales**: investiga cómo lo simulaban
+los juegos clásicos (cono de luz falso en el suelo, billboards/flare
+aditivo, quad proyectado) y aplica lo que mejor siente con el
+presupuesto Celeron, coordinado con la noche REAL. La parte del mundo
+que recibe la luz va en los parches sugeridos a BRAVO (Hito 6 de
+investigación).
+
 
 13. **Opciones por secciones**: reorganizar el panel de OPCIONES en
     secciones (pantalla/audio/controles/juego/cámara...). Este SÍ es
@@ -149,8 +211,12 @@ canaliza (o te transfiere el territorio en una siguiente sesión):
 
 ## Orden de ejecución recomendado
 
-Tanda 0 → Hito 1 → Hito 2 → Hito 3 → Hito 4 → Hito 5 → (reloj) Hito 6
-investigación / OPCIONES por secciones.
+Tanda 0 → Hito 1 (NÚCLEO, debe quedar COMPLETAMENTE pulido) → Hito 2 →
+Hito 3 → Hito 4 → Hito 5 → Hito 7 (partes/stats/colisiones) → Hito 8
+(daños, solo con Hito 1 pulido) → Hito 9 (campeonato) → Hito 10
+(cinemáticas) → Hito 6 (investigación) / OPCIONES por secciones, según
+reloj. La sesion NO alcanza para todo: el reloj manda y la ENTREGA
+documenta lo alcanzado con los mismos criterios.
 
 ## Reglas sagradas (territorio — actualizado a esta orden)
 
