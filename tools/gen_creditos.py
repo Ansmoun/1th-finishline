@@ -93,7 +93,8 @@ def tuning_piece_credits():
     lines = []
     for rel, etiqueta in (("assets/tuning/rines/LICENSES.md", "Rines"),
                           ("assets/tuning/alerones/LICENSES.md", "Alerones"),
-                          ("assets/tuning/bumpers/LICENSES.md", "Bumpers")):
+                          ("assets/tuning/bumpers/LICENSES.md", "Bumpers"),
+                          ("assets/tuning/interior/LICENSES.md", "Interior")):
         if not os.path.exists(os.path.join(ROOT, rel)):
             continue
         for r in md_rows(read(rel)):
