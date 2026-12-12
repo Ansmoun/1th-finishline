@@ -66,7 +66,7 @@
 - **Bug real corregido**: `CinePlay` reutilizaba los datos de la ÚLTIMA cinemática cargada aunque se pidiera otro id (`if (!s_loadedOk && !CineLoad(id))`); ahora recarga si `strcmp(id, s_id) != 0`. Detectado al añadir la 3ª cinemática al harness; `tools/cine_test` **9/9** (antes 2 FAIL).
 
 ### Opciones por secciones
-- HECHO (sesión previa): `options.c` con 5 secciones (VIDEO/AUDIO/JUEGO/CONTROLES/SALIR), navegación AVPAG/REPGAG/TAB, cabecera activa resaltada; accessors `OptionsSection*` en options.h. `tools/options_sec_test` 4/4 (24 líneas, cobertura total).
+- HECHO (sesión previa): `options.c` con 5 secciones (VIDEO/AUDIO/JUEGO/CONTROLES/SALIR), navegación AVPAG/REPGAG/TAB, cabecera activa resaltada; accessors `OptionsSection*` en options.h. `tools/options_sec_test` 4/4 (24 líneas, cobertura total). Verificación visual-numérica del bloque en pausa: `tools/uisnap_pause.c` (delta de GOLD con 2 fechas puntuadas: **922 px** vs reset).
 
 ### Headlights (recordatorio del admin)
 - Pool nocturno ya existente + **flares aplicados** (ver Hito 6). La luz que RECIBE el mundo (horneado de vértices) está en el parche sugerido P1 para BRAVO en `docs/INVEST-ATMOSFERA-H6.md`.
