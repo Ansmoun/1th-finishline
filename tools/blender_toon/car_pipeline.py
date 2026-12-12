@@ -176,6 +176,7 @@ PRESETS = {
         "wheel_split": None,
         "decimate": None,      # 9.05k tris, muy bajo presupuesto de 40k
         "ao_bake": [],
+        "strip_pbr": True,
         "force_opaque": [
             "polySurface2_lambert2_0",
             "polySurface27_lambert2_0",
@@ -184,7 +185,7 @@ PRESETS = {
             "polySurface30_lambert2_0",
         ],
         "mat_map": {
-            "polySurface2_lambert2_0": ("carpaint_body", "white_keep_v"),
+            "polySurface2_lambert2_0": ("carpaint_body", "white_lift_v"),
             "polySurface27_lambert2_0": ("wheel_rim_fl", None),
             "polySurface30_lambert2_0": ("wheel_rim_fr", None),
             "polySurface28_lambert2_0": ("wheel_rim_rl", None),
@@ -370,6 +371,7 @@ def apply_mat_map(meshes, mat_map, force_opaque=()):
       white        -> material nuevo blanco (carroceria monocolor)
       flat_tex     -> conserva el color base, textura blanca plana despues
       white_keep_v -> recolor hue->blanco de su textura conservando V
+      white_lift_v -> igual, elevando V x lift a nivel blanco pintura
       white_pure   -> blanco puro sin textura (vinilos pintados fuera)"""
     by_name = {ob.name: ob for ob in meshes}
     # Modelos con UN material compartido por varias mallas del mat_map
@@ -410,7 +412,7 @@ def apply_mat_map(meshes, mat_map, force_opaque=()):
         elif mode == "flat_tex":
             src.name = newname
             dst = src
-        elif mode == "white_keep_v":
+        elif mode in ("white_keep_v", "white_lift_v"):
             src.name = newname
             dst = src
             img = None
@@ -427,7 +429,8 @@ def apply_mat_map(meshes, mat_map, force_opaque=()):
                         sock = (nd.inputs["Color"]
                                 if "Color" in nd.inputs else nd.inputs[0])
             if img:
-                recolor_white_keep_v(img)
+                recolor_white_keep_v(img, lift=1.75 if mode == "white_lift_v"
+                                     else 1.0)
         elif mode == "white_pure":
             dst = make_mat(newname)
             bsdf = next(n for n in dst.node_tree.nodes
@@ -445,8 +448,10 @@ def apply_mat_map(meshes, mat_map, force_opaque=()):
             assign_wheel_materials(ob)
 
 
-def recolor_white_keep_v(img):
-    """Patron evo9 §5: hue con saturacion -> blanco conservando V."""
+def recolor_white_keep_v(img, lift=1.0):
+    """Patron evo9 §5: hue con saturacion -> blanco conservando V.
+    lift>1 eleva el V de los px recolorados (pintura original oscura ->
+    nivel blanco pintura para que los tintes del motor no salgan apagados)."""
     px = np.array(img.pixels[:], dtype=np.float32).reshape(
         img.size[1], img.size[0], img.channels)
     rgb = px[..., :3]
@@ -456,7 +461,8 @@ def recolor_white_keep_v(img):
     sat = (mx - mn) / np.maximum(mx, 1e-9)
     mask = (sat > 0.25) & (mx > 0.2)
     out = rgb.copy()
-    out[mask] = mx[mask][..., None] * np.ones((mask.sum(), 3))
+    vv = np.clip(mx[mask] * lift, 0.0, 0.93)
+    out[mask] = vv[..., None] * np.ones((mask.sum(), 3))
     # el canal alfa intacto
     if img.channels == 4:
         px[..., :3] = out
@@ -510,6 +516,29 @@ def flat_white_textures(meshes, names, res=256):
         ntree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
         log("textura blanca plana en", ob.name)
     return img
+
+
+def strip_pbr(meshes):
+    """Quita metallicRoughness/normal/specular de los materiales: el shader
+    toon del juego es flat y un metallic=1 heredado vuelve el coche un espejo
+    oscuro (hallazgo rx8 en A/B de laminas Cycles)."""
+    for ob in meshes:
+        for m in ob.data.materials:
+            if m is None or not m.use_nodes:
+                continue
+            bsdf = next((n for n in m.node_tree.nodes
+                         if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf is None:
+                continue
+            for sock_name in ("Metallic", "Roughness", "Normal",
+                              "Specular IOR Level"):
+                sock = bsdf.inputs.get(sock_name)
+                if sock is None:
+                    continue
+                for lk in list(sock.links):
+                    m.node_tree.links.remove(lk)
+            bsdf.inputs["Metallic"].default_value = 0.0
+            bsdf.inputs["Roughness"].default_value = 0.85
 
 
 def decimate(meshes, plan, budget=40000):
@@ -610,6 +639,8 @@ def main():
         meshes = meshes + wheels
     oriented_frame(meshes, P["yaw_deg"], P["target_len"])
     apply_mat_map(meshes, P["mat_map"], P.get("force_opaque", ()))
+    if P.get("strip_pbr"):
+        strip_pbr(meshes)
     flat_white_textures(meshes, P.get("ao_bake", []))
     decimate(meshes, P.get("decimate"))
     tris = verify(meshes)
