@@ -74,10 +74,16 @@ FALTANTES (búsqueda pendiente):
   DESCARTADOS por licencia NonCommercial: Evo X 2008 outpiston (27.5k,
   9ac3d7be859d4b018c480cf865d5b309, BY-NC-SA) e Impreza 2011 Hatchback
   ddiaz-design (34.3k, f7ce18246466400e8a2b99337b183b74, BY-NC-SA).
+  "Evo IX MR 2006" ddiaz-design (f0509bed976d453c92dfcd83a5ac14e5, CC-BY):
+  DESCARTADO con numeros — 464 mallas / 51920 tris, bounds Y,Z exactamente
+  +-1.00 (geometria parasita/gizmos), 156+168 micro-mallas instanciadas de
+  rueda/caliper, y el material interno dice "LancerEvolutionVIIF2_2002"
+  (Evo VII, asset mal etiquetado por el uploader). Ruedas si separadas
+  (rim badge x8) pero el coste de limpiar 464 mallas no compensa para un
+  Evo duplicado (flota ya tiene Evo 9 x2 + Evo 6).
   Pendientes CC-BY sin integrar (verificar ruedas separadas antes de
   invertir tiempo): Impreza WRX STI 2006 ddiaz-design (52.4k, uid
-  e1486bac59734e188401721aa3efd59f), Evo IX MR 2006 ddiaz-design (34.4k,
-  f0509bed976d453c92dfcd83a5ac14e5).
+  e1486bac59734e188401721aa3efd59f).
   NSX 1990: RESUELTO tambien con Lexyc16 (uid 1cc15628a00a4739a6b6c01128927c8d,
   CC-BY 4.0): 100362 -> 38740 tris (decimado agresivo, rines de 10.7k tris
   x4), 1.56 MB, ruedas ya separadas x4 piezas (ruedas=12 ciclo exacto,
@@ -156,10 +162,20 @@ APROBADO:
 
 DESCARTADO: neon_city.
 
-FALTANTES (búsqueda pendiente — lista del admin):
 - Barandas / guardrails / vallas de carretera (crítico para pistas de
-  montaña tipo touge).
-- Rocas y acantilados (low-poly, instanciables).
+  montaña tipo touge): RESUELTO PROCEDURAL — el guardarraya W-beam real
+  (perfil AASHTO M180, postes cada ~2 m, extrusion con peralte y
+  subdivision adaptativa en horquillas, reflectantes ambar B7 de noche)
+  vive en src/japon.c C3 desde 2026-12-08 (kRailT/kRailY, RailSteel).
+  ALTERNATIVAS GLB sondadas 2026-12-12 (BRAVO, NO integradas ni en
+  assets/ — solo si el admin quiere rails instanciables con textura):
+  "Parapet Guardrail Unit" teroker01 (uid b2a5382fdfdf46c0ac403c45986abbbe,
+  CC-BY: 1 malla / 540 tris, segmento 2.8x0.54x1.12, estilo parapet JP) y
+  "GuardRail and Terminal" xplanepilot (uid 693dee3dc6a1495f90ab0ba1f8237cb4,
+  CC-BY: 2 mallas / 2936 tris, W-beam 4.34 m con terminal). Ambas limpias.
+- Rocas y acantilados (low-poly, instanciables): PARCIAL — assets/decor/
+  nature ya trae Rock_1..Rock_4 y Rock_Moss_1 cargados por el loader de
+  arbustos (japon.c BUSH_GLBS); faltarian acantilados grandes.
 - Calles japonesas COMO MALLAS (carretera touge con línea central, puentes,
   túneles), no solo texturas.
 - Decorativos varios: postes eléctricos, señales JP, guardaganados (?), muros,
