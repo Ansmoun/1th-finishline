@@ -89,10 +89,25 @@ def audio_credits():
     return lines
 
 
+def tuning_piece_credits():
+    lines = []
+    for rel, etiqueta in (("assets/tuning/rines/LICENSES.md", "Rines"),
+                          ("assets/tuning/alerones/LICENSES.md", "Alerones")):
+        if not os.path.exists(os.path.join(ROOT, rel)):
+            continue
+        for r in md_rows(read(rel)):
+            lic = r[3] if len(r) > 3 else "-"
+            autor = r[2] if len(r) > 2 else "-"
+            lines.append("Pieza %s %s \u00a9 %s \u2014 Sketchfab (%s)"
+                         % (etiqueta, r[0], autor, lic))
+    return lines
+
+
 def main():
     vrm = vrm_credits()
     cars = car_credits()
     audio = audio_credits()
+    piezas = tuning_piece_credits()
     if not vrm:
         print("ERROR: no se extrajeron creditos VRM", file=sys.stderr)
         return 1
@@ -115,6 +130,9 @@ def main():
     out.append("== LLANTAS DE TUNING")
     out.append("Llantas wheel-1..8 de Kenney Car Kit v3.1 \u00a9 Kenney \u2014 CC0 1.0")
     out.append("(kenney.nl / opengameart.org/content/car-kit; atribucion no exigida)")
+    out.append("")
+    out.append("== PIEZAS DE TUNING (GLB)")
+    out.extend(piezas)
     out.append("")
     out.append("== BRANDING (obra propia del proyecto)")
     out.append("Icono y banner de branding \u2014 generados por tools/branding_snap.c (CC0 1.0)")

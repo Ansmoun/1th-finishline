@@ -47,8 +47,9 @@ int  ModelApplyVinyl(int carId, int vinylId, float escala, int region);
 int  ModelSetWheelFrom(int carId, int srcCarId, int wheelSet);
 
 /* Piezas visuales parametricas (implementacion en src/tuning.c). */
-#define TUNING_SPOILER_COUNT 4   /* variantes ademas de oem (0) */
+#define TUNING_SPOILER_COUNT 6   /* variantes ademas de oem (0); 5-6 = piezas GLB */
 #define TUNING_WHEELSET_COUNT 8  /* llantas Kenney CC0 (0 = originales) */
+#define TUNING_RIMGLB_COUNT 5    /* sets de rin GLB (DevPoly3D), tras los procedurales */
 
 typedef struct {
     int   spoiler;        /* 0 = oem (sin pieza), 1..TUNING_SPOILER_COUNT */

@@ -23,7 +23,8 @@ static const Color kSpoilerCols[] = {
 static const char *kSpoilerColNames[] = { "carbono", "blanco", "rojo", "negro" };
 #define SPOILER_COL_COUNT ((int)(sizeof(kSpoilerCols) / sizeof(kSpoilerCols[0])))
 
-static const char *kSpoilerNames[] = { "oem", "ducktail", "GT", "biplano", "lip" };
+static const char *kSpoilerNames[] = { "oem", "ducktail", "GT", "biplano", "lip",
+                                       "GT devpoly", "GT bcl" };
 
 void TuningInit(TuningState *t)
 {
@@ -43,6 +44,29 @@ const char *TuningSpoilerColorName(int i)
 }
 
 /* --- generacion de geometria ------------------------------------------- */
+
+/* Hito 2: piezas de aleron GLB (cache estatico, nunca liberado; misma
+   politica que los sets de llantas). */
+static const char *kSpoilerGlbPaths[2] = {
+    "assets/tuning/alerones/aleron-devpoly-gt.glb",
+    "assets/tuning/alerones/aleron-bcl-gt.glb",
+};
+static Model g_spGlbCache[2];
+static bool  g_spGlbTried[2];
+
+static Model *SpoilerGlbModel(int idx)
+{
+    if (idx < 0 || idx >= 2) return NULL;
+    if (!g_spGlbTried[idx]) {
+        g_spGlbTried[idx] = true;
+        Model m;
+        if (ModelTryLoadRel(kSpoilerGlbPaths[idx], &m) && m.meshCount > 0)
+            g_spGlbCache[idx] = m;
+        else
+            memset(&g_spGlbCache[idx], 0, sizeof(Model));
+    }
+    return (g_spGlbCache[idx].meshCount > 0) ? &g_spGlbCache[idx] : NULL;
+}
 
 typedef struct {
     Vector3 *pos;
@@ -138,6 +162,51 @@ static void TuningBuildMesh(ModelSlot *slot)
     float deckY = t->bmax.y * 0.72f;
     float wingW = 0.66f * t->wid;
     float wingThick = 0.030f * t->len;
+
+    /* Hito 2: alerones GLB en coordenadas de pieza (origen en la base de
+       los soportes, centro XY del coche, ancho normalizado 1.7/1.8 m,
+       arriba = +Y, largo del coche = Z). El anclaje se deriva SIEMPRE del
+       bbox del coche (B4: nada de offsets fijos globales): escala por el
+       ancho de via (0.66*wid, igual que el GT procedural) y apoyo en
+       deckY/tailZ medidos del modelo del slot. */
+    if (t->spoiler >= 5 && t->spoiler <= TUNING_SPOILER_COUNT) {
+        Model *g = SpoilerGlbModel(t->spoiler - 5);
+        if (g == NULL || g->meshCount <= 0 || g->meshes[0].vertices == NULL)
+            return;
+        Mesh src = g->meshes[0];
+        BoundingBox pb = GetModelBoundingBox(*g);
+        float pw = pb.max.x - pb.min.x;
+        float s = (pw > 1e-6f) ? wingW / pw : 1.0f;
+        float mountY = deckY;
+        float mountZ = tailZ - 0.055f * t->len;
+        int vc = src.vertexCount;
+        Mesh dst;
+        memset(&dst, 0, sizeof(Mesh));
+        dst.vertexCount = vc;
+        dst.triangleCount = src.triangleCount;
+        dst.vertices = (float *)MemAlloc(vc * 3 * sizeof(float));
+        for (int i = 0; i < vc; i++) {
+            dst.vertices[i * 3 + 0] = cx + src.vertices[i * 3 + 0] * s;
+            dst.vertices[i * 3 + 1] = mountY + src.vertices[i * 3 + 1] * s;
+            dst.vertices[i * 3 + 2] = mountZ + src.vertices[i * 3 + 2] * s;
+        }
+        if (src.texcoords != NULL) {
+            dst.texcoords = (float *)MemAlloc(vc * 2 * sizeof(float));
+            memcpy(dst.texcoords, src.texcoords, vc * 2 * sizeof(float));
+        }
+        if (src.normals != NULL) {
+            dst.normals = (float *)MemAlloc(vc * 3 * sizeof(float));
+            memcpy(dst.normals, src.normals, vc * 3 * sizeof(float));
+        }
+        if (src.indices != NULL) {
+            dst.indices = (unsigned short *)MemAlloc(src.triangleCount * 3 * sizeof(unsigned short));
+            memcpy(dst.indices, src.indices, src.triangleCount * 3 * sizeof(unsigned short));
+        }
+        UploadMesh(&dst, false);
+        t->mesh = dst;
+        t->meshBuilt = true;
+        return;
+    }
 
     if (t->spoiler == 1) {
         /* ducktail: plano bajo pegado a la cola, con attack angle */
@@ -263,21 +332,47 @@ static const char *kWheelNames[TUNING_WHEELSET_COUNT] = {
 static Model g_wheelCache[TUNING_WHEELSET_COUNT];
 static bool  g_wheelTried[TUNING_WHEELSET_COUNT];
 
+/* Hito 2: sets de rin GLB (DevPoly3D, CC-BY) montados DESPUES de los rines
+   procedurales para no remapear los wheelSet guardados. Cada GLB es una
+   rueda completa (neumatico + rin + pinza de freno) en coordenadas de
+   pieza: pivote en el centro, eje del axle = X y plano Y-Z, igual que los
+   sets Kenney. BakeWheel se escala a las medidas de cada rueda del coche. */
+static const char *kRimGlbPaths[TUNING_RIMGLB_COUNT] = {
+    "assets/tuning/rines/rin-devpoly-a.glb",
+    "assets/tuning/rines/rin-devpoly-b.glb",
+    "assets/tuning/rines/rin-devpoly-c.glb",
+    "assets/tuning/rines/rin-devpoly-d.glb",
+    "assets/tuning/rines/rin-devpoly-e.glb",
+};
+static const char *kRimGlbNames[TUNING_RIMGLB_COUNT] = {
+    "devpoly A", "devpoly B", "devpoly C", "devpoly D", "devpoly E",
+};
+static Model g_rimGlbCache[TUNING_RIMGLB_COUNT];
+static bool  g_rimGlbTried[TUNING_RIMGLB_COUNT];
+
+static int RimGlbBase(void)
+{
+    return TUNING_WHEELSET_COUNT + ModelRimStyleCount();
+}
+
 /* A4: rines procedurales (ModelRimMake, 3 estilos sin GLB) montables como
    sets wheelSet = TUNING_WHEELSET_COUNT+1..: cada rueda queda compuesta por
    el neumatico original horneado + la malla del rin construida a su medida
    (dia/wid medidos de la rueda, tinte del coche). */
 int TuningWheelSetCount(void)
 {
-    return TUNING_WHEELSET_COUNT + ModelRimStyleCount();
+    return RimGlbBase() + TUNING_RIMGLB_COUNT;
 }
 
 const char *TuningWheelName(int v)
 {
     if (v <= 0) return "originales";
     if (v <= TUNING_WHEELSET_COUNT) return kWheelNames[v - 1];
-    if (v <= TuningWheelSetCount())
+    int rb = RimGlbBase();
+    if (v <= rb)
         return ModelRimName(v - TUNING_WHEELSET_COUNT - 1);
+    if (v <= TuningWheelSetCount())
+        return kRimGlbNames[v - rb - 1];
     return "?";
 }
 
@@ -414,43 +509,47 @@ static bool BakeWheel(const Model *base, float scale, float wclamp, Color tint,
                       bool stripRim, Model *out)
 {
     if (base->meshCount <= 0 || base->meshes == NULL) return false;
-    Mesh src = base->meshes[0];
-    Mesh dst = src;
-    int vc = src.vertexCount;
-    if (vc <= 0 || src.vertices == NULL) return false;
-
-    memset(&dst, 0, sizeof(Mesh));
-    dst.vertexCount = src.vertexCount;
-    dst.triangleCount = src.triangleCount;
-    dst.vertices = (float *)MemAlloc(vc * 3 * sizeof(float));
-    memcpy(dst.vertices, src.vertices, vc * 3 * sizeof(float));
-    for (int i = 0; i < vc; i++) {
-        dst.vertices[i * 3 + 0] *= scale * wclamp;   /* ancho (eje X) limitado */
-        dst.vertices[i * 3 + 1] *= scale;            /* diametro (Y-Z) */
-        dst.vertices[i * 3 + 2] *= scale;
-    }
-    if (src.texcoords != NULL) {
-        dst.texcoords = (float *)MemAlloc(vc * 2 * sizeof(float));
-        memcpy(dst.texcoords, src.texcoords, vc * 2 * sizeof(float));
-    }
-    if (src.normals != NULL) {
-        dst.normals = (float *)MemAlloc(vc * 3 * sizeof(float));
-        memcpy(dst.normals, src.normals, vc * 3 * sizeof(float));
-    }
-    if (src.indices != NULL) {
-        dst.indices = (unsigned short *)MemAlloc(src.triangleCount * 3 * sizeof(unsigned short));
-        memcpy(dst.indices, src.indices, src.triangleCount * 3 * sizeof(unsigned short));
-    }
-    if (stripRim) StripRimFaces(&dst);
-    UploadMesh(&dst, false);
-
     memset(out, 0, sizeof(Model));
-    out->meshCount = 1;
-    out->meshes = (Mesh *)MemAlloc(sizeof(Mesh));
-    out->meshes[0] = dst;
-    /* los materiales del cache son compartidos: clon profundo por sub-Modelo
-       para poder teñir cada coche sin tocar el cache (mismo criterio que
-       ApplyTint: solo materiales con textura albedo). */
+    /* Hito 2: horneado de TODAS las sub-mallas del set (los GLB de rines
+       traen una sub-malla por material; el anterior solo copiaba la [0] y
+       perdia rin/pinza). Los materiales del cache son compartidos: clon
+       profundo por sub-modelo para poder teñir cada coche sin tocar el
+       cache (mismo criterio que ApplyTint: solo materiales con textura). */
+    out->meshCount = base->meshCount;
+    out->meshes = (Mesh *)MemAlloc(base->meshCount * sizeof(Mesh));
+    out->meshMaterial = (int *)MemAlloc(base->meshCount * sizeof(int));
+    memcpy(out->meshMaterial, base->meshMaterial,
+           base->meshCount * sizeof(int));
+    for (int mi = 0; mi < base->meshCount; mi++) {
+        Mesh src = base->meshes[mi];
+        Mesh dst;
+        int vc = src.vertexCount;
+        if (vc <= 0 || src.vertices == NULL) return false;
+        memset(&dst, 0, sizeof(Mesh));
+        dst.vertexCount = src.vertexCount;
+        dst.triangleCount = src.triangleCount;
+        dst.vertices = (float *)MemAlloc(vc * 3 * sizeof(float));
+        for (int i = 0; i < vc; i++) {
+            dst.vertices[i * 3 + 0] = src.vertices[i * 3 + 0] * scale * wclamp;
+            dst.vertices[i * 3 + 1] = src.vertices[i * 3 + 1] * scale;
+            dst.vertices[i * 3 + 2] = src.vertices[i * 3 + 2] * scale;
+        }
+        if (src.texcoords != NULL) {
+            dst.texcoords = (float *)MemAlloc(vc * 2 * sizeof(float));
+            memcpy(dst.texcoords, src.texcoords, vc * 2 * sizeof(float));
+        }
+        if (src.normals != NULL) {
+            dst.normals = (float *)MemAlloc(vc * 3 * sizeof(float));
+            memcpy(dst.normals, src.normals, vc * 3 * sizeof(float));
+        }
+        if (src.indices != NULL) {
+            dst.indices = (unsigned short *)MemAlloc(src.triangleCount * 3 * sizeof(unsigned short));
+            memcpy(dst.indices, src.indices, src.triangleCount * 3 * sizeof(unsigned short));
+        }
+        if (stripRim) StripRimFaces(&dst);
+        UploadMesh(&dst, false);
+        out->meshes[mi] = dst;
+    }
     out->materialCount = base->materialCount;
     out->materials = (Material *)MemAlloc(out->materialCount * sizeof(Material));
     memcpy(out->materials, base->materials, out->materialCount * sizeof(Material));
@@ -463,8 +562,6 @@ static bool BakeWheel(const Model *base, float scale, float wclamp, Color tint,
             && m->maps[MATERIAL_MAP_ALBEDO].texture.id != 0)
             m->maps[MATERIAL_MAP_ALBEDO].color = tint;
     }
-    out->meshMaterial = (int *)MemAlloc(sizeof(int));
-    out->meshMaterial[0] = base->meshMaterial[0];
     out->transform = MatrixIdentity();
     return true;
 }
@@ -567,8 +664,48 @@ static bool ApplyRimSet(ModelSlot *slot, int style)
     return true;
 }
 
+/* Hito 2: set de rin GLB (rueda completa DevPoly3D) escalado a las medidas
+   de cada rueda del coche. Union del bbox de todas las sub-mallas para el
+   dia/wid del estilo. */
+static Model *RimGlbModel(int idx)
+{
+    if (idx < 0 || idx >= TUNING_RIMGLB_COUNT) return NULL;
+    if (!g_rimGlbTried[idx]) {
+        g_rimGlbTried[idx] = true;
+        Model m;
+        if (ModelTryLoadRel(kRimGlbPaths[idx], &m) && m.meshCount > 0)
+            g_rimGlbCache[idx] = m;
+        else
+            memset(&g_rimGlbCache[idx], 0, sizeof(Model));
+    }
+    return (g_rimGlbCache[idx].meshCount > 0) ? &g_rimGlbCache[idx] : NULL;
+}
+
+static bool ApplyRimGlbSet(ModelSlot *slot, int idx)
+{
+    Model *g = RimGlbModel(idx);
+    if (g == NULL) return false;
+    if (!slot->wheelOrigSaved || slot->wheelCount <= 0) return false;
+    TuningState *t = &slot->tuning;
+    BoundingBox gb = GetModelBoundingBox(*g);
+    float kdia = fmaxf(gb.max.y - gb.min.y, gb.max.z - gb.min.z);
+    float kwid = gb.max.x - gb.min.x;
+    for (int k = 0; k < slot->wheelCount; k++) {
+        float s = (kdia > 1e-6f && t->wheelDia[k] > 1e-6f) ? t->wheelDia[k] / kdia : 1.0f;
+        float wclamp = 1.0f;
+        if (kwid > 1e-6f && t->wheelWid[k] > 1e-6f)
+            wclamp = fminf(1.15f, t->wheelWid[k] / (kwid * s));
+        if (!BakeWheel(g, s, wclamp, slot->tint, false, &slot->wheelM[k]))
+            return false;
+    }
+    return true;
+}
+
 static bool ApplyWheelSet(ModelSlot *slot, int set)
 {
+    int rb = RimGlbBase();
+    if (set > rb)
+        return ApplyRimGlbSet(slot, set - rb - 1);
     if (set > TUNING_WHEELSET_COUNT)
         return ApplyRimSet(slot, set - TUNING_WHEELSET_COUNT - 1);
     Model *base = WheelSetBase(set - 1);
