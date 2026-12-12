@@ -292,3 +292,48 @@ Créditos: filas en assets/audio/LICENSES.md, creditos.txt regenerado
 - 78c7baf Rines: 10/10 celdas DevPoly (f-j) jugables + precios
 - 1e8f30f Musica: 2 pistas DOVA-SYNDROME adaptadas a loop ~90 s
 - (este addendum)
+
+---
+
+## ADDENDUM 2: sistema de montaje de piezas GLB universales (bumpers/escapes/capos)
+
+Las 8 piezas GLB de las secciones 6-8 ya están MONTABLES sobre cualquier
+coche desde tuning.c (mi territorio): nada queda esperando un gancho de
+geometria, solo la UI del garage y la persistencia (territorio ALFA).
+
+- **include/model.h**: TUNING_BUMPERF_COUNT/BUMPERR_COUNT (1), ESCAPE_COUNT
+  (3), CAPO_COUNT (3), kinds TUNING_PART_* y campos bumperF/bumperR/escape/
+  capo en TuningState (default 0 = oem). API: TuningCycleBumperF/R/Escape/
+  Capo, TuningPartName(kind, v), TuningPartAABB(kind, v) para sondas.
+- **src/tuning.c**: cache estatico de GLBs (misma politica que alerones/
+  rines), escala y anclaje derivados del bbox del coche y de la pieza
+  (medidos con partsbbox: bumpers 1.70 m de ancho, capos 0.57x1.21 m,
+  escape-drift sistema completo 4.86 m que se acota por altura). Dibujo
+  por rlTranslatef+rlScalef+DrawMesh (patron alerones; DrawMesh con matriz
+  NO combina con el stack en el renderer software, se verifico con A/B).
+- **Sondas**: tools/cars/parts_anclaje.c -> 256/256 (32 coches x 8 piezas:
+  extremo correcto, sin flotar, en anchura). tools/cars/parts_ab.c ->
+  A/B de render vs base: bumperF 384 px, bumperR 40 px, escape 842 px,
+  capo 2003 px de diferencia en el coche idx 1. Lamina:
+  ia-read/laminas-parts-2026-12-12/hoja_parts_ab.png.
+- **Regresion**: build 0 warnings, smoke 25 s exit 124, spoiler_anclaje
+  640/640, wheeltest 32/32. Commit 86c5528.
+
+**PATCH SUGERIDO para garage.c (territorio ALFA)** — exponer el ciclo en
+el menu de tuning, igual que spoiler (garage.c:746):
+
+```c
+else if (i == GAR_ZONE_COUNT + 2) TuningCycleBumperF(sl);
+else if (i == GAR_ZONE_COUNT + 3) TuningCycleBumperR(sl);
+else if (i == GAR_ZONE_COUNT + 4) TuningCycleEscape(sl);
+else if (i == GAR_ZONE_COUNT + 5) TuningCycleCapo(sl);
+```
+
+**PATCH SUGERIDO para save.c** — persistir 4 ints nuevos por coche
+(SaveGetCarTuning hoy devuelve solo spoiler/color/wheelSet; las piezas
+nuevas no sobreviven al guardado todavia):
+
+```c
+/* SaveGetCarTuning / SaveSetCarTuning: anadir bumperF, bumperR,
+   escape, capo (o una version v2 del registro de tuning por coche). */
+```
