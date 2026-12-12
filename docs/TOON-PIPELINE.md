@@ -235,3 +235,27 @@ Bugs y recetas nuevos, todos verificados por sonda:
 8. **Orientacion por sondas baratas**: luneta = 100% px oscuros (V<0.25,
    sat<0.05) muestreando la textura en los UVs de los vertices del extremo
    (rx8); bonnet/faros/pilotos como grupos geometricos separados (dc2, rsx).
+
+### 10.1 FTO (coche 24) — rips con UN material compartido y material en el nombre
+9. **Rips de juego con un solo material**: el FTO (niev) trae 593 mallas y
+   UN material ("ID41_mirrorleft", gris 0.8, textura 32x32 blanca): el
+   "material" real de cada pieza esta codificado en el NOMBRE de malla
+   ("_carPaint_080808FF", "_chrome", "_gls_window", ...). Solucion en el
+   pipeline: preset key `rules_on: "mesh"` (build_mat_map matchea contra
+   ob.name) + modo tupla RGB (0-1) que crea material plano de ese color
+   (`("carpaint","carpaint_body","white")` para la carroceria + `ao_bake`).
+10. **Dedup de materiales compartidos por IDENTIDAD, no por nombre**: con
+    un datablock compartido, renombrar in-place cambia el nombre que ven
+    las mallas siguientes y la copia condicional por src.name cascadea
+    renombres sobre un solo material. Ahora: `id(src)` en seen y preset
+    key `uniquify` (copia por malla ANTES de apply_mat_map).
+11. **Ruedas ya separadas**: algunos rips traen las 4 ruedas como mallas
+    independientes colgadas de empties padre (mit_fto_98_wheellf{,01..03});
+    con bake_world_transform basta — NO wheel_split, no inventar cortes.
+12. **carsthumbs regenera TODOS los thumbs**: si se corre de nuevo, los
+    thumbs existentes salen modificados (render no determinista al px);
+    restaurar con git restore y quedarse solo con el thumb nuevo.
+13. **Camara de laminas**: la rotacion es direccion = target - cam_loc
+    pasado a to_track_quat('-Z','Y'); Vector(cam_loc).to_track_quat apunta
+    hacia FUERA y renderiza solo fondo. EEVEE no arranca headless (sin
+    libEGL): laminas en Cycles CPU, 32 samples.
