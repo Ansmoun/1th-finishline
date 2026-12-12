@@ -99,6 +99,17 @@ void EventosLoad(void)
     }
     fclose(f);
 
+    /* E2E (Hito 4): 1TH_EVENTO_OBJ_SCALE=<f> escala los objetivos del
+       catalogo al cargar para que el conductor virtual pueda completar
+       cada modo en sondas (camino de pago completo). Inerte sin la
+       variable (f fuera de (0.001, 100) se ignora). */
+    {
+        const char *esc = getenv("1TH_EVENTO_OBJ_SCALE");
+        float fe = esc ? (float)atof(esc) : 1.0f;
+        if (fe > 0.001f && fe < 100.0f)
+            for (int i = 0; i < s_count; i++) s_evts[i].objetivo *= fe;
+    }
+
     for (int i = 0; i < s_count; i++)
         s_evts[i].done = SaveGetOptionInt(SaveKey(s_evts[i].id), 0) != 0;
 }
