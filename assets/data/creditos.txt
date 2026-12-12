@@ -73,6 +73,15 @@ Audio assets/audio/sfx/*.wav — Generado por `tools/gen_sfx.py` (derrape/viento
 Llantas wheel-1..8 de Kenney Car Kit v3.1 © Kenney — CC0 1.0
 (kenney.nl / opengameart.org/content/car-kit; atribucion no exigida)
 
+== PIEZAS DE TUNING (GLB)
+Pieza Rines rin-devpoly-a.glb © DevPoly3D — Sketchfab (CC-BY 4.0)
+Pieza Rines rin-devpoly-b.glb © DevPoly3D — Sketchfab (CC-BY 4.0)
+Pieza Rines rin-devpoly-c.glb © DevPoly3D — Sketchfab (CC-BY 4.0)
+Pieza Rines rin-devpoly-d.glb © DevPoly3D — Sketchfab (CC-BY 4.0)
+Pieza Rines rin-devpoly-e.glb © DevPoly3D — Sketchfab (CC-BY 4.0)
+Pieza Alerones aleron-devpoly-gt.glb © DevPoly3D — Sketchfab (CC-BY 4.0)
+Pieza Alerones aleron-bcl-gt.glb © Socksthecat — Sketchfab (CC-BY 4.0)
+
 == BRANDING (obra propia del proyecto)
 Icono y banner de branding — generados por tools/branding_snap.c (CC0 1.0)
 
