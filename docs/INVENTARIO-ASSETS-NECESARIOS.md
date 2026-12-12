@@ -21,10 +21,12 @@ DESCARTADO:
 FALTANTES (búsqueda pendiente):
 - Cappuccino (solo piezas/subframes; el "GT Concept" de Manhattanese es un
   concept, no el kei real — pendiente veredicto del admin).
-- Alto Works: candidato EddyNL "Stylized" DESCARTADO (ruedas fusionadas
-  asimetricas sin split fiable, ver preset alto en car_pipeline.py);
-  alternativo pendiente: supercarmodels "2017 Suzuki Alto Works" (12.7k
-  verts, mismo patron de autor que DC2/RSX/S13).
+- Alto Works: RESUELTO con el alternativo supercarmodels "2017 Suzuki
+  Alto Works" (uid 0fda9e9048524ddba8f13e64de958f70, CC-BY): 20629 tris,
+  clusters de rueda PERFECTAMENTE simetricos (1490x4 rines / 362x4
+  neumaticos, r95 0.75/1.09), wheeltest 8/8 sets. Integrado como coche 27
+  (assets/cars/alto2_toon.glb, lamina ia-read/lamina_hito5j_alto2.png). El
+  EddyNL sigue descartado (preset alto como registro).
 - Más generaciones de Impreza/Lancer si aparecen limpias.
 
 CUBIERTOS 2026-12-12 (sesion BRAVO, pipeline toon, veredicto estetico pendiente
