@@ -54,11 +54,18 @@ static void ExtraDraw(void)
     CarLightsDraw(&s_proxyCar, nightF);
 }
 
+static int s_forcedSlot = -1; /* -1 = ModelLoadPreferred (evo9/brz) */
+
 static void ProxyLoadModel(void)
 {
     if (s_modelsLoaded) return;
     ModelInitSlots(s_slots);
-    ModelLoadPreferred(s_slots, &s_curSlot);
+    if (s_forcedSlot >= 0 && s_forcedSlot < MODEL_COUNT
+        && ModelLoadSlot(s_slots, s_forcedSlot)) {
+        s_curSlot = s_forcedSlot;
+    } else {
+        ModelLoadPreferred(s_slots, &s_curSlot);
+    }
     s_modelsLoaded = true;
 }
 
@@ -110,6 +117,7 @@ int main(int argc, char **argv)
     const char *base = (argc > 1) ? argv[1] : "qa";
     float hours = (argc > 2) ? (float)atof(argv[2]) : 21.5f;
     float rain = (argc > 3) ? (float)atof(argv[3]) : -1.0f;
+    if (argc > 8) s_forcedSlot = atoi(argv[8]); /* slot del coche proxy (tras el sufijo del modo freno) */
     SetConfigFlags(FLAG_MSAA_4X_HINT);
     InitWindow(960, 540, "captura_japon");
     SetTargetFPS(60);
@@ -456,6 +464,7 @@ int main(int argc, char **argv)
         s_proxyCar.position = q;
         s_proxyCar.yaw = JaponStartYaw();
         CarTestSetInputs(&s_proxyCar, 0.0f, 0.0f, 1.0f, 0.0f);
+        ProxyLoadModel();
         s_proxyOn = true;
         Camera3D cb = { 0 };
         cb.fovy = 62.0f;
