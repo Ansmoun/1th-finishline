@@ -86,6 +86,11 @@
 ### Headlights (recordatorio del admin)
 - Pool nocturno ya existente + **flares aplicados** (ver Hito 6). La luz que RECIBE el mundo (horneado de vértices) está en el parche sugerido P1 para BRAVO en `docs/INVEST-ATMOSFERA-H6.md`.
 
+### Taller: scroll del panel de rines + QA de CI
+- **Defecto encontrado** (territorio ALFA, garage.c): la lista plana de rines `0..MODEL_COUNT` no cabe en el panel desde que el catálogo creció (MODEL_COUNT 23 ahora): a 960x540 las filas 17-23 llegaban hasta y~660, dibujándose **encima de la barra inferior** (z-order: el panel se dibuja después de la barra). "Color de rines" y los últimos coches eran inalcanzables con ratón.
+- **Fix**: scroll `s_rimScroll` que sigue a la selección (`GarageRimFollow`), recortado al panel; ratón y teclado consistente. Verificación: con el código nuevo 0 píxeles de lista fuera del panel (sonda por pixeles, 960x540 y 1280x720); control negativo con el código previo: **279 px** de filas sobre la barra → el defecto era real y ahora está guardado.
+- **QA permanente en CI**: `tools/garage_rines_qa` (2 resoluciones, métrica de píxeles en la franja de la barra bajo el panel). Si BRAVO sigue añadiendo coches, cualquier regresión de layout del panel de rines falla en CI.
+
 ## 2. Auditoría de físicas
 - `docs/AUDITORIA-FISICAS-H1.md` (Hito 1) + **anexo §5** (contacto 7b + daños 8), añadida esta sesión.
 
