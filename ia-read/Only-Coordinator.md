@@ -94,12 +94,15 @@ Una coordinadora NUNCA debe pedir a un agente tocar archivos de otro.
 
 - **ALFA**: `hud.c`, `menu.c`, `garage.c`, `vinyl.c`, `save.c`,
   `economy.c`, `anim_vrm.c`, `dialog.c`, `capitulos.c`, `main.c`,
-  `audio_sys.c`, y todo lo A-/H-/U-series (música, economía, UI,
-  historia, personaje, eventos).
-- **BRAVO**: mundo y trazadas (`japon.c`, `track*.c`, `decor.c`,
-  `pois.c`, `route.c`), física de conducción (`car.c`), modelos de
-  coches y su pipeline (`model.c`, `model_vd.c`, `tuning.c`, `parts.c`),
-  rivales (`rival*.c`), cámaras (`camera.c`), y las B-/M-series.
+  `audio_sys.c`, `rival*.c` (reparto 2026-12-12: BRAVO dedicado 100% a
+  assets, los rivales pasan a ALFA), y todo lo A-/H-/U-series (música,
+  economía, UI, historia, personaje, eventos).
+- **BRAVO (reparto 2026-12-12: TODO el frente de assets)**: búsqueda,
+  descarga, edición y toonificación de assets y su aplicación al juego.
+  Archivos: modelos de coches y su pipeline (`model.c`, `model_vd.c`,
+  `tuning.c`, `parts.c`), mundo y trazadas (`japon.c`, `track*.c`,
+  `decor.c`, `pois.c`, `route.c`), física de conducción (`car.c`),
+  cámaras (`camera.c`), y las B-/M-series.
 - **Archivo compartido crítico**: `main.c` (ALFA). BRAVO que necesita
   conectar algo ahí lo pide como hito a coordinadora/admin o entrega
   un patch sugerido en su ENTREGA, nunca lo edita directo.
