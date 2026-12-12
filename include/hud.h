@@ -53,4 +53,23 @@ void DrawResultsHud(const ResultsInfo *info);
 /* Hito 3: arbol de largada y veredicto (solo en carrera, fase != OFF). */
 void DrawArranqueHud(void);
 
+/* Hito 3 (HUD vivo): muelle subamortiguado del HUD (spring-lag colgado
+ * del movimiento del coche). SUTIL por CONTRATO-UI: offset acotado y
+ * rotacion acotada, nada que impida leer el HUD. */
+typedef struct {
+    float px, vx;    /* eje X (persigue -G lateral)   */
+    float py, vy;    /* eje Y (persigue G long + vaiven + nitro) */
+    float pr, vr;    /* rotacion (roll - G lateral)   */
+} HudBob;
+
+void  HudBobReset(HudBob *b);
+/* Avanza el muelle dt segundos; devuelve offset (px) y rotacion (rad).
+ * vNorm = |v|/40 (0..1): todo se desvanece parado. nitro = respiracion. */
+void  HudBobStep(HudBob *b, float vNorm, float latG, float longG,
+                 float roll, bool nitro, float t, float dt,
+                 Vector2 *outOff, float *outRot);
+/* Acotacion verificable (para el test y la sonda). */
+#define HUD_BOB_MAX_OFF  14.0f   /* px de offset maximo por eje      */
+#define HUD_BOB_MAX_ROT  0.09f   /* rad de rotacion maxima           */
+
 #endif
