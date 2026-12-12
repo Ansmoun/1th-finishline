@@ -40,6 +40,10 @@ del admin — laminas en ia-read/lamina_hito5b..f):
   (assets/cars/s13_toon.glb).
 - Nissan Silvia S15 Spec-R: supercarmodels, CC-BY, 29177 tris, 1.74 MB
   (assets/cars/s15_toon.glb, lamina ia-read/lamina_hito5i_s15.png).
+- Suzuki Alto Works 2017: supercarmodels, CC-BY, 20629 tris, 4.06 MB
+  (assets/cars/alto2_toon.glb, lamina ia-read/lamina_hito5j_alto2.png).
+- Honda Beat PP1: supercarmodels, CC-BY, 38888 tris (desde 989k), 1.5 MB
+  (assets/cars/beat_toon.glb, lamina ia-read/lamina_hito5k_beat.png).
 
 NOTA VINILOS: el recolor selectivo blanco (pipeline TOON-PIPELINE.md §5)
 elimina cualquier vinilo que sea PINTURA en la textura base (naranja→blanco
