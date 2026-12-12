@@ -216,6 +216,9 @@ static const Texture2D *ThumbOf(int i)
     return &s_thumbs[i];
 }
 
+/* Carrusel horizontal (peticion admin): posicion animada del carrete. */
+static float s_carousel = 0.0f;
+
 int SelectTrackCardCount(void) { return SELECT_TRACK_N; }
 
 const char *SelectTrackCardName(int idx)
@@ -230,8 +233,12 @@ const char *SelectTrackCardThumb(int idx)
     return kCards[idx].thumbRel;
 }
 
-/* Carrusel horizontal (peticion admin): posicion animada del carrete. */
-static float s_carousel = 0.0f;
+void SelectTrackCardFocus(int idx)
+{
+    if (idx < 0 || idx >= SELECT_TRACK_N) return;
+    s_sel = idx;
+    s_carousel = (float)idx;
+}
 
 void UpdateTrackSelectState(GameState *state)
 {

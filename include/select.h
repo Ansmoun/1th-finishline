@@ -16,6 +16,8 @@ void SelectApplyRaceAmbience(void);
 int SelectTrackCardCount(void);
 const char *SelectTrackCardName(int idx);
 const char *SelectTrackCardThumb(int idx);
+/* Fija la tarjeta enfocada y centra el carrete en ella (para QA/capturas). */
+void SelectTrackCardFocus(int idx);
 
 void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, float dt);
 void DrawCarSelectScene(const ModelSlot *slots, int curSlot);

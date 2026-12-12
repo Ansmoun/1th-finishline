@@ -29,7 +29,11 @@ int main(int argc, char **argv)
     float sx = (float)W / 960.0f, sy = (float)H / 540.0f;
     UI_SetScale(sx < sy ? sx : sy);
     SaveInit();
-    TrackSelect(0);
+    /* fichas:N preselecciona la tarjeta N (carrusel centrado en ella) */
+    int pre = 0;
+    if (!strncmp(modo, "fichas:", 7)) { pre = atoi(modo + 7); modo = "fichas"; }
+    TrackSelect(pre);
+    SelectTrackCardFocus(pre);
     EventosArm("sprint_alpina1_mitad");
     memset(slots, 0, sizeof(slots));
 
