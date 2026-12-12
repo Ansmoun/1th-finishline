@@ -20,6 +20,7 @@
 #include "ghost_fx.h"
 #include "drift_fx.h"
 #include "car_damage.h"
+#include "campeonato.h"
 #include "world.h"
 #include "japon.h"
 #include "japon_debug.h"
@@ -347,6 +348,10 @@ static void LapUpdate(Car *car, float dt)
                         EventosNotifyDuel(TrackName(TrackCurrent()), beatRival);
                         if (QrStoryRun())
                             LigaNotifyWin(TrackName(TrackCurrent()), beatRival);
+                        /* Hito 9: el duelo real puntua en el campeonato
+                           (fechas = pistas con rival; premio final una vez). */
+                        ChampNotifyDuel(TrackName(TrackCurrent()), pos);
+                        ChampMaybePrize();
                         /* J6: bolsa del campeon de la liga (una sola vez) */
                         if (QrStoryRun() && LigaCount() > 0
                             && LigaDoneCount() == LigaCount()
@@ -1924,6 +1929,13 @@ int main(void) {
             if (s_results.clock > 0.0f && !car.drifting) {
                 if (state == GAME_STATE_GAMEPLAY) s_results.clock -= dt;
                 DrawResultsHud(&s_results);
+            }
+            /* Hito 9: aviso de puntuacion del campeonato (bajo el panel) */
+            if (ChampMsg()) {
+                ChampMsgTick(dt);
+                UIText(ChampMsg(), (int)(16 * UIGetScale()),
+                       GetScreenHeight() - (int)(46 * UIGetScale()),
+                       (int)(15 * UIGetScale()), Fade(UI_ACCENT, 0.95f));
             }
             if (showHud) DrawTelemetry(&car, curSlot, slots, devMode);
             if (state == GAME_STATE_PAUSE) {
