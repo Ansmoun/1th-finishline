@@ -373,9 +373,15 @@ static const char *kRimGlbPaths[TUNING_RIMGLB_COUNT] = {
     "assets/tuning/rines/rin-devpoly-c.glb",
     "assets/tuning/rines/rin-devpoly-d.glb",
     "assets/tuning/rines/rin-devpoly-e.glb",
+    "assets/tuning/rines/rin-devpoly-f.glb",
+    "assets/tuning/rines/rin-devpoly-g.glb",
+    "assets/tuning/rines/rin-devpoly-h.glb",
+    "assets/tuning/rines/rin-devpoly-i.glb",
+    "assets/tuning/rines/rin-devpoly-j.glb",
 };
 static const char *kRimGlbNames[TUNING_RIMGLB_COUNT] = {
     "devpoly A", "devpoly B", "devpoly C", "devpoly D", "devpoly E",
+    "devpoly F", "devpoly G", "devpoly H", "devpoly I", "devpoly J",
 };
 static Model g_rimGlbCache[TUNING_RIMGLB_COUNT];
 static bool  g_rimGlbTried[TUNING_RIMGLB_COUNT];
@@ -402,7 +408,7 @@ int TuningWheelSetCount(void)
  * SU precio vive aqui y garage cae en ella con el patch sugerido de la
  * ENTREGA (mientras tanto devuelve su precio y garage lo ignora). */
 static const int kRimGlbPrecio[TUNING_RIMGLB_COUNT] = {
-    1600, 1800, 2000, 2200, 2400
+    1600, 1800, 2000, 2200, 2400, 2600, 2800, 3000, 3200, 3400
 };
 
 int TuningWheelSetPrecio(int idx)
