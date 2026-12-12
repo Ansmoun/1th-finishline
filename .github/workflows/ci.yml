@@ -45,7 +45,7 @@ jobs:
             -o build/tuning_restore_test -lGL -lm -lpthread -ldl -lrt -lX11
           ./build/tuning_restore_test
 
-      - name: Auditoria de coches (14 GLB cargan con meshes)
+      - name: Auditoria de coches (19 GLB cargan con meshes)
         run: |
           SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
           gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude -Itools/chars \

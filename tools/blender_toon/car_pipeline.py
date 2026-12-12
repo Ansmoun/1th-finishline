@@ -120,6 +120,48 @@ PRESETS = {
         },
         "expect_tris": {"Object_5": 4471, "Object_14": 2254},
     },
+    # Toyota GT86 Stock — Racing Carz U3D (jsa201022), uid
+    # c4732cfe6f65408eb387668b7a36f768, CC-BY-4.0. 23.4k tris, ruedas ya
+    # separadas por esquina (Whl_HD_* rim+tyre, Caliper_*), morro +Y
+    # (aleron en -Y medido por sonda de bboxes).
+    "gt86": {
+        "yaw_deg": 0.0,
+        "target_len": 4.24,
+        "wheel_split": None,
+        "decimate": None,      # 23.4k tris, bajo presupuesto de 40k
+        "ao_bake": [
+            "body__012815SSCR_bodycolor_0",
+            "wing__012815SSCR_bodycolor_0",
+        ],
+        "mat_map": {
+            "body__012815SSCR_bodycolor_0": ("carpaint_body", "white"),
+            "wing__012815SSCR_bodycolor_0": ("carpaint_body", "white"),
+            "body__012815SSCR_diffuse_0": ("exterior_detail", None),
+            "body__012815SSCR_reflective_0": ("exterior_shiny", None),
+            "body__012815SSCR_trims_0": ("exterior_trim", None),
+            "body__012815SSCR_glass_0": ("glass_body", None),
+            "body__012815SSCR_windows_0": ("glass_windows", None),
+            "body__012815SSCR_brakelights_0": ("light_tail", None),
+            "body__012815SSCR_mirror_0": ("exterior_mirror", None),
+            "interior__012815SSCR_interior_0": ("interior_shell", None),
+            "interior__012815SSCR_mirror_0": ("interior_mirror", None),
+            "interior__012815SSCR_brakelights_0": ("light_trim", None),
+            "steering_wheel__012815SSCR_interior_0": ("interior_dash", None),
+            "Whl_HD_FL__012815SSCR_HD_wheelrim_0": ("wheel_rim", None),
+            "Whl_HD_FR__012815SSCR_HD_wheelrim_0": ("wheel_rim", None),
+            "Whl_HD_RL__012815SSCR_HD_wheelrim_0": ("wheel_rim", None),
+            "Whl_HD_RR__012815SSCR_HD_wheelrim_0": ("wheel_rim", None),
+            "Whl_HD_FL__012815SSCR_HD_wheeltyre_0": ("tire", None),
+            "Whl_HD_FR__012815SSCR_HD_wheeltyre_0": ("tire", None),
+            "Whl_HD_RL__012815SSCR_HD_wheeltyre_0": ("tire", None),
+            "Whl_HD_RR__012815SSCR_HD_wheeltyre_0": ("tire", None),
+            "Caliper_FL__012815SSCR_HD_wheeltyre_0": ("brake_caliper", None),
+            "Caliper_FR__012815SSCR_HD_wheeltyre_0": ("brake_caliper", None),
+            "Caliper_RL__012815SSCR_HD_wheeltyre_0": ("brake_caliper", None),
+            "Caliper_RR__012815SSCR_HD_wheeltyre_0": ("brake_caliper", None),
+        },
+        "expect_tris": {"body__012815SSCR_bodycolor_0": 4570},
+    },
 }
 
 # ------------------------------------------------------------- utilidades
