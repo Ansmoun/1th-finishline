@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """vrm_shrink2: reescala las texturas embebidas de los .vrm a max 512 px y
-re-encodea a JPEG las baseColor/emissive opacas. Las texturas de datos
+re-encodea en PNG (el raylib de referencia no decodifica JPEG). Las texturas de datos
 (normal, metallicRoughness, occlusion) se mantienen PNG para no introducir
 artefactos de shading. La geometria no se toca. El envoltorio gzip del .vrm
 se conserva (vrm_loader.h lo exige para detectar el formato).
@@ -70,12 +70,10 @@ def process_glb(data):
         has_alpha = img.mode in ('RGBA', 'LA', 'PA') and (
             img.getchannel('A').getextrema()[0] < 255)
         out = io.BytesIO()
-        if data_tex or has_alpha:
-            img.save(out, 'PNG', optimize=True)
-            new_mime = 'image/png'
-        else:
-            img.convert('RGB').save(out, 'JPEG', quality=JPG_Q, optimize=True)
-            new_mime = 'image/jpeg'
+        # PNG siempre: el raylib de referencia no decodifica JPEG
+        # (STBI_NO_JPEG; ver jpeg2png_glb.py y PATCH-raylib-jpeg.md).
+        img.save(out, 'PNG', optimize=True)
+        new_mime = 'image/png'
         if len(out.getvalue()) < v['byteLength']:
             new_blob[bvi] = (out.getvalue(), new_mime)
             im['mimeType'] = new_mime

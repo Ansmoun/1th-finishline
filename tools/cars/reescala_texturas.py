@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Reescala las texturas embebidas de los GLB a max 512x512 y re-encodea
-los PNG opacos a JPEG (sin tocar geometria).
+a 512x512 en PNG (sin tocar geometria).
 Uso: python3 tools/cars/reescala_texturas.py [directorio]"""
 import json, struct, sys, os, io, glob
 from PIL import Image
@@ -40,14 +40,12 @@ def process_glb(path):
         if max(w, h) > MAX_DIM:
             img = img.convert('RGBA') if img.mode not in ('RGB', 'RGBA') else img
             img.thumbnail((MAX_DIM, MAX_DIM), Image.LANCZOS)
-        has_alpha = img.mode in ('RGBA', 'LA', 'PA')
         out = io.BytesIO()
-        if has_alpha:
-            img.save(out, 'PNG', optimize=True)
-            new_mime = 'image/png'
-        else:
-            img.convert('RGB').save(out, 'JPEG', quality=82, optimize=True)
-            new_mime = 'image/jpeg'
+        # PNG siempre: el raylib de referencia (fork RLSW) compila stb_image
+        # con STBI_NO_JPEG y SUPPORT_FILEFORMAT_JPG=0; una textura image/jpeg
+        # dentro de un GLB no carga (ver tools/chars/jpeg2png_glb.py).
+        img.save(out, 'PNG', optimize=True)
+        new_mime = 'image/png'
         if len(out.getvalue()) < v['byteLength']:
             new_blob[bvi] = (out.getvalue(), new_mime)
             im['mimeType'] = new_mime
