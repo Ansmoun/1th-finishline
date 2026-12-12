@@ -28,6 +28,8 @@ origen. Atribución obligatoria para CC-BY (la CI la verifica con
 | race_nightdrive.wav | OpenGameArt: "Long Night Drive" de Alexandr Zhelanov — https://opengameart.org/content/long-night-drive (adaptado: loop 91.0 s) | CC-BY 4.0 |
 | race_chillwave_night.wav | OpenGameArt: "Chillwave Nightdrive" de bogart-vgm — https://opengameart.org/content/chillwave-nightdrive (adaptado: loop 91.8 s) | CC-BY 3.0 |
 | race_arcade_tune.wav | OpenGameArt: "Arcade Racing Tune" de rezoner — https://opengameart.org/content/arcade-racing-tune (adaptado: loop 91.0 s) | CC-BY 3.0 |
+| race_kabuki_dancing.wav | DOVA-SYNDROME: "歌舞伎ダンシング" de 山口 壮 — https://dova-s.jp/bgm/detail/3376 (adaptado: loop 87.1 s con crossfade, RMS 0.85) | CC-BY 4.0 (DOVA-SYNDROME, comercial incluido) |
+| race_otokomatsuri.wav | DOVA-SYNDROME: "漢祭り" de 山口 壮 — https://dova-s.jp/bgm/detail/5599 (adaptado: loop 90.0 s con crossfade, RMS 0.85) | CC-BY 4.0 (DOVA-SYNDROME, comercial incluido) |
 | race_hyperflight.wav | OpenGameArt: "Hyperflight Racing" de cynicmusic — https://opengameart.org/content/hyperflight-racing (adaptado: loop 90.0 s) | CC0 1.0 |
 | race_funky_house.wav | OpenGameArt: "Funky House" de Of Far Different Nature — https://opengameart.org/content/funky-house (adaptado: loop 91.0 s) | CC0 1.0 |
 | sfx/ui/ui_nav.ogg | OpenGameArt: "Interface Sounds" de Kenney — https://opengameart.org/content/interface-sounds (click_002, sin adaptar) | CC0 1.0 |

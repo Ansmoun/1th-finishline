@@ -127,3 +127,26 @@ se conserva como extracto del tramo usado (patrón `_EXTRACTO`).
 `poc_eurobeat_game.ogg` y `loop90_eurobeat_game.ogg`: prototipos generados
 por código de la sesión 2026-12-08 (obra propia, CC0). Se conservan como
 historial de verificación; NO están integrados en el juego.
+
+## Ingesta DOVA-SYNDROME 2026-12-12 (tarde, barrido 149 ids)
+
+Barrido de dova-s.jp (categorías fast/intense/edm/game/rock/refreshing) con
+`tools/ingesta_dova.py`: 149 ids de pista → 4 candidatos con BPM declarado
+148-185 en la description JSON. Descarga vía URL firmada del player
+(dova-worker.tracks-cid.workers.dev, extraída del HTML de detalle; el form
+de descarga directa exige login). Licencias CC-BY 4.0 verificadas en cada
+página de detalle (https://dova-s.jp/about/license).
+
+| Pieza integrada (assets/audio) | Candidato (este directorio) | Página | Autor | BPM | Duración loop | Costura (ratio/salto) |
+|---|---|---|---|---|---|---|
+| race_kabuki_dancing.wav | candidato_dova_3376_kabuki_dancing.mp3 | https://dova-s.jp/bgm/detail/3376 | 山口 壮 | 160 (declarado y medido) | 87.1 s | 1.10 / 0.52 |
+| race_otokomatsuri.wav | candidato_dova_5599_otokomatsuri.mp3 | https://dova-s.jp/bgm/detail/5599 | 山口 壮 | 170 (declarado; el detector mide 85, octava abajo) | 90.0 s | 0.97 / 0.35 |
+
+Adaptación con `tools/ingesta_dova.py` (primer pico de energía, crossfade
+cola→pre-roll 3 s, resample 22050 Hz mono, RMS 0.85).
+
+Descartes: "風切" (https://dova-s.jp/bgm/detail/6917, 150 BPM) — 54.1 s de
+fuente, no alcanza el invariante 90-120 s del juego; candidato conservado
+por si el admin quiere relajar el mínimo. "かけっこ競争"
+(https://dova-s.jp/bgm/detail/1272, 150 BPM, loop=True) no descargado
+(reserva).
