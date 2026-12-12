@@ -1509,6 +1509,57 @@ PRESETS = {
             ("wheel_rim", 0.90), ("exterior_detail", 0.50),
         ],
     },
+    # BMW Serie 5 (F11) Touring 2010 (szymonpasterczyk, uid
+    # 0d67f00d9ab448e9ab1f5d6c4d9d2971, CC-BY): 20 mallas / 74078 tris.
+    # Ruedas fusionadas en el cuerpo Object_2 (clusters simetricos medidos:
+    # ±0.945/±0.962, ±1.459/-1.511, z -0.704). Morro en -Y (overhang 0.93
+    # vs 0.98 y barra roja de pilotos Object_13/16 en y=+2.10) -> yaw 180.
+    # Cada malla tiene 1 material -> rules_on "mesh". Decimado 74k -> <=40k.
+    "f11": {
+        "yaw_deg": 180.0,
+        "target_len": 4.93,
+        "wheel_split": {
+            "mesh": "Object_2",
+            "cuts": [
+                (1, 1, 0.945, 1.459, -0.704),
+                (-1, 1, -0.962, 1.459, -0.704),
+                (1, -1, 0.945, -1.511, -0.704),
+                (-1, -1, -0.962, -1.511, -0.704),
+            ],
+            "r_cut": 0.42,
+            "half_w": 0.30,
+        },
+        "wheel_split_extra": [],
+        "rules_on": "mesh",
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("object_13", "light_tail", (0.75, 0.08, 0.05)),
+            ("object_16", "light_tail", (0.80, 0.05, 0.05)),
+            ("object_8", "carpaint_body", "white"),
+            ("object_14", "glass_windows", (0.10, 0.11, 0.13)),
+            ("object_7", "interior_shell", (0.22, 0.22, 0.24)),
+            ("object_5", "interior_shell", (0.30, 0.30, 0.32)),
+            ("object_9", "exterior_detail", (0.55, 0.56, 0.58)),
+            ("object_12", "exterior_detail", (0.55, 0.56, 0.58)),
+            ("object_3", "exterior_detail", (0.40, 0.41, 0.43)),
+            ("object_4", "exterior_chassis", (0.08, 0.08, 0.09)),
+            ("object_15", "exterior_chassis", (0.08, 0.08, 0.09)),
+            ("object_2", "exterior_chassis", (0.10, 0.10, 0.11)),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "glass_windows", "light_tail",
+            "interior_shell", "exterior_detail", "exterior_chassis",
+        ],
+        "mat_map": {},
+        "decimate_mat_rules": [
+            ("carpaint_body", 0.34), ("exterior_chassis", 0.40),
+            ("exterior_detail", 0.42), ("interior_shell", 0.30),
+            ("glass_windows", 0.60), ("light_tail", 0.80),
+        ],
+    },
 }
 
 # ------------------------------------------------------------- utilidades

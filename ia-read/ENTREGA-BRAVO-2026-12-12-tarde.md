@@ -7,7 +7,7 @@ alerones separados 1 por GLB.
 
 ## Estado de entrada
 
-- Flota 21 toon (retirada Stunt Rally en dab40d9, sesión previa).
+- Flota 21 toon (inicial) (retirada Stunt Rally en dab40d9, sesión previa).
 - Raylib master + Blender 4.2.14 LTS headless operativos (/tmp, efímero).
 - build.sh PLATFORM_MEMORY 0 warnings, smoke 25 s exit 124.
 
@@ -18,10 +18,10 @@ alerones separados 1 por GLB.
 - tuning.c: kSpoilerGlbPaths[8], TUNING_SPOILER_COUNT 12 (commit 974bbbc).
 - Lámina: `ia-read/laminas-sesion-2026-12-12/hoja_alerones_8.png`.
 
-## 2. Flota: +10 coches toon nuevos (21 → 31)
+## 2. Flota: +11 coches toon nuevos (21 → 32)
 
 Criterio de aceptación: build 0 warnings, smoke 25 s exit 124, wheeltest
-31/31 OK (0 sin ruedas, 0 problemas, ciclo envuelto a 0 exacto), ≤40k tris
+32/32 OK (0 sin ruedas, 0 problemas, ciclo envuelto a 0 exacto), ≤40k tris
 por coche, thumbs 31/31, CI verde (stats_h7_test, garage_test,
 arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
 
@@ -37,6 +37,7 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
 | Subaru Impreza WRX STi GDB | Car2022 (0e51cd4c) | 9648 | 4 | wheel_split 4 clusters (±3.39, ±5.105), r_cut 1.30 |
 | Toyota Celica GT-Four ST205 | Car2022 (61dd3dc3) | 37538 | 12 | decimado carpaint 0.85; regla mattext antes que matt |
 | Ferrari 360 Modena | tangwang920 (47ddc201) | 38700 | 12 | decimado interior 0.25 (69k → 38.7k) |
+| BMW Serie 5 F11 Touring | szymonpasterczyk (0d67f00d) | 39215 | 8 | ruedas en el cuerpo, wheel_split ±0.95/±1.48; decimado 74k → 39.2k |
 
 - Yaw resuelto por sondas numéricas (overhangs de axles y sonda de luces:
   píxeles brillantes/rojos por extremo, ej. impreza08 100 px brillantes en
@@ -45,10 +46,11 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
 - Descartado con números: **brz** (supercarmodels, silueta frontal W/H 2.38
   vs 1.37 real; extremo +Y colapsado 60×17 px; proporciones 17×8.5×2.5,
   nombres tipo Meshpart). Lámina: raw_brz.png.
-- No integrados (documentados): **bmwx3** (74k, ruedas fusionadas con
-  faldones, sin clusters separables limpios) y **focus00** (79k, liverie
-  Gendarmerie que exige re-texturizado). Quedan en /tmp/sf para un turno
-  futuro.
+- No integrado (documentado): **focus00** (79k, liverie Gendarmerie que
+  exige re-texturizado). Queda en /tmp/sf para un turno futuro.
+- Actualización tardía: el candidato "bmwx3" resultó ser un BMW Serie 5
+  F11 Touring (sonda de dimensiones 4.89 m + búsqueda por autor) y SÍ se
+  integró (32.º coche, ruedas extraídas del cuerpo con wheel_split).
 - Créditos: 10 filas nuevas en assets/cars/LICENSES.md; creditos.txt
   regenerado (31 filas). UIDs verificados contra la API de búsqueda
   (corregidos los del resumen de sesión previa, que estaban mal).
@@ -79,10 +81,10 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
 - `RAYLIB_BASE=/tmp/raylib RAYLIB_PLATFORM=PLATFORM_MEMORY ./build.sh` →
   0 warnings, binario OK.
 - smoke 25 s → exit 124 (correcto).
-- wheeltest 31/31 OK (RESUMEN: ok=31 problemas=0 sinRuedas=0).
+- wheeltest 32/32 OK (RESUMEN: ok=32 problemas=0 sinRuedas=0).
 - stats_h7_test OK, garage_test 0 fallos, arranque_flota_test OK,
   rin_glb_probe 155 sets 0 fallos, garage_rines_qa OK.
-- gen_creditos OK (27 VRM, 31 filas coches/audio/música).
+- gen_creditos OK (27 VRM, 32 filas coches/audio/música).
 
 ## Commits (main)
 
@@ -92,6 +94,7 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
 - de6deca Láminas crudas y toon (admin)
 - 62b0d2b Flota: +2 (Mazda 3, Impreza) 29/29
 - 0bcff21 Flota: +2 (Celica, 360 Modena) 31/31
+- + F11 Touring como 32.º coche (commit final de tarde)
 - ff27a67 Tuning: 6 bumpers + 4 alerones Evo VI
 - + commit final de hojas y esta ENTREGA.
 
