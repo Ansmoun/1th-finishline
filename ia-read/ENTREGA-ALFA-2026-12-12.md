@@ -76,6 +76,7 @@
 - Aplicado `ia-read/PATCH-MUSICA-A2.md`: 6 piezas nuevas (4 carrera + 2 menú) en la rotación (`MUSIC_PIECES 16`), nombres en OPCIONES (`kMusicPieceNames`, 17 entradas) y **decisión ALFA (b)**: la rotación de carrera cicla solo las piezas de carrera 1..13 (las de menú 14-15 no suenan en carrera). Migración de saves **mus_v3**: el viejo ROTACION (10, catálogo de 11) → 16. `options_test` contrato actualizado: **0 fallos**; `music_loop_test` TODO OK (11 piezas); `music_audit` 0 fallos (H/Mix declarado en LICENSES.md).
 - Aplicado `ia-read/PATCH-SELECT-TRACKS-TORCS.md`: tarjetas de **Aalborg (TORCS)** y **Ole Road (TORCS)** al final de `kCards[]` (`SELECT_TRACK_N 10→12`, mapeo por posición con `kTracks[10]/[11]` de track.c). Verificación: build 0 warnings; `select_setup_test` TODO OK; thumbs nuevos sondados (800x500, brillo medio 112/118, 100%/93% px no negros); smoke 25 s exit 124.
 - **Sonda nueva `tools/select_cards_test`** (CI): sincronía tarjetas↔pistas. 8 checks en verde: `SelectTrackCardCount()==TrackCount()` (12=12), nombres no vacíos/sin duplicados, thumbs existentes (excepción documentada: MUNDO (PROTOTIPO) sin thumb, la UI degrada con rectángulo oscuro), **nombre de tarjeta i == nombre de pista i ignorando mayúsculas**, y NULL fuera de rango. Si BRAVO añade/quita una pista en `kTracks`, este test avisa de que falta la tarjeta. Accesores de solo lectura añadidos a `select.h`: `SelectTrackCardCount/Name/Thumb`.
+- **Verificación A-B de los thumbs TORCS en el carrusel** (`uisnap_select` con nuevo modo `fichas:N` + API `SelectTrackCardFocus(idx)`): brillo medio de la tarjeta focal = **112.8** (Aalborg) y **118.2** (Ole Road), idéntico al brillo medido de los PNG originales (112.0/118.1) → los 2 thumbs nuevos renderizan; tarjeta 2 (prototipo, placeholder) = **35.2** (rectángulo oscuro diseñado). Hallazgo del proceso: el carrete se centraba con `s_sel` de select.c, no con `TrackSelect()` de track.c — cubierto con la API nueva.
 
 ### Opciones por secciones
 - HECHO (sesión previa): `options.c` con 5 secciones (VIDEO/AUDIO/JUEGO/CONTROLES/SALIR), navegación AVPAG/REPGAG/TAB, cabecera activa resaltada; accessors `OptionsSection*` en options.h. `tools/options_sec_test` 4/4 (24 líneas, cobertura total). Verificación visual-numérica del bloque en pausa: `tools/uisnap_pause.c` (delta de GOLD con 2 fechas puntuadas: **922 px** vs reset).
@@ -101,7 +102,7 @@
 - `sfx_game.h`: `SfxGameCrashPan(strength, pan)`.
 - `save.h`: `SaveSetCarWear/GetCarWear`.
 - `garage.h`: `GarageRepairCost`.
-- `select.h`: `SelectTrackCardCount/Name/Thumb` (solo lectura; mapeo por posición con kTracks).
+- `select.h`: `SelectTrackCardCount/Name/Thumb` (solo lectura; mapeo por posición con kTracks) y `SelectTrackCardFocus(idx)` (centra el carrete; usado por uisnap_select `fichas:N`).
 
 ## 5. Peticiones a BRAVO
 1. Parche sugerido ghost en `track.c`: `GhostDraw` → `GhostFxDraw(pos, yaw)` (3 líneas).
