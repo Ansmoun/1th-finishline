@@ -1033,6 +1033,49 @@ PRESETS = {
             ("light_tail", 0.55), ("glass_windows", 0.80),
         ],
     },
+    # Honda S2000 (JUSTGAME, uid 35b2e59eddd24c74a9544db7d789a13c, CC-BY):
+    # 341 mallas / 25565 tris SIN decimar. Ruedas ya separadas con pivots
+    # nombrados (wheel{FL,FR,BL,BR}_pivot_tyres Material.001 negro,
+    # wheel.._pivot_Chrome Material.002, bone_caliper_.._pivot_details x4).
+    # Morro en -Y (FL y=-1.208 vs BL y=+1.199) -> yaw 180. Solo 6
+    # materiales: .001 negro (tyres/glasses/bottom), .002 cromado (rin
+    # COMPARTIDO con chassis_Chrome/caliper -> reglas por NOMBRE de malla
+    # pivot_/bone_ antes que genericas), .003 carpaint, .004 ROJO
+    # (detach_door/hood/trunk -> carpaint blanco como el resto). Sin
+    # mallas de faros nombradas (no hay flares, como Elise).
+    "s2k": {
+        "yaw_deg": 180.0,
+        "target_len": 4.14,
+        "wheel_split": None,
+        "wheel_split_extra": [],
+        "rules_on": "mesh",
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("bone_caliper", "brake_disc", (0.35, 0.35, 0.37)),
+            ("pivot_tyres", "tire", (0.05, 0.05, 0.05)),
+            ("pivot_Chrome", "wheel_rim", (0.55, 0.55, 0.58)),
+            ("glasses", "glass_windows", None),
+            ("license_plate", "exterior_detail", (0.90, 0.92, 0.90)),
+            ("rooftop", "interior_shell", None),
+            ("chassis_bottom", "exterior_chassis", None),
+            ("chassis_Chrome", "exterior_chassis", None),
+            ("chassis_details", "exterior_detail", (0.30, 0.30, 0.32)),
+            ("detach_", "carpaint_body", "white"),
+            ("carpaint", "carpaint_body", "white"),
+            ("Material.001", "exterior_detail", (0.05, 0.05, 0.06)),
+            ("Material.002", "exterior_detail", (0.72, 0.73, 0.75)),
+            ("Material.004", "carpaint_body", "white"),
+            ("Material.003", "carpaint_body", "white"),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "tire", "brake_disc",
+            "exterior_detail", "exterior_chassis", "interior_shell",
+        ],
+        "mat_map": {},
+    },
 }
 
 # ------------------------------------------------------------- utilidades

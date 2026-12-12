@@ -85,6 +85,7 @@ sintético (tools/gen_engine_wav.py queda como utilidad histórica).
 | p930_toon.glb  | Porsche 911 (930) Turbo 1975 | Lexyc16 | CC-BY 4.0 | sketchfab.com/3d-models/de1ffd344c41481892511f7fd332c136 |
 | evo9h_toon.glb | Mitsubishi Lancer Evolution IX 2006 | heynic (vecarz) | CC-BY 4.0 | sketchfab.com/3d-models/c2b6b2d2cb384b2581913eda244de796 |
 | evo6h_toon.glb | Mitsubishi Lancer Evolution 6 | heynic (www.vecarz.com) | CC-BY 4.0 | sketchfab.com/3d-models/c3d5dcd8ff724bc88c46760d92fc5188 |
+| s2k_toon.glb   | Honda S2000 | JUSTGAME | CC-BY 4.0 | sketchfab.com/3d-models/35b2e59eddd24c74a9544db7d789a13c |
 
 Toon pipeline del proyecto (tools/blender_toon/car_pipeline.py): orientacion,
 corte de ruedas fusionadas, recolor blanco selectivo, decimado. El AE86 trae
