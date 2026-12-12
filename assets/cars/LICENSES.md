@@ -80,6 +80,7 @@ sintético (tools/gen_engine_wav.py queda como utilidad histórica).
 | beat_toon.glb  | Honda Beat PP1          | supercarmodels | CC-BY | sketchfab.com/3d-models/66e802c0bf7c4bda8fc3bc177fcc5ccb |
 | s14lx_toon.glb | Nissan 200SX Silvia S14 | Lexyc16   | CC-BY 4.0 | sketchfab.com/3d-models/f2a917a924734a89a020e7f970e55e7c |
 | fc_toon.glb    | Mazda RX-7 FC3S         | Lexyc16   | CC-BY 4.0 | sketchfab.com/3d-models/8ac0df459f514950ab83ac37109a06ab |
+| mx5_toon.glb   | Mazda MX-5 NA           | Lexyc16   | CC-BY 4.0 | sketchfab.com/3d-models/d51fcd44b74f4daf8012c41e0400c041 |
 
 Toon pipeline del proyecto (tools/blender_toon/car_pipeline.py): orientacion,
 corte de ruedas fusionadas, recolor blanco selectivo, decimado. El AE86 trae
