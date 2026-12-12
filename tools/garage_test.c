@@ -68,9 +68,18 @@ int main(void)
           GarageWsetPrecio(TUNING_WHEELSET_COUNT + 1) > GarageWsetPrecio(TUNING_WHEELSET_COUNT));
     Check("rin procedural 3 tiene precio (1900)",
           GarageWsetPrecio(TUNING_WHEELSET_COUNT + rimN) > 0);
-    Check("llantas fuera de rango devuelve -1",
+    /* Hito 2 (BRAVO): sets GLB 12-16 con precio, monotonos, y -1 fuera
+       de catalogo (contrato de ia-read/PATCH-GARAGE-WSETPRECIO.md) */
+    Check("rin GLB 1 tiene precio",
+          GarageWsetPrecio(TUNING_WHEELSET_COUNT + 1 + rimN) == 1600);
+    Check("rin GLB 5 tiene precio",
+          GarageWsetPrecio(TuningWheelSetCount()) == 2400);
+    Check("monotono en sets GLB",
+          GarageWsetPrecio(TuningWheelSetCount()) >
+          GarageWsetPrecio(TUNING_WHEELSET_COUNT + 1 + rimN));
+    Check("fuera de catalogo devuelve -1",
           GarageWsetPrecio(-1) == -1
-          && GarageWsetPrecio(TUNING_WHEELSET_COUNT + 1 + rimN) == -1);
+          && GarageWsetPrecio(TuningWheelSetCount() + 1) == -1);
 
     printf("garage_test: %d fallos\n", g_fails);
     return g_fails == 0 ? 0 : 1;

@@ -247,7 +247,7 @@ int GarageWsetPrecio(int idx)
     int rimN = ModelRimStyleCount();
     if (idx <= TUNING_WHEELSET_COUNT + rimN && rimN <= 3)
         return kRimPrecio[idx - TUNING_WHEELSET_COUNT - 1];
-    return -1;
+    return TuningWheelSetPrecio(idx);   /* sets GLB del Hito 2 (12-16) */
 }
 
 bool GarageWsetOwned(int carIndex, int idx)
