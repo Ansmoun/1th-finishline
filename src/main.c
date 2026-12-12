@@ -621,7 +621,7 @@ static void PauseSnapshotCapture(const Car *car, const ChaseCam *cc,
     s_pauseSnapValid = true;
 }
 
-static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
+static void ResetRace(Car *car, ChaseCam *cc, ModelSlot *slots, int curSlot) {
     const char *carKey = ModelPathOf(curSlot);
     s_recordCar = carKey ? carKey : "?";
     CarInit(car);
@@ -639,6 +639,10 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
         }
         CarApplySpec(car, &sp);
     }
+    /* Hito 8 (a): bind de danos SOLO del coche en pista (suelta el
+       anterior): memoria acotada a 1 coche en vez de 18. */
+    if (curSlot >= 0 && slots[curSlot].loaded)
+        CarDamageBind(&slots[curSlot]);
     car->position = TrackStartPos();
     car->yaw = TrackStartYaw();
     /* Hito 10 (E2E): 1TH_CINE=<id> reproduce esa cinematica al arrancar
@@ -1455,7 +1459,12 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
 
     if (IsKeyPressed(KEY_F1)) *showHud = !*showHud;
     if (IsKeyPressed(KEY_F7)) ModelToggleUvFlipV();
-    if (IsKeyPressed(KEY_TAB)) ModelCycle(slots, curSlot);
+    if (IsKeyPressed(KEY_TAB)) {
+        ModelCycle(slots, curSlot);
+        /* Hito 8: el coche cambiado es el que se deforma ahora */
+        if (*curSlot >= 0 && slots[*curSlot].loaded)
+            CarDamageBind(&slots[*curSlot]);
+    }
     if (IsKeyPressed(KEY_C))   ModelCycleTint(slots, *curSlot);
     ModelHandleAdjust(slots, *curSlot, dt);
     static const int trackKeys[] = { KEY_ONE, KEY_TWO, KEY_THREE, KEY_FOUR, KEY_FIVE,
@@ -1465,11 +1474,11 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     for (int i = 0; i < nKeys; i++) {
         if (IsKeyPressed(trackKeys[i]) && TrackCurrent() != i) {
             TrackSelect(i);
-            ResetRace(car, cc, *curSlot);
+            ResetRace(car, cc, slots, *curSlot);
             break;
         }
     }
-    if (IsKeyPressed(KEY_R)) ResetRace(car, cc, *curSlot);
+    if (IsKeyPressed(KEY_R)) ResetRace(car, cc, slots, *curSlot);
     if (!ArranqueHeld()) LapUpdate(car, dt);
     TutorialUpdate(car, dt);
     {
@@ -1649,11 +1658,8 @@ int main(void) {
     int curSlot = -1;
     ModelLoadPreferred(slots, &curSlot);
 
-    /* Hito 8 (a): copia CPU de los vertices del cuerpo para deformar
-       por impactos. Bind de todos los slots cargados (el jugador puede
-       cambiar de coche). */
-    for (int i = 0; i < MODEL_COUNT; i++)
-        if (slots[i].loaded) CarDamageBind(&slots[i]);
+    /* Hito 8 (a): la copia CPU para deformar se hace POR CARRERA en
+       ResetRace (solo el coche actual: memoria acotada; ver ResetRace). */
 
     const char *startEnv = getenv("1TH_START_TRACK");
     if (startEnv) {
@@ -1829,11 +1835,11 @@ int main(void) {
         }
 
         if (restart) {
-            ResetRace(&car, &cc, curSlot);
+            ResetRace(&car, &cc, slots, curSlot);
             restart = false;
         } else if (state == GAME_STATE_GAMEPLAY && prevState != GAME_STATE_GAMEPLAY
                    && prevState != GAME_STATE_PAUSE && prevState != GAME_STATE_DIALOG) {
-            ResetRace(&car, &cc, curSlot);
+            ResetRace(&car, &cc, slots, curSlot);
         }
 
         PortraitsSetAnimated(state == GAME_STATE_DIALOG);
