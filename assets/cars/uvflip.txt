@@ -38,3 +38,4 @@ s14lx_toon=0
 fc_toon=0
 mx5_toon=0
 nsx_toon=0
+p930_toon=0

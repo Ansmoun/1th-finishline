@@ -46,7 +46,14 @@ FALTANTES (búsqueda pendiente):
   Integrado como coche 29 (assets/cars/s14lx_toon.glb, lamina
   ia-read/lamina_hito5l_s14lx.png). El de ScanGallery sigue descartado.
   Otros Lexyc16 CC-BY disponibles sin integrar:
-  911 930 Turbo (34.3k), Z Proto (36.9k), SC300 (51.8k).
+  Z Proto (36.9k, DESCARTADO por tiempo: ruedas fusionadas en la
+  carroceria, requeriria corte geometrico tipo r34), SC300 (51.8k).
+  911 (930) Turbo 1975: RESUELTO con Lexyc16 (uid
+  de1ffd344c41481892511f7fd332c136, CC-BY 4.0): 61218 -> 38283 tris,
+  1.40 MB, ruedas ya separadas x3 piezas (ruedas=12 ciclo exacto,
+  rin_glb_probe 165 sets fallos=0), rin compartiendo Material.002 con trim
+  -> rules_on "mesh". Integrado como coche 33 (assets/cars/p930_toon.glb,
+  lamina ia-read/lamina_hito5p_p930.png).
   NSX 1990: RESUELTO tambien con Lexyc16 (uid 1cc15628a00a4739a6b6c01128927c8d,
   CC-BY 4.0): 100362 -> 38740 tris (decimado agresivo, rines de 10.7k tris
   x4), 1.56 MB, ruedas ya separadas x4 piezas (ruedas=12 ciclo exacto,

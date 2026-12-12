@@ -855,6 +855,70 @@ PRESETS = {
             ("interior_dash", 0.50),
         ],
     },
+    # Porsche 911 (930) Turbo 1975 (Lexyc16, uid de1ffd344c41481892511f7fd332c136,
+    # CC-BY): 32 mallas / 61218 tris. Ruedas ya separadas x3 piezas (tire
+    # .008 d0.503, rin .002 d0.283 COMPARTIDO con trim negro, disco .005).
+    # Cola en +Y (piloto rojo .006 y=+1.48) -> yaw 180 (patron r34/S14);
+    # indicador naranja .010 y lentes blancas .013 en el morro -Y.
+    # rules_on "mesh" (rin compartiendo material con trim): nombres de dos
+    # digitos ANTES que object_4 (sustrito). Decimado 61k -> <=40k.
+    "p930": {
+        "yaw_deg": 180.0,
+        "target_len": 4.29,
+        "wheel_split": None,
+        "wheel_split_extra": [],
+        "rules_on": "mesh",
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("object_30", "tire", (0.045, 0.045, 0.045)),
+            ("object_34", "tire", (0.045, 0.045, 0.045)),
+            ("object_38", "tire", (0.045, 0.045, 0.045)),
+            ("object_44", "tire", (0.045, 0.045, 0.045)),
+            ("object_28", "wheel_rim", (0.30, 0.31, 0.33)),
+            ("object_32", "wheel_rim", (0.30, 0.31, 0.33)),
+            ("object_36", "wheel_rim", (0.30, 0.31, 0.33)),
+            ("object_42", "wheel_rim", (0.30, 0.31, 0.33)),
+            ("object_29", "brake_disc", (0.35, 0.35, 0.37)),
+            ("object_33", "brake_disc", (0.35, 0.35, 0.37)),
+            ("object_37", "brake_disc", (0.35, 0.35, 0.37)),
+            ("object_43", "brake_disc", (0.35, 0.35, 0.37)),
+            ("object_40", "exterior_chassis", None),
+            ("object_46", "exterior_chassis", None),
+            ("object_24", "exterior_chassis", None),
+            ("object_22", "exterior_chassis", None),
+            ("object_26", "exterior_chassis", None),
+            ("object_20", "exterior_chassis", None),
+            ("object_16", "light_front", (0.90, 0.38, 0.05)),
+            ("object_17", "light_front", (0.85, 0.85, 0.85)),
+            ("object_6", "light_front", (0.85, 0.85, 0.85)),
+            ("object_12", "light_tail", (0.75, 0.76, 0.78)),
+            ("object_13", "light_tail", (0.85, 0.85, 0.85)),
+            ("object_11", "light_tail", (0.80, 0.05, 0.05)),
+            ("object_18", "glass_windows", None),
+            ("object_14", "interior_shell", None),
+            ("object_10", "exterior_detail", (0.20, 0.20, 0.21)),
+            ("object_5", "exterior_chassis", None),
+            ("object_8", "carpaint_body", "white"),
+            ("object_9", "exterior_chassis", None),
+            ("object_15", "exterior_chassis", None),
+            ("object_4", "exterior_chassis", None),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "tire", "brake_disc",
+            "exterior_chassis", "light_front", "light_tail",
+            "interior_shell", "exterior_detail",
+        ],
+        "mat_map": {},
+        "decimate_mat_rules": [
+            ("carpaint_body", 0.60), ("wheel_rim", 0.50), ("tire", 0.70),
+            ("exterior_chassis", 0.60), ("interior_shell", 0.70),
+            ("glass_windows", 0.80), ("light_front", 0.80),
+            ("light_tail", 0.80), ("exterior_detail", 0.70),
+        ],
+    },
 }
 
 # ------------------------------------------------------------- utilidades
