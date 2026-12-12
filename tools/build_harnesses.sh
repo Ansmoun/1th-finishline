@@ -75,6 +75,7 @@ build options_sec_test tools/options_sec_test.c
 build faro_flare_qa tools/faro_flare_qa.c
 build farola_flare_qa tools/farola_flare_qa.c
 build garage_rines_qa tools/garage_rines_qa.c
+build arranque_flota_test tools/arranque_flota_test.c
 build uisnap_pause tools/uisnap_pause.c
 build drift_test tools/drift_test.c
 build ghost_test tools/ghost_test.c
