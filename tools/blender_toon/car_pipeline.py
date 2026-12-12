@@ -1358,6 +1358,80 @@ PRESETS = {
             ("carpaint_body", 0.85),
         ],
     },
+    # Mazda 3 BP (ImperialBlue3D, uid 4557b1ab51cc4f5a8c5373a2c5cfc8eb,
+    # CC-BY): 1 malla / 3564 tris, largo 4.99. Ruedas fusionadas en el cuerpo:
+    # wheel_split con cortes medidos por sonda (±0.93, ±1.50, z -0.51);
+    # prefijo por defecto wheel_cut -> rin/neumatico por radio automatico.
+    # Morro en +Y (faro brillante 25 px en +Y vs 0 en -Y) -> yaw 0. Ventanas
+    # integradas en la misma malla/material (fallo menor, lamina para el
+    # admin). Sin decimado: 3.6k << 40k.
+    "mazda3": {
+        "yaw_deg": 0.0,
+        "target_len": 4.66,
+        "wheel_split": {
+            "mesh": "Object_2",
+            "cuts": [
+                (1, 1, 0.930, 1.507, -0.513),
+                (-1, 1, -0.930, 1.507, -0.513),
+                (1, -1, 0.930, -1.483, -0.514),
+                (-1, -1, -0.930, -1.483, -0.514),
+            ],
+            "r_cut": 0.45,
+            "half_w": 0.18,
+        },
+        "wheel_split_extra": [],
+        "rules_on": "material",
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("material.001", "carpaint_body", "white"),
+        ],
+        "force_opaque_targets": ["carpaint_body"],
+        "mat_map": {},
+    },
+    # Subaru Impreza WRC 2008 (Car2022, uid 0e51cd4c51274256b658ee4b423610cf,
+    # CC-BY): 6 mallas / 9648 tris, largo 17.77 (x0.25). Ruedas fusionadas en
+    # Object_2 (4 clusters medidos: ±3.39, ±5.105, z -0.783; r95 1.02 ->
+    # r_cut 1.30). Morro en +Y (faro brillante 100 px en +Y vs 0 en -Y;
+    # mayor silueta en -Y por el aleron) -> yaw 0. Materiales Gdbf: 0171
+    # azul = carroceria, 0101 gris = detalles/interior, 0011 gris = chasis,
+    # 0181 menta = cristales. Sin decimado: 9.6k << 40k.
+    "impreza08": {
+        "yaw_deg": 0.0,
+        "target_len": 4.44,
+        "wheel_split": {
+            "mesh": "Object_2",
+            "cuts": [
+                (1, 1, 3.390, 5.105, -0.783),
+                (-1, 1, -3.391, 5.105, -0.783),
+                (1, -1, 3.390, -5.105, -0.783),
+                (-1, -1, -3.391, -5.105, -0.783),
+            ],
+            "r_cut": 1.30,
+            "half_w": 0.55,
+        },
+        "wheel_split_extra": [],
+        "rules_on": "material",
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("gdbf0181", "glass_windows", (0.10, 0.11, 0.13)),
+            ("gdbf0171", "carpaint_body", "white"),
+            ("gdbf0101", "exterior_detail", (0.20, 0.20, 0.21)),
+            ("gdbf0081", "exterior_detail", (0.55, 0.56, 0.58)),
+            ("gdbf0121", "exterior_detail", (0.55, 0.56, 0.58)),
+            ("gdbf0011", "exterior_chassis", (0.08, 0.08, 0.09)),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "glass_windows", "exterior_detail",
+            "exterior_chassis",
+        ],
+        "mat_map": {},
+    },
 }
 
 # ------------------------------------------------------------- utilidades
