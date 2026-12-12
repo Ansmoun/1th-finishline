@@ -555,6 +555,83 @@ int main(int argc, char **argv)
         g_susMode = 0;
     }
 
+    /* ===== H1 segunda pasada (pulido de sesion 2026-12-12).
+       NOTA: no se sonda "understeer al frenar": el juego disena el
+       trail-braking como ROTACION extra (sonda A2), girar de mas al
+       frenar es el feel buscado. ===== */
+
+    /* (1) envolvente del derrape sostenible: handbrake + volante + gas a
+       fondo 3 s; el angulo de derrape asentado debe quedar en banda sana
+       (10..60 deg): ni grip de railes ni trompo facil. */
+    {
+        /* power-over A/B: desde el MISMO drift establecido (0.5 s de
+           handbrake + volante a 20 m/s), con gas a fondo el beta se
+           mantiene; levantando, decae antes. Complementa A1 midiendo
+           mas alla de su ventana (t=1.5 s). */
+        float betaA = 0.0f, betaB = 0.0f;
+        for (int run = 0; run < 2; run++) {
+            SetupCar(&c, carIdx);
+            c.velocity = (Vector3) { 0.0f, 0.0f, -20.0f };
+            for (float t = 0.0f; t < 1.6f; t += 0.01f) {
+                float hb = (t < 0.5f) ? 1.0f : 0.0f;
+                float st = (t < 0.5f) ? 0.8f : 0.45f;
+                float th = (run == 0) ? 1.0f : 0.0f;
+                CarTestSetInputs(&c, st, th, 0.0f, hb);
+                CarTestStep(&c, 0.01f);
+                CarSetTerrain(&c, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
+                if (t >= 1.5f) {
+                    Vector3 fwd = CarForward(&c), rgt = CarRight(&c);
+                    float lvx = c.velocity.x * fwd.x
+                              + c.velocity.z * fwd.z;
+                    float lvy = c.velocity.x * rgt.x
+                              + c.velocity.z * rgt.z;
+                    float beta =
+                        fabsf(atan2f(lvy, fmaxf(fabsf(lvx), 0.01f)));
+                    if (run == 0) betaA = beta; else betaB = beta;
+                }
+            }
+        }
+        snprintf(buf, sizeof(buf),
+                 "beta t=1.5: gas=%.0f deg vs levantada=%.0f deg",
+                 betaA * 57.2957795f, betaB * 57.2957795f);
+        Check("H1-2a: power-over, el gas sostiene mas el derrape",
+              betaA > betaB && betaA > 0.17f, buf);
+    }
+
+    /* (2) convergencia tras sobre-correccion: soltar el volante a 0 con
+       gas parcial; el yawRate debe asentarse sin oscilar (<=3 cruces por
+       cero en 2 s y |yawRate| final < 0.5 rad/s). */
+    {
+        SetupCar(&c, carIdx);
+        /* meter el coche en derrape */
+        for (float t = 0.0f; t < 1.0f; t += 0.01f) {
+            CarTestSetInputs(&c, 0.8f, 1.0f, 0.0f, (t < 0.5f) ? 1.0f : 0.0f);
+            CarTestStep(&c, 0.01f);
+            CarSetTerrain(&c, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
+        }
+        int crossings = 0;
+        float lastYr = 0.0f, yrEnd = 0.0f;
+        bool lastSet = false;
+        for (float t = 0.0f; t < 2.0f; t += 0.01f) {
+            CarTestSetInputs(&c, 0.0f, 0.35f, 0.0f, 0.0f);
+            CarTestStep(&c, 0.01f);
+            CarSetTerrain(&c, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
+            yrEnd = c.yawRate;
+            /* cruces solo con senal significativa (el ruido numerico cerca
+               de 0 no es oscilacion) */
+            if (lastSet && fabsf(c.yawRate) > 0.05f && fabsf(lastYr) > 0.05f
+                && ((lastYr > 0.0f && c.yawRate < 0.0f)
+                    || (lastYr < 0.0f && c.yawRate > 0.0f)))
+                crossings++;
+            lastYr = c.yawRate;
+            lastSet = true;
+        }
+        snprintf(buf, sizeof(buf), "cruces=%d |yawRate| final=%.2f rad/s",
+                 crossings, fabsf(yrEnd));
+        Check("H1-2b: yaw se asienta sin oscilacion sostenida",
+              crossings <= 3 && fabsf(yrEnd) < 0.5f, buf);
+    }
+
     /* determinismo: dos runs con misma semilla -> misma trayectoria */
     Car a, b;
     SetupCar(&a, carIdx);
