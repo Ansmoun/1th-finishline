@@ -9,6 +9,7 @@
 #include "options.h"
 #include "codigos.h"
 #include "liga.h"
+#include "campeonato.h"
 #include "save.h"
 #include "audio_sys.h"
 #include "dialog_ui.h"
@@ -447,6 +448,24 @@ void DrawPauseState(void) {
             UIText(TextFormat("RETO ARMADO: %.32s - objetivo %d:%05.2f",
                               aev->desc[0] ? aev->desc : aev->id, mn, sc),
                    ox, oy + (int)(22 * ps), (int)(14 * ps), UI_ACCENT);
+        }
+        /* Hito 9: clasificacion del campeonato en pausa (fechas puntuadas) */
+        if (ChampFechaCount() > 0 && ChampDoneCount() > 0) {
+            int cy2 = oy + (int)(44 * ps);
+            UIText(TextFormat("CAMPEONATO: %d pts (%d/%d fechas)",
+                              ChampTotal(), ChampDoneCount(),
+                              ChampFechaCount()),
+                   ox, cy2, (int)(14 * ps), GOLD);
+            for (int i = 0; i < ChampFechaCount(); i++) {
+                const LigaEntry *le = LigaGet(i);
+                UIText(TextFormat("Fecha %d - %.30s: %s %d pts", i + 1,
+                                  le ? le->pista : "?",
+                                  ChampFechaDone(i) ? "OK " : "-- ",
+                                  ChampFechaPoints(i)),
+                       ox + (int)(10 * ps), cy2 + (int)(20 * ps) + i * (int)(18 * ps),
+                       (int)(12 * ps),
+                       ChampFechaDone(i) ? Fade(GOLD, 0.95f) : GRAY);
+            }
         }
     }
     /* cheat-sheet de controles (U2): banda inferior a dos columnas.

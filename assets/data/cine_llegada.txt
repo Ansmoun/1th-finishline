@@ -1,0 +1,5 @@
+# Hito 10: cinematica de LLEGADA (3 s): el muro decurva cruza el coche.
+# Datos por keyframe: t  dx dy dz  tx ty tz  fov
+0.0  -3.0  1.0  -6.0   0.0  0.7  0.0   52
+1.2  -1.0  0.8   6.5   0.0  0.8  0.0   52
+3.0   3.5  2.0   8.0   0.0  0.9  0.0   56

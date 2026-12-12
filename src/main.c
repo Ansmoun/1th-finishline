@@ -251,6 +251,10 @@ static void LapUpdate(Car *car, float dt)
                 EventosNotifySprint(TrackName(TrackCurrent()), s_lap.last);
             s_results.evWon = (evDone != NULL);
             s_results.evReward = evDone ? evDone->recompensa : 0;
+            /* Hito 10: cinematica de LLEGADA al ganar el sprint (3 s,
+               skip con ESC/ENTER/ESPACIO). */
+            if (s_results.evWon && !CineActive())
+                CinePlay("llegada", car->position, car->yaw);
             if (!s_introDone) s_introPending = true;
             return;
         }

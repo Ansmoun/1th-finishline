@@ -30,6 +30,14 @@ int main(void)
     snprintf(buf, sizeof(buf), "presentacion kf=%d dur=%.1f", kfPres, durPres);
     Check("datos: presentacion", l1 && kfPres == 5 && durPres > 6.0f, buf);
 
+    /* Hito 10: la cinematica de llegada (sprint ganado) tambien carga */
+    bool l2 = CineLoad("llegada");
+    int kfLle = CineKeyCount();
+    float durLle = CineDuration();
+    snprintf(buf, sizeof(buf), "llegada kf=%d dur=%.1f", kfLle, durLle);
+    Check("datos: llegada", l2 && kfLle == 3 && durLle > 2.5f && durLle < 3.5f,
+          buf);
+
     /* reproduccion keyframe a keyframe: la sonda cruza los 5 */
     CinePlay("intro", (Vector3){ 100.0f, 2.0f, 200.0f }, 0.5f);
     int crossed = 0;
