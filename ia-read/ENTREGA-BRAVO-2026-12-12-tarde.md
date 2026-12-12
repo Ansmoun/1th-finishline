@@ -149,6 +149,21 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
   señales JP, muros/cables" del §3 del inventario; falta integración en
   decor.c/japon.c (decoraciones ya cargadas ahí: ganchos BUSH_GLBS-like).
 
+## 12. Guardarrayas GLB (3 piezas) y acantilados (8 piezas)
+
+- `assets/decor/vias/`: guardarraya-parapet.glb (540 tris, segmento
+  2.80×0.55×1.12 m), guardarraya-wbeam.glb (1704, viga W 4.00 m) y
+  guardarraya-terminal.glb (1232, 0.97 m). Alternativas instanciables al
+  guardarraya procedural de japon.c C3 (kRailT/kRailY): NO sustituyen
+  nada sin visto bueno. Ingesta: `tools/cars/ingesta_vias.py`. Láminas:
+  `ia-read/laminas-vias-2026-12-12/`. Commit a5ed11d.
+- `assets/decor/rocas/`: acantilado-a.glb (5746 tris, 25.3×27.5×10.3 m),
+  acantilado-b.glb (3183, 11.3×13.7×9.0 m) y kit "Low Poly Rock Cliffs"
+  separado en acantilado-c01..c06.glb (236 tris cada uno, 4.8-19 m).
+  Cubre "acantilados grandes" del §3 del inventario. Ingesta:
+  `tools/cars/ingesta_rocas.py`. Láminas: `ia-read/laminas-rocas-2026-12-12/`.
+  Commit a509267.
+
 ## 4. Hojas de revisión para el admin
 
 - `ia-read/laminas-reemplazos-2026-12-12/`: laminas toon de los 10 coches
@@ -159,6 +174,8 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
 - `ia-read/laminas-capos-2026-12-12/`: 3 capos + hoja_capos.png.
 - `ia-read/laminas-clutter-2026-12-12/`: 7 props de taller + hoja.
 - `ia-read/laminas-calle-2026-12-12/`: 20 props de calle JP + hoja.
+- `ia-read/laminas-vias-2026-12-12/`: 3 guardarrayas + hoja.
+- `ia-read/laminas-rocas-2026-12-12/`: 8 acantilados + hoja.
 
 ## Verificación final (re-ejecutada tras los 4 commits de tuning)
 
@@ -188,6 +205,8 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
 - da33943 Tuning: 4 alerones universales nuevos + láminas
 - 1bd80d8 Decor: 7 props de clutter + créditos + láminas
 - a6befbe Decor: 20 props de calle JP + créditos + láminas
+- a5ed11d Decor: 3 guardarrayas GLB + créditos + láminas
+- a509267 Decor: 8 acantilados low-poly + créditos + láminas
 - + commit final de hojas y esta ENTREGA.
 
 ## Peticiones de interface (para ALFA / coordinación)
