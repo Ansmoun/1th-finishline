@@ -104,5 +104,5 @@
 - (se actualiza al final de la sesión)
 
 ## 8. Deuda conocida / seguimiento
-- `tools/car_lights_qa.c` falla también en HEAD previo a esta sesión (pilotos=0 día/noche/freno; no está en la lista de CI) — posible regresión anterior del swap R/B o del placeholder; no es de esta sesión, pendiente de investigación.
+- `tools/car_lights_qa.c` (RETIRADO esta sesión): fallaba también en HEAD previo (pilotos=0). Investigado: no es una regresión — el admin ordenó retirar el dibujo paramétrico de pilotos/faros (commit `0c9672e`, "solo queda el charco de luz") y ese QA medía exactamente esos cubos retirados. Sustituido por `tools/faro_flare_qa.c` (flare + pool actuales).
 - El driver virtual E2E corre 40-55 km/h y no completa vueltas (documentado en MATRIZ-MODOS-H4.md).
