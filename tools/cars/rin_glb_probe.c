@@ -16,6 +16,10 @@
 int main(void)
 {
     SetTraceLogLevel(LOG_WARNING);
+    /* Contexto GL ANTES de cargar modelos: sin InitWindow el upload lazy de
+       raylib revienta en software GL (segfault en CI con llvmpipe, exit 139;
+       leccion de wheeltest, que siempre inicializa la ventana primero). */
+    InitWindow(320, 240, "rin_glb_probe");
     static ModelSlot slots[MODEL_COUNT];
     ModelInitSlots(slots);
     int total = 0, fallos = 0;
@@ -81,5 +85,6 @@ int main(void)
                ModelDisplayName(c), TUNING_RIMGLB_COUNT, sl->wheelCount);
     }
     printf("RESUMEN: sets=%d fallos=%d\n", total, fallos);
+    CloseWindow();
     return (fallos == 0 && total > 0) ? 0 : 1;
 }
