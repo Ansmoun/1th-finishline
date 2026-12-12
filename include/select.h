@@ -11,6 +11,12 @@ void DrawTrackSelectState(void);
  * hora_sel/clima_sel) via la API de japon.h. Llamar al arrancar carrera. */
 void SelectApplyRaceAmbience(void);
 
+/* Hito 6 (BRAVO): acceso de solo lectura a las tarjetas del selector.
+ * El mapeo tarjeta i <-> pista i (kTracks de track.c) es por posicion. */
+int SelectTrackCardCount(void);
+const char *SelectTrackCardName(int idx);
+const char *SelectTrackCardThumb(int idx);
+
 void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, float dt);
 void DrawCarSelectScene(const ModelSlot *slots, int curSlot);
 void DrawCarSelectOverlay(int curSlot, const ModelSlot *slots);

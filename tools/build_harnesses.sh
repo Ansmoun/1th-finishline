@@ -53,6 +53,7 @@ build world_walktest tools/world_walktest.c
 build tutorial_test tools/tutorial_test.c
 build modos_test tools/modos_test.c
 build select_setup_test tools/select_setup_test.c
+build select_cards_test tools/select_cards_test.c
 build vinyl_test tools/vinyl_test.c
 build paint_test tools/paint_test.c
 build garage_test tools/garage_test.c
