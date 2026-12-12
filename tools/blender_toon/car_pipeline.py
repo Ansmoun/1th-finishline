@@ -711,6 +711,49 @@ PRESETS = {
         ],
         "mat_map": {},
     },
+    # Mazda RX-7 FC3S (Lexyc16, uid 8ac0df459f514950ab83ac37109a06ab, CC-BY):
+    # 22 mallas / 40928 tris. Ruedas YA separadas (rin cara .005 t1345 +
+    # neumatico .006 t572 x 4 esquinas). Morro +Y (parabrisas .015 alpha
+    # 0.42 texturizado en y=+2.03), pilotos en -Y (.012/.013/.014). Plano
+    # de sombra gigante (Object_22, Material.010, 2 tris) fuera via
+    # drop_matsubstr. Cuerpo "Material" plano azulado COMPARTIDO con el
+    # aleron (Object_13): catch-all final -> carpaint_body white. Cascaron
+    # negro interior .001 y textura interior .011 (keep_tex). Decimado
+    # ligero 40928 -> ~38k (presupuesto 40k).
+    "fc": {
+        "yaw_deg": 0.0,
+        "target_len": 4.31,
+        "wheel_split": None,
+        "wheel_split_extra": [],
+        "drop_matsubstr": [".010"],
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": ["glass", "interior"],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            (".005", "wheel_rim", (0.25, 0.26, 0.28)),
+            (".006", "tire", (0.045, 0.045, 0.045)),
+            (".013", "light_tail", None),
+            (".012", "light_tail", None),
+            (".014", "light_tail", (0.75, 0.76, 0.78)),
+            (".015", "glass_windows", None),
+            (".002", "glass_windows", None),
+            (".021", "exterior_chassis", None),
+            (".004", "exterior_chassis", None),
+            (".011", "interior_shell", None),
+            (".001", "interior_shell", None),
+            ("material", "carpaint_body", "white"),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "tire", "exterior_chassis",
+            "interior_shell", "light_tail",
+        ],
+        "mat_map": {},
+        "decimate_mat_rules": [
+            ("interior_shell", 0.70), ("exterior_chassis", 0.85),
+            ("glass_windows", 0.80), ("light_tail", 0.80),
+        ],
+    },
 }
 
 # ------------------------------------------------------------- utilidades
