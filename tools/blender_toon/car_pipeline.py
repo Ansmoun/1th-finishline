@@ -307,6 +307,77 @@ PRESETS = {
         ],
         "mat_map": {},
     },
+    # FTO (niev, rip de juego con LODs): morro +Y, ruedas ya separadas en
+    # 4 nodos padre, escala 1/100. UN solo material compartido gris; el
+    # "material" real de cada pieza esta codificado en el NOMBRE de malla
+    # ("_carPaint_080808FF", "_chrome", ...): reglas sobre malla + color.
+    "fto": {
+        "yaw_deg": 0.0,
+        "target_len": 4.37,
+        "wheel_split": None,
+        "uniquify": True,
+        "rules_on": "mesh",
+        "drop_substr": ["_LOD", "blur_lip", "slod", "enginebay",
+                        "engine_a", "undercarriage"],
+        "decimate_rules": [
+            ("carPaint", 0.10), ("wheel", 0.30),
+            ("glass", 0.35), ("gls", 0.35),
+            ("leather", 0.08), ("stitch", 0.08), ("plastic", 0.08),
+            ("seatbelt", 0.08), ("dash", 0.10), ("gauge", 0.15),
+            ("needles", 0.50), ("steering", 0.15),
+            ("steel", 0.10), ("metal", 0.10), ("chrome", 0.12),
+            ("rubber", 0.10), ("carbonfiber", 0.10),
+            ("plateus", 0.40), ("wing", 0.40), ("mirror", 0.20),
+        ],
+        "ao_bake": ["carpaint_body"],
+        "strip_pbr": True,
+        "rules": [
+            ("chmsl", "light_tail", (0.75, 0.12, 0.10)),
+            ("taillight", "light_tail", (0.75, 0.12, 0.10)),
+            ("headlight", "light_front", (0.95, 0.93, 0.85)),
+            ("gls_lightbulb", "light_front", (0.98, 0.95, 0.80)),
+            ("lights_smooth", "light_front", (0.95, 0.93, 0.85)),
+            ("gls_colored", "light_front", (0.90, 0.60, 0.15)),
+            ("gls_clear", "light_front", (0.90, 0.90, 0.85)),
+            ("blackglass", "glass_windows", (0.04, 0.05, 0.07)),
+            ("gls_windsheild", "glass_windows", (0.04, 0.05, 0.07)),
+            ("gls_window", "glass_windows", (0.04, 0.05, 0.07)),
+            ("glass", "glass_windows", (0.10, 0.11, 0.13)),
+            ("carpaint", "carpaint_body", "white"),
+            ("wheel", "wheel_rim", (0.55, 0.55, 0.58)),
+            ("rotor", "brake_disc", (0.45, 0.45, 0.47)),
+            ("caliper", "brake_caliper", (0.70, 0.10, 0.10)),
+            ("needles", "interior_dash", (0.90, 0.15, 0.10)),
+            ("gauge", "interior_dash", (0.10, 0.10, 0.11)),
+            ("steering", "interior_dash", (0.12, 0.12, 0.13)),
+            ("seatbelt", "interior_shell", (0.10, 0.10, 0.12)),
+            ("leather", "interior_shell", (0.30, 0.25, 0.20)),
+            ("stitch", "interior_shell", (0.25, 0.20, 0.16)),
+            ("plastic", "interior_shell", (0.25, 0.25, 0.27)),
+            ("dash", "interior_shell", (0.28, 0.28, 0.30)),
+            ("interior", "interior_shell", (0.35, 0.35, 0.37)),
+            ("backfacinggeo", "interior_shell", (0.42, 0.42, 0.44)),
+            ("chrome", "exterior_chrome", (0.75, 0.76, 0.78)),
+            ("carbonfiber", "exterior_detail", (0.12, 0.12, 0.14)),
+            ("rubbertrim", "exterior_detail", (0.08, 0.08, 0.08)),
+            ("rubber", "exterior_detail", (0.08, 0.08, 0.08)),
+            ("steel", "exterior_detail", (0.55, 0.56, 0.58)),
+            ("metal", "exterior_detail", (0.50, 0.50, 0.52)),
+            ("grille", "exterior_detail", (0.05, 0.05, 0.05)),
+            ("plateus", "exterior_detail", (0.85, 0.85, 0.85)),
+            ("exhaust", "exterior_detail", (0.45, 0.45, 0.48)),
+            ("wiper", "exterior_detail", (0.05, 0.05, 0.06)),
+            ("wingmirror", "exterior_detail", (0.15, 0.15, 0.16)),
+            ("mirror", "exterior_detail", (0.15, 0.15, 0.16)),
+            ("material__", "interior_shell", (0.12, 0.12, 0.13)),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "light_front", "light_tail", "wheel_rim",
+            "brake_disc", "brake_caliper", "interior_shell",
+            "interior_dash", "exterior_detail", "exterior_chrome",
+        ],
+        "mat_map": {},
+    },
 }
 
 # ------------------------------------------------------------- utilidades
@@ -479,17 +550,24 @@ def make_mat(name, rgba=None):
     return m
 
 
-def build_mat_map(meshes, rules):
+def build_mat_map(meshes, rules, on="material"):
     """Reglas (substr, nuevo_nombre, modo) sobre el nombre del material de
-    cada malla, primera coincidencia gana (case-insensitive). Devuelve un
+    cada malla (on="material") o de la propia malla (on="mesh": rips con un
+    unico material compartido y el 'material' codificado en el nombre),
+    primera coincidencia gana (case-insensitive). El modo puede ser ademas
+    una tupla/lista RGB 0-1: material plano de ese color (FTO). Devuelve un
     mat_map {malla: (nuevo, modo)} equivalente para apply_mat_map."""
     out = {}
     for ob in meshes:
-        src = ob.data.materials[0] if ob.data.materials else None
-        if src is None:
-            continue
+        if on == "mesh":
+            hay = ob.name
+        else:
+            src = ob.data.materials[0] if ob.data.materials else None
+            if src is None:
+                continue
+            hay = src.name
         for sub, newname, mode in rules:
-            if sub.lower() in src.name.lower():
+            if sub.lower() in hay.lower():
                 out[ob.name] = (newname, mode)
                 break
     return out
@@ -506,16 +584,19 @@ def apply_mat_map(meshes, mat_map, force_opaque=(), force_opaque_targets=()):
     by_name = {ob.name: ob for ob in meshes}
     # Modelos con UN material compartido por varias mallas del mat_map
     # (rx8): duplicarlo por malla para que cada rename sea independiente.
+    # Dedup por identidad del datablock, no por nombre: renombrar in-place
+    # el datablock compartido cambia el nombre visto por las mallas
+    # siguientes (bug FTO: cascada de renombres sobre un solo material).
     seen = set()
     for oname in mat_map:
         ob = by_name.get(oname)
         if ob is None or not ob.data.materials or ob.data.materials[0] is None:
             continue
         src = ob.data.materials[0]
-        if src.name in seen:
+        if id(src) in seen:
             ob.data.materials[0] = src.copy()
         else:
-            seen.add(src.name)
+            seen.add(id(src))
     for oname in force_opaque:
         ob = by_name.get(oname)
         if ob is not None and ob.data.materials and ob.data.materials[0]:
@@ -539,6 +620,13 @@ def apply_mat_map(meshes, mat_map, force_opaque=(), force_opaque_targets=()):
             bsdf = next(n for n in dst.node_tree.nodes
                         if n.type == "BSDF_PRINCIPLED")
             bsdf.inputs["Base Color"].default_value = (0.90, 0.90, 0.90, 1.0)
+        elif isinstance(mode, (list, tuple)):
+            dst = make_mat(newname, tuple(mode))
+            dst.blend_method = "OPAQUE"
+            try:
+                dst.surface_render_method = "DITHERED"
+            except AttributeError:
+                pass
         elif mode == "flat_tex":
             src.name = newname
             dst = src
@@ -683,6 +771,29 @@ def strip_pbr(meshes):
             bsdf.inputs["Roughness"].default_value = 0.85
 
 
+def drop_meshes(meshes, substrs):
+    """Borra mallas cuyo nombre contenga algun substr (LODs alternativos,
+    variantes blur). Devuelve las que quedan."""
+    kill = [ob for ob in meshes
+            if any(s in ob.name for s in substrs)]
+    for ob in kill:
+        bpy.data.objects.remove(ob, do_unlink=True)
+    log("drop_substr %s: %d mallas fuera, quedan %d"
+        % (substrs, len(kill), len(meshes) - len(kill)))
+    return [ob for ob in meshes if ob not in kill]
+
+
+def build_decimate_plan(meshes, rules):
+    """Reglas (substr, ratio) sobre el nombre de malla, primera coincidencia."""
+    out = {}
+    for ob in meshes:
+        for sub, ratio in rules:
+            if sub.lower() in ob.name.lower():
+                out[ob.name] = ratio
+                break
+    return out
+
+
 def decimate(meshes, plan, budget=40000):
     if not plan:
         return
@@ -769,6 +880,8 @@ def main():
     src, out, preset = argv[0], argv[1], argv[2]
     P = PRESETS[preset]
     meshes = import_glb(src)
+    if P.get("drop_substr"):
+        meshes = drop_meshes(meshes, P["drop_substr"])
     for oname, tris in P.get("expect_tris", {}).items():
         ob = next((o for o in meshes if o.name == oname), None)
         assert ob is not None and len(ob.data.polygons) > 0
@@ -781,15 +894,22 @@ def main():
         meshes = meshes + wheels
         meshes = [ob for ob in meshes if len(ob.data.vertices) > 0]
     oriented_frame(meshes, P["yaw_deg"], P["target_len"])
+    if P.get("uniquify"):
+        for ob in meshes:
+            if ob.data.materials and ob.data.materials[0] is not None:
+                ob.data.materials[0] = ob.data.materials[0].copy()
     mm = P["mat_map"]
     if P.get("rules"):
-        mm = build_mat_map(meshes, P["rules"])
+        mm = build_mat_map(meshes, P["rules"], P.get("rules_on", "material"))
     targets = P.get("force_opaque_targets", ())
     apply_mat_map(meshes, mm, P.get("force_opaque", ()), targets)
     if P.get("strip_pbr"):
         strip_pbr(meshes)
     flat_white_textures(meshes, P.get("ao_bake", []))
-    decimate(meshes, P.get("decimate"))
+    plan = P.get("decimate")
+    if P.get("decimate_rules"):
+        plan = build_decimate_plan(meshes, P["decimate_rules"])
+    decimate(meshes, plan)
     tris = verify(meshes)
     op_names = set(P.get("force_opaque", ())) | set(targets)
     export(meshes, out, op_names)
