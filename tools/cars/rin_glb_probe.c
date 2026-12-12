@@ -73,7 +73,11 @@ int main(void)
                            ModelDisplayName(c), set, k, dia, diaOrig[k]);
                     fallos++;
                 }
-                if (wid > widOrig[k] * 1.16f) {
+                if (wid > widOrig[k] * 1.16f && widOrig[k] > 0.02f) {
+                    /* placas planas (ancho 0, discos traseros de rin de
+                     * modelos pre-separados tipo S14/MX5): comparar el
+                     * ancho del rin montado contra 0 no informa nada;
+                     * el check de diametro sigue aplicando. */
                     printf("FALLO %s set %d: rueda %d ancho %.3f vs %.3f\n",
                            ModelDisplayName(c), set, k, wid, widOrig[k]);
                     fallos++;
