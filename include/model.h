@@ -4,7 +4,7 @@
 #include "raylib.h"
 #include "vinyl.h"
 
-#define MODEL_COUNT 18
+#define MODEL_COUNT 19
 
 #define MODEL_TINT_MAX_NAME 24
 
