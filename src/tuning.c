@@ -375,6 +375,28 @@ int TuningWheelSetCount(void)
     return RimGlbBase() + TUNING_RIMGLB_COUNT;
 }
 
+/* Precios de los sets de rin GLB DevPoly (wheelSet = RimGlbBase()+1 ..
+ * TuningWheelSetCount(), hoy 12-16), progresivos por encima de los rines
+ * procedurales de garage (950/1400/1900). GarageWsetPrecio solo cubre
+ * llantas Kenney + 3 rines procedurales (kRimPrecio[3]), asi que los
+ * sets 12-16 del Hito 2 quedaban sin precio (-1): la fuente de verdad de
+ * SU precio vive aqui y garage cae en ella con el patch sugerido de la
+ * ENTREGA (mientras tanto devuelve su precio y garage lo ignora). */
+static const int kRimGlbPrecio[TUNING_RIMGLB_COUNT] = {
+    1600, 1800, 2000, 2200, 2400
+};
+
+int TuningWheelSetPrecio(int idx)
+{
+    if (idx <= 0) return -1;
+    if (idx <= TUNING_WHEELSET_COUNT) return -1;
+    int rb = RimGlbBase();
+    if (idx <= rb) return -1;
+    if (idx <= TuningWheelSetCount())
+        return kRimGlbPrecio[idx - rb - 1];
+    return -1;
+}
+
 const char *TuningWheelName(int v)
 {
     if (v <= 0) return "originales";
