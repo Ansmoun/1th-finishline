@@ -172,13 +172,33 @@ APROBADO:
 DESCARTADO: ruedas todoterreno (1 del pack), todo Kenney-coches.
 
 FALTANTES (búsqueda pendiente):
-- Parachoques delanteros/traseros: faltan casi todos. Realidad técnica: un
-  bumper es geometría específica por coche; los universales son lips/canards.
-  Plan: 1 pack de lips/skirts/canards universales + bumpers específicos para
-  los 3-5 coches protagonistas.
-- Capós (con toma de aire / carbono), faldones, escapes, alerones GT grandes,
-  underglow/neones, vinilos (líneas/stripes), interior de carreras (jaula,
-  volante, baquets).
+- Parachoques delanteros/traseros: PARCIALMENTE RESUELTO 2026-12-12 tarde
+  (BRAVO): assets/tuning/bumpers trae S14 Supermade, 3 lips Evo VI,
+  rear-universal (Dubina), rear-kit (Innova) y el par frear separado
+  (bumper-front-frear + bumper-rear-frear, 1.70 m de ancho). Descartado el
+  bumper "FR Legends" (derivado de otro juego).
+- Capós con toma de aire: RESUELTO 2026-12-12 tarde (BRAVO):
+  assets/tuning/capos/ capo-scoop-a/b/c (~1900-2270 tris, normalizados a
+  ~0.57x1.20x0.35 m, laminas ia-read/laminas-capos-2026-12-12/).
+- Escapes: RESUELTO 2026-12-12 tarde (BRAVO): assets/tuning/escapes/
+  escape-tg001 (766 tris), escape-drift (8960, sistema completo 4.86 m),
+  escape-muffler (7560); laminas ia-read/laminas-escapes-2026-12-12/.
+- Alerones GT grandes: RESUELTO — 4 evo6 (tarde) + 4 universales 2a tanda
+  (jolly/uni1/uni2/gt3rs) sumados a los 8 ya separados (5 BCL GT + 3
+  DevPoly). Total 16 opciones de aleron.
+- Interior de carreras: RESUELTO 2026-12-12 tarde (BRAVO):
+  assets/tuning/interior/ jaula/baquet/volante universales.
+- Faldones (side skirts) y overfenders: SIN OFERTA — 11 queries en
+  Sketchfab 2026-12-12 (side skirt(s), car skirt, aero parts, over fender,
+  fender flares, wide body kit, rocket bunny...) solo devuelven coches
+  completos o ropa; unico "kit" es el spoiler Oppenheimer ya usado. Solo
+  fabricacion propia o donacion del admin.
+- Vinilos/stripes: SIN OFERTA — queries "car decal/racing decal/vinyl
+  sticker/race livery decal/itasha decal" sin resultados descargables con
+  licencia valida. Los vinilos del juego siguen siendo procedural
+  (vinyl.c, territorio ALFA).
+- Underglow/neones: geometria inventada con cubos para luces VETADA por
+  el admin; requiere emision real (pendiente decision de pipeline).
 
 ## 3. ENTORNO — estado y pendientes
 
