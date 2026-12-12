@@ -378,6 +378,80 @@ PRESETS = {
         ],
         "mat_map": {},
     },
+    # Nissan Silvia S13 K's (supercarmodels, uid 0b6b09fccbcb46f0875699b4e5f
+    # ece3b, CC-BY): 8 mallas Object_N, 21.9k tris, mismo patron de autor que
+    # el DC2. Morro +Y por sonda de luces (Punchaddlight rojo y<-6 = pilotos,
+    # gris y>-6 = faros) -> yaw 0. Ruedas fusionadas en la malla Nissanps13
+    # (4x1383 verts, SOLO ruedas): wheel_split por clusters medidos
+    # (x=+-3.465, y=+-4.706, wz=0.022 del centro de malla, eje X lateral).
+    # Pintura gris desaturada (mean 0.147, sat<0.25): white_lift_v no la
+    # levanta -> blanco plano + ao_bake. Vidrio/alpha 58k px parciales ->
+    # binarizar post-export con glb_alpha_binarize.py.
+    "s13": {
+        "yaw_deg": 0.0,
+        "target_len": 4.52,
+        "wheel_split": {
+            "mesh": "Object_8",
+            "mat_substr": "nissanps13",
+            "cuts": [
+                (1, 1, 3.465, 4.706, 0.022),
+                (-1, 1, -3.465, 4.706, 0.022),
+                (1, -1, 3.465, -4.706, 0.022),
+                (-1, -1, -3.465, -4.706, 0.022),
+            ],
+            "r_cut": 1.45,
+            "half_w": 0.70,
+        },
+        "decimate": None,      # 21.9k tris, bajo presupuesto de 40k
+        "ao_bake": ["carpaint_body", "carpaint_bonnet"],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("bodyunref", "carpaint_body", "white"),
+            ("bonnetunref", "carpaint_bonnet", "white"),
+            ("glass1mtl", "glass_windows", None),
+            ("punchalpha", "exterior_detail", None),
+            ("punchaddlight", "light_front", None),
+            ("nissanps13", "exterior_chassis", None),
+        ],
+        "force_opaque_targets": [],
+        "mat_map": {},
+    },
+    # Suzuki Alto Works stylized (EddyNL, uid 467f2e28ff334919879841216766903b,
+    # CC-BY) — DESCARTADO por el criterio de ruedas: Rims/Tires son mallas
+    # unicas de 4 esquinas con geometria asimetrica (FL x=-12.5 vs FR x=+15.4,
+    # RL x=-21.1 vs RR x=+5.7, cluster RR contaminado rmax=12.3): sin split
+    # fiable, wheelCount=0 en ModelSplitWheels y wheeltest en rojo. Preset
+    # queda como registro del intento (lamina ia-read/lamina_hito5h_alto.png).
+    # Morro +Z
+    # (Head_light ctr z=57.4, Tail_light_red z=3.4) -> yaw 180. Ruedas como
+    # mallas unicas por 4 esquinas (Rims/Tires/Brake_caliper): rename-only.
+    # Body ya es blanco (tex mean 0.96): white + ao_bake para ApplyTint.
+    "alto": {
+        "yaw_deg": 180.0,
+        "target_len": 3.295,
+        "wheel_split": None,
+        "decimate": None,      # 6245 tris, bajo presupuesto de 40k
+        "ao_bake": ["carpaint_body"],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("tail_light", "light_tail", None),
+            ("rear_orange", "light_tail", None),
+            ("rear_white", "light_tail", None),
+            ("head_light", "light_front", None),
+            ("body_kit", "exterior_detail", None),
+            ("black_window_trim", "exterior_detail", None),
+            ("black_mat", "exterior_detail", None),
+            ("brake_caliper", "brake_caliper", None),
+            ("rims", "wheel_rim", None),
+            ("tires", "tire", None),
+            ("windows", "glass_windows", None),
+            ("body", "carpaint_body", "white"),
+        ],
+        "force_opaque_targets": [],
+        "mat_map": {},
+    },
 }
 
 # ------------------------------------------------------------- utilidades
@@ -888,7 +962,15 @@ def main():
     bake_world_transform(meshes)
     ws = P.get("wheel_split")
     if ws and ws.get("cuts"):
-        body = next(o for o in meshes if o.name == ws["mesh"])
+        body = next((o for o in meshes if o.name == ws["mesh"]), None)
+        if body is None and ws.get("mat_substr"):
+            # los nombres Object_N del importador no siempre coinciden con
+            # los del glTF (nodos extra): resolver por material unico.
+            body = next((o for o in meshes
+                         if any(m is not None
+                                and ws["mat_substr"].lower() in m.name.lower()
+                                for m in o.data.materials)), None)
+        assert body is not None, "wheel_split: malla no encontrada"
         wheels = split_wheels(body, ws["cuts"], ws["r_cut"], ws["half_w"],
                               "carpaint_body")
         meshes = meshes + wheels
