@@ -235,3 +235,60 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
   menor; lámina para decidir el admin).
 - Láminas hoja_coches de la sesión 2026-12-12 (matutina) desactualizadas:
   sustituidas por hoja_coches_31.png.
+
+---
+
+## ADDENDUM tarde final: música DOVA-SYNDROME + renovación tuning (petición directa del admin)
+
+### Música: portal japonés acordado (DOVA-SYNDROME / dova-s.jp)
+
+Barrido con `tools/ingesta_dova.py` (NUEVO): 149 ids de pista en las
+categorías fast/intense/edm/game/rock/refreshing → 4 candidatos con BPM
+declarado 148-185. Descarga vía URL firmada del player (el form de
+descarga directa exige login). Licencia CC-BY 4.0 verificada por página.
+Pipeline: primer pico de energía → crossfade cola→pre-roll 3 s → resample
+22050 Hz mono → RMS 0.85 (mismo invariante que ingesta_bgm.py).
+
+| Pieza (assets/audio) | Origen | BPM | Loop medido |
+|---|---|---|---|
+| race_kabuki_dancing.wav | 歌舞伎ダンシング, 山口 壮 — dova-s.jp/bgm/detail/3376 | 160 (declarado=medido) | 87.1 s |
+| race_otokomatsuri.wav | 漢祭り, 山口 壮 — dova-s.jp/bgm/detail/5599 | 170 (detector mide 85, octava abajo) | 90.0 s |
+
+Descartes: 風切 (dova-s.jp/bgm/detail/6917) 54.1 s de fuente — no llega al
+invariante 90-120 s; candidato conservado en docs/verificacion/musica/.
+かけっこ競争 (detail/1272, 150 BPM, loop=True) sin descargar, reserva.
+
+Créditos: filas en assets/audio/LICENSES.md, creditos.txt regenerado
+(gen_creditos verde). Orígenes guardados en docs/verificacion/musica/.
+
+**PATCH SUGERIDO para main.c (territorio ALFA, no editado):**
+
+```c
+// include/music.h o donde viva MUSIC_PIECES
+-#define MUSIC_PIECES 16
++#define MUSIC_PIECES 18
+// kMusicPieceFiles[]: añadir al final
++    "assets/audio/race_kabuki_dancing.wav",   // DOVA 3376, 160 BPM, CC-BY
++    "assets/audio/race_otokomatsuri.wav",     // DOVA 5599, 170 BPM, CC-BY
+```
+
+### Renovación de llantas y alerones para los assets nuevos (ya jugable)
+
+- **Alerones**: TUNING_SPOILER_COUNT 12 → 20 (include/model.h);
+  kSpoilerGlbPaths + nombres + cache 16 en src/tuning.c. Nuevas 8:
+  evo6 a-d + jolly/uni1/uni2/gt3rs. Verificación: spoiler_anclaje
+  640/640 (32 coches × 20), A/B de píxeles entre variantes con
+  diferencias 2005-4166 px (sonda /tmp/spbbox.c). Commit a5d931f.
+- **Rines**: TUNING_RIMGLB_COUNT 5 → 10; rin-devpoly-{f..j}.glb extraídos
+  del pack DevPoly (tools/cars/split_rines2.py), convención pivote centro/
+  axle X/ancho 0.6 m, ~70-146 KB cada uno. Verificación: rin_glb_probe
+  320 sets 0 fallos, garage_rines_qa OK, garage_test 0 fallos,
+  wheeltest 32/32. Precios 2600-3400 en celdas f-j. Commit 78c7baf.
+
+### Commits añadidos (main)
+
+- fbaa57a / 83fb0b4 inventario actualizado
+- a5d931f Alerones: 12 → 20 variantes jugables + sonda AB
+- 78c7baf Rines: 10/10 celdas DevPoly (f-j) jugables + precios
+- 1e8f30f Musica: 2 pistas DOVA-SYNDROME adaptadas a loop ~90 s
+- (este addendum)
