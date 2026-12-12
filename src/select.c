@@ -216,6 +216,20 @@ static const Texture2D *ThumbOf(int i)
     return &s_thumbs[i];
 }
 
+int SelectTrackCardCount(void) { return SELECT_TRACK_N; }
+
+const char *SelectTrackCardName(int idx)
+{
+    if (idx < 0 || idx >= SELECT_TRACK_N) return NULL;
+    return kCards[idx].name;
+}
+
+const char *SelectTrackCardThumb(int idx)
+{
+    if (idx < 0 || idx >= SELECT_TRACK_N) return NULL;
+    return kCards[idx].thumbRel;
+}
+
 /* Carrusel horizontal (peticion admin): posicion animada del carrete. */
 static float s_carousel = 0.0f;
 
