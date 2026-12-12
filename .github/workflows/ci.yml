@@ -98,6 +98,11 @@ jobs:
           python3 tools/gen_creditos.py
           git diff --exit-code assets/data/creditos.txt
 
+      - name: Alfa parcial en GLBs (sonda Hito 6, leccion aura)
+        run: |
+          pip3 install --quiet numpy pillow
+          python3 tools/glb_alfa_scan.py
+
       - name: Smoke 25 s (Xvfb, software GL)
         run: |
           set +e
