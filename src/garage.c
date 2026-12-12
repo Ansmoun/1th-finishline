@@ -59,6 +59,10 @@ static const int kRimPrecio[3] = { 950, 1400, 1900 };
 
 static GarageTab s_tab = GAR_TAB_RENDIMIENTO;
 static int s_item = 0;
+/* Scroll del panel de rines: con el catalogo en 22+ coches la lista plana
+   0..MODEL_COUNT desborda el panel (fila 22 en y=633 vs panel hasta 506);
+   la ventana de filas sigue a s_item. */
+static int s_rimScroll = 0;
 static int s_perfCand[GAR_PERF_COUNT] = { 0, 0, 0 };
 static float s_yaw = 0.0f;
 static char s_msg[96] = "";
@@ -158,6 +162,23 @@ static Rectangle GarageRimRowRect(int i, float s, Rectangle pn)
 {
     return (Rectangle){ pn.x + 6 * s, pn.y + (40 + i * 24) * s,
                         pn.width - 12 * s, 21 * s };
+}
+
+/* Filas de rines que caben en el panel (para la ventana de scroll). */
+static int GarageRimVisibleRows(float s, Rectangle pn)
+{
+    int vis = (int)((pn.height - 46 * s) / (24 * s));
+    return vis < 1 ? 1 : vis;
+}
+
+/* Ajusta s_rimScroll para que la fila s_item quede visible. */
+static void GarageRimFollow(float s, Rectangle pn, int lastItem)
+{
+    int vis = GarageRimVisibleRows(s, pn);
+    if (s_rimScroll > s_item) s_rimScroll = s_item;
+    if (s_rimScroll < s_item - vis + 1) s_rimScroll = s_item - vis + 1;
+    if (s_rimScroll > lastItem - vis + 1) s_rimScroll = lastItem - vis + 1;
+    if (s_rimScroll < 0) s_rimScroll = 0;
 }
 
 /* Lienzo UV del editor de vinilos: mismo calculo en update y draw. */
@@ -913,6 +934,11 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
            color del rin. */
         int lastItem = MODEL_COUNT;   /* color de rines */
         if (s_item > lastItem) s_item = lastItem;
+        {
+            float scr = UIGetScale();
+            GarageRimFollow(scr, GaragePanelRect(scr, GetScreenWidth(),
+                                                 GetScreenHeight()), lastItem);
+        }
         if (!vinylEdit && sl && sl->loaded) {
             bool act = IsMenuConfirmPressed();
             if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
@@ -920,9 +946,9 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
                 Rectangle pn2 = GaragePanelRect(scr, GetScreenWidth(),
                                                 GetScreenHeight());
                 Vector2 mp = GetMousePosition();
-                for (int i = 0; i <= lastItem; i++) {
+                for (int i = s_rimScroll; i <= lastItem; i++) {
                     if (!CheckCollisionPointRec(mp,
-                            GarageRimRowRect(i, scr, pn2))) continue;
+                            GarageRimRowRect(i - s_rimScroll, scr, pn2))) continue;
                     if (s_item == i) {
                         if (i == lastItem)
                             CycleZone(carIdx, GAR_ZONE_WHEEL, 1);
@@ -1569,8 +1595,17 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
            son las que traen los coches del catalogo. 0 = originales,
            1..MODEL_COUNT-1 = llantas de ese coche, MODEL_COUNT = color. */
         int wsrc = (carIdx >= 0) ? SaveGetCarWheelFrom(CarIdOf(carIdx)) : 0;
-        for (int i = 0; i <= MODEL_COUNT; i++) {
-            Rectangle rr = GarageRimRowRect(i, s, pn);
+        {
+            float scr = UIGetScale();
+            GarageRimFollow(scr, GaragePanelRect(scr, GetScreenWidth(),
+                                                 GetScreenHeight()), MODEL_COUNT);
+        }
+        for (int i = s_rimScroll; i <= MODEL_COUNT; i++) {
+            if (i > s_rimScroll + GarageRimVisibleRows(UIGetScale(),
+                    GaragePanelRect(UIGetScale(), GetScreenWidth(),
+                                    GetScreenHeight())) - 1)
+                break;
+            Rectangle rr = GarageRimRowRect(i - s_rimScroll, s, pn);
             bool sel = (i == s_item);
             const char *name;
             if (i == 0) name = "Llantas originales";
