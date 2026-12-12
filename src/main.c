@@ -17,6 +17,7 @@
 #include "camera.h"
 #include "model.h"
 #include "track.h"
+#include "ghost_fx.h"
 #include "world.h"
 #include "japon.h"
 #include "japon_debug.h"
@@ -569,6 +570,10 @@ static void DrawNightOverlay(void) {
 static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const ModelSlot *slots) {
     BeginMode3D(cc->cam);
     PoisSetCamera((void *)&cc->cam);
+    /* Hito 4: la silueta del ghost usa el coche correcto (slot) y el
+     * alpha por proximidad se calibra con la posicion del jugador. */
+    if (curSlot >= 0 && slots[curSlot].loaded) GhostFxSetSlot(&slots[curSlot]);
+    GhostFxSetPlayer(car->position);
     TrackDraw();
     DecorDraw(cc->cam.position);
     PoisDraw3D();
@@ -1315,6 +1320,45 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         }
     }
     if (IsGameplayExitPressed()) *state = GAME_STATE_PAUSE;
+
+    /* Hito 4: sonda E2E de modos (1TH_EVENTO_PROBE): cada 2 s imprime el
+       estado del evento armado y del progreso de carrera; RESULTADO_PROBE
+       al mostrarse el panel (veredicto + recompensa + dinero). */
+    {
+        static bool s_evProbe = false;
+        static bool s_evProbeInit = false;
+        static float s_evProbeT = 0.0f;
+        static bool s_evResPrinted = false;
+        if (!s_evProbeInit) {
+            s_evProbe = getenv("1TH_EVENTO_PROBE") != NULL;
+            s_evProbeInit = true;
+        }
+        if (s_evProbe) {
+            const EventoDef *ev = EventosArmada();
+            float distP = 0.0f;
+            float u = RaceProgressAny(car->position.x, car->position.z,
+                                      &distP);
+            s_evProbeT += dt;
+            if (s_evProbeT >= 2.0f) {
+                s_evProbeT = 0.0f;
+                printf("EVENTO_PROBE t=%.1f u=%.3f kmh=%.0f drift=%.0f "
+                       "money=%d ev=%s obj=%.1f done=%d\n",
+                       s_lap.cur, u, car->absVel * 3.6f,
+                       Economy_DriftPending(), SaveGetMoney(),
+                       ev ? ev->tipo : "-", ev ? ev->objetivo : 0.0f,
+                       ev ? (int)ev->done : -1);
+            }
+            if (s_results.clock > 0.0f && !s_evResPrinted) {
+                s_evResPrinted = true;
+                printf("RESULTADO_PROBE time=%.2f evWon=%d evReward=%d "
+                       "money=%d sprint=%d\n",
+                       s_results.time, (int)s_results.evWon,
+                       s_results.evReward, SaveGetMoney(),
+                       (int)s_results.sprint);
+            }
+            if (s_results.clock <= 0.0f) s_evResPrinted = false;
+        }
+    }
 }
 
 #ifdef ALFA_WATCHDOG

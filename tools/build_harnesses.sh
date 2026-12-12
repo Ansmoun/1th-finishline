@@ -61,6 +61,7 @@ build input_test tools/input_test.c
 build camera_test tools/camera_test.c
 build hud_bob_test tools/hud_bob_test.c
 build arranque_test tools/arranque_test.c
+build ghost_fx_test tools/ghost_fx_test.c
 build drift_test tools/drift_test.c
 build ghost_test tools/ghost_test.c
 build traffic_api_test tools/traffic_api_test.c
