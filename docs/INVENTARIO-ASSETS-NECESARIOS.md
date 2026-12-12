@@ -1,0 +1,113 @@
+# INVENTARIO DE ASSETS NECESARIOS — recapitulación (2026-12)
+
+Estado por categoría según veredicto del admin. Fuentes verificadas:
+Sketchfab API (CC-BY/CC0, con créditos en `ia-read/scan-assets-cc0/`),
+OpenGameArt (CC0), PolyHaven (CC0), Kenney (CC0), portales JP de música.
+
+## 1. COCHES — estado y pendientes
+
+APROBADO:
+- Garaje Lexyc16 (16 coches, un solo autor, CC-BY): estándar del juego.
+- Extras: S15 Spec R Aero, MR2 SW20, Mustang GT 2005, 180SX, S2000 AP1,
+  Civic EG6, Integra DB8 (Lexyc16), Integra DC2 (Victorcstr), R33/R35
+  (BlackSnow02), Altezza/Celica/Clio/Aston (Car2022), TT 2003, S2000 toon.
+
+DESCARTADO:
+- AZ-1 low-poly (demasiado boxy).
+- neon_city (entorno).
+- Kenney: NADA de Kenney para coches (regla del admin).
+- 240SX/S13 con vinilo estilo Miku: cuidado — ver nota de vinilos abajo.
+
+FALTANTES (búsqueda pendiente):
+- RX-8, FTO, Cappuccino, RSX, Lotus Elise (sin candidato CC-BY sano hasta hoy).
+- Más generaciones de Impreza/Lancer si aparecen limpias.
+
+NOTA VINILOS: el recolor selectivo blanco (pipeline TOON-PIPELINE.md §5)
+elimina cualquier vinilo que sea PINTURA en la textura base (naranja→blanco
+generaliza a "hue→blanco" por zona). Si el vinilo vive en textura aparte o
+canal decal, se limpia igual pero hay que detectar la textura extra en la
+sonda de materiales. El 180SX de BlackSnow02 y el S13 con vinilo Miku se
+pueden limpiar por esa vía ANTES de descartarlos.
+
+## 2. TUNING — estado y pendientes
+
+APROBADO:
+- 10 rines DevPoly3D, pack alerones DevPoly3D, wheel pack Razor99,
+  rin Spoon SW388, alerón BCL, parachoques S14 Zenki Vertex (solo S14).
+
+DESCARTADO: ruedas todoterreno (1 del pack), todo Kenney-coches.
+
+FALTANTES (búsqueda pendiente):
+- Parachoques delanteros/traseros: faltan casi todos. Realidad técnica: un
+  bumper es geometría específica por coche; los universales son lips/canards.
+  Plan: 1 pack de lips/skirts/canards universales + bumpers específicos para
+  los 3-5 coches protagonistas.
+- Capós (con toma de aire / carbono), faldones, escapes, alerones GT grandes,
+  underglow/neones, vinilos (líneas/stripes), interior de carreras (jaula,
+  volante, baquets).
+
+## 3. ENTORNO — estado y pendientes
+
+APROBADO:
+- 3 casas japonesas reckzilla (instanciables), santuario, torii, props de
+  calle JP, assets de tráfico JP, pack ciudad JP, árboles low-poly,
+  máquina expendedora.
+- Texturas asfalto PolyHaven CC0 (asphalt_01, aerial_asphalt_01).
+
+DESCARTADO: neon_city.
+
+FALTANTES (búsqueda pendiente — lista del admin):
+- Barandas / guardrails / vallas de carretera (crítico para pistas de
+  montaña tipo touge).
+- Rocas y acantilados (low-poly, instanciables).
+- Calles japonesas COMO MALLAS (carretera touge con línea central, puentes,
+  túneles), no solo texturas.
+- Decorativos varios: postes eléctricos, señales JP, guardaganados (?), muros,
+  buzones, aires acondicionados, cables.
+
+## 4. PERSONAJES ANIME — NUEVO FRENTE, con advertencia
+
+La mayoría de modelos de personajes anime en Sketchfab son rips de juegos
+(Project Diva, etc.) — mismo riesgo que los autos rippeados, pero más severo
+porque los personajes SÍ tienen identificación clara de origen.
+Alternativas limpias a explorar:
+- Personajes originales estilo anime con CC-BY (existen autores).
+- VRM con licencia declarada (VRoid Hub tiene licencia por modelo; el motor
+  ya usa VRMs — arreglar el pipeline VRM buggeado puede valer más que
+  reemplazarlos).
+- NPCs como siluetas estilizadas propias (toon + colores planos), que es lo
+  que exige la identidad del juego de todos modos.
+
+## 5. INTERIORES — NUEVO FRENTE
+
+Faltantes: taller (garage interior con lift, llantas, compresor), habitación
+del protagonista, adornos de interior, objetos random de relleno (clutter:
+cajas, bidones, neumáticos apilados, estanterías, karting posters).
+Búsqueda pendiente; misma metodología (CC-BY/CC0 + sonda + captura).
+
+## 6. MÚSICA — verificación de portales JP (hecho hoy)
+
+| Portal | Estado | Licencia declarada |
+|---|---|---|
+| Dova-Syndrome (dova-s.jp) | VIVO (HTTP 200) | 商用/無料/利用規約/ゲーム visibles — uso en juegos declarado |
+| H/Mix Glassism (hmix.net) | VIVO (HTTP 200) | idem + crédito |
+| Amacha (amachamusic.chagasi.com) | VIVO (HTTP 200) | idem |
+| Maou Damashii (maoudamashii.com) | HTTP 502 (caído o bloqueado desde el sandbox hoy) | reintentar otro día |
+
+Pendiente: veredicto del admin sobre las 9 piezas OGA (backlog #18) y luego
+barrido Dova con filtro eurobeat 150-180 BPM sin vocales, según
+docs/PROPUESTA-MUSICA-JAPONESA-LIBRE.md.
+
+## 7. UI 2D — estado
+
+Ya documentado: CONTRATO-UI.md, PROPUESTA-UI-ARCADE2000.md, U1-TIPOGRAFIA.
+Faltantes si el estilo arcade-2000 lo pide: iconos (velocímetro, ícono
+de pieza, dinero), texturas de HUD, marcos de menú. Kenney UI packs son
+CC0 y sirven para UI (la regla de "nada Kenney" fue para COCHES).
+
+## 8. Metodología invariable (recordatorio)
+
+Toda nueva categoría sigue el mismo flujo: búsqueda con filtro de licencia
+→ descarga → sonda (caras, texturas, materiales) → captura cruda → lámina
+→ veredicto del admin → alta con créditos. Nada entra al juego sin entrada
+en LICENSES/creditos.
