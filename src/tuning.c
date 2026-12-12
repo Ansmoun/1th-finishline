@@ -26,7 +26,10 @@ static const char *kSpoilerColNames[] = { "carbono", "blanco", "rojo", "negro" }
 static const char *kSpoilerNames[] = { "oem", "ducktail", "GT", "biplano", "lip",
                                        "GT bajo", "GT cuello", "GT plano",
                                        "GT medio", "GT alto",
-                                       "devpoly A", "devpoly B", "devpoly C" };
+                                       "devpoly A", "devpoly B", "devpoly C",
+                                       "Evo VI A", "Evo VI B", "Evo VI C",
+                                       "Evo VI D", "Universal A", "Universal B",
+                                       "Universal C", "GT3 RS" };
 
 void TuningInit(TuningState *t)
 {
@@ -49,7 +52,7 @@ const char *TuningSpoilerColorName(int i)
 
 /* Hito 2: piezas de aleron GLB (cache estatico, nunca liberado; misma
    politica que los sets de llantas). */
-static const char *kSpoilerGlbPaths[8] = {
+static const char *kSpoilerGlbPaths[16] = {
     "assets/tuning/alerones/aleron-gt-bajo.glb",
     "assets/tuning/alerones/aleron-gt-cuello.glb",
     "assets/tuning/alerones/aleron-gt-plano.glb",
@@ -58,13 +61,21 @@ static const char *kSpoilerGlbPaths[8] = {
     "assets/tuning/alerones/aleron-devpoly-a.glb",
     "assets/tuning/alerones/aleron-devpoly-b.glb",
     "assets/tuning/alerones/aleron-devpoly-c.glb",
+    "assets/tuning/alerones/aleron-evo6-a.glb",
+    "assets/tuning/alerones/aleron-evo6-b.glb",
+    "assets/tuning/alerones/aleron-evo6-c.glb",
+    "assets/tuning/alerones/aleron-evo6-d.glb",
+    "assets/tuning/alerones/aleron-jolly.glb",
+    "assets/tuning/alerones/aleron-uni1.glb",
+    "assets/tuning/alerones/aleron-uni2.glb",
+    "assets/tuning/alerones/aleron-gt3rs.glb",
 };
-static Model g_spGlbCache[8];
-static bool  g_spGlbTried[8];
+static Model g_spGlbCache[16];
+static bool  g_spGlbTried[16];
 
 static Model *SpoilerGlbModel(int idx)
 {
-    if (idx < 0 || idx >= 8) return NULL;
+    if (idx < 0 || idx >= 16) return NULL;
     if (!g_spGlbTried[idx]) {
         g_spGlbTried[idx] = true;
         Model m;
