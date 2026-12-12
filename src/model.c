@@ -387,6 +387,7 @@ static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/cars/fto_toon.glb",
     "assets/cars/s13_toon.glb",
     "assets/cars/s15_toon.glb",
+    "assets/cars/alto2_toon.glb",
 };
 
 static const char *g_modelNames[MODEL_COUNT] = {
@@ -416,6 +417,7 @@ static const char *g_modelNames[MODEL_COUNT] = {
     "Mitsubishi FTO GPX (toon)",
     "Nissan Silvia S13 K's (toon)",
     "Nissan Silvia S15 Spec-R (toon)",
+    "Suzuki Alto Works 2017 (toon)",
 };
 
 #define PREF_COUNT 2
