@@ -103,7 +103,7 @@
 - **Experimento de driver E2E rechazado con A/B**: probé PWM proporcional de dirección (los LEFT/RIGHT virtuales son binarios a full lock y scrubbean a 2 m/s con gas). A/B 250 s: Aalborg idx_max 511 vs 540 del binario; Ole Road 532 vs 544. La recuperación de bolsillos domina sobre la velocidad de crucero → **revertido** (el driver E2E mantiene su limitación documentada: idx 540/250 s en Aalborg, vuelta completa fuera de alcance en E2E corta).
 - **Regresión E2E de modos tras los coches nuevos de BRAVO: sin cambios.** Sonda de cinemáticas con `1TH_CINE_PROBE`: intro 5/5 kf, llegada 3/3 kf (t=0.10/1.28/3.08, fov 52-56), presentacion 5/5 kf, todas con `CINE_PROBE end` y exit 124. E2E con `1TH_HORA=22`: exit 124. Nota: el id "meta" no existe; los ids válidos son `intro`, `llegada`, `presentacion` (llamadas en main.c:267/689/1508).
 - **Fallo de CI investigado y cerrado (tm_aura_probe, exit 139)**: al pasar mi arreglo de stats_h7, el paso "Sonda de arboles torcs" se ejecutó en CI POR PRIMERA VEZ (estaba tapado por el FAIL de stats_h7) y destapó un doble `CloseWindow()` latente (double-free en ClosePlatform, confirmado con AddressSanitizer: free×2 en el buffer de 1 MB de PLATFORM_MEMORY). BRAVO lo corrigió en su commit siguiente (un CloseWindow por camino); verificado localmente con su fuente actual: `./build/tm_aura_probe 2` → exit 0, 5 árboles alfa detectados, cierre limpio.
-- **Flota al cierre**: MODEL_COUNT=35 (BRAVO integró coches 27-35: Alto Works, Honda Beat PP1, S14, RX-7 FC3S, MX-5 NA, NSX, Evo IX y más). Reescaneo con 35: phys_test **0 FAIL en 35/35**, `arranque_flota_test` **OK (rango 1.8-9.2 s, 0 atascos)**, batería local **49/49 rc=0 sin FAIL**, build 0 warnings, smoke exit 124.
+- **Flota al cierre**: MODEL_COUNT=36 (BRAVO integró coches 27-36: Alto Works, Honda Beat PP1, S14, RX-7 FC3S, MX-5 NA, NSX, Evo IX, S2000 AP1 y más). Reescaneo con 36: phys_test **0 FAIL en 36/36**, `arranque_flota_test` **OK (rango 1.8-9.2 s, 0 atascos; reversa 36/36)**, batería local **49/49 rc=0 sin FAIL**, build 0 warnings, smoke exit 124.
 
 ## 3. Documentos de investigación
 - `docs/INVEST-ATMOSFERA-H6.md` (con parches P1-P3 para BRAVO y nota RLSW).
@@ -131,10 +131,10 @@
 6. CI: `rin_glb_probe` (paso "Sonda de rines GLB 19x5 DevPoly") segfaulta (exit 139) bajo GL de escritorio en CI con los assets nuevos de BRAVO; local con RLSW pasa (**95 sets, 0 fallos**, GT86 toon incluido). Puntero: crash específico de la ruta GL33 del probe, no de los datos.
 
 ## 6. CI al cierre
-- Runs de ALFA en VERDE: `48947064451` (success, 11m43s, commit de auditoría tm_aura) y `48947336160` (success, con el harness nuevo `arranque_flota_test` en la lista de CI). El fallo de la ventana 07:01-07:17 (segfault 139 en sondas GL) quedó diagnosticado y cerrado: doble `CloseWindow()` latente en tm_aura_probe, destapado al pasar stats_h7, corregido por BRAVO y verificado localmente (exit 0). La ENTREGA de BRAVO (`48947598792`) también success.
+- Runs de ALFA en VERDE: `48947064451` (success, 11m43s, commit de auditoría tm_aura), `48947336160` (success, con el harness nuevo `arranque_flota_test` en la lista de CI) y `48949727880` (success, 12m31s, barrido de reversa permanente). El fallo de la ventana 07:01-07:17 (segfault 139 en sondas GL) quedó diagnosticado y cerrado: doble `CloseWindow()` latente en tm_aura_probe, destapado al pasar stats_h7, corregido por BRAVO y verificado localmente (exit 0). La ENTREGA de BRAVO (`48947598792`) también success.
 
 ## 7. HEAD final
-- (se actualiza al final de la sesión)
+- Commits ALFA del tramo final: `aecc9b6` (fix desangre), `282389f` (gate por driveForce), `255de83` (desangre dividido + banco stats_h7), `17ed3d9` (arranque_flota_test en CI), `de7ca17` (reversa permanente), más actualizaciones de esta ENTREGA. HEAD exacto al cierre: ver `git log --oneline -1` tras el commit de cierre.
 
 ## 8. Deuda conocida / seguimiento
 - `tools/car_lights_qa.c` (RETIRADO esta sesión): fallaba también en HEAD previo (pilotos=0). Investigado: no es una regresión — el admin ordenó retirar el dibujo paramétrico de pilotos/faros (commit `0c9672e`, "solo queda el charco de luz") y ese QA medía exactamente esos cubos retirados. Sustituido por `tools/faro_flare_qa.c` (flare + pool actuales).
