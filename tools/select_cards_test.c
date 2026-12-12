@@ -10,8 +10,24 @@
 #include "track.h"
 #include <stdio.h>
 #include <string.h>
+#include <ctype.h>
 
 static int fails = 0;
+
+/* Igualdad ignorando mayusculas/minisculas y espacios repetidos:
+ * "Japon S1 salida" == "JAPON S1 SALIDA". */
+static int NormEq(const char *a, const char *b)
+{
+    if (!a || !b) return 0;
+    while (*a || *b) {
+        while (*a == ' ') a++;
+        while (*b == ' ') b++;
+        if (toupper((unsigned char)*a) != toupper((unsigned char)*b)) return 0;
+        if (*a) a++;
+        if (*b) b++;
+    }
+    return 1;
+}
 
 static void Check(const char *name, int ok)
 {
@@ -29,11 +45,16 @@ int main(void)
     Check("numero de tarjetas == numero de pistas (mapeo por posicion)",
           nCards == nTracks);
 
-    int dup = 0, vacios = 0, thumbsFalta = 0, pistasVacias = 0;
+    int dup = 0, vacios = 0, thumbsFalta = 0, pistasVacias = 0, nombresMal = 0;
     for (int i = 0; i < nCards; i++) {
         const char *name = SelectTrackCardName(i);
         const char *thumb = SelectTrackCardThumb(i);
         if (!name || !name[0]) { vacios++; continue; }
+        if (!NormEq(name, TrackName(i))) {
+            printf("  (desajuste [%d]: tarjeta '%s' vs pista '%s')\n",
+                   i, name, TrackName(i) ? TrackName(i) : "(null)");
+            nombresMal++;
+        }
         for (int j = i + 1; j < nCards; j++) {
             const char *other = SelectTrackCardName(j);
             if (other && !strcmp(name, other)) dup++;
@@ -52,6 +73,8 @@ int main(void)
     Check("sin nombres de tarjeta duplicados", dup == 0);
     Check("todos los thumbs existen en assets", thumbsFalta == 0);
     Check("nombres de pista no vacios", pistasVacias == 0);
+    Check("nombre de tarjeta i == nombre de pista i (ignorando mayusculas)",
+          nombresMal == 0);
 
     Check("tarjeta fuera de rango devuelve NULL",
           SelectTrackCardName(-1) == NULL && SelectTrackCardName(nCards) == NULL
