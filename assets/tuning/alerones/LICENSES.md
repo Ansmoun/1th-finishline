@@ -33,3 +33,16 @@ entremezclados en una sola malla).
 
 - Veredicto estetico por lamina: ia-read/laminas-sesion-2026-12-12/
   (hoja_tuning.png y siguientes de la sesion).
+
+## Lancer VI (2026-12-12 tarde)
+
+| Archivo                    | Pieza                                  | Autor        | Licencia  | Origen                                                    |
+|----------------------------|----------------------------------------|--------------|-----------|-----------------------------------------------------------|
+| aleron-evo6-a.glb          | "Body kit Mitsubishi Lancer VI Spoiler" | Oppenheimer | CC-BY 4.0 | sketchfab.com/3d-models/d0946ffef98a4f50bb7db2142308dea5  |
+| aleron-evo6-b.glb          | "Body kit Mitsubishi Lancer VI Spoiler" | Oppenheimer | CC-BY 4.0 | sketchfab.com/3d-models/d0946ffef98a4f50bb7db2142308dea5  |
+| aleron-evo6-c.glb          | "Body kit Mitsubishi Lancer VI Spoiler" | Oppenheimer | CC-BY 4.0 | sketchfab.com/3d-models/d0946ffef98a4f50bb7db2142308dea5  |
+| aleron-evo6-d.glb          | "Body kit Mitsubishi Lancer VI Spoiler" | Oppenheimer | CC-BY 4.0 | sketchfab.com/3d-models/d0946ffef98a4f50bb7db2142308dea5  |
+
+- 4 alas del kit de Oppenheimer separadas por malla (Wing1-Wing4), escala
+  x0.39 (ancho 1.25-1.52 m), base z=0, centro x=0, material plano blanco
+  pintable. 4172-11292 tris por pieza. Lamina: ia-read/laminas-tuning-2026-12-12/.
