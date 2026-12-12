@@ -96,6 +96,69 @@ instanciadas en al menos una zona urbana de una trazada.
   con >= 6 objetos distintos por sonda de color y POCOS tris (presupuesto
   documentado); casas visibles en la zona urbana (A/B).
 
+### Hitos 5-9 — Nuevas demandas del admin (en este orden de prioridad, según reloj)
+
+### Hito 5 — Coche extra: Toyota GT86 o Subaru BRZ
+
+Mismo pipeline del Hito 1 (buscar CC-BY/CC0 limpio → toon + decimado →
+blanco selectivo → luces por textura → jugable). Criterio de picking:
+que combine con el garaje Lexyc16 (estilo/polys), sin vinilos raros.
+
+- **Aceptación**: mismo criterio del Hito 1 (jugable, captura con
+  luminancia coherente, sonda de tris, créditos).
+
+### Hito 6 — Pistas de Torcs (movido desde ALFA por orden del admin)
+
+Investigar el pipeline export→juego de pistas de TORCS (formato, tools,
+licencia GPL de los datos) y exportar AL MENOS 2 pistas nuevas al juego
+con el pipeline existente de track*.c. INCLUI dos fixes de torcs que
+estaban en investigación de ALFA (son archivos TUYOS): (a) lógica del
+minimapa en pistas torcs (mapeo minimapa↔mundo), (b) aura transparente
+de árboles torcs (se ve el "inframundo" a través — causa probable
+sorting/alpha; diagnosticar con sondas y arreglar).
+
+- **Aceptación**: (a) 2 pistas nuevas jugables de principio a fin con
+  créditos/licencia documentados; (b) minimapa alineado en pistas torcs
+  (mismo criterio del test minimap_align existente); (c) A/B del fix de
+  árboles (pixeles de fondo visibles a través del billboard = 0 detrás
+  de la copa).
+
+### Hito 7 — Música (búsqueda e ingesta)
+
+Según `docs/PROPUESTA-MUSICA-JAPONESA-LIBRE.md` (Dova-Syndrome, H/Mix,
+Amacha vivos; Maou 502 hoy, reintentar): eurobeat 150-180 BPM sin vocal
+(carreras) + city-pop/funk nocturno (menús). Auditar licencia/duración/
+BPM/autor de cada pieza ANTES de integrar; sin licencia legible →
+descartada. Ingerir 4-6 piezas y entregarlas listas para que ALFA las
+conecte al selector existente (defaults sin tocar). Créditos de CADA
+pieza en el archivo de créditos.
+
+- **Aceptación**: piezas en `assets/` dentro de los límites de peso del
+  doc, lista de candidatas con datos (autor/licencia/BPM/uso) en
+  `ia-read/`, créditos actualizados (gen_creditos verde).
+
+### Hito 8 — Assets 2D: dibujos y UI
+
+Buscar/descargar CC0/CC-BY (o dibujar): iconos HUD, marcos/paneles de
+menú, fondos, decorativos de UI coherentes con el estilo toon. Entregar
+a `assets/` con nombres claros (la coordinadora los pasa a ALFA, dueño
+de la estética de menús/HUD).
+
+- **Aceptación**: lamina con los 2D + licencias por pieza + nombres de
+  archivo propuestos; nada se aplica a hud.c/menu.c (no es tu archivo).
+
+### Hito 9 — Animaciones para personajes
+
+Buscar animaciones CC compatibles con la línea VRM (idle, caminar,
+correr, conducir; formatos que el pipeline `anim_vrm.c` pueda ingestar;
+OJO licencias: evitar rips de Mixamo re-empaquetados sin permiso,
+preferir fuentes CC0/CC-BY verificables o datos de animación limpios).
+
+- **Aceptación**: inventario de fuentes con licencia + 2-4 clips
+  descargados y verificados por sonda (esqueleto/huesos compatibles
+  con el rig VRM de `anim_vrm.c`) + nota de integración para ALFA
+  (dueño de anim_vrm.c). NO integrar en el juego.
+
 ## Reglas sagradas (territorio) — ACTUALIZADO [C]
 
 - TUYOS: `japon.c`, `track*.c`, `decor.c`, `pois.c`, `route.c`,
