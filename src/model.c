@@ -381,6 +381,7 @@ static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/cars/ae86_toon.glb",
     "assets/cars/gt86.glb",
     "assets/cars/rx8_toon.glb",
+    "assets/cars/elise_toon.glb",
 };
 
 static const char *g_modelNames[MODEL_COUNT] = {
@@ -404,6 +405,7 @@ static const char *g_modelNames[MODEL_COUNT] = {
     "Toyota Corolla AE86 Trueno (toon)",
     "Toyota GT86 (toon)",
     "Mazda RX-8 (toon)",
+    "Lotus Elise S2 (toon)",
 };
 
 #define PREF_COUNT 2
