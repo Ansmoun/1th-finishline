@@ -876,7 +876,8 @@ bool CarWallResolve(Car *c, CarWallInfo *out) {
     static const float probeR[3]   = { 1.15f, 0.90f, 0.90f };
     const Vector3 fwd = CarForward(c);
     const Vector3 rgt = CarRight(c);
-    CarWallInfo best = { false, 0.0f, (Vector2){ 0.0f, 0.0f }, -1 };
+    CarWallInfo best = { false, 0.0f, (Vector2){ 0.0f, 0.0f },
+                         (Vector3){ 0.0f, 0.0f, 0.0f }, -1 };
     bool any = false;
 
     for (int i = 0; i < 3; i++) {
@@ -904,10 +905,12 @@ bool CarWallResolve(Car *c, CarWallInfo *out) {
             if (imp > best.impulse) {
                 best.hit = true; best.impulse = imp;
                 best.normal = n; best.probe = i;
+                best.hitPos = p;
             }
         } else if (!best.hit) {
             best.hit = true; best.impulse = 0.0f;
             best.normal = n; best.probe = i;
+            best.hitPos = p;
         }
     }
     if (out) *out = best;

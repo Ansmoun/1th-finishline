@@ -17,6 +17,8 @@ void DrawGarageScene(const ModelSlot *slots, int curSlot);
 void DrawGarageOverlay(int curSlot, const ModelSlot *slots);
 /* Verificacion headless: pestana/item iniciales desde el entorno. */
 void GarageApplyDebugEnv(void);
+/* Hito 8 (b): coste de reparacion del desgaste (wear*12) para tests. */
+int  GarageRepairCost(int carIdx);
 /* Pestana/item actuales (verificacion). */
 int  GarageDebugTab(void);
 int  GarageDebugItem(void);

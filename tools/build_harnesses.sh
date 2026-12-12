@@ -67,6 +67,7 @@ build stats_h7_test tools/stats_h7_test.c
 build vinyl_perf_test tools/vinyl_perf_test.c
 build colision_h7_test tools/colision_h7_test.c
 build drift_fx_test tools/drift_fx_test.c
+build danio_h8_test tools/danio_h8_test.c
 build drift_test tools/drift_test.c
 build ghost_test tools/ghost_test.c
 build traffic_api_test tools/traffic_api_test.c

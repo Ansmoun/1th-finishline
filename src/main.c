@@ -19,6 +19,7 @@
 #include "track.h"
 #include "ghost_fx.h"
 #include "drift_fx.h"
+#include "car_damage.h"
 #include "world.h"
 #include "japon.h"
 #include "japon_debug.h"
@@ -621,6 +622,13 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
         CarSpec sp;
         PartsCompose(&sp, build);
         GarageApplyPerf(curSlot, &sp);
+        /* Hito 8 (b): el desgaste castiga agarre y frenada (medible). */
+        const char *wk = ModelPathOf(curSlot);
+        if (wk) {
+            int wear = SaveGetCarWear(wk);
+            sp.tireD *= 1.0f - 0.0015f * (float)wear;
+            sp.brakeForce *= 1.0f - 0.0008f * (float)wear;
+        }
         CarApplySpec(car, &sp);
     }
     car->position = TrackStartPos();
@@ -1247,7 +1255,8 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     }
 
     /* Hito 7 (b): colision por sondas (morro/centro/cola) + par de choque
-     * excentrico, resuelta en car.c (CarWallResolve). */
+     * excentrico, resuelta en car.c (CarWallResolve). Hito 8: el golpe
+     * fuerte deforma la zona (vertices) y suma desgaste persistente. */
     CarWallInfo wi;
     if (CarWallResolve(car, &wi)) {
         Economy_NoteWallHit();
@@ -1263,6 +1272,37 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                 /* A5: choque por SFX propio (variantes WAV); el golpe suave
                    de trafico sigue por el bus audio_sys. */
                 SfxGameCrash(s);
+            }
+            int cs = *curSlot;
+            if (imp > 6.0f && cs >= 0 && slots[cs].loaded) {
+                /* golpe -> abolladura: hit/direccion al espacio del
+                   modelo (front = -Z, right = +X; yawOffset incluido) */
+                Vector3 fwd = CarForward(car);
+                Vector3 rgt = CarRight(car);
+                Vector3 d = { wi.hitPos.x - car->position.x,
+                              wi.hitPos.y - car->position.y,
+                              wi.hitPos.z - car->position.z };
+                float f = d.x * fwd.x + d.z * fwd.z;
+                float r = d.x * rgt.x + d.z * rgt.z;
+                float nf = wi.normal.x * fwd.x + wi.normal.y * fwd.z;
+                float nr = wi.normal.x * rgt.x + wi.normal.y * rgt.z;
+                float co = cosf(slots[cs].yawOffset);
+                float si = sinf(slots[cs].yawOffset);
+                float sc = slots[cs].scale > 0.01f ? slots[cs].scale : 1.0f;
+                Vector3 hitM = { (r * co + (-f) * si) / sc - slots[cs].ox,
+                                 d.y / sc - slots[cs].oy,
+                                 (-r * si + (-f) * co) / sc - slots[cs].oz };
+                Vector3 dirM = { nr * co + (-nf) * si,
+                                 0.0f,
+                                 -nr * si + (-nf) * co };
+                CarDamageApply(&slots[cs], hitM, dirM, imp);
+                const char *ck = ModelPathOf(cs);
+                if (ck) {
+                    int wear = SaveGetCarWear(ck);
+                    wear += 1 + (int)(imp / 6.0f);
+                    if (wear > 100) wear = 100;
+                    SaveSetCarWear(ck, wear);
+                }
             }
         }
     }
@@ -1308,6 +1348,24 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
             s_fxAcc = 0.0f;
         }
         DriftFxUpdate(dt);
+    }
+
+    /* Hito 8 (b): desgaste por uso (1 punto por km recorrido), con
+       persistencia en save via SaveSetCarWear. */
+    {
+        static float s_wearDist = 0.0f;
+        float spd2 = car->velocity.x * car->velocity.x
+                   + car->velocity.z * car->velocity.z;
+        s_wearDist += sqrtf(spd2) * dt;
+        if (s_wearDist >= 1000.0f) {
+            s_wearDist -= 1000.0f;
+            const char *ck2 = ModelPathOf(*curSlot);
+            if (ck2) {
+                int w = SaveGetCarWear(ck2) + 1;
+                if (w > 100) w = 100;
+                SaveSetCarWear(ck2, w);
+            }
+        }
     }
 
     float gndY = TrackHeightAt(car->position.x, car->position.z);
@@ -1518,6 +1576,12 @@ int main(void) {
     ModelInitSlots(slots);
     int curSlot = -1;
     ModelLoadPreferred(slots, &curSlot);
+
+    /* Hito 8 (a): copia CPU de los vertices del cuerpo para deformar
+       por impactos. Bind de todos los slots cargados (el jugador puede
+       cambiar de coche). */
+    for (int i = 0; i < MODEL_COUNT; i++)
+        if (slots[i].loaded) CarDamageBind(&slots[i]);
 
     const char *startEnv = getenv("1TH_START_TRACK");
     if (startEnv) {

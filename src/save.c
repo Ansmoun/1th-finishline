@@ -52,6 +52,9 @@ typedef struct {
     int paintBody2;
     int paintInterior2;
     int paintWheel;
+    /* Hito 8: desgaste del coche por uso e impactos (0 = nuevo,
+       100 = gastado); la reparacion en taller lo vuelve a 0. */
+    int wear;
 } SaveCar;
 
 typedef struct {
@@ -327,6 +330,21 @@ int SaveGetCarWheelFrom(const char *carId) {
     return c ? c->wheelSrc : 0;
 }
 
+void SaveSetCarWear(const char *carId, int wear) {
+    if (!carId || !carId[0]) return;
+    if (wear < 0) wear = 0;
+    if (wear > 100) wear = 100;
+    SaveCar *c = CarFindOrCreate(carId);
+    if (c->wear == wear) return;
+    c->wear = wear;
+    s_dirty = true;
+}
+
+int SaveGetCarWear(const char *carId) {
+    SaveCar *c = carId ? FindCar(carId) : NULL;
+    return c ? c->wear : 0;
+}
+
 /* Vinilos multi-capa: paquete compacto "nom|x|y|esc|rot|flip;...".
    Cadena vacia = sin capas (limpia). Los nombres de PNG no traen ';' ni
    '|'; el parser de VinylRestore tambien filtra por seguridad. */
@@ -456,6 +474,7 @@ static void SetLineValue(char *section, char *key, char *value) {
         else if (strcmp(key, "paintbody2") == 0)     c->paintBody2 = atoi(value);
         else if (strcmp(key, "paintinterior2") == 0) c->paintInterior2 = atoi(value);
         else if (strcmp(key, "paintwheel") == 0)     c->paintWheel = atoi(value);
+        else if (strcmp(key, "wear") == 0)           c->wear = atoi(value);
         else if (strcmp(key, "vlayers") == 0)
             snprintf(c->vlayers, sizeof(c->vlayers), "%.*s",
                      (int)sizeof(c->vlayers) - 1, value);
@@ -681,11 +700,12 @@ static void WriteIni(const char *path) {
     for (int i = 0; i < s_carCount; i++) {
         fprintf(f, "\n[car:%s]\ncolor=%d\nspoiler=%d\ntuncolor=%d\nwheels=%d\n"
                    "paintbody=%d\npaintinterior=%d\nwheelsrc=%d\n"
-                   "paintbody2=%d\npaintinterior2=%d\npaintwheel=%d\n",
+                   "paintbody2=%d\npaintinterior2=%d\npaintwheel=%d\nwear=%d\n",
                 s_cars[i].carId, s_cars[i].colorIdx, s_cars[i].spoiler,
                 s_cars[i].spoilerCol, s_cars[i].wheels,
                 s_cars[i].paintBody, s_cars[i].paintInterior, s_cars[i].wheelSrc,
-                s_cars[i].paintBody2, s_cars[i].paintInterior2, s_cars[i].paintWheel);
+                s_cars[i].paintBody2, s_cars[i].paintInterior2, s_cars[i].paintWheel,
+                s_cars[i].wear);
         if (s_cars[i].vlayers[0])
             fprintf(f, "vlayers=%s\n", s_cars[i].vlayers);
         if (s_cars[i].vinyl[0])
