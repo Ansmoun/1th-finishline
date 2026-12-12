@@ -449,7 +449,9 @@ void DrawPauseState(void) {
                    ox, oy + (int)(22 * ps), (int)(14 * ps), UI_ACCENT);
         }
     }
-    /* cheat-sheet de controles (U2): banda inferior a dos columnas */
+    /* cheat-sheet de controles (U2): banda inferior a dos columnas.
+       Tanda 0.2 (peticion admin): UN solo pie de pagina. Antes esta banda
+       y UIDrawFooter (H-50) se solapaban: la navegacion vive aqui dentro. */
     {
         int cy = GetScreenHeight() - (int)(120 * ps);
         int bandH = (int)(96 * ps);
@@ -459,6 +461,8 @@ void DrawPauseState(void) {
         int x2 = x1 + sw / 2 - (int)(40 * ps);
         int fs = (int)(14 * ps);
         int lh = (int)(22 * ps);
+        UIText("[ENTER] Seleccionar      [ESC] Continuar",
+               x2, cy + (int)(14 * ps) + lh, fs, Fade(UI_ACCENT_SOFT, 0.95f));
         UIText("W/S A/D conducir      ESPACIO freno de mano      SHIFT nitro",
                x1, cy + (int)(14 * ps), fs, LIGHTGRAY);
         UIText("R reset      C color      TAB modelo      M pasar cancion",
@@ -468,7 +472,6 @@ void DrawPauseState(void) {
         UIText("1-9/0 pista      PG-UP/DN escala      HOME/END altura      INS/DEL giro",
                x2, cy + (int)(14 * ps), fs, LIGHTGRAY);
     }
-    UIDrawFooter("[FLECHAS] Navegar    [ENTER] Seleccionar    [ESC] Continuar");
 }
 
 static bool s_creditsOpen = false;
