@@ -78,6 +78,7 @@ sintético (tools/gen_engine_wav.py queda como utilidad histórica).
 | s15_toon.glb  | Nissan Silvia S15 Spec-R | supercarmodels | CC-BY | sketchfab.com/3d-models/86513ca79930451f8f73b1019451c583 |
 | alto2_toon.glb | Suzuki Alto Works 2017 | supercarmodels | CC-BY | sketchfab.com/3d-models/0fda9e9048524ddba8f13e64de958f70 |
 | beat_toon.glb  | Honda Beat PP1          | supercarmodels | CC-BY | sketchfab.com/3d-models/66e802c0bf7c4bda8fc3bc177fcc5ccb |
+| s14lx_toon.glb | Nissan 200SX Silvia S14 | Lexyc16   | CC-BY 4.0 | sketchfab.com/3d-models/f2a917a924734a89a020e7f970e55e7c |
 
 Toon pipeline del proyecto (tools/blender_toon/car_pipeline.py): orientacion,
 corte de ruedas fusionadas, recolor blanco selectivo, decimado. El AE86 trae

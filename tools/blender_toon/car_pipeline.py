@@ -667,6 +667,50 @@ PRESETS = {
         "force_opaque_targets": [],
         "mat_map": {},
     },
+    # Nissan 200SX Silvia S14 (Lexyc16, uid f2a917a924734a89a020e7f970e55e7c,
+    # CC-BY): 32 mallas / 18229 tris, materiales genericos Material.0NN
+    # clasificados por sonda de color+bbox. Ruedas YA separadas: 3 piezas x 4
+    # esquinas (tire .021 d0.445, rin cara .022 t769, disco/buje .015 t28,
+    # plano). Cola en +Y (pilotos rojos .010 / naranja .011 en y=+0.49) ->
+    # yaw 180 (patron r34). Cristal .007 (alpha 0.25) y luneta .006 (alpha
+    # 0.97). Cuerpo .003 gris 0.695 -> white + ao_bake. Housings .002 negros
+    # en ambos extremos (faros van por flares, patron alto2). 18.2k < 40k:
+    # sin decimado.
+    "s14lx": {
+        "yaw_deg": 180.0,
+        "target_len": 4.52,
+        "wheel_split": None,
+        "wheel_split_extra": [],
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            (".003", "carpaint_body", "white"),
+            (".021", "tire", (0.045, 0.045, 0.045)),
+            (".022", "wheel_rim", (0.30, 0.31, 0.33)),
+            (".015", "exterior_chassis", None),
+            (".007", "glass_windows", None),
+            (".006", "glass_windows", None),
+            (".004", "exterior_chassis", None),
+            (".005", "exterior_chassis", None),
+            (".002", "exterior_chassis", None),
+            (".020", "light_front", (0.85, 0.85, 0.85)),
+            (".010", "light_tail", (0.80, 0.05, 0.05)),
+            (".011", "light_tail", (0.90, 0.38, 0.05)),
+            (".009", "interior_shell", (0.25, 0.25, 0.27)),
+            (".008", "exterior_detail", (0.20, 0.20, 0.21)),
+            (".012", "exterior_detail", (0.16, 0.16, 0.17)),
+            (".026", "exterior_detail", (0.15, 0.15, 0.16)),
+            (".017", "exterior_chrome", None),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "tire", "exterior_detail",
+            "exterior_chassis", "light_front", "light_tail",
+            "interior_shell", "exterior_chrome",
+        ],
+        "mat_map": {},
+    },
 }
 
 # ------------------------------------------------------------- utilidades
