@@ -8,7 +8,9 @@
  * Check por coche: con gas a fondo desde parado sobre asfalto plano,
  * alcanza 100 km/h en < 15 s (la flota actual mide 1.8-9.2 s; el margen
  * cubre FWD de 1.2 t y futuros coches lentos sin dejar pasar un coche
- * atascado, que nunca llega).
+ * atascado, que nunca llega). Y con freno a fondo (el pedal de reversa)
+ * entra en reversing y supera 2 m/s en 3 s: el desangre dividido no
+ * puede crear el mismo punto fijo en el sentido atras.
  */
 #include "raylib.h"
 #include "car.h"
@@ -54,6 +56,20 @@ int main(void)
         }
         printf("%s: coche %d 0-100 en %.1f s\n",
                ok ? "OK  " : "FAIL", i, t100 > 0.0f ? t100 : -1.0f);
+        if (!ok) continue;
+        /* reversa: freno a fondo desde parado 3 s */
+        CarInit(&c);
+        CarApplySpec(&c, &sp);
+        CarSetTerrain(&c, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
+        for (float t = 0.0f; t < 3.0f; t += 1.0f / 120.0f) {
+            CarTestSetInputs(&c, 0.0f, 0.0f, 1.0f, 0.0f);
+            CarTestStep(&c, 1.0f / 120.0f);
+            CarSetTerrain(&c, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
+        }
+        int okRev = c.reversing == 1 && c.velocityLocal.x < -2.0f;
+        if (!okRev) fails++;
+        printf("%s: coche %d reversa vx=%.2f m/s reversing=%d\n",
+               okRev ? "OK  " : "FAIL", i, c.velocityLocal.x, c.reversing);
     }
     printf("RANGO flota: %.1f - %.1f s\n", tMin, tMax);
     printf("%s (%d fallos)\n", fails == 0 ? "ARRANQUE_FLOTA_TEST OK"
