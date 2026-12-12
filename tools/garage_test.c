@@ -68,12 +68,13 @@ int main(void)
           GarageWsetPrecio(TUNING_WHEELSET_COUNT + 1) > GarageWsetPrecio(TUNING_WHEELSET_COUNT));
     Check("rin procedural 3 tiene precio (1900)",
           GarageWsetPrecio(TUNING_WHEELSET_COUNT + rimN) > 0);
-    /* Hito 2 (BRAVO): sets GLB 12-16 con precio, monotonos, y -1 fuera
-       de catalogo (contrato de ia-read/PATCH-GARAGE-WSETPRECIO.md) */
+    /* Hito 2 (BRAVO): sets GLB con precio, monotonos, y -1 fuera
+       de catalogo (contrato de ia-read/PATCH-GARAGE-WSETPRECIO.md;
+       catalogo DevPoly ampliado a 10 sets, ultimo 3400) */
     Check("rin GLB 1 tiene precio",
           GarageWsetPrecio(TUNING_WHEELSET_COUNT + 1 + rimN) == 1600);
-    Check("rin GLB 5 tiene precio",
-          GarageWsetPrecio(TuningWheelSetCount()) == 2400);
+    Check("rin GLB ultimo tiene precio",
+          GarageWsetPrecio(TuningWheelSetCount()) == 3400);
     Check("monotono en sets GLB",
           GarageWsetPrecio(TuningWheelSetCount()) >
           GarageWsetPrecio(TUNING_WHEELSET_COUNT + 1 + rimN));
