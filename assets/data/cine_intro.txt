@@ -1,0 +1,8 @@
+# Hito 10: cinematica de INTRO de carrera (orbita de presentacion).
+# Datos por keyframe: t  dx dy dz  tx ty tz  fov
+# Los offsets son relativos al coche en la salida (rotados por su yaw).
+0.0   5.5  2.2   5.5   0.0  0.8  0.0   55
+1.5   0.5  1.6   7.5   0.0  0.9  0.0   55
+3.0  -5.5  2.0   5.0   0.0  0.8  0.0   58
+4.5  -7.5  3.2  -4.0   0.0  1.0  0.0   60
+6.0   0.0  4.5  -8.5   0.0  1.0  0.0   62
