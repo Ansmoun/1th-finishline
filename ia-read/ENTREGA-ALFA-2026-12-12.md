@@ -74,6 +74,8 @@
 
 ### Integración del catálogo A2 de música (patch de BRAVO)
 - Aplicado `ia-read/PATCH-MUSICA-A2.md`: 6 piezas nuevas (4 carrera + 2 menú) en la rotación (`MUSIC_PIECES 16`), nombres en OPCIONES (`kMusicPieceNames`, 17 entradas) y **decisión ALFA (b)**: la rotación de carrera cicla solo las piezas de carrera 1..13 (las de menú 14-15 no suenan en carrera). Migración de saves **mus_v3**: el viejo ROTACION (10, catálogo de 11) → 16. `options_test` contrato actualizado: **0 fallos**; `music_loop_test` TODO OK (11 piezas); `music_audit` 0 fallos (H/Mix declarado en LICENSES.md).
+- Aplicado `ia-read/PATCH-SELECT-TRACKS-TORCS.md`: tarjetas de **Aalborg (TORCS)** y **Ole Road (TORCS)** al final de `kCards[]` (`SELECT_TRACK_N 10→12`, mapeo por posición con `kTracks[10]/[11]` de track.c). Verificación: build 0 warnings; `select_setup_test` TODO OK; thumbs nuevos sondados (800x500, brillo medio 112/118, 100%/93% px no negros); smoke 25 s exit 124.
+- **Sonda nueva `tools/select_cards_test`** (CI): sincronía tarjetas↔pistas. 8 checks en verde: `SelectTrackCardCount()==TrackCount()` (12=12), nombres no vacíos/sin duplicados, thumbs existentes (excepción documentada: MUNDO (PROTOTIPO) sin thumb, la UI degrada con rectángulo oscuro), **nombre de tarjeta i == nombre de pista i ignorando mayúsculas**, y NULL fuera de rango. Si BRAVO añade/quita una pista en `kTracks`, este test avisa de que falta la tarjeta. Accesores de solo lectura añadidos a `select.h`: `SelectTrackCardCount/Name/Thumb`.
 
 ### Opciones por secciones
 - HECHO (sesión previa): `options.c` con 5 secciones (VIDEO/AUDIO/JUEGO/CONTROLES/SALIR), navegación AVPAG/REPGAG/TAB, cabecera activa resaltada; accessors `OptionsSection*` en options.h. `tools/options_sec_test` 4/4 (24 líneas, cobertura total). Verificación visual-numérica del bloque en pausa: `tools/uisnap_pause.c` (delta de GOLD con 2 fechas puntuadas: **922 px** vs reset).
@@ -99,6 +101,7 @@
 - `sfx_game.h`: `SfxGameCrashPan(strength, pan)`.
 - `save.h`: `SaveSetCarWear/GetCarWear`.
 - `garage.h`: `GarageRepairCost`.
+- `select.h`: `SelectTrackCardCount/Name/Thumb` (solo lectura; mapeo por posición con kTracks).
 
 ## 5. Peticiones a BRAVO
 1. Parche sugerido ghost en `track.c`: `GhostDraw` → `GhostFxDraw(pos, yaw)` (3 líneas).
