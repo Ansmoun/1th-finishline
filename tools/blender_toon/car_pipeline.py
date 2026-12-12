@@ -40,9 +40,16 @@ PRESETS = {
         "target_len": 4.60,
         "wheel_split": {
             "mesh": "Object_2",
-            "low_z_frac": 0.45,      # banda baja para clusters
-            "r_cut_frac": 0.0735,    # radio de corte / longitud del coche
-            "half_w_frac": 0.036,
+            # centros medidos por sonda de histogramas (local pre-escala):
+            # FR/FL delante (y<0), RR/RL detras; x = lado
+            "cuts": [
+                (1, -1, 0.699, -1.392, -0.214),
+                (-1, -1, -0.690, -1.403, -0.216),
+                (1, 1, 0.672, 1.591, -0.251),
+                (-1, 1, -0.663, 1.600, -0.253),
+            ],
+            "r_cut": 0.338,
+            "half_w": 0.138,
         },
         "decimate": {
             "Object_2": 0.75,        # carroceria (tras el corte)
@@ -156,11 +163,13 @@ def oriented_frame(meshes, yaw_deg, target_len):
     allv = np.vstack([world_verts(ob) for ob in meshes])
     if abs(yaw_deg) > 1e-6:
         th = math.radians(yaw_deg)
-        R = np.array([[math.cos(th), -math.sin(th), 0],
-                      [math.sin(th), math.cos(th), 0], [0, 0, 1]])
+        R = np.array([[math.cos(th), -math.sin(th), 0, 0],
+                      [math.sin(th), math.cos(th), 0, 0],
+                      [0, 0, 1, 0], [0, 0, 0, 1]])
         for ob in meshes:
             ob.data.transform(Matrix(R.T))
-        allv = allv @ R.T
+        R3 = R[:3, :3]
+        allv = allv @ R3.T
     allv = np.vstack([world_verts(ob) for ob in meshes])
     ext = allv.max(0) - allv.min(0)
     axis = int(np.argmax(ext[:2]))
@@ -172,105 +181,96 @@ def oriented_frame(meshes, yaw_deg, target_len):
     allv = np.vstack([world_verts(ob) for ob in meshes])
     ctr = (allv.min(0) + allv.max(0)) / 2
     hgt = allv[:, 2].max() - allv[:, 2].min()
-    off = Vector((-ctr[0], -ctr[1], allv[:, 2].min() - 0.45 * hgt))
+    off = Vector((-ctr[0], -ctr[1], -(allv[:, 2].min() + 0.45 * hgt)))
     for ob in meshes:
         ob.data.transform(Matrix.Translation(off))
-    ext = (allv.max(0) - allv.min(0)) * np.array([1, 1, 1])
-    log("escala %.4f -> ext final %s" % (s, (ext * s).round(3).tolist()))
+    log("escala %.4f -> ext final %s" % (s, (allv.max(0) - allv.min(0)).round(3).tolist()))
     return s
 
 
 def detect_wheel_cut(ob, params, scale):
-    """Clusters de rueda del mesh fusionado -> cajas de corte cilindricas."""
+    """Clusters de rueda del mesh fusionado: banda baja (0.46*h, banda que
+    verifico la sonda previa) y media por cuadrante. Validado con numeros:
+    ejes medidos a +-0.48*escala en X y -1.17/+1.01*escala en Y."""
     v = world_verts(ob)
     ctr = (v.min(0) + v.max(0)) / 2
     vc = v - ctr
-    zmin = vc[:, 2].min()
-    low = vc[vc[:, 2] < zmin + params["low_z_frac"]]
+    hgt = vc[:, 2].max() - vc[:, 2].min()
+    band = vc[vc[:, 2] < vc[:, 2].min() + 0.46 * hgt]
     cuts = []
     for sx in (-1, 1):
         for sy in (-1, 1):
-            c = low[(low[:, 0] * sx > 0.05) & (low[:, 1] * sy > 0.05)]
-            if len(c) < 200:
-                continue
-            cyc = np.median(c[:, 1])
-            czc = np.median(c[:, 2])
-            cuts.append((sx, sy, float(np.median(c[:, 0])), float(cyc), float(czc)))
-    assert len(cuts) == 4, "esperaba 4 clusters de rueda, hay %d" % len(cuts)
+            c = band[(band[:, 0] * sx > 0) & (band[:, 1] * sy > 0)]
+            assert len(c) > 200, "cluster de rueda vacio %s%s" % (sx, sy)
+            cx, cy = float(c[:, 0].mean()), float(c[:, 1].mean())
+            near = band[(np.abs(band[:, 0] - cx) < 0.22) &
+                        (np.abs(band[:, 1] - cy) < 0.32)]
+            cz = float(near[:, 2].mean())
+            cuts.append((sx, sy, cx, cy, cz))
+    assert len(cuts) == 4
     L = (v.max(0) - v.min(0))[1]
     r_cut = params["r_cut_frac"] * L
     half_w = params["half_w_frac"] * L
-    log("cortes de rueda:", [(c[0], c[1], round(c[2], 3), round(c[3], 3)) for c in cuts],
+    log("cortes de rueda:", [(c[0], c[1], round(c[2], 3), round(c[3], 3), round(c[4], 3)) for c in cuts],
         "r=%.3f hw=%.3f" % (r_cut, half_w))
     return cuts, r_cut, half_w
 
 
 def split_wheels(ob, cuts, r_cut, half_w, body_mat_name):
-    """Corta las ruedas del mesh: caras totalmente dentro del cilindro de
-    cada cluster. Devuelve (objetos_nuevos, caras_restantes)."""
+    """Corta las ruedas del mesh con bmesh: caras totalmente dentro del
+    cilindro de cada cluster -> 4 objetos nuevos con UVs y material."""
+    import bmesh
     me = ob.data
-    n = len(me.polygons)
-    v = np.array([c[:] for c in me.vertices])
-    assign = np.full(n, -1, dtype=int)
-    for idx, (sx, sy, wx, wy, wz) in enumerate(cuts):
-        d = np.sqrt((v[:, 1] - wy) ** 2 + (v[:, 2] - wz) ** 2)
-        inbox = (np.abs(v[:, 0] - wx) < half_w) & (d < r_cut)
-        # cara dentro si todos sus vertices estan en la caja
-        inside = np.array([inbox[list(p.vertices)].all() for p in me.polygons])
-        assign[inside & (assign == -1)] = idx
+    vv0 = np.array([vt.co[:] for vt in me.vertices])
+    ctr = (vv0.min(0) + vv0.max(0)) / 2
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uv = bm.loops.layers.uv.active
+    wheel_faces = [[] for _ in range(4)]
+    for f in bm.faces:
+        vs = np.array([v.co[:] for v in f.verts]) - ctr
+        for idx, (sx, sy, wx, wy, wz) in enumerate(cuts):
+            d = np.sqrt((vs[:, 1] - wy) ** 2 + (vs[:, 2] - wz) ** 2)
+            if (np.abs(vs[:, 0] - wx) < half_w).all() and (d < r_cut).all():
+                wheel_faces[idx].append(f)
+                break
     new_obs = []
     for idx in range(4):
-        faces = [p for p, a in zip(me.polygons, assign) if a == idx]
+        faces = wheel_faces[idx]
         if not faces:
             continue
+        bm2 = bmesh.new()
+        vmap = {}
+        uv2 = None
+        for f in faces:
+            try:
+                nf = bm2.faces.new([vmap.setdefault(v, bm2.verts.new(v.co))
+                                    for v in f.verts])
+            except ValueError:
+                continue
+            nf.material_index = f.material_index
+            if uv:
+                if uv2 is None:
+                    uv2 = bm2.loops.layers.uv.new("UVMap")
+                for lo, nlo in zip(f.loops, nf.loops):
+                    nlo[uv2].uv = lo[uv].uv
         nm = bpy.data.meshes.new("wheel_cut_%d" % idx)
-        verts, uvs, tris = [], [], []
-        mat_idx_map = {}
-        remap = {}
-        for p in faces:
-            base = len(verts)
-            for li in p.loop_indices:
-                vi = me.loops[li].vertex_index
-                if vi not in remap:
-                    remap[vi] = len(verts)
-                    verts.append(tuple(v[vi]))
-                if me.uv_layers.active:
-                    uvs.append(tuple(me.uv_layers.active.data[li].uv))
-            for k in range(1, len(p.vertices) - 1):
-                tris.append((remap[p.vertices[0]],
-                             remap[p.vertices[k]],
-                             remap[p.vertices[k + 1]]))
-        nm.from_pydata(verts, [], tris)
-        if uvs:
-            uvl = nm.uv_layers.new(name="UVMap")
-            flat = [uv for tri in tris for uv in (0, 0, 0)]
-            # rellenar por loop en el mismo orden que tris
-            k = 0
-            for p in faces:
-                lus = [tuple(me.uv_layers.active.data[li].uv)
-                       for li in p.loop_indices] if me.uv_layers.active else None
-                for t in range(1, len(p.vertices) - 1):
-                    flat[k * 9 + 0:k * 9 + 9] = [
-                        *lus[0], *lus[t], *lus[t + 1]]
-                    k += 1
-            for i, co in enumerate(flat):
-                uvl.data[i].uv = co
-        if me.materials and me.materials[0]:
-            nm.materials.append(me.materials[0])
+        bm2.to_mesh(nm)
+        bm2.free()
+        for m in me.materials:
+            nm.materials.append(m)
         nobj = bpy.data.objects.new("wheel_cut_%d" % idx, nm)
         bpy.context.scene.collection.objects.link(nobj)
         new_obs.append(nobj)
-    # borrar caras cortadas del body
-    kill = [p for p, a in zip(me.polygons, assign) if a != -1]
-    with bpy.context.temp_override(object=ob):
-        bpy.ops.object.mode_set(mode="EDIT")
-        bpy.ops.mesh.select_all(action="DESELECT")
-        bpy.ops.object.mode_set(mode="OBJECT")
-        for p in kill:
-            p.select = True
-        bpy.ops.object.mode_set(mode="EDIT")
-        bpy.ops.mesh.delete(type="FACE")
-        bpy.ops.object.mode_set(mode="OBJECT")
+    # borrar del body las caras cortadas + vertices sueltos
+    kill = [f for fl in wheel_faces for f in fl]
+    bmesh.ops.delete(bm, geom=kill, context="FACES")
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
     log("ruedas cortadas: %d piezas, body queda con %d caras"
         % (len(new_obs), len(me.polygons)))
     return new_obs
@@ -305,7 +305,11 @@ def apply_mat_map(meshes, mat_map):
         if src is None:
             continue
         dst = make_mat(newname)
-        if mode == "white_keep_v" and src.use_nodes:
+        if mode == "white" and src.use_nodes:
+            bsdf = next(n for n in dst.node_tree.nodes
+                        if n.type == "BSDF_PRINCIPLED")
+            bsdf.inputs["Base Color"].default_value = (0.90, 0.90, 0.90, 1.0)
+        elif mode in ("flat_tex", "white_keep_v") and src.use_nodes:
             bsdf = next(n for n in src.node_tree.nodes
                         if n.type == "BSDF_PRINCIPLED")
             img = None
@@ -358,7 +362,7 @@ def recolor_white_keep_v(img):
 def assign_wheel_materials(ob):
     """Rin (< 0.55 r) vs neumatico por distancia radial al eje X local."""
     me = ob.data
-    v = np.array([c[:] for c in me.vertices])
+    v = np.array([vt.co[:] for vt in me.vertices])
     ax = v[:, 0].mean()
     plane = v[:, 1:].copy()
     ctr = (plane.min(0) + plane.max(0)) / 2
@@ -375,44 +379,29 @@ def assign_wheel_materials(ob):
     log("wheel_cut: rin/neumatico por radio r95=%.3f" % rmax)
 
 
-def ao_bake(meshes, names, res=1024):
-    """Bake de AO en las mallas dadas; devuelve img -> mesh."""
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.samples = 32
-    scene.cycles.use_denoising = False
-    scene.render.bake.type = "AO"
-    scene.render.bake.margin = 4
-    out = {}
+def flat_white_textures(meshes, names, res=256):
+    """Textura blanca plana para los materiales de carroceria: el tinte del
+    motor (texelColor*colDiffuse) necesita texture.id != 0 (ApplyTint) y el
+    bake de vinilos (vinyl.c) necesita un albedo real. Blender 5.0 quito el
+    bake AO legacy: el sombreado fino lo da el shader del coche."""
+    img = bpy.data.images.new("body_white", res, res, alpha=False)
+    img.colorspace_settings.name = "sRGB"
+    px = np.ones((res, res, 4), dtype=np.float32)
+    img.pixels[:] = px.ravel()
+    img.pack()
     for ob in meshes:
-        if ob.name not in names:
+        if ob.name not in names or not ob.data.materials:
             continue
-        img = bpy.data.images.new("AO_%s" % ob.name, res, res, alpha=False)
-        img.colorspace_settings.name = "Non-Color"
-        node = ob.data.materials[0].node_tree.nodes.new("ShaderNodeTexImage")
-        node.image = img
-        ob.data.materials[0].node_tree.nodes.active = node
-        bpy.ops.object.select_all(action="DESELECT")
-        ob.select_set(True)
-        bpy.context.view_layer.objects.active = ob
-        bpy.ops.object.bake(type="AO")
-        ao = np.array(img.pixels[:], dtype=np.float32).reshape(res, res, 4)
-        ao = ao[..., :3]
-        # blanco con AO en grises (patron evo9): nunca negro puro
-        shaded = 0.55 + 0.45 * ao[..., :1]
-        shaded = np.repeat(shaded, 3, axis=2)
-        img.pixels[:] = np.dstack([shaded, np.ones((res, res, 1))]).ravel()
-        img.pack()
-        # conectar AO_ como albedo
-        ntree = ob.data.materials[0].node_tree
+        m = ob.data.materials[0]
+        ntree = m.node_tree
         bsdf = next(n for n in ntree.nodes if n.type == "BSDF_PRINCIPLED")
+        tex = ntree.nodes.new("ShaderNodeTexImage")
+        tex.image = img
         for lk in list(bsdf.inputs["Base Color"].links):
             ntree.links.remove(lk)
-        ntree.links.new(node.outputs["Color"], bsdf.inputs["Base Color"])
-        node.image.colorspace_settings.name = "sRGB"
-        out[ob.name] = img
-        log("AO bake OK:", ob.name)
-    return out
+        ntree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+        log("textura blanca plana en", ob.name)
+    return img
 
 
 def decimate(meshes, plan, budget=40000):
@@ -426,12 +415,13 @@ def decimate(meshes, plan, budget=40000):
         mod = ob.modifiers.new("dec", "DECIMATE")
         mod.ratio = ratio
         mod.decimate_type = "COLLAPSE"
-    bpy.ops.object.select_all(action="DESELECT")
     for ob in meshes:
-        if plan.get(ob.name):
-            ob.select_set(True)
-            bpy.context.view_layer.objects.active = ob
-    bpy.ops.object.modifier_apply(modifier="dec")
+        if not plan.get(ob.name):
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        ob.select_set(True)
+        bpy.context.view_layer.objects.active = ob
+        bpy.ops.object.modifier_apply(modifier="dec")
     total2 = sum(len(ob.data.polygons) for ob in meshes)
     log("decimado: %d -> %d caras" % (total, total2))
     return total2
@@ -461,7 +451,8 @@ def export(meshes, out_path):
 
 
 def main():
-    argv = sys.argv[sys.argv.index("--") + 1:]
+    argv = (sys.argv[sys.argv.index("--") + 1:]
+            if "--" in sys.argv else sys.argv[1:])
     src, out, preset = argv[0], argv[1], argv[2]
     P = PRESETS[preset]
     meshes = import_glb(src)
@@ -469,14 +460,15 @@ def main():
         ob = next((o for o in meshes if o.name == oname), None)
         assert ob is not None and len(ob.data.polygons) > 0
     bake_world_transform(meshes)
+    ws = P.get("wheel_split")
+    if ws and ws.get("cuts"):
+        body = next(o for o in meshes if o.name == ws["mesh"])
+        wheels = split_wheels(body, ws["cuts"], ws["r_cut"], ws["half_w"],
+                              "carpaint_body")
+        meshes = meshes + wheels
     oriented_frame(meshes, P["yaw_deg"], P["target_len"])
-    if P.get("wheel_split"):
-        body = next(o for o in meshes if o.name == P["wheel_split"]["mesh"])
-        cuts, r_cut, half_w = detect_wheel_cut(body, P["wheel_split"], 1.0)
-        wheels = split_wheels(body, cuts, r_cut, half_w, "carpaint_body")
-        meshes = [o for o in meshes] + wheels
     apply_mat_map(meshes, P["mat_map"])
-    ao_bake(meshes, P.get("ao_bake", []))
+    flat_white_textures(meshes, P.get("ao_bake", []))
     decimate(meshes, P.get("decimate"))
     tris = verify(meshes)
     export(meshes, out)
