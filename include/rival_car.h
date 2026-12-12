@@ -35,4 +35,9 @@ void RivalCarUnload(void);
 bool                 RivalCarActive(void);
 const RivalCarState *RivalCarGet(void);
 
+/* Hito 5 (sondas A/B): estado del catch-up y de los errores por nivel. */
+float RivalCarCatchBoost(void);   /* boost de goma en curso (0..0.12) */
+int   RivalCarErrCount(void);     /* errores disparados desde el reset  */
+void  RivalCarTestSeed(unsigned int seed); /* determinismo del RNG */
+
 #endif /* RIVAL_CAR_H */
