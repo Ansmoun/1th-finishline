@@ -22,7 +22,7 @@ static void TmAmbienceDraw(void);
 static bool TmTrafficHit(float x, float z, float radius, Vector2 *normal,
                          float *pen);
 
-#define TM_COUNT 2
+#define TM_COUNT 4
 
 typedef struct {
     const char *rel;
@@ -35,6 +35,8 @@ typedef struct {
 static const TrackModelDef kDefs[TM_COUNT] = {
     { "assets/tracks/alpine-1.glb", "assets/tracks/alpine-1.road", "assets/tracks/alpine-1.rail", {  493.4f, 0.0f, -654.3f },  90.0f },
     { "assets/tracks/alpine-2.glb", "assets/tracks/alpine-2.road", "assets/tracks/alpine-2.rail", {  451.6f, 0.0f,  -15.0f },  90.0f },
+    { "assets/tracks/aalborg.glb", "assets/tracks/aalborg.road", "assets/tracks/aalborg.rail", {  385.7f, 0.0f, -484.5f },  90.0f },
+    { "assets/tracks/ole-road-1.glb", "assets/tracks/ole-road-1.road", "assets/tracks/ole-road-1.rail", {  785.7f, 0.0f,  -10.0f },  90.0f },
 };
 
 static Model s_model;
@@ -44,6 +46,7 @@ static float s_topY = 0.0f;
 static Vector3 s_start = { 0.0f, 0.5f, 0.0f };
 static bool *s_isRoad = NULL;
 static bool *s_isRail = NULL;
+static bool *s_meshAlpha = NULL;
 
 #define TM_CELL 12.0f
 
@@ -349,6 +352,21 @@ bool TrackModelBuild(int idx)
     }
     s_isRail = NULL;
     LoadMaskRel(kDefs[idx].railRel, s_model.meshCount, &s_isRail);
+    /* Hito 6 (fix aura arboles torcs): deteccion de mallas con textura
+     * RGBA (copas de arbol). En el raster software (rlsw) una textura con
+     * canal alfa activa blending; si esas mallas van ANTES que el terreno
+     * (orden other -> road del GLB), la aura se mezcla contra el cielo y
+     * ademas escribe depth, asi que el terreno posterior queda rechazado
+     * y se ve el vacio a traves del arbol. TrackModelDraw separa en dos
+     * pasadas usando esta marca. */
+    RL_FREE(s_meshAlpha);
+    s_meshAlpha = (bool *)RL_CALLOC(sizeof(bool), (size_t)s_model.meshCount);
+    for (int i = 0; i < s_model.meshCount; i++) {
+        Texture2D tex = s_model.materials[s_model.meshMaterial[i]]
+                            .maps[MATERIAL_MAP_ALBEDO].texture;
+        s_meshAlpha[i] = tex.id != 0
+            && tex.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
+    }
     BoundingBox bb = GetModelBoundingBox(s_model);
     s_topY = bb.max.y + 5.0f;
     GridBuild();
@@ -371,7 +389,29 @@ bool TrackModelBuild(int idx)
 void TrackModelDraw(void)
 {
     if (!s_loaded) return;
-    DrawModel(s_model, (Vector3){ 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+    /* TM_AURA_TWOPASS=0 reproduce el camino viejo (sonda A/B del fix de
+     * arboles torcs); por defecto la separacion en dos pasadas esta ON. */
+    const char *envTwoPass = getenv("TM_AURA_TWOPASS");
+    if (envTwoPass != NULL && envTwoPass[0] == '0') {
+        DrawModel(s_model, (Vector3){ 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+        TmAmbienceDraw();
+        return;
+    }
+    /* Pasada 1: opacas (road/rail/edificios) escriben depth con normalidad.
+     * Pasada 2: texturas con alfa (copas), depth-test activo y depth-write
+     * desactivado: la aura se mezcla contra el terreno ya pintado en vez
+     * de contra el cielo, y no bloquea el terreno que tiene detras. */
+    Matrix ident = MatrixIdentity();
+    for (int i = 0; i < s_model.meshCount; i++)
+        if (!s_meshAlpha[i])
+            DrawMesh(s_model.meshes[i],
+                     s_model.materials[s_model.meshMaterial[i]], ident);
+    rlDisableDepthMask();
+    for (int i = 0; i < s_model.meshCount; i++)
+        if (s_meshAlpha[i])
+            DrawMesh(s_model.meshes[i],
+                     s_model.materials[s_model.meshMaterial[i]], ident);
+    rlEnableDepthMask();
     TmAmbienceDraw();
 }
 
@@ -388,6 +428,8 @@ void TrackModelUnload(void)
     if (s_isRail) RL_FREE(s_isRail);
     s_isRoad = NULL;
     s_isRail = NULL;
+    if (s_meshAlpha) RL_FREE(s_meshAlpha);
+    s_meshAlpha = NULL;
     s_loaded = false;
     s_idx = -1;
 }
@@ -395,6 +437,11 @@ void TrackModelUnload(void)
 bool TrackModelActive(void)
 {
     return s_loaded;
+}
+
+Model *TrackModelGet(void)
+{
+    return s_loaded ? &s_model : NULL;
 }
 
 void TrackModelSlopeAt(float x, float z, float *sX, float *sZ)

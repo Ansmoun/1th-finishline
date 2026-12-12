@@ -53,7 +53,7 @@ jobs:
             -o build/car_audit -lGL -lm -lpthread -ldl -lrt -lX11
           ./build/car_audit assets/cars/*.glb
 
-      - name: Regresion de llantas (14 coches x 8 sets Kenney)
+      - name: Regresion de llantas (19 coches x 8 sets Kenney)
         run: |
           SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
           gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude -Itools/chars \
@@ -69,13 +69,21 @@ jobs:
             -o build/spoiler_anclaje -lGL -lm -lpthread -ldl -lrt -lX11
           ./build/spoiler_anclaje
 
-      - name: Sonda de rines GLB (18 coches x 5 sets DevPoly, Hito 2)
+      - name: Sonda de rines GLB (19 coches x 5 sets DevPoly, Hito 2)
         run: |
           SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
           gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude -Itools/chars \
             tools/cars/rin_glb_probe.c $SRCS /tmp/raylib/src/libraylib.a \
             -o build/rin_glb_probe -lGL -lm -lpthread -ldl -lrt -lX11
           ./build/rin_glb_probe
+
+      - name: Sonda de arboles torcs (aura alfa / inframundo, Hito 6)
+        run: |
+          SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
+          gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude -Itools/chars \
+            tools/tm_aura_probe.c $SRCS /tmp/raylib/src/libraylib.a \
+            -o build/tm_aura_probe -lGL -lm -lpthread -ldl -lrt -lX11
+          ./build/tm_aura_probe 2
 
       - name: Regresion de vinilos (bake en los 14 coches)
         run: |
