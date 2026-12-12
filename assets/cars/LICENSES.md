@@ -56,6 +56,12 @@ los coches; audio_sys.c usa la sintesis por defecto.
 | evo6h_toon.glb | Mitsubishi Lancer Evolution 6 | heynic (www.vecarz.com) | CC-BY 4.0 | sketchfab.com/3d-models/c3d5dcd8ff724bc88c46760d92fc5188 |
 | s2k_toon.glb   | Honda S2000 | JUSTGAME | CC-BY 4.0 | sketchfab.com/3d-models/35b2e59eddd24c74a9544db7d789a13c |
 | r32dh_toon.glb | Nissan Skyline R32 GT-R 1989 | David_Holiday | CC-BY 4.0 | sketchfab.com/3d-models/d739b0650f6b49e7a3b80d46106ed749 |
+| focusrs_toon.glb | Ford Focus RS Mk II | amogusstrikesback2 | CC-BY | sketchfab.com/3d-models/2f018e569a8443589b5595b996af80cb |
+| p964_toon.glb | Porsche 911 (993) Carrera 4S 1996 | s0h1o9b | CC-BY | sketchfab.com/3d-models/5d90416b06854a369e566d3fa286c692 |
+| veneno_toon.glb | Lamborghini Veneno | adamharmstrong | CC-BY | sketchfab.com/3d-models/b7f7df0f7fe44d9aa8a2c7d982856c0c |
+| escudo_toon.glb | Suzuki Escudo Pikes Peak 1999 | maregajavier | CC-BY | sketchfab.com/3d-models/84d8aa5caa0441238ff62a1c64f5423a |
+| m3gt2_toon.glb | BMW M3 GT2 | amogusstrikesback2 | CC-BY | sketchfab.com/3d-models/82726cd7ebd04c4f92ab0ce0a1517a98 |
+| i20_toon.glb | Hyundai i20 WRC 2013 | amogusstrikesback2 | CC-BY | sketchfab.com/3d-models/ebed05a17ac14cbdbd8f921864e68f2b |
 
 Toon pipeline del proyecto (tools/blender_toon/car_pipeline.py): orientacion,
 corte de ruedas fusionadas, recolor blanco selectivo, decimado. El AE86 trae
