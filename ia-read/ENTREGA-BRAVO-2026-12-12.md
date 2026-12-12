@@ -1,7 +1,7 @@
 # ENTREGA BRAVO — 2026-12-12 (sesión 7h30m, 01:40–09:10 UTC)
 
-HEAD final: **47da41d** (main, pusheado; coches 34-37 + inventario
-auditado + hoja de contacto). CI: **VERDE** — success confirmado en los
+HEAD final: **71cd997** (main, pusheado; coches 34-37 + inventario
+auditado + hoja de contacto + CI success confirmado en ENTREGA). CI: **VERDE** — success confirmado en los
 runs del coche 37 (48951238936), descartes EK9 (48951611618) y flota 36
 de ALFA; los runs de los ultimos commits (solo docs ia-read) iban en el
 mismo arbol y sin cambios de codigo.
