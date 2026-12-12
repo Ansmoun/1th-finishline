@@ -19,13 +19,12 @@ DESCARTADO:
 - 240SX/S13 con vinilo estilo Miku: cuidado — ver nota de vinilos abajo.
 
 FALTANTES (búsqueda pendiente):
-- FTO (unico candidato CC-BY: niev, 697k tris — exige decimado agresivo).
 - Cappuccino (solo piezas/subframes; el "GT Concept" de Manhattanese es un
   concept, no el kei real — pendiente veredicto del admin).
 - Más generaciones de Impreza/Lancer si aparecen limpias.
 
 CUBIERTOS 2026-12-12 (sesion BRAVO, pipeline toon, veredicto estetico pendiente
-del admin — laminas en ia-read/lamina_hito5b..e):
+del admin — laminas en ia-read/lamina_hito5b..f):
 - RX-8: rSquare, CC-BY, 9055 tris (assets/cars/rx8_toon.glb).
 - Lotus Elise S2: ImperialBlue3D, CC-BY, 4968 tris (assets/cars/elise_toon.glb).
 - Integra DC2: supercarmodels, CC-BY, 16198 tris (assets/cars/dc2_toon.glb).
