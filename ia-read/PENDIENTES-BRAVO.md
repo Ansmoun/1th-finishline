@@ -29,6 +29,20 @@ Si algo ya está hecho y verificado, PROHIBIDO re-implementarlo. Antes de empeza
   texturas): dejar el color original.
 - Veredicto: "absolutamente todo en esta update, sin contar las músicas, ha sido
   un fracaso" → re-hacer los coches desde el pipeline.
+- **Fuente de rippeo (2026-12-12)**: NFS Underground 2 → Most Wanted 2005 →
+  Carbon + NFS World (archivos comunitarios). JAMÁS Sketchfab (vetado: la
+  mayoría son rips sin autoría verificable). No se usan los coches tal cual:
+  transformación obligatoria (toon + decimado + logos fuera).
+- **El admin NO interfiere** en ningún flujo de obtención de assets: los
+  agentes los obtienen solos (sin Drive ni canales del admin).
+- **Volumen**: muchos coches; 100–125 es el límite aceptable.
+- **Color original SIEMPRE** (vetado pintar de blanco). **Toonificar PRIMERO
+  protegiendo los faros**: issue conocido de lentes que se vuelven negras —
+  verificar luminancia de lentes por sonda y flags GLASS_MODE/MOD_NOGLOW
+  antes de dar por bueno un coche.
+- **El juego es PÚBLICO**: a main solo se pushea la variante TRANSFORMADA
+  (nunca el asset original rippeado) + registro interno RIP-ORIGEN (juego,
+  coche, fecha) separado de los créditos públicos.
 
 ## Pendientes BRAVO
 
@@ -67,9 +81,9 @@ Si algo ya está hecho y verificado, PROHIBIDO re-implementarlo. Antes de empeza
 ### Decisiones pendientes del admin (bloquean parte del pipeline)
 
 - [ ] Definir el NOMBRE OFICIAL del proyecto (junto a ALFA, issue en el repo)
-- [ ] Definir DE DÓNDE se rippearán los autos y DE QUÉ MANERA: fuentes
-      concretas, pipeline de toonificado y limpieza de logos, criterios de
-      aceptación estética; sin esto, el re-hacer de coches va a ciegas
+- [ ] Confirmar fuentes complementarias si el catálogo NFS+archivos no llega a
+      100–125 coches (contrapropuesta pendiente de visto bueno: SLRR y MMOs de
+      carreras muertos con coches ficticios)
 
 ### Música (reemplazos)
 
