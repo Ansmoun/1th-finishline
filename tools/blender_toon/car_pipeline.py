@@ -24,6 +24,7 @@ estetico es del admin (laminas aparte con modular_render).
 import json
 import math
 import os
+import struct
 import sys
 
 import bpy
@@ -161,6 +162,35 @@ PRESETS = {
             "Caliper_RR__012815SSCR_HD_wheeltyre_0": ("brake_caliper", None),
         },
         "expect_tris": {"body__012815SSCR_bodycolor_0": 4570},
+    },
+    # Mazda RX-8 — rSquare, uid 6ad688c8f3c24d439d56cc24c62fdbea, CC-BY.
+    # 9.05k tris, 5 mallas (carroceria + 4 ruedas ya separadas), UN material
+    # "lambert2" compartido por las 5 (apply_mat_map lo unifica por malla).
+    # Morro en +X por sonda UV/textura: luneta 100% cristal oscuro (V<0.25,
+    # sat 0.03) en minX; capo rojo puro (sat 0.71) en maxX. yaw 90 -> morro +Y.
+    # La liveria va pintada en la textura base 1024: recolor white_keep_v
+    # (hue->blanco conservando V) deja cuerpo blanco y cristales oscuros.
+    "rx8": {
+        "yaw_deg": 90.0,
+        "target_len": 4.425,
+        "wheel_split": None,
+        "decimate": None,      # 9.05k tris, muy bajo presupuesto de 40k
+        "ao_bake": [],
+        "force_opaque": [
+            "polySurface2_lambert2_0",
+            "polySurface27_lambert2_0",
+            "polySurface28_lambert2_0",
+            "polySurface29_lambert2_0",
+            "polySurface30_lambert2_0",
+        ],
+        "mat_map": {
+            "polySurface2_lambert2_0": ("carpaint_body", "white_keep_v"),
+            "polySurface27_lambert2_0": ("wheel_rim_fl", None),
+            "polySurface30_lambert2_0": ("wheel_rim_fr", None),
+            "polySurface28_lambert2_0": ("wheel_rim_rl", None),
+            "polySurface29_lambert2_0": ("wheel_rim_rr", None),
+        },
+        "expect_tris": {"polySurface2_lambert2_0": 5967},
     },
 }
 
@@ -334,7 +364,7 @@ def make_mat(name, rgba=None):
     return m
 
 
-def apply_mat_map(meshes, mat_map):
+def apply_mat_map(meshes, mat_map, force_opaque=()):
     """Clasificacion por nombre (contrato de model.c). Rename-only conserva
     color, textura y alpha del material original (in-place). Modos:
       white        -> material nuevo blanco (carroceria monocolor)
@@ -342,6 +372,28 @@ def apply_mat_map(meshes, mat_map):
       white_keep_v -> recolor hue->blanco de su textura conservando V
       white_pure   -> blanco puro sin textura (vinilos pintados fuera)"""
     by_name = {ob.name: ob for ob in meshes}
+    # Modelos con UN material compartido por varias mallas del mat_map
+    # (rx8): duplicarlo por malla para que cada rename sea independiente.
+    seen = set()
+    for oname in mat_map:
+        ob = by_name.get(oname)
+        if ob is None or not ob.data.materials or ob.data.materials[0] is None:
+            continue
+        src = ob.data.materials[0]
+        if src.name in seen:
+            ob.data.materials[0] = src.copy()
+        else:
+            seen.add(src.name)
+    for oname in force_opaque:
+        ob = by_name.get(oname)
+        if ob is not None and ob.data.materials and ob.data.materials[0]:
+            m = ob.data.materials[0]
+            m.blend_method = "OPAQUE"
+            # bpy >= 4.2/5.0: el exportador glTF lee surface_render_method
+            try:
+                m.surface_render_method = "DITHERED"
+            except AttributeError:
+                pass
     for oname, (newname, mode) in mat_map.items():
         ob = by_name.get(oname)
         if ob is None or not ob.data.materials or ob.data.materials[0] is None:
@@ -493,7 +545,7 @@ def verify(meshes):
     return tris
 
 
-def export(meshes, out_path):
+def export(meshes, out_path, opaque_mats=()):
     bpy.ops.object.select_all(action="DESELECT")
     for ob in meshes:
         ob.select_set(True)
@@ -503,7 +555,41 @@ def export(meshes, out_path):
         export_format="GLB", export_animations=False,
         export_image_format="AUTO", export_materials="EXPORT",
         export_extras=False)
+    if opaque_mats:
+        mats = set()
+        for ob in meshes:
+            if ob.name in opaque_mats and ob.data.materials and ob.data.materials[0]:
+                mats.add(ob.data.materials[0].name)
+        strip_blend(out_path, mats)
     log("export:", out_path, os.path.getsize(out_path), "bytes")
+
+
+def strip_blend(path, names):
+    """bpy 4.2+/5.0 exporta alphaMode BLEND aunque el material sea opaco
+    (surface_render_method no alcanza): post-proceso del JSON del GLB.
+    Reescribe el archivo completo; el chunk BIN queda byte a byte."""
+    with open(path, "rb") as f:
+        data = f.read()
+    clen, ctype = struct.unpack("<II", data[12:20])
+    j = json.loads(data[20:20 + clen])
+    n = 0
+    for m in j.get("materials", []):
+        if m.get("name") in names and m.get("alphaMode") == "BLEND":
+            m["alphaMode"] = "OPAQUE"
+            n += 1
+    if n == 0:
+        return
+    js = json.dumps(j, separators=(",", ":")).encode()
+    pad = (4 - len(js) % 4) % 4
+    js += b" " * pad
+    rest = data[20 + clen:]
+    total = 20 + len(js) + len(rest)
+    with open(path, "wb") as f:
+        f.write(struct.pack("<III", 0x46546C67, 2, total))
+        f.write(struct.pack("<II", len(js), 0x4E4F534A))
+        f.write(js)
+        f.write(rest)
+    log("strip_blend: %d materiales BLEND->OPAQUE" % n)
 
 
 def main():
@@ -523,11 +609,11 @@ def main():
                               "carpaint_body")
         meshes = meshes + wheels
     oriented_frame(meshes, P["yaw_deg"], P["target_len"])
-    apply_mat_map(meshes, P["mat_map"])
+    apply_mat_map(meshes, P["mat_map"], P.get("force_opaque", ()))
     flat_white_textures(meshes, P.get("ao_bake", []))
     decimate(meshes, P.get("decimate"))
     tris = verify(meshes)
-    export(meshes, out)
+    export(meshes, out, P.get("force_opaque", ()))
     report = {
         "preset": preset, "src": os.path.basename(src),
         "out": os.path.basename(out), "tris": tris,
