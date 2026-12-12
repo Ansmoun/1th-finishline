@@ -1,6 +1,6 @@
 # ENTREGA BRAVO — 2026-12-12 (sesión 7h30m, 01:40–09:10 UTC)
 
-HEAD final: **9fb2ed6** (main, pusheado; añade coche 34 Evo IX). CI: **VERDE** en el run del HEAD con
+HEAD final: **47df239** (main, pusheado; coches 34-37 + inventario auditado). CI: **VERDE** en el run del HEAD con
 todos los fixes (48946158803 = success; runs anteriores en rojo fallan solo en
 pasos que los commits posteriores ya arreglan, ver "CI" abajo).
 
@@ -10,10 +10,11 @@ pasos que los commits posteriores ya arreglan, ver "CI" abajo).
   warnings, exit 0 (re-verificado tras CADA coche integrado).
 - Smoke 25 s: exit 124 (correcto, sigue vivo) tras cada integración.
 - Batería local (`/tmp/battery2.sh`, 42 binarios): FAIL=0.
-- Lista CI completa (50 tests, ci.yml): compilada localmente 0 fallos
-  (incluye los 13 que battery2 no cubre: stats_h7_test, colision_h7_test,
-  danio_h8_test, vinyl_perf_test, faro/farola_flare_qa, garage_rines_qa,
-  uisnap_pause, select_cards_test, options_sec_test, cine_test, etc.).
+- Lista CI completa (50 tests, ci.yml): compilada y EJECUTADA localmente
+  0 fallos con flota 37 (los 13 que battery2 no cubre: stats_h7_test,
+  colision_h7_test, danio_h8_test, vinyl_perf_test, faro/farola_flare_qa,
+  garage_rines_qa, uisnap_pause, select_cards_test, options_sec_test,
+  cine_test, campeonato_test, drift_fx_test: todos exit 0).
 - wheeltest: 37/37 coches OK, 0 sin ruedas (flota final 37).
 - rin_glb_probe: 185 sets GLB, fallos=0 (5 sets por cada coche nuevo).
 - arranque_flota_test (de ALFA, corrido local sobre flota 33): 0 fallos,
