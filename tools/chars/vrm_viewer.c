@@ -18,6 +18,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "raylib.h"
+#include "rlgl.h"
 #include "raymath.h"
 #include "anim_vrm.h"
 #include "vrm_loader.h"
@@ -30,6 +31,9 @@
 
 #define MAX_VRM 64
 #define BAR_H 150
+/* raylib define MAX_MATERIAL_MAPS solo en rmodels.c (12); el array de maps
+   de Material se asigna siempre con ese tamaño. */
+#define VRM_MAX_MATERIAL_MAPS 12
 
 typedef struct {
     char ruta[512];
@@ -122,6 +126,22 @@ static void Escanear(const char *base)
 static void CargarActual(void)
 {
     if (g_cargado) {
+        /* UnloadModel NO libera las texturas de los materiales (contrato de
+           raylib: "the user is responsible"); en RLSW el pool es de 128
+           texturas (RLSW_MAX_TEXTURES) y cada VRM sube ~50 (albedo/normal/
+           emissive por material, sin deduplicar), asi que al segundo modelo
+           del ciclo/batch el pool se agota y todo lo demas carga sin
+           texturas (gris plano). Liberar los maps a mano antes de
+           UnloadModel (que solo hace RL_FREE de maps: nunca UnloadMaterial
+           aqui, seria doble free). */
+        for (int i = 0; i < g_modelo.materialCount; i++) {
+            if (g_modelo.materials[i].maps == NULL) continue;
+            for (int k = 0; k < VRM_MAX_MATERIAL_MAPS; k++) {
+                unsigned int texId = g_modelo.materials[i].maps[k].texture.id;
+                if (texId != 0 && texId != rlGetTextureIdDefault())
+                    rlUnloadTexture(texId);
+            }
+        }
         UnloadModel(g_modelo);
         g_cargado = false;
     }
