@@ -50,6 +50,7 @@ Coche sr_TC6.glb © Ny (GPL v3 (VDrift)) — Stunt Rally
 Coche r34_toon.glb © Lexyc16 — Sketchfab (CC-BY 4.0)
 Coche ae86_toon.glb © Lexyc16 — Sketchfab (CC-BY 4.0)
 Coche gt86.glb © Racing Carz U3D — Sketchfab (CC-BY 4.0)
+Coche rx8_toon.glb © rSquare — Sketchfab (CC-BY 4.0)
 Motor assets/cars/audio/*_engine.wav (10) © GPL v3 — VDrift
 
 == MUSICA Y SFX
