@@ -45,6 +45,13 @@ del admin — laminas en ia-read/lamina_hito5b..f):
 - Honda Beat PP1: supercarmodels, CC-BY, 38888 tris (desde 989k), 1.5 MB
   (assets/cars/beat_toon.glb, lamina ia-read/lamina_hito5k_beat.png).
 
+DESCARTADO 2026-12-12 (sesion BRAVO):
+- Silvia S14 (ScanGallery, uid 1984cb98ab3b4bd4ba03c55f1b4cd5a6, CC-BY,
+  19888 tris): UNA malla, UN material, UN textura atlas — sin semantica
+  para clasificar carroceria/ruedas/luces/cristales (ni rules_on mesh
+  posible: es una sola malla). Requeriria segmentacion de textura; no
+  vale frente a S13/S15 ya integrados.
+
 NOTA VINILOS: el recolor selectivo blanco (pipeline TOON-PIPELINE.md §5)
 elimina cualquier vinilo que sea PINTURA en la textura base (naranja→blanco
 generaliza a "hue→blanco" por zona). Si el vinilo vive en textura aparte o
