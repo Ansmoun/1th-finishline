@@ -87,7 +87,7 @@ PRESETS = {
         "target_len": 4.20,
         "wheel_split": None,   # ruedas ya separadas por esquina
         "decimate": None,      # ~22k tris, bajo presupuesto
-        "ao_bake": ["Object_4", "Object_5"],
+        "ao_bake": ["Object_4"],   # textura plana solo en paneles blancos; el bajo negro conserva color plano
         "mat_map": {
             "Object_4": ("carpaint_body_white", "white_keep_v"),
             "Object_5": ("carpaint_body", "white_keep_v"),
@@ -115,7 +115,7 @@ PRESETS = {
             "Object_33": ("exterior_plate", None),
             "Object_34": ("exterior_plate_bg", None),
             "Object_36": ("carpaint_body", None),  # comparte mat con Object_5
-            "Object_38": ("carpaint_body_white", "white_pure"),  # vinilo tofu fuera
+            "Object_38": ("carpaint_decal_white", "white_pure"),  # vinilo tofu fuera
             "Object_39": ("exterior_mirror", None),
         },
         "expect_tris": {"Object_5": 4471, "Object_14": 2254},
@@ -293,45 +293,59 @@ def make_mat(name, rgba=None):
 
 
 def apply_mat_map(meshes, mat_map):
-    """Renombra materiales segun el preset; 'white' = color plano blanco
-    con textura AO pegada despues; 'white_keep_v' = recolor de la textura
-    hue->blanco conservando V; 'white_pure' = textura fuera y blanco pleno."""
+    """Clasificacion por nombre (contrato de model.c). Rename-only conserva
+    color, textura y alpha del material original (in-place). Modos:
+      white        -> material nuevo blanco (carroceria monocolor)
+      flat_tex     -> conserva el color base, textura blanca plana despues
+      white_keep_v -> recolor hue->blanco de su textura conservando V
+      white_pure   -> blanco puro sin textura (vinilos pintados fuera)"""
     by_name = {ob.name: ob for ob in meshes}
     for oname, (newname, mode) in mat_map.items():
         ob = by_name.get(oname)
-        if ob is None or not ob.data.materials:
+        if ob is None or not ob.data.materials or ob.data.materials[0] is None:
             continue
         src = ob.data.materials[0]
-        if src is None:
+        if mode is None:
+            src.name = newname
             continue
-        dst = make_mat(newname)
-        if mode == "white" and src.use_nodes:
+        if mode == "white":
+            dst = make_mat(newname)
             bsdf = next(n for n in dst.node_tree.nodes
                         if n.type == "BSDF_PRINCIPLED")
             bsdf.inputs["Base Color"].default_value = (0.90, 0.90, 0.90, 1.0)
-        elif mode in ("flat_tex", "white_keep_v") and src.use_nodes:
-            bsdf = next(n for n in src.node_tree.nodes
-                        if n.type == "BSDF_PRINCIPLED")
+        elif mode == "flat_tex":
+            src.name = newname
+            dst = src
+        elif mode == "white_keep_v":
+            src.name = newname
+            dst = src
             img = None
-            srcsock = bsdf.inputs["Base Color"]
-            while srcsock.is_linked:
-                nd = srcsock.links[0].from_node
-                if nd.type == "TEX_IMAGE" and nd.image:
-                    img = nd.image
-                    break
-                srcsock = nd.inputs["Color"] if "Color" in nd.inputs else nd.inputs[0]
+            if src.use_nodes:
+                bsdf = next((n for n in src.node_tree.nodes
+                             if n.type == "BSDF_PRINCIPLED"), None)
+                if bsdf:
+                    sock = bsdf.inputs["Base Color"]
+                    while sock.is_linked:
+                        nd = sock.links[0].from_node
+                        if nd.type == "TEX_IMAGE" and nd.image:
+                            img = nd.image
+                            break
+                        sock = (nd.inputs["Color"]
+                                if "Color" in nd.inputs else nd.inputs[0])
             if img:
                 recolor_white_keep_v(img)
         elif mode == "white_pure":
-            # quitar textura (vinilo tofu) y dejar blanco pleno
+            dst = make_mat(newname)
             bsdf = next(n for n in dst.node_tree.nodes
                         if n.type == "BSDF_PRINCIPLED")
             for lk in list(bsdf.inputs["Base Color"].links):
                 dst.node_tree.links.remove(lk)
             bsdf.inputs["Base Color"].default_value = (1, 1, 1, 1)
-        ob.data.materials.clear()
-        ob.data.materials.append(dst)
-    # materiales de ruedas cortadas: separar rin/neumatico por radio
+        else:
+            continue
+        if dst is not src:
+            ob.data.materials.clear()
+            ob.data.materials.append(dst)
     for ob in meshes:
         if ob.name.startswith("wheel_cut_"):
             assign_wheel_materials(ob)

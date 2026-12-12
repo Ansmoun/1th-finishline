@@ -47,6 +47,8 @@ Coche sr_FM.glb © scrawl (CC-BY-SA) — Stunt Rally
 Coche sr_N1.glb © Super Racing (UPG13000), import CryHam (GPL v3) — Stunt Rally
 Coche sr_S1.glb © Super Racing (UPG15000), import CryHam (GPL v3) — Stunt Rally
 Coche sr_TC6.glb © Ny (GPL v3 (VDrift)) — Stunt Rally
+Coche r34_toon.glb © Lexyc16 — Sketchfab (CC-BY 4.0)
+Coche ae86_toon.glb © Lexyc16 — Sketchfab (CC-BY 4.0)
 Motor assets/cars/audio/*_engine.wav (10) © GPL v3 — VDrift
 
 == MUSICA Y SFX

@@ -377,6 +377,8 @@ static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/cars/sr_N1.glb",
     "assets/cars/sr_S1.glb",
     "assets/cars/sr_TC6.glb",
+    "assets/cars/r34_toon.glb",
+    "assets/cars/ae86_toon.glb",
 };
 
 static const char *g_modelNames[MODEL_COUNT] = {
@@ -396,6 +398,8 @@ static const char *g_modelNames[MODEL_COUNT] = {
     "Nissan Skyline GT-R R34",
     "Subaru Impreza WRX STi (2004)",
     "Toyota Celica GT-Four",
+    "Nissan Skyline R34 GT-R (toon)",
+    "Toyota Corolla AE86 Trueno (toon)",
 };
 
 #define PREF_COUNT 2
