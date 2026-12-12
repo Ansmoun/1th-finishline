@@ -62,6 +62,11 @@ int  SaveGetCarPaint(const char *carId, int region);
 void SaveSetCarWheelFrom(const char *carId, int srcCar);
 int  SaveGetCarWheelFrom(const char *carId);
 
+/* Hito 8: desgaste del coche por uso e impactos (0 = nuevo, 100 =
+   gastado). La reparacion en taller lo vuelve a 0 con coste. */
+void SaveSetCarWear(const char *carId, int wear);
+int  SaveGetCarWear(const char *carId);
+
 /* Pintura inteligente de 2 tonos: region 0 = segundo tono de
    carroceria, 1 = segundo tono de interior, 2 = color del rin
    (indice en la paleta, 0 = original). El primer tono usa

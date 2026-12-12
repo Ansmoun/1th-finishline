@@ -157,6 +157,7 @@ typedef struct {
     bool    hit;
     float   impulse;   /* m/s de velocidad normal cancelada (0 = roce) */
     Vector2 normal;    /* normal del muro del golpe mas fuerte */
+    Vector3 hitPos;    /* posicion del golpe en el mundo (sonda) */
     int     probe;     /* 0 = centro, 1 = morro, 2 = cola */
 } CarWallInfo;
 bool    CarWallResolve(Car *c, CarWallInfo *out);

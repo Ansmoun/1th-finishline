@@ -6,6 +6,7 @@
 #include "save.h"
 #include "vinyl.h"
 #include "model.h"
+#include "car_damage.h"
 #include "audio_sys.h"
 #include "raylib.h"
 #include "rlgl.h"
@@ -288,6 +289,34 @@ static void MsgBad(const char *fmt, ...)
     va_end(ap);
     s_msgClock = 3.0f;
     s_msgBad = true;
+}
+
+/* Hito 8 (b): reparacion del desgaste en el taller. Coste 12 por punto
+   de desgaste; vuelve a 0 y restaura la deformacion de la carroceria.
+   (accesor para tests; la UI usa GAR_REPAR_COST_PCT) */
+#define GAR_REPAR_COST_PCT 12
+int GarageRepairCost(int carIdx)
+{
+    const char *cid = ModelPathOf(carIdx);
+    return cid ? SaveGetCarWear(cid) * GAR_REPAR_COST_PCT : 0;
+}
+
+static void TryRepair(int carIdx, ModelSlot *sl)
+{
+    const char *cid = ModelPathOf(carIdx);
+    if (!cid || !sl || !sl->loaded) return;
+    int wear = SaveGetCarWear(cid);
+    if (wear <= 0) { MsgBad("El coche no tiene desgaste"); return; }
+    int cost = wear * GAR_REPAR_COST_PCT;
+    if (SaveGetMoney() < cost) {
+        MsgBad("Dinero insuficiente: faltan %d", cost - SaveGetMoney());
+        return;
+    }
+    SaveAddMoney(-cost);
+    SaveSetCarWear(cid, 0);
+    CarDamageRestore(sl);
+    Msg("Coche reparado: -%d", cost);
+    AudioSysUiConfirm();
 }
 
 /* B1: la paleta de pintura vive ahora en src/paint.c (compartida con la
@@ -677,7 +706,9 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
         break;
     }
     case GAR_TAB_CARROCERIA: {
-        if (s_item > 6) s_item = 6;
+        /* filas: 5 zonas + aleron + color + REPARAR (Hito 8) */
+        const int nBodyRows = GAR_ZONE_COUNT + 3;
+        if (s_item > nBodyRows - 1) s_item = nBodyRows - 1;
         if (!vinylEdit && sl && sl->loaded) {
             /* Ratón: clic selecciona la fila; sobre la ya seleccionada
                aplica (cambia hacia la derecha). */
@@ -686,14 +717,15 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
                 Rectangle pn2 = GaragePanelRect(scr, GetScreenWidth(),
                                                 GetScreenHeight());
                 Vector2 mp = GetMousePosition();
-                for (int i = 0; i < 7; i++) {
+                for (int i = 0; i < nBodyRows; i++) {
                     if (!CheckCollisionPointRec(mp,
                             GarageBodyRowRect(i, scr, pn2))) continue;
                     if (s_item == i) {
                         if (i <= GAR_ZONE_COUNT - 1) CycleZone(carIdx, i, 1);
                         else if (i == GAR_ZONE_COUNT) TuningCycleSpoiler(sl);
-                        else TuningCycleSpoilerColor(sl);
-                        PersistVisual(carIdx, sl);
+                        else if (i == GAR_ZONE_COUNT + 1) TuningCycleSpoilerColor(sl);
+                        else TryRepair(carIdx, sl);
+                        if (i <= GAR_ZONE_COUNT + 1) PersistVisual(carIdx, sl);
                     } else {
                         s_item = i;
                         AudioSysUiNavigate();
@@ -709,7 +741,9 @@ void UpdateGarageState(GameState *state, ModelSlot *slots, int *curSlot, float d
                 TuningCycleSpoiler(sl);
             if (s_item == GAR_ZONE_COUNT + 1 && (IsMenuLeftPressed() || IsMenuRightPressed()))
                 TuningCycleSpoilerColor(sl);
-            if (s_item >= GAR_ZONE_COUNT
+            if (s_item == GAR_ZONE_COUNT + 2 && IsMenuConfirmPressed())
+                TryRepair(carIdx, sl);
+            if (s_item >= GAR_ZONE_COUNT && s_item <= GAR_ZONE_COUNT + 1
                 && (IsMenuLeftPressed() || IsMenuRightPressed() || IsMenuConfirmPressed()))
                 PersistVisual(carIdx, sl);
         }
@@ -1356,11 +1390,12 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
             dy += (int)(4 * 22 + 6) * (int)s;
         }
     } else if (s_tab == GAR_TAB_CARROCERIA) {
-        const char *items[7] = {
+        const int nBodyRows = GAR_ZONE_COUNT + 3;
+        const char *items[8] = {
             kZoneNames[0], kZoneNames[1], kZoneNames[2], kZoneNames[3],
-            kZoneNames[4], "Aleron", "Color del aleron",
+            kZoneNames[4], "Aleron", "Color del aleron", "REPARAR",
         };
-        char vals[7][64];
+        char vals[8][64];
         if (carIdx >= 0 && slots[carIdx].loaded) {
             const ModelSlot *sl = &slots[carIdx];
             for (int i = 0; i < GAR_ZONE_COUNT; i++)
@@ -1369,10 +1404,13 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
             snprintf(vals[5], sizeof(vals[5]), "%s", TuningSpoilerName(sl->tuning.spoiler));
             snprintf(vals[6], sizeof(vals[6]), "%s",
                      TuningSpoilerColorName(sl->tuning.colorIdx));
+            int wear = SaveGetCarWear(ModelPathOf(carIdx));
+            snprintf(vals[7], sizeof(vals[7]), "%d%% (-%d)",
+                     wear, wear * GAR_REPAR_COST_PCT);
         } else {
-            for (int i = 0; i < 7; i++) snprintf(vals[i], sizeof(vals[i]), "-");
+            for (int i = 0; i < nBodyRows; i++) snprintf(vals[i], sizeof(vals[i]), "-");
         }
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < nBodyRows; i++) {
             Rectangle rr = GarageBodyRowRect(i, s, pn);
             bool sel = (i == s_item);
             if (sel) DrawRectangleRec(rr, Fade(UI_ACCENT, 0.22f));
