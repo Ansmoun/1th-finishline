@@ -417,6 +417,120 @@ PRESETS = {
         "force_opaque_targets": [],
         "mat_map": {},
     },
+    # Nissan Silvia S15 Spec-R (supercarmodels, uid 86513ca79930451f8f73b101
+    # 9451c583, CC-BY): 82 mallas Object_N, 80.8k tris, materiales semanticos
+    # (Paint1/Wheel1/Tire1/BrakeDisc1/...). Bahia de motor completa visible
+    # solo con capo abierto: drop_matsubstr (~6.5k tris). Ruedas fusionadas
+    # en 3 mallas (Tire1/Wheel1/BrakeDisc1): splits multiples con prefijos
+    # (los calipers quedan enteros: en la realidad no giran). Morro +Y
+    # (Hot11 rojo y=-7.66 = pilotos; eje delantero y=+5.5). Paint1 amarillo
+    # plano sin textura -> blanco tintable.
+    "s15": {
+        "yaw_deg": 0.0,
+        "target_len": 4.445,
+        # OJO: los Object_N de Blender no coinciden con los del glTF
+        # (Object_79/80 de Blender son piezas de carroceria). Resolver SIEMPRE
+        # por mat_substr (materiales originales Tire1/Wheel1/BrakeDisc1,
+        # aun vivos en la fase de splits). Los calipers no se splitean.
+        "wheel_split": None,
+        "wheel_split_extra": [
+            {"mesh": "", "mat_substr": "tire1", "prefix": "wtire",
+             "rest_mat": "exterior_chassis",
+             "cuts": [
+                 (1, 1, 2.84, 4.83, 0.0), (-1, 1, -2.84, 4.83, 0.0),
+                 (1, -1, 2.84, -4.87, 0.0), (-1, -1, -2.84, -4.87, 0.0)],
+             "r_cut": 1.55, "half_w": 0.75},
+            {"mesh": "", "mat_substr": "wheel1", "prefix": "wrim",
+             "rest_mat": "exterior_chassis",
+             "cuts": [
+                 (1, 1, 2.84, 4.83, 0.0), (-1, 1, -2.84, 4.83, 0.0),
+                 (1, -1, 2.84, -4.87, 0.0), (-1, -1, -2.84, -4.87, 0.0)],
+             "r_cut": 1.55, "half_w": 0.75},
+            {"mesh": "", "mat_substr": "brakedisc", "prefix": "wdisc",
+             "rest_mat": "exterior_chassis",
+             "cuts": [
+                 (1, 1, 2.84, 4.83, 0.0), (-1, 1, -2.84, 4.83, 0.0),
+                 (1, -1, 2.84, -4.87, 0.0), (-1, -1, -2.84, -4.87, 0.0)],
+             "r_cut": 1.55, "half_w": 0.75},
+        ],
+        "drop_matsubstr": ["turbo", "intercooler", "radiator", "intake",
+                           "filter", "fusebox", "heatshield", "sparkplug",
+                           "oilfiller", "wastegate", "mishimoto",
+                           "exhausthousing", "knhighflow"],
+        # NOMBRES POST-RENAME: el plan se construye tras apply_mat_map,
+        # asi que casa con los targets (carpaint_body...), no con los
+        # originales (paint1 ya no existe en ese punto).
+        "decimate_mat_rules": [
+            ("carpaint_body", 0.50), ("wheel_rim", 0.50),
+            ("interior_shell", 0.20), ("exterior_detail", 0.20),
+            ("light_front", 0.30), ("light_tail", 0.30),
+            ("exterior_chrome", 0.40), ("exterior_chassis", 0.20),
+            ("interior_dash", 0.20),
+        ],
+        "ao_bake": ["carpaint_body"],
+                "keep_tex": ["light", "hot", "ln3", "ln4", "glass", "window"],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("hot1", "light_tail", None),
+            ("ln4", "light_tail", None),
+            ("ln3", "light_front", None),
+            ("tire1", "tire", None),
+            ("wheel1", "wheel_rim", None),
+            ("brakedisc", "brake_disc", None),
+            ("brakecaliper", "brake_caliper", None),
+            ("windows1", "glass_windows", None),
+            ("paint", "carpaint_body", "white"),
+            ("needle", "interior_dash", None),
+            ("gaugecluster", "interior_dash", None),
+            ("shiftknob", "interior_dash", None),
+            ("seat", "interior_shell", None),
+            ("floormats", "interior_shell", None),
+            ("shiftboot", "interior_shell", None),
+            ("rearspeakers", "interior_shell", None),
+            ("interior1", "interior_shell", None),
+            ("undercarriage", "exterior_chassis", None),
+            ("frontsuspension", "exterior_chassis", None),
+            ("rearcoilovers", "exterior_chassis", None),
+            ("reardifferential", "exterior_chassis", None),
+            ("frontswaybar", "exterior_chassis", None),
+            ("chrome", "exterior_chrome", None),
+            ("reflection", "exterior_chrome", None),
+            ("line1", "exterior_detail", None),
+            ("badge", "exterior_detail", None),
+            ("boot", "exterior_detail", None),
+            ("sidemirror", "exterior_detail", None),
+            ("wipers", "exterior_detail", None),
+            ("gasfiller", "exterior_detail", None),
+            ("keyhole", "exterior_detail", None),
+            ("seal", "exterior_detail", None),
+            ("meshpart", "exterior_detail", None),
+            ("grille", "exterior_detail", None),
+            ("frontdress", "exterior_detail", None),
+            ("intermediate", "exterior_detail", None),
+            ("housings", "light_front", None),
+            ("hoodsprayers", "exterior_detail", None),
+            ("twinexit", "exterior_detail", None),
+            ("idk", "exterior_detail", None),
+            ("part", "exterior_detail", None),
+            ("texture", "exterior_detail", None),
+            ("trim", "exterior_detail", None),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "light_front", "light_tail", "wheel_rim",
+            "tire", "brake_disc", "brake_caliper", "interior_shell",
+            "interior_dash", "exterior_detail", "exterior_chrome",
+            "exterior_chassis",
+        ],
+        "mat_map": {
+            "wtire_0": ("tire", None), "wtire_1": ("tire", None),
+            "wtire_2": ("tire", None), "wtire_3": ("tire", None),
+            "wrim_0": ("wheel_rim", None), "wrim_1": ("wheel_rim", None),
+            "wrim_2": ("wheel_rim", None), "wrim_3": ("wheel_rim", None),
+            "wdisc_0": ("brake_disc", None), "wdisc_1": ("brake_disc", None),
+            "wdisc_2": ("brake_disc", None), "wdisc_3": ("brake_disc", None),
+        },
+    },
     # Suzuki Alto Works stylized (EddyNL, uid 467f2e28ff334919879841216766903b,
     # CC-BY) — DESCARTADO por el criterio de ruedas: Rims/Tires son mallas
     # unicas de 4 esquinas con geometria asimetrica (FL x=-12.5 vs FR x=+15.4,
@@ -548,9 +662,11 @@ def detect_wheel_cut(ob, params, scale):
     return cuts, r_cut, half_w
 
 
-def split_wheels(ob, cuts, r_cut, half_w, body_mat_name):
+def split_wheels(ob, cuts, r_cut, half_w, body_mat_name, prefix="wheel_cut"):
     """Corta las ruedas del mesh con bmesh: caras totalmente dentro del
-    cilindro de cada cluster -> 4 objetos nuevos con UVs y material."""
+    cilindro de cada cluster -> 4 objetos nuevos con UVs y material.
+    prefix permite varios splits por coche (S15: rin/neumatico/disco/caliper
+    en mallas separadas, cada una con las 4 ruedas fusionadas)."""
     import bmesh
     me = ob.data
     vv0 = np.array([vt.co[:] for vt in me.vertices])
@@ -586,12 +702,12 @@ def split_wheels(ob, cuts, r_cut, half_w, body_mat_name):
                     uv2 = bm2.loops.layers.uv.new("UVMap")
                 for lo, nlo in zip(f.loops, nf.loops):
                     nlo[uv2].uv = lo[uv].uv
-        nm = bpy.data.meshes.new("wheel_cut_%d" % idx)
+        nm = bpy.data.meshes.new("%s_%d" % (prefix, idx))
         bm2.to_mesh(nm)
         bm2.free()
         for m in me.materials:
             nm.materials.append(m)
-        nobj = bpy.data.objects.new("wheel_cut_%d" % idx, nm)
+        nobj = bpy.data.objects.new("%s_%d" % (prefix, idx), nm)
         bpy.context.scene.collection.objects.link(nobj)
         new_obs.append(nobj)
     # borrar del body las caras cortadas + vertices sueltos
@@ -736,7 +852,8 @@ def apply_mat_map(meshes, mat_map, force_opaque=(), force_opaque_targets=()):
             ob.data.materials.clear()
             ob.data.materials.append(dst)
     for ob in meshes:
-        if ob.name.startswith("wheel_cut_"):
+        base = ob.name.split(".")[0]
+        if base.startswith("wheel_cut_") and ob.name not in mat_map:
             assign_wheel_materials(ob)
     for ob in meshes:
         if not ob.data.materials or ob.data.materials[0] is None:
@@ -845,6 +962,33 @@ def strip_pbr(meshes):
             bsdf.inputs["Roughness"].default_value = 0.85
 
 
+def strip_textures(meshes, keep_substrs):
+    """Quita las texturas (nodos imagen) de los materiales cuyo nombre no
+    casa con keep_substrs: el look toon es flat y un rip con 79 materiales
+    semanticos arrastra 78 imagenes (15 MB) que el shader del juego no usa.
+    Luces y cristales conservan su textura (emision/forma)."""
+    if not keep_substrs:
+        return
+    kept = dropped = 0
+    for ob in meshes:
+        for m in ob.data.materials:
+            if m is None or not m.use_nodes:
+                continue
+            low = m.name.lower()
+            if any(k in low for k in keep_substrs):
+                kept += 1
+                continue
+            for n in list(m.node_tree.nodes):
+                if n.type == "TEX_IMAGE":
+                    for out in list(n.outputs):
+                        for lk in list(out.links):
+                            m.node_tree.links.remove(lk)
+                    m.node_tree.nodes.remove(n)
+                    dropped += 1
+    log("strip_textures: %d materiales con textura conservada, %d nodos fuera"
+        % (kept, dropped))
+
+
 def drop_meshes(meshes, substrs):
     """Borra mallas cuyo nombre contenga algun substr (LODs alternativos,
     variantes blur). Devuelve las que quedan."""
@@ -857,6 +1001,24 @@ def drop_meshes(meshes, substrs):
     return [ob for ob in meshes if ob not in kill]
 
 
+def drop_by_material(meshes, substrs):
+    """Borra mallas cuyo MATERIAL contenga algun substr (rips con bahia de
+    motor completa bajo un capo que el juego dibuja cerrado). Devuelve las
+    que quedan."""
+    kill = []
+    for ob in meshes:
+        for m in ob.data.materials:
+            if m is not None and any(s in m.name.lower()
+                                     for s in substrs):
+                kill.append(ob)
+                break
+    for ob in kill:
+        bpy.data.objects.remove(ob, do_unlink=True)
+    log("drop_matsubstr %s: %d mallas fuera, quedan %d"
+        % (substrs, len(kill), len(meshes) - len(kill)))
+    return [ob for ob in meshes if ob not in kill]
+
+
 def build_decimate_plan(meshes, rules):
     """Reglas (substr, ratio) sobre el nombre de malla, primera coincidencia."""
     out = {}
@@ -864,6 +1026,25 @@ def build_decimate_plan(meshes, rules):
         for sub, ratio in rules:
             if sub.lower() in ob.name.lower():
                 out[ob.name] = ratio
+                break
+    return out
+
+
+def build_decimate_plan_mat(meshes, rules):
+    """Igual que build_decimate_plan pero sobre el nombre del MATERIAL
+    (rips tipo S15 con 82 mallas Object_N sin semantica en el nombre)."""
+    out = {}
+    for ob in meshes:
+        for m in ob.data.materials:
+            if m is None:
+                continue
+            hit = None
+            for sub, ratio in rules:
+                if sub.lower() in m.name.lower():
+                    hit = ratio
+                    break
+            if hit is not None:
+                out[ob.name] = hit
                 break
     return out
 
@@ -956,6 +1137,8 @@ def main():
     meshes = import_glb(src)
     if P.get("drop_substr"):
         meshes = drop_meshes(meshes, P["drop_substr"])
+    if P.get("drop_matsubstr"):
+        meshes = drop_by_material(meshes, [t.lower() for t in P["drop_matsubstr"]])
     for oname, tris in P.get("expect_tris", {}).items():
         ob = next((o for o in meshes if o.name == oname), None)
         assert ob is not None and len(ob.data.polygons) > 0
@@ -975,6 +1158,19 @@ def main():
                               "carpaint_body")
         meshes = meshes + wheels
         meshes = [ob for ob in meshes if len(ob.data.vertices) > 0]
+    for ws in P.get("wheel_split_extra", ()):
+        body = next((o for o in meshes if o.name == ws["mesh"]), None)
+        if body is None and ws.get("mat_substr"):
+            body = next((o for o in meshes
+                         if any(m is not None
+                                and ws["mat_substr"].lower() in m.name.lower()
+                                for m in o.data.materials)), None)
+        assert body is not None, "wheel_split_extra: malla no encontrada"
+        wheels = split_wheels(body, ws["cuts"], ws["r_cut"], ws["half_w"],
+                              ws.get("rest_mat", "carpaint_body"),
+                              ws.get("prefix", "wheel_cut"))
+        meshes = meshes + wheels
+        meshes = [ob for ob in meshes if len(ob.data.vertices) > 0]
     oriented_frame(meshes, P["yaw_deg"], P["target_len"])
     if P.get("uniquify"):
         for ob in meshes:
@@ -987,10 +1183,13 @@ def main():
     apply_mat_map(meshes, mm, P.get("force_opaque", ()), targets)
     if P.get("strip_pbr"):
         strip_pbr(meshes)
+    strip_textures(meshes, P.get("keep_tex", []))
     flat_white_textures(meshes, P.get("ao_bake", []))
     plan = P.get("decimate")
     if P.get("decimate_rules"):
         plan = build_decimate_plan(meshes, P["decimate_rules"])
+    if P.get("decimate_mat_rules"):
+        plan = build_decimate_plan_mat(meshes, P["decimate_mat_rules"])
     decimate(meshes, plan)
     tris = verify(meshes)
     op_names = set(P.get("force_opaque", ())) | set(targets)
