@@ -12,6 +12,7 @@
 #include "car.h"
 #include "model.h"
 #include "japon.h"
+#include "track.h"
 #include "input.h"
 #include "rlgl.h"
 #include <math.h>
@@ -863,6 +864,54 @@ void CarSetTerrain(Car *c, float groundY, float slopeFwd, float slopeRight,
     c->offroad = !onRoad;
     if (fabsf(groundY - c->sus_groundY) > CAR_SUS_TELEPORT)
         SusSnap(c, groundY);
+}
+
+/* Hito 7 (b): colision con muros por sondas. El unico circulo central
+ * (r=1.15) dejaba hasta ~1 m de morro DENTRO del muro en choque frontal
+ * (media longitud del coche 2.2 m > radio 1.15). Tres sondas cubren los
+ * 4.4 m del coche; el golpe en morro/cola aplica ademas un par
+ * excentrico (delta-yaw = J*palanca/masa... via impulso lateral). */
+bool CarWallResolve(Car *c, CarWallInfo *out) {
+    static const float probeOff[3] = { 0.0f, 1.35f, -1.35f };
+    static const float probeR[3]   = { 1.15f, 0.90f, 0.90f };
+    const Vector3 fwd = CarForward(c);
+    const Vector3 rgt = CarRight(c);
+    CarWallInfo best = { false, 0.0f, (Vector2){ 0.0f, 0.0f }, -1 };
+    bool any = false;
+
+    for (int i = 0; i < 3; i++) {
+        Vector3 p = { c->position.x + fwd.x * probeOff[i], c->position.y,
+                      c->position.z + fwd.z * probeOff[i] };
+        Vector2 n;
+        float pen;
+        if (!TrackWallHit(p, probeR[i], &n, &pen)) continue;
+        any = true;
+        c->position.x += n.x * pen;
+        c->position.z += n.y * pen;
+
+        float vn = c->velocity.x * n.x + c->velocity.z * n.y;
+        if (vn < 0.0f) {
+            float imp = -vn;
+            c->velocity.x -= 1.35f * vn * n.x;
+            c->velocity.z -= 1.35f * vn * n.y;
+            c->yawRate *= 0.80f;
+            /* par excentrico: impulso lateral jt en la sonda con palanca
+             * probeOff: dYaw = lever * jt * masa / inercia (J = jt*masa) */
+            float jt = -(1.35f * vn) * (n.x * rgt.x + n.y * rgt.z);
+            float inertia = c->spec.inertia > 100.0f ? c->spec.inertia : 1500.0f;
+            float dYaw = -probeOff[i] * jt * c->spec.mass / inertia;
+            c->yawRate += clampf(dYaw, -2.5f, 2.5f);
+            if (imp > best.impulse) {
+                best.hit = true; best.impulse = imp;
+                best.normal = n; best.probe = i;
+            }
+        } else if (!best.hit) {
+            best.hit = true; best.impulse = 0.0f;
+            best.normal = n; best.probe = i;
+        }
+    }
+    if (out) *out = best;
+    return any;
 }
 
 void CarDraw(const Car *car) {
