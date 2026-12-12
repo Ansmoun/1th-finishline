@@ -1,17 +1,35 @@
-# Licencias — alerones de tuning GLB (hito 2)
+# Licencias — alerones de tuning GLB (hito 2, separados)
 
-2 alerones en coordenadas de pieza: origen en la base de los soportes,
+8 alerones en coordenadas de pieza: origen en la base de los soportes,
 centrado en X, arriba = +Y, largo del coche = Z. El juego los ancla al
-maletero con medidas del bbox de cada coche (tuning.c, variantes 5 y 6).
+maletero con medidas del bbox de cada coche (tuning.c, variantes 5-12).
+CADA opcion del taller monta exactamente 1 aleron (orden del admin
+2026-12-12 pm; antes los kits venian con varias alas y soportes
+entremezclados en una sola malla).
 
-| Archivo                 | Pieza                                  | Autor        | Licencia  | Origen                                                    |
-|-------------------------|----------------------------------------|--------------|-----------|-----------------------------------------------------------|
-| aleron-devpoly-gt.glb   | "Ultimate Car Spoiler Pack" (Cube.018) | DevPoly3D    | CC-BY 4.0 | sketchfab.com/3d-models/61834dfc0ef444e8a41e10477dd5318c  |
-| aleron-bcl-gt.glb       | "Big Country Labs Style Spoiler Wing"  | Socksthecat  | CC-BY 4.0 | sketchfab.com/3d-models/a0e040a6c7aa40babe210e9e7637a846  |
+| Archivo                    | Pieza                                  | Autor        | Licencia  | Origen                                                    |
+|----------------------------|----------------------------------------|--------------|-----------|-----------------------------------------------------------|
+| aleron-gt-bajo.glb         | "Big Country Labs Style Spoiler Wing"  | Socksthecat  | CC-BY 4.0 | sketchfab.com/3d-models/a0e040a6c7aa40babe210e9e7637a846  |
+| aleron-gt-cuello.glb       | "Big Country Labs Style Spoiler Wing"  | Socksthecat  | CC-BY 4.0 | sketchfab.com/3d-models/a0e040a6c7aa40babe210e9e7637a846  |
+| aleron-gt-plano.glb        | "Big Country Labs Style Spoiler Wing"  | Socksthecat  | CC-BY 4.0 | sketchfab.com/3d-models/a0e040a6c7aa40babe210e9e7637a846  |
+| aleron-gt-medio.glb        | "Big Country Labs Style Spoiler Wing"  | Socksthecat  | CC-BY 4.0 | sketchfab.com/3d-models/a0e040a6c7aa40babe210e9e7637a846  |
+| aleron-gt-alto.glb         | "Big Country Labs Style Spoiler Wing"  | Socksthecat  | CC-BY 4.0 | sketchfab.com/3d-models/a0e040a6c7aa40babe210e9e7637a846  |
+| aleron-devpoly-a.glb       | "Ultimate Car Spoiler Pack"            | DevPoly3D    | CC-BY 4.0 | sketchfab.com/3d-models/61834dfc0ef444e8a41e10477dd5318c  |
+| aleron-devpoly-b.glb       | "Ultimate Car Spoiler Pack"            | DevPoly3D    | CC-BY 4.0 | sketchfab.com/3d-models/61834dfc0ef444e8a41e10477dd5318c  |
+| aleron-devpoly-c.glb       | "Ultimate Car Spoiler Pack"            | DevPoly3D    | CC-BY 4.0 | sketchfab.com/3d-models/61834dfc0ef444e8a41e10477dd5318c  |
 
 - Descarga: 2026-12-12 via API de Sketchfab con token del admin (sesion BRAVO).
-- aleron-devpoly-gt: 412 tris, 1 material. aleron-bcl-gt: 5638 tris, 1
-  material (piezas Deck/Posts unificadas; el color lo manda el tinte del
-  sistema de spoiler del juego).
-- El GLB del pack DevPoly3D trae 19 variantes en fila; se extrae la mayor
-  (con endplates) como representante GT.
+- Separacion: tools/cars/split_alerones.py (componentes conexas por isla,
+  1 ala + 1 par de soportes por GLB, base rebasada a z=0). Sondas de cada
+  GLB: centro_x = 0.000, base z = 0.000, 80-3436 tris.
+- BCL (5638 tris crudos, 238 islas): el kit traia 1 ala + 7 pares de
+  soportes a distintas alturas. Las 5 variantes GT combinas el ala con
+  cada par; "GT alto" usa los soportes altos del kit con el ala recolocada
+  sobre ellos (el kit no traia ala a esa altura: reconstruccion a validar
+  por el admin en la lamina).
+- DevPoly (412 tris crudos, 26 islas): 3 disenos separados por columna |x|.
+  Los fragmentos sin pareja quedaron fuera; el pack original trae 19
+  variantes en fila (solo 3 reconstruibles limpio).
+
+- Veredicto estetico por lamina: ia-read/laminas-sesion-2026-12-12/
+  (hoja_tuning.png y siguientes de la sesion).
