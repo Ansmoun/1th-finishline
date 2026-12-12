@@ -730,7 +730,12 @@ static void CarPhysicsStep(Car *c, float dt) {
 
     float nvx = c->velocity.x * fwd.x + c->velocity.z * fwd.z;
     float nvy = c->velocity.x * rgt.x + c->velocity.z * rgt.z;
-    if (fabsf(nvx) < CAR_LOW_VX_THRESH) {
+    /* El desangre mata jitter en parado, pero si se aplica con gas pelea
+     * contra la traccion: punto fijo vx = a/CAR_LOW_VX_BLEED, y todo coche
+     * con arranque < 0.6*6 = 3.6 m/s^2 queda clavado para siempre (coche
+     * 10: a=3.40 -> vx=0.53 km/h eterno). Solo desangra sin input, como el
+     * bloque de parada de arriba. */
+    if (fabsf(nvx) < CAR_LOW_VX_THRESH && th <= 0.0f) {
         float bleed = fmaxf(0.0f, 1.0f - CAR_LOW_VX_BLEED * dt);
         float yawBleed = fmaxf(0.0f, 1.0f - CAR_LOW_YAW_BLEED * dt);
         float dvx = nvx * bleed - nvx;
