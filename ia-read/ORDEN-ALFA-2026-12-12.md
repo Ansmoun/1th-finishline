@@ -3,6 +3,13 @@
 ## Sesión: 7 horas 30 minutos de trabajo efectivo
 
 SESIÓN ACTIVA. Reloj corriendo; la ÚNICA condición de parada es el reloj.
+**PROHIBIDO PARAR ANTES DE HORA BAJO NINGUNA CIRCUNSTANCIA**: la jornada
+termina SOLO cuando se cumplan las 7 h 30 m. Cualquier intento de parar,
+pausar o "esperar instrucciones" antes de esa hora es UN ERROR. Si
+cumples todos los objetivos y sobra tiempo, NO pidas permiso ni te
+detengas: propón y ejecuta tus PROPIOS objetivos adicionales (pulido,
+tests, mejoras de tu territorio) hasta que el reloj llegue al final de
+la jornada.
 Commit + push cada 20 minutos como máximo (WIP vale, commits en español,
 directo a `main`). Prohibido sleeps largos (proceso en background + poll
 cada 5-15 s). Máximo 20 llamadas de análisis de imagen POR RESPUESTA; el
