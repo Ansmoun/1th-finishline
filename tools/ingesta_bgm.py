@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ingesta de piezas de OpenTracks (ex DOVA-SYNDROME) al catalogo A2.
+"""Ingesta de piezas web (OpenTracks ex DOVA-SYNDROME, Amacha) al catalogo A2.
 
 Patron de adaptacion identico al de las piezas OGA (docs/verificacion/
 musica/README.md): mezcla a mono, remuestreo a 22050 Hz, recorte
@@ -19,8 +19,8 @@ Verificacion: tools/verifica_loops.py (RMS de costura vs interior y
 salto de muestra). El veredicto estetico es del admin.
 
 Uso:
-  python3 tools/ingesta_dova.py ENTRADA.mp3 SALIDA.wav [--loop-a S --loop-t S]
-  python3 tools/ingesta_dova.py --probe SALIDA.wav   (sonda de costura)
+  python3 tools/ingesta_bgm.py ENTRADA.mp3 SALIDA.wav [--loop-a S --loop-t S]
+  python3 tools/ingesta_bgm.py --probe SALIDA.wav   (sonda de costura)
 """
 import argparse
 import sys
