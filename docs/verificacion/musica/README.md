@@ -54,6 +54,30 @@ Los archivos `_EXTRACTO.wav` son extractos mono 22050 Hz para documentación
 7. Verificación numérica: `tools/verifica_loops.py` (RMS de costura vs
    interior y salto de muestra en la costura).
 
+## Ingesta OpenTracks (ex DOVA-SYNDROME) 2026-12-12
+
+Ampliación del catálogo con identidad japonesa (propuesta
+`docs/PROPUESTA-MUSICA-JAPONESA-LIBRE.md`). Licencia verificada por pieza:
+el JSON-LD de cada página de detalle declara `license` apuntando a la
+licencia de uso libre de OpenTracks (comercial incluido) y los keywords de
+instrumentación confirman que son instrumentales (sin keywords de
+ボーカル/コーラス). BPM declarado por el autor cuando lo indica; en el resto,
+estimado por autocorrelación de envolvente de onsets y anotado como "~".
+
+| Pieza integrada (assets/audio) | Candidato (este directorio) | Página | Autor | BPM | Duración loop | Costura (ratio/salto) |
+|---|---|---|---|---|---|---|
+| race_jrock_battle.wav | candidato_dova_5060_will_you_still_cry.mp3 | https://dova-s.jp/bgm/detail/5060 | まんぼう二等兵 | 177 (autor) | 108.5 s | 1.07 / 0.71 |
+| race_pop_funnyfield.wav | candidato_dova_209_absolute_funny_field.mp3 | https://dova-s.jp/bgm/detail/209 | 稿屋 隆 | ~171 | 90.0 s | 0.97 / 0.59 |
+| race_funk_trickstyle.wav | candidato_dova_10367_trick_style_EXTRACTO.wav | https://dova-s.jp/bgm/detail/10367 | まんぼう二等兵 | 145 (autor) / ~150 | 90.0 s | 0.82 / 0.84 |
+
+Adaptación con `tools/ingesta_dova.py` (mismo patrón que las piezas OGA:
+mono, 22050 Hz, 16-bit, RMS -15 dBFS, pico -0.7 dBFS). Para
+race_jrock_battle.wav el corte usa los puntos de loop declarados por el
+propio autor en la página de la pieza (始点 00:10.847 / 終点 01:59.322),
+sin crossfade. Los originales completos pesan >8 MB y se guardan tal
+cual; para Trick style se conserva extracto del tramo usado (patrón
+`_EXTRACTO` del barrido OGA) más la URL fuente.
+
 ## Descarte de candidatos
 
 - "06-06-19 Synthwave" (CC-BY-SA): licencia ShareAlike NO permitida por la

@@ -2,8 +2,9 @@
 
 Catálogo musical A1(c) (2026-12-09): piezas nuevas desde OpenGameArt,
 adaptadas a loop de juego (90-120 s, 22050 Hz mono 16-bit, costura
-crossfade cola→pre-roll). La música generada por código anterior fue
-rechazada por el admin y retirada de la rotación.
+crossfade cola→pre-roll). Ampliado (2026-12-12) con piezas de OpenTracks
+(ex DOVA-SYNDROME), misma adaptación. La música generada por código
+anterior fue rechazada por el admin y retirada de la rotación.
 
 Adaptación propia (recorte alineado a compás, loop con crossfade,
 remuestreo, mezcla a mono, normalización RMS): no altera la licencia del
@@ -12,6 +13,9 @@ origen. Atribución obligatoria para CC-BY (la CI la verifica con
 
 | Archivo       | Origen                                          | Licencia |
 |---------------|-------------------------------------------------|----------|
+| race_jrock_battle.wav | OpenTracks (ex DOVA-SYNDROME): "Will you still cry?" de まんぼう二等兵 — https://dova-s.jp/bgm/detail/5060 (adaptado: loop 108.5 s en los puntos de loop declarados por el autor, 10.847-119.322 s) | Licencia de uso libre de OpenTracks (https://opentracks.com/help/articles/license/), comercial incluido |
+| race_pop_funnyfield.wav | OpenTracks (ex DOVA-SYNDROME): "ABSOLUTE FUNNY FIELD" de 稿屋 隆 — https://dova-s.jp/bgm/detail/209 (adaptado: loop 90.0 s, pre-roll 1.2 s) | Licencia de uso libre de OpenTracks (https://opentracks.com/help/articles/license/), comercial incluido |
+| race_funk_trickstyle.wav | OpenTracks (ex DOVA-SYNDROME): "Trick style" de まんぼう二等兵 — https://dova-s.jp/bgm/detail/10367 (adaptado: loop 90.0 s, pre-roll 1.2 s) | Licencia de uso libre de OpenTracks (https://opentracks.com/help/articles/license/), comercial incluido |
 | menu_loop.wav | OpenGameArt: "Retroracing Menu (Synthwave)" de bogart-vgm — https://opengameart.org/content/retroracing-menu-synthwave (adaptado: loop 21.5 s) | CC-BY 4.0 |
 | race_loop.wav | Generado por `tools/gen_music.py` (128 BPM, 15 s) — pieza ORIGINAL (fallback) | CC0 1.0 |
 | race_eurobeat_fever.wav | OpenGameArt: "Fever Stadium" de mintodog — https://opengameart.org/content/fever-stadium (adaptado: loop 90.7 s) | CC0 1.0 |
