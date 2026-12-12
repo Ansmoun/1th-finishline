@@ -60,6 +60,21 @@ int     JaponWalktestCalzada(float *worstOut, int *worstLodOut);
  * GANCHO QA/ALFA */
 int     JaponRailSubdiv(float ax, float az, float bx, float bz,
                         float cx, float cz, float segLen);
+/* Hito 3: QA numerica de entorno para la sonda japon_entorno_probe:
+ * cobertura del guardarraya W-beam en curvas (r<40 m, criterio B7),
+ * hueco maximo entre postes (rejilla de 4 m) y conteo de rocas
+ * instanciadas (arbustos near-field + rocas de talud horneadas).
+ * GANCHO QA/BRAVO */
+typedef struct {
+    int   routeSegs;
+    int   curveSegs;      /* tramos con r < 40 m */
+    int   railSegs;       /* tramos con guardarraya (alguna mano) */
+    int   wallCurveSegs;  /* curvas con guardarraya */
+    float maxPostGap;     /* hueco maximo entre postes (m) */
+    int   rockBushInst;   /* rocas near-field (bush3d) en chunks de ruta */
+    int   rockSlopeInst;  /* rocas de talud horneadas en chunks de ruta */
+} JpnEntornoQA;
+void    JaponEntornoQA(JpnEntornoQA *out);
 /* C7: secciones nombradas por hitos reales de Gunma a lo largo del bucle
  * (Pueblo de Ogo -> Subida al Akagi -> Cima -> Bajada al Onuma -> Orilla
  * -> Regreso). Boundaries derivados del perfil real (pueblo, macizo
