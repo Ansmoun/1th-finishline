@@ -90,22 +90,47 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
   Créditos añadidos a `assets/data/creditos.txt` vía gen_creditos.py
   (etiqueta "Escapes") + `assets/tuning/escapes/LICENSES.md`. Commit 862dd56.
 
+## 7. Capos con toma de aire (3 piezas)
+
+- `assets/tuning/capos/`: capo-scoop-a/b/c.glb (~1870-2270 tris cada uno,
+  normalizados a ~0.57×1.20×0.35 m; planos de suelo basura de las fuentes
+  descartados con regla 1.4× malla principal). Ingesta:
+  `tools/cars/ingesta_capos.py`. Láminas: `ia-read/laminas-capos-2026-12-12/`.
+  Créditos etiqueta "Capos". Commit 58689a4.
+
+## 8. Parachoques delantero+trasero frear (2 piezas)
+
+- `assets/tuning/bumpers/bumper-front-frear.glb` (928 tris,
+  1.70×0.24×0.34 m) y `bumper-rear-frear.glb` (768 tris, 1.70×0.24×0.16 m),
+  separados de "Front And Rear Bumper 3d" (rice129, CC-BY). Ingesta:
+  `tools/cars/ingesta_bumper_fr.py`. Láminas:
+  `ia-read/laminas-tuning-2026-12-12/lamina_bumper-{front,rear}-frear.png`.
+  Créditos añadidos. Commit 6c20c54.
+- Descartado "Nissan Silvia S15 Custom Bumper - FR Legends" (SBast):
+  derivado de assets de otro juego (mismo principio que el blacklist
+  nfs/forza/gta/minecraft); no ingerido sin visto bueno del admin.
+- Faldones (side skirts): sin candidatos utilizables en Sketchfab con
+  licencia válida tras 6 queries (solo ropa y un scan completo de S15).
+  Pendiente para otro turno o de fabricación propia.
+
 ## 4. Hojas de revisión para el admin
 
 - `ia-read/laminas-reemplazos-2026-12-12/`: laminas toon de los 10 coches
   nuevos, raw de candidatos, `hoja_coches_31.png` (flota completa 31).
-- `ia-read/laminas-tuning-2026-12-12/`: 10 piezas nuevas + hoja.
+- `ia-read/laminas-tuning-2026-12-12/`: 10 piezas nuevas + hoja, más
+  bumpers frear y hoja_bumpers_fr.png.
 - `ia-read/laminas-escapes-2026-12-12/`: 3 escapes + hoja_escapes.png.
+- `ia-read/laminas-capos-2026-12-12/`: 3 capos + hoja_capos.png.
 
-## Verificación final
+## Verificación final (re-ejecutada tras los 4 commits de tuning)
 
 - `RAYLIB_BASE=/tmp/raylib RAYLIB_PLATFORM=PLATFORM_MEMORY ./build.sh` →
   0 warnings, binario OK.
 - smoke 25 s → exit 124 (correcto).
 - wheeltest 32/32 OK (RESUMEN: ok=32 problemas=0 sinRuedas=0).
-- stats_h7_test OK, garage_test 0 fallos, arranque_flota_test OK,
-  rin_glb_probe 155 sets 0 fallos, garage_rines_qa OK.
-- gen_creditos OK (27 VRM, 32 filas coches/audio/música).
+- stats_h7_test OK, garage_test 0 fallos, arranque_flota_test OK (0 fallos),
+  rin_glb_probe 155 sets 0 fallos, garage_rines_qa OK (0 px fuera de franja).
+- gen_creditos OK (27 VRM, 32 filas coches/audio/música, +3 Escapes +3 Capos).
 
 ## Commits (main)
 
@@ -119,6 +144,9 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
 - ff27a67 Tuning: 6 bumpers + 4 alerones Evo VI
 - da1861b Interior de carreras (jaula/baquet/volante)
 - 862dd56 Tuning: 3 escapes universales + créditos + láminas
+- 5f618b0 ENTREGA: secciones interior y escapes
+- 58689a4 Tuning: 3 capos con toma de aire + créditos + láminas
+- 6c20c54 Tuning: parachoques frear separados + créditos + láminas
 - + commit final de hojas y esta ENTREGA.
 
 ## Peticiones de interface (para ALFA / coordinación)
