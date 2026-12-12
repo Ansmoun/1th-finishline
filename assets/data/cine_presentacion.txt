@@ -1,0 +1,9 @@
+# Hito 10: cinematica de PRESENTACION (coche/trazada): barrido lateral
+# bajo + subida a toma aerea de la trazada.
+# Datos por keyframe: t  dx dy dz  tx ty tz  fov
+# Los offsets son relativos al coche en la salida (rotados por su yaw).
+0.0  -6.0  0.8   2.0   0.0  0.6  0.0   50
+1.6  -6.5  0.7  -3.0   0.0  0.6  0.0   50
+3.2   0.0  1.2  -7.0   0.0  0.7  0.0   52
+5.0   8.0  9.0 -14.0   0.0  0.5 -6.0   55
+7.0  16.0 20.0 -26.0   0.0  0.0 -12.0  58

@@ -21,6 +21,7 @@
 #include "drift_fx.h"
 #include "car_damage.h"
 #include "campeonato.h"
+#include "cine.h"
 #include "world.h"
 #include "japon.h"
 #include "japon_debug.h"
@@ -638,6 +639,14 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
     }
     car->position = TrackStartPos();
     car->yaw = TrackStartYaw();
+    /* Hito 10 (E2E): 1TH_CINE=<id> reproduce esa cinematica al arrancar
+       la primera carrera (sonda CINE_PROBE por keyframe). */
+    static int s_cinePlayed = 0;
+    const char *cineEnv = getenv("1TH_CINE");
+    if (!s_cinePlayed && cineEnv && cineEnv[0]) {
+        CinePlay(cineEnv, car->position, car->yaw);
+        s_cinePlayed = 1;
+    }
     /* F3 (E2E): 1TH_AUTOPLAY_SPAWN_U=<u> nace sobre la ruta en ese
        progreso (0..1) mirando en sentido de carrera: valida el cierre
        de un objetivo (meta en u dado) sin una vuelta completa. Inerte
@@ -1384,7 +1393,46 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         ChaseCamCycle(cc);
         s_camMsgT = 2.0f;
     }
-    ChaseCamUpdate(cc, car, dt);
+    /* Hito 10: mientras corre una cinematica, la camara es la scripted
+       (skip con ESC/ENTER/ESPACIO; probe por keyframe para E2E). */
+    if (CineActive()) {
+        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_ENTER)
+            || IsKeyPressed(KEY_KP_ENTER) || IsKeyPressed(KEY_SPACE)) {
+            CineSkip();
+            static bool s_cineProbeQ = false;
+            static bool s_cineProbeInit = false;
+            if (!s_cineProbeInit) {
+                s_cineProbeQ = getenv("1TH_CINE_PROBE") != NULL;
+                s_cineProbeInit = true;
+            }
+            if (s_cineProbeQ) printf("CINE_PROBE skip\n");
+        }
+        int prevKf = CineLastKeyIdx();
+        CineUpdate(dt);
+        static bool s_cineProbeQ2 = false;
+        static bool s_cineProbeInit2 = false;
+        if (!s_cineProbeInit2) {
+            s_cineProbeQ2 = getenv("1TH_CINE_PROBE") != NULL;
+            s_cineProbeInit2 = true;
+        }
+        if (s_cineProbeQ2) {
+            if (CineLastKeyIdx() > prevKf) {
+                Camera3D cp = CinePose();
+                printf("CINE_PROBE id=%s t=%.2f kf=%d pos=(%.1f,%.1f,%.1f) "
+                       "fov=%.0f\n", CineCurrentId(), CineClock(),
+                       CineLastKeyIdx(),
+                       cp.position.x, cp.position.y, cp.position.z, cp.fovy);
+            }
+            if (!CineActive()) printf("CINE_PROBE end\n");
+        }
+        cc->cam = CinePose();
+    } else {
+        ChaseCamUpdate(cc, car, dt);
+    }
+
+    /* Hito 10: presentacion del coche/trazada a demanda (K). */
+    if (IsKeyPressed(KEY_K) && !CineActive())
+        CinePlay("presentacion", car->position, car->yaw);
 
     if (IsKeyPressed(KEY_F1)) *showHud = !*showHud;
     if (IsKeyPressed(KEY_F7)) ModelToggleUvFlipV();
@@ -1938,6 +1986,14 @@ int main(void) {
                        (int)(15 * UIGetScale()), Fade(UI_ACCENT, 0.95f));
             }
             if (showHud) DrawTelemetry(&car, curSlot, slots, devMode);
+            /* Hito 10: barras de cinematica (tapan el HUD: sin solapes
+               con el cluster/uisnap mientras la camara es scripted). */
+            if (CineActive()) {
+                int bar = GetScreenHeight() / 9;
+                DrawRectangle(0, 0, GetScreenWidth(), bar, BLACK);
+                DrawRectangle(0, GetScreenHeight() - bar, GetScreenWidth(),
+                              bar, BLACK);
+            }
             if (state == GAME_STATE_PAUSE) {
                 DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, 0.65f));
                 DrawPauseState();
