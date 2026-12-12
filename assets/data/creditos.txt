@@ -31,22 +31,6 @@ Modelo "Kaori" © Shito — VRoid Hub (sin credito requerido)
 Modelo "AC6 allmind" © rookie_arai — VRoid Hub (sin credito requerido)
 
 == COCHES
-Coche evo9.glb © VeTi (CC-BY-SA) — Stunt Rally
-Coche brz.glb © Socksthecat (CC-BY 4.0) — Stunt Rally
-Coche sr_xz.glb © Neubi (CC0) — Stunt Rally
-Coche sr_sz.glb © cobe571 (CC-BY) — Stunt Rally
-Coche sr_s8.glb © lubomircenovsky (CC-BY-SA 3.0) — Stunt Rally
-Coche sr_fn.glb © Neubi (CC-BY-SA) — Stunt Rally
-Coche sr_lk4.glb © clarabox (CC0) — Stunt Rally
-Coche sr_hi.glb © ANDREO12 (CC-BY 4.0) — Stunt Rally
-Coche sr_y7.glb © hasapeta (CC-BY) — Stunt Rally
-Coche sr_360.glb © Tyler Fric (GPL v3 (VDrift)) — Stunt Rally
-Coche sr_3S.glb © Kevin Miller / Dick Maurer (GPL v3 (VDrift)) — Stunt Rally
-Coche sr_CT.glb © vis-art.de / Dick Maurer (GPL v3 (VDrift)) — Stunt Rally
-Coche sr_FM.glb © scrawl (CC-BY-SA) — Stunt Rally
-Coche sr_N1.glb © Super Racing (UPG13000), import CryHam (GPL v3) — Stunt Rally
-Coche sr_S1.glb © Super Racing (UPG15000), import CryHam (GPL v3) — Stunt Rally
-Coche sr_TC6.glb © Ny (GPL v3 (VDrift)) — Stunt Rally
 Coche r34_toon.glb © Lexyc16 — Sketchfab (CC-BY 4.0)
 Coche ae86_toon.glb © Lexyc16 — Sketchfab (CC-BY 4.0)
 Coche gt86.glb © Racing Carz U3D — Sketchfab (CC-BY 4.0)
@@ -68,7 +52,6 @@ Coche evo9h_toon.glb © heynic (vecarz) — Sketchfab (CC-BY 4.0)
 Coche evo6h_toon.glb © heynic (www.vecarz.com) — Sketchfab (CC-BY 4.0)
 Coche s2k_toon.glb © JUSTGAME — Sketchfab (CC-BY 4.0)
 Coche r32dh_toon.glb © David_Holiday — Sketchfab (CC-BY 4.0)
-Motor assets/cars/audio/*_engine.wav (10) © GPL v3 — VDrift
 
 == MUSICA Y SFX
 Audio assets/audio/race_jrock_battle.wav — OpenTracks (ex DOVA-SYNDROME): "Will you still cry?" de まんぼう二等兵 — https://dova-s.jp/bgm/detail/5060 (adaptado: loop 108.5 s en los puntos de loop declarados por el autor, 10.847-119.322 s) (Licencia de uso libre de OpenTracks (https://opentracks.com/help/articles/license/), comercial incluido)
