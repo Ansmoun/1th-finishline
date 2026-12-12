@@ -30,6 +30,9 @@ FILES = [
     "assets/audio/race_arcade_tune.wav",
     "assets/audio/race_hyperflight.wav",
     "assets/audio/race_funky_house.wav",
+    "assets/audio/race_jrock_battle.wav",
+    "assets/audio/race_pop_funnyfield.wav",
+    "assets/audio/race_funk_trickstyle.wav",
 ]
 
 def read(path):
