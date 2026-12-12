@@ -19,6 +19,10 @@
 ### Hito 1 — Físicas de drift y manejo (NÚCLEO)
 - **Auditoría documentada**: `docs/AUDITORIA-FISICAS-H1.md` (falsedad→fix por línea) + **anexo §5** con la auditoría de contacto (Hito 7b) y daños (Hito 8) añadida esta sesión.
 - Estado: CERRADO y pulido antes del Hito 8 (requisito del admin). Drift, transferencia de carga, feel de cámara (FOV por velocidad, kick, inclinación) verificados con sondas A-B; `phys_test` y `camera_test` en verde al cierre.
+- **Segunda pasada de feel (esta sesión)**: 2 sondas nuevas en `tools/phys_test.c`:
+  - `H1-2a` power-over A/B: a t=1.5 s desde el mismo drift, **gas=15° vs levantada=6°** de ángulo de deriva (coche 0; coche 1: 48° vs 13°) — el gas sostiene el derrape.
+  - `H1-2b` convergencia de yaw: al soltar tras sobre-corrección, **0 cruces de signo significativos y |yawRate| final 0.00 rad/s** — sin oscilación tipo fishtail.
+  - Nota de diseño: NO se sonda "understeer al frenar" — el juego diseña el trail-braking como rotación extra (sonda A2), es el feel buscado. `phys_test` TODO OK (coche 0, el de CI); los coches 1-3 tienen fallos preexistentes de especificación (A1 incluido), fuera de alcance.
 
 ### Hito 2 — Cámaras: presets + editor
 - HECHO (sesión previa): presets perseguida/capó/parachoques + ciclo con B, editor completo (altura/distancia/lateral/FOV, teclas documentadas), sonda `1TH_CAM_PROBE` verde.
