@@ -207,6 +207,8 @@ static int *s_secHashItems = NULL;
 static int s_routeN = 0;
 static float s_routeLen = 0.0f;
 
+static void QaFlagsInit(void); /* Hito 3: hooks JPN_NO_BUSH3D/JPN_NO_RAILS */
+
 static int s_hashStart[JPN_HASH_DIM * JPN_HASH_DIM + 1];
 static int *s_hashItems = NULL;
 static int s_hashItemCount = 0;
@@ -3919,6 +3921,7 @@ static bool Tree3DCandidate(float x, float z, Tree3DInst *out);
 bool JaponLoadData(void)
 {
     if (s_dataLoaded) return true;
+    QaFlagsInit();
     char path[256];
     FILE *f = NULL;
     snprintf(path, sizeof(path), JPN_ASSET_DIR "tiles.bin");
@@ -4653,6 +4656,98 @@ int JaponRailSubdiv(float ax, float az, float bx, float bz,
     return RailSubdiv(ax, az, bx, bz, cx, cz, segLen);
 }
 
+/* Hito 3: QA numerica de entorno (guardarraya + rocas) para la sonda
+ * tools/japon_entorno_probe.c y el A/B de props (JPN_NO_RAILS /
+ * JPN_NO_BUSH3D). Todo determinista: curvatura por sagitta con los puntos
+ * i-4,i,i+4 (mismo criterio r<40 m que los delineadores B7), postes de la
+ * rejilla global de 4 m del rail, y rocas contadas por chunk de ruta con
+ * las mismas funciones deterministas que hornean. */
+static int Bushes3DPositions(float ox, float oz, Tree3DInst *out, int max);
+static int RocksAOPositions(float x0, float z0, Tree3DInst *out, int max);
+
+void JaponEntornoQA(JpnEntornoQA *out)
+{
+    if (out == NULL) return;
+    memset(out, 0, sizeof(*out));
+    if (s_routeN < 8) return;
+    out->routeSegs = s_routeN - 1;
+    float maxGap = 0.0f;
+    for (int i = 4; i + 4 < s_routeN; i++) {
+        float ax = s_routeP[i - 4].x, az = s_routeP[i - 4].y;
+        float bx = s_routeP[i].x, bz = s_routeP[i].y;
+        float cx = s_routeP[i + 4].x, cz = s_routeP[i + 4].y;
+        float chL = sqrtf((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+        float Dx = bx - 2.0f * ((ax + cx) * 0.5f) + ax;
+        float Dz = bz - 2.0f * ((az + cz) * 0.5f) + az;
+        float Dl = sqrtf(Dx * Dx + Dz * Dz);
+        float r = (Dl > 1e-5f) ? chL * chL / (8.0f * Dl) : 1e9f;
+        bool isCurve = (r < 40.0f);
+        if (isCurve) out->curveSegs++;
+        bool hasRail = (s_routeWall[i] != 0);
+        if (hasRail) {
+            out->railSegs++;
+            if (isCurve) out->wallCurveSegs++;
+            float len = s_routeS[i + 1] - s_routeS[i];
+            int q0 = (int)(s_routeS[i] / 4.0f) + 1;
+            int q1 = (int)(s_routeS[i + 1] / 4.0f);
+            int nP = (q1 >= q0) ? (q1 - q0 + 1) : 0;
+            if (nP > 0 && len > 1e-3f) {
+                float gap = len / (float)nP;
+                if (gap > maxGap) maxGap = gap;
+            } else if (len > 1e-3f) {
+                /* tramo con rail pero sin poste dentro: hueco = longitud */
+                if (len > maxGap) maxGap = len;
+            }
+        }
+    }
+    out->maxPostGap = maxGap;
+
+    /* rocas: chunks unicos tocados por la ruta (muestra el corredor de la
+     * trazada, que es donde se evaluÃºa la composicion), mismos generadores
+     * que el horneado */
+    unsigned char seen[4096];
+    memset(seen, 0, sizeof(seen));
+    Tree3DInst tmp[JPN_BUSH3D_PER_CHUNK];
+    int seenN = 0;
+    for (int i = 0; i + 1 < s_routeN && seenN < 4096; i++) {
+        float mx = 0.5f * (s_routeP[i].x + s_routeP[i + 1].x);
+        float mz = 0.5f * (s_routeP[i].y + s_routeP[i + 1].y);
+        int ci = (int)floorf(mx / JPN_CHUNK_SIZE);
+        int cj = (int)floorf(mz / JPN_CHUNK_SIZE);
+        unsigned key = (unsigned)(((ci & 31) << 5) | (cj & 31));
+        if (seen[key]) continue;
+        seen[key] = 1;
+        seenN++;
+        float ox = (float)ci * JPN_CHUNK_SIZE;
+        float oz = (float)cj * JPN_CHUNK_SIZE;
+        int nb = Bushes3DPositions(ox, oz, tmp, JPN_BUSH3D_PER_CHUNK);
+        for (int k = 0; k < nb; k++) {
+            /* indices roca en BUSH_GLBS: Rock_1=3, Rock_Moss_1=4,
+               Rock_2=8, Rock_3=9, Rock_4=10 */
+            if (tmp[k].model == 3 || tmp[k].model == 4 ||
+                tmp[k].model == 8 || tmp[k].model == 9 || tmp[k].model == 10)
+                out->rockBushInst++;
+        }
+        Tree3DInst ra[32];
+        out->rockSlopeInst += RocksAOPositions(ox, oz, ra, 32);
+    }
+}
+
+/* hooks de QA para el A/B de capturas: sin props (rocas/arbustos) o sin
+   rail; se leen una vez en JaponLoadData para que todas las corridas del
+   mismo proceso sean consistentes */
+static bool s_qaNoBush = false;
+static bool s_qaNoRails = false;
+
+static void QaFlagsInit(void)
+{
+    const char *e = getenv("JPN_NO_BUSH3D");
+    s_qaNoBush = (e != NULL && e[0] == '1');
+    e = getenv("JPN_NO_RAILS");
+    s_qaNoRails = (e != NULL && e[0] == '1');
+}
+
+
 /* poste como 2 quads cruzados (4 tris, visible desde via y desde el
  * lateral); antes era MB_AddBox (12 tris) y dominaba el coste */
 static void RailPost(MeshBuilder *mb, float px, float pz, float nx, float nz,
@@ -4686,6 +4781,8 @@ static void RailPost(MeshBuilder *mb, float px, float pz, float nx, float nz,
 
 static bool BuildRailsChunk(int ci, int cj, Model *out)
 {
+    /* Hito 3: hook QA para el A/B de capturas (JPN_NO_RAILS=1) */
+    if (s_qaNoRails) return false;
     float x0 = JPN_WIN_X0 + (float)ci * JPN_CHUNK_SIZE;
     float z0 = JPN_WIN_Z0 + (float)cj * JPN_CHUNK_SIZE;
     MeshBuilder mb;
@@ -6762,6 +6859,8 @@ static void BuildBushes3D(int slot, float ox, float oz)
 {
     s_bush3dTotal -= s_bush3dN[slot];
     s_bush3dN[slot] = 0;
+    /* Hito 3: hook QA para el A/B de capturas (JPN_NO_BUSH3D=1) */
+    if (s_qaNoBush) return;
     if (!s_bush3dLoaded) return;
     Tree3DInst tmp[JPN_BUSH3D_PER_CHUNK];
     int n = Bushes3DPositions(ox, oz, tmp, JPN_BUSH3D_PER_CHUNK);
