@@ -36,6 +36,11 @@ static const TrackDef kTracks[] = {
     { "Japon S4 bajada", -1, 3.0f / 6.0f },
     { "Japon S5 Onuma", -1, 4.0f / 6.0f },
     { "Japon S6 regreso", -1, 5.0f / 6.0f },
+    /* Hito 6: indices 10/11 AL FINAL — select.c mapea kCards[i]↔kTracks[i]
+     * por posicion y SELECT_TRACK_N sigue en 10; la tarjeta del menu llega
+     * como patch sugerido (select.c es de ALFA). */
+    { "Aalborg (TORCS)", 3, -1.0f },
+    { "Ole Road (TORCS)", 4, -1.0f },
 };
 #define TRACK_N ((int)(sizeof(kTracks) / sizeof(kTracks[0])))
 

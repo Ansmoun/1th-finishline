@@ -6,6 +6,8 @@
 
 bool    TrackModelBuild(int idx);
 void    TrackModelDraw(void);
+/* Hito 6: modelo crudo para sondas (tm_aura_probe). */
+Model  *TrackModelGet(void);
 /* F2: posicion del jugador para lluvia/trafico de pista modelo. */
 void    TrackModelSetListener(Vector3 p);
 void    TrackModelUnload(void);

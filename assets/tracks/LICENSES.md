@@ -13,6 +13,13 @@ pruebas: el producto final tendrá pistas propias.
 |----------------|----------------------|
 | alpine-1.glb   | tracks/road/alpine-1 |
 | alpine-2.glb   | tracks/road/alpine-2 |
+| aalborg.glb    | tracks/road/aalborg  |
+| ole-road-1.glb | tracks/road/ole-road-1 |
+
+Aalborg y Ole Road-1 añadidas en el hito 6 (orden 2026-12-12) desde el
+paquete Debian torcs-data 1.3.7+dfsg-5 (GPL, DFSG): autores de las pistas
+TORCS (torcs-data, Eric Espie y colaboradores). Rutas generadas con
+tools/route_extract.py (strips TKMN del .acc).
 
 ## Conversion
 

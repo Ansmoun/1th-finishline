@@ -226,7 +226,14 @@ def resolve_tex(tex, texdirs):
 def load_png_scaled(path, max_dim=384):
     """Lee un PNG (o .rgb SGI via PIL) y lo reescala (LANCZOS) si supera
     max_dim en cualquier lado. Reduce mucho el peso del GLB; raylib
-    muestrea igual."""
+    muestrea igual.
+
+    Hitos 6 (fix aura arboles): si la textura trae canal alfa con valores
+    parciales, se binariza con cutoff 0.5 (mismo semantics del alpha-test
+    de TORCS/trackgen). raylib ignora alphaMode del glTF y el raster
+    software mezcla alfa parcial: una copa con 37% de pixeles alfa 1..254
+    se ve translucida y deja ver el vacio detras. Con alfa binario la copa
+    es solida y solo los huecos reales son transparentes."""
     try:
         from PIL import Image
         import io
@@ -242,6 +249,16 @@ def load_png_scaled(path, max_dim=384):
         else:
             nw, nh = max(1, round(w * max_dim / h)), max_dim
         im = im.resize((nw, nh), Image.LANCZOS)
+    if im.mode == 'RGBA':
+        # despues del resize: LANCZOS re-introduciria alfa parcial entre
+        # los bordes 0/255 de la binarizacion.
+        import numpy as np
+        a = np.array(im)
+        alpha = a[..., 3]
+        if ((alpha > 0) & (alpha < 255)).any():
+            alpha = np.where(alpha >= 128, 255, 0).astype('uint8')
+            a[..., 3] = alpha
+            im = Image.fromarray(a, 'RGBA')
     buf = io.BytesIO()
     im.save(buf, 'PNG', optimize=True)
     return buf.getvalue()
