@@ -662,7 +662,30 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
     /* A5: el drift solo paga dinero en el evento de modo drift armado. */
     Economy_SetDriftPaysMoney(EventosDriftActivo(TrackName(TrackCurrent())));
     bool sprint = EventosSprintActivo(TrackName(TrackCurrent()));
-    RivalCarStart((crono || sprint) ? NULL : RivalForTrack(TrackName(TrackCurrent())));
+    /* Tanda 0.3: coche del rival elegible en el setup (rival_coche_sel):
+       0 = POR PISTA, 1 = ALEATORIO (sorteo por carrera), >=2 = catalogo. */
+    const RivalDef *rvBase = (crono || sprint) ? NULL
+                                               : RivalForTrack(TrackName(TrackCurrent()));
+    RivalDef rvElegido;
+    int rivalSel = SaveGetOptionInt("rival_coche_sel", 0);
+    if (rvBase != NULL && rivalSel > 0) {
+        const char *cocheSel = NULL;
+        if (rivalSel == 1)
+            cocheSel = ModelPathOf(GetRandomValue(0, MODEL_COUNT - 1));
+        else
+            cocheSel = ModelPathOf(rivalSel - 2);
+        if (cocheSel != NULL) {
+            rvElegido = *rvBase;
+            snprintf(rvElegido.coche, sizeof(rvElegido.coche), "%s", cocheSel);
+            rvBase = &rvElegido;
+        }
+    }
+    RivalCarStart(rvBase);
+    if (getenv("1TH_AUTOPLAY") != NULL) {
+        printf("RIVAL_PROBE sel=%d coche=%s\n", rivalSel,
+               rvBase ? rvBase->coche : "(sin rival)");
+        fflush(stdout);
+    }
     RivalCarReset();
     if (!crono && !sprint) {
         /* P6: precargar el retrato del rival fuera de la carrera */
