@@ -1243,15 +1243,13 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         }
     }
 
-    Vector2 wallN;
-    float wallPen;
-    if (TrackWallHit(car->position, 1.15f, &wallN, &wallPen)) {
+    /* Hito 7 (b): colision por sondas (morro/centro/cola) + par de choque
+     * excentrico, resuelta en car.c (CarWallResolve). */
+    CarWallInfo wi;
+    if (CarWallResolve(car, &wi)) {
         Economy_NoteWallHit();
-        car->position.x += wallN.x * wallPen;
-        car->position.z += wallN.y * wallPen;
-        float vn = car->velocity.x * wallN.x + car->velocity.z * wallN.y;
-        if (vn < 0.0f) {
-            float imp = -vn;
+        if (wi.impulse > 0.0f) {
+            float imp = wi.impulse;
             /* A8: gancho de BRAVO (camera.h): sacudida de impacto al chocar. */
             float kick = 0.05f + 0.30f * (imp / 18.0f);
             if (kick > 0.35f) kick = 0.35f;
@@ -1263,9 +1261,6 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                    de trafico sigue por el bus audio_sys. */
                 SfxGameCrash(s);
             }
-            car->velocity.x -= 1.35f * vn * wallN.x;
-            car->velocity.z -= 1.35f * vn * wallN.y;
-            car->yawRate *= 0.80f;
         }
     }
 

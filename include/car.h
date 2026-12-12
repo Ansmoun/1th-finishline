@@ -148,6 +148,18 @@ Vector3 CarRight(const Car *c);
 void    CarUpdate(Car *c, float dt);
 void    CarSetTerrain(Car *c, float groundY, float slopeFwd, float slopeRight,
                       float terrainPitch, float terrainRoll, bool onRoad);
+/* Hito 7 (b): colision con muros por sondas (morro/centro/cola) en vez
+ * del unico circulo central: el morro ya no atraviesa el muro hasta que
+ * el CENTRO lo toca. Resuelve empuje, rebote y par de choque excentrico
+ * (el golpe en morro/cola gira el coche). Devuelve true si alguna sonda
+ * toco muro; out (opcional) trae el golpe mas fuerte para camara/SFX. */
+typedef struct {
+    bool    hit;
+    float   impulse;   /* m/s de velocidad normal cancelada (0 = roce) */
+    Vector2 normal;    /* normal del muro del golpe mas fuerte */
+    int     probe;     /* 0 = centro, 1 = morro, 2 = cola */
+} CarWallInfo;
+bool    CarWallResolve(Car *c, CarWallInfo *out);
 /* A3: proveedor de altura para la suspension (consulta por eje en cada
  * paso de fisica). Pasar TrackHeightAt (track.c lo instala en
  * TrackSetListener); NULL = linealizar con slopeFwd del ultimo
