@@ -1,0 +1,108 @@
+# ENTREGA ALFA — 2026-12-12 (sesión 7 h 30 m)
+
+**Estado: EN CURSO — se actualiza hasta el fin de jornada (08:56 UTC). HEAD al cierre al final del documento.**
+
+## 0. Verificación del entorno (antes de empezar)
+
+- `RAYLIB_BASE=/tmp/raylib RAYLIB_PLATFORM=PLATFORM_MEMORY ./build.sh` → **0 warnings / 0 errors** (verificado en cada commit de la sesión).
+- Smoke 25 s (`1TH_AUTOPLAY=1`, timeout 25) → **exit 124** en todas las iteraciones.
+- Batería local de harnesses (los 41 de CI + QA propios) en verde al cierre; detalle por hito abajo.
+- CI de GitHub: los pushes de la sesión en cola/verde (ver §6). NOTA: el run del commit de BRAVO `09c04f5` falló a los 29 s por **infraestructura** (403 de `packages.microsoft.com` en `apt-get update`), no por código; los runs siguientes (mismo árbol) corren.
+
+## 1. Demandas del admin, una por una (numeradas como en la orden [C])
+
+### Tanda 0 — Quick wins
+1. **Pausa pausa TODO el juego** — HECHA (sesión previa, verificada): coche, reloj, IA, música y FX congelados; sonda E2E `1TH_AUTOPLAY_PAUSE` verde.
+2. **Pies de página superpuestos en pausa** — HECHA (sesión previa): un solo footer, sin solapes.
+3. **Rival: coche elegible o aleatorio** — HECHA (sesión previa): selección en el flujo de carrera con rival.
+
+### Hito 1 — Físicas de drift y manejo (NÚCLEO)
+- **Auditoría documentada**: `docs/AUDITORIA-FISICAS-H1.md` (falsedad→fix por línea) + **anexo §5** con la auditoría de contacto (Hito 7b) y daños (Hito 8) añadida esta sesión.
+- Estado: CERRADO y pulido antes del Hito 8 (requisito del admin). Drift, transferencia de carga, feel de cámara (FOV por velocidad, kick, inclinación) verificados con sondas A-B; `phys_test` y `camera_test` en verde al cierre.
+
+### Hito 2 — Cámaras: presets + editor
+- HECHO (sesión previa): presets perseguida/capó/parachoques + ciclo con B, editor completo (altura/distancia/lateral/FOV, teclas documentadas), sonda `1TH_CAM_PROBE` verde.
+
+### Hito 3 — Arranque por revoluciones + HUD vivo
+- HECHO (sesión previa): semáforo por revoluciones con estados verificables, HUD dinámico por velocidad/inclinación, `arranque_test` + `hud_bob_test` en verde.
+
+### Hito 4 — Ghost + modos de carrera reales
+- Ghost silueta del coche correcto (gancho `GhostFxSetSlot`) — HECHO.
+- Modos reales verificados con pago: **matriz completa en `docs/MATRIZ-MODOS-H4.md`** — sprint/velocidad con pago real (500/600 cr, `evWon=1`), pasivos por vuelta contados (drift=203 pts), 9/9 corridas sin crash.
+
+### Hito 5 — IA rival (investigar → aplicar)
+- HECHO (sesión previa): documento de investigación + rivales que siguen trazada (ritmo 0.92-0.97), `rival_h5_test` verde; en la carrera de ejemplo el rival fue Kaito Serizawa (uisnap).
+
+### Hito 6 — Atmósfera y rendimiento (investigación + parches sugeridos)
+- `docs/INVEST-ATMOSFERA-H6.md`: niebla horneada (`FogColor` japon.c:2854, `s_fogDist=d*0.45`), bruma clara, noche 17.5 h ×12, faros (cono/flare/pool radial); parches sugeridos P1 (pool horneado en vía, BRAVO), P2 (flares de farola aditivos, BRAVO), P3 (niebla de valle por altura real, BRAVO).
+- `docs/INVEST-STREAMING-LOD-H6.md`: chunks 256 m con budget 2/frame, LOD por step `1<<lod` + fine 0.5, imposibilidad de poke demostrada, budgets de decor, cull d² (decor.c:233); parches P4-P7.
+- **Pulido aplicado esta sesión (recomendación 2 del INVEST)**: flares aditivos de los faros del jugador:
+  - `CarFlaresDraw(const Car*, float nightF, Camera3D)` en `car.c` (2 billboards, textura radial 32² generada una vez, tamaño y alpha ∝ nightF) + llamada desde `DrawScene3D` (`main.c`).
+  - **Hallazgo de plataforma (numerado)**: en PLATFORM_MEMORY/RLSW `rlSetBlendMode` compila a **no-op** (rlgl usa API 1.1) y el aditivo degrada a alpha. Sondas: quad sólido sin textura 484 px vs quad rlgl texturizado 2 px (los quads inmediatos con textura no rasterizan en RLSW); `DrawBillboard` sí rasteriza. Con GL real (CI) el aditivo funciona. Documentado en el INVEST.
+  - QA nuevo `tools/faro_flare_qa.c` (unitario, fondo nocturno): **día=0 px, noche=50 px de núcleo cálido (delta +50)** — verde.
+- `faro_flare_qa` añadido a la batería local; NO tocado `japon.c`/`world.c` (BRAVO).
+
+### Hito 7 — Partes/stats + colisiones + pulido
+- Partes/stats HECHAS (sesión previa): stats base + deltas por parte, `stats_h7_test` verde; HUD con Bob API.
+- **Colisiones precisas (7b)**: `CarWallResolve` (sondas morro/cola ±1.35 m r=0.90 + centro r=1.15) + par excéntrico `dYaw = -probeOff·jt·masa/inercia` (acotado ±2.5). Matriz `tools/colision_h7_test` **4/4**: morro 0.76→0.00 m; cola 0.00; roce 45° 24→10.6 m/s (no gana energía); yawRate -0.16 rasante.
+- **Humo ligero (7d)**: `drift_fx.h/.c` pool 64 billboards, **0.404 ms/frame**; + marcas de derrape pool 128 quads batch rlgl (1 draw call, **0.098 ms/frame**), fade 25 s, SOLO si `!TrackIsJaponTrack()` (BRAVO pinta allí). `drift_fx_test` 8/8.
+- **Vinilos (7c)**: cache decal escalado + pintado cacheado + `UpdateTextureRec` por rect sucio (unión con frame anterior). A/B (`tools/vinyl_perf_test`): 1024² **5.1→2.8-3.0 ms**; 512² 0.8→0.65 ms; 128² 0.04 ms.
+- **Pulido de sesión**: choque con **paneo estéreo** según el lado del impacto: `SfxGameCrashPan(strength, pan)` (nueva interfaz en `sfx_game.h`), pan = offset del hit sobre el eje derecho del coche saturado a ±1.5 m (`main.c` ~1310). Verificado por smoke + `colision_h7_test` 4/4 tras el cambio (el audio no es medible numéricamente sin dispositivo; el pan es determinista).
+
+### Hito 8 — Daños: deformación + desgaste y reparación
+- **Bind ligero de sesión**: solo el coche en pista se bindea (memoria acotada de 18 coches a 1): `ResetRace(Car*, ChaseCam*, ModelSlot*, int curSlot)`, re-bind en TAB; impactos convertidos a espacio modelo (front=-Z, right=+X, `Ry(-yawOffset)`, /scale, -ox/oy/oz) en `main.c` ~1269.
+- Deformación por impacto >6 m/s (falloff², radio 0.55-0.9, tope 0.18/vértice); `CarDamageRestore` mantiene bind. `tools/danio_h8_test` **5/5**: 9470 vértices, checksum A/B `70ce20cd` ≠ `babb2c4a`, **0.096-0.103 ms/impacto**, wear 37 persiste tras recargar.
+- Desgaste: `SaveSetCarWear/GetCarWear` (save.c, key `wear=`); castigo en `ResetRace`: tireD ×(1-0.0015·wear), brakeForce ×(1-0.0008·wear). Reparación en taller: fila "REPARAR" (garage.c), coste wear×12.
+- **Nota para BRAVO**: su commit `52de161` ("restaurar UploadMesh en software") toca la misma área del renderer que el Hito 8 usaba como no-op seguro en RLSW; el `danio_h8_test` sigue en verde tras rebasar sobre él (verificado 5/5).
+
+### Hito 9 — Campeonato por puntos
+- `campeonato.h/.c`: fechas = 3 primeras pistas con rival de liga; `ChampNotifyDuel(track,pos)` 10/6/4/2 por puesto; persistencia `champ:pts0..2/champ:done0..2`; premio 3000+40·total una vez (`champ:bonus`); `ChampMsg/ChampMsgTick` para HUD. `tools/campeonato_test` **7/7**.
+- **Pulido de sesión**: clasificación del campeonato en el menú de PAUSA (`menu.c`): total, fechas hechas y puntos por fecha ("CAMPEONATO: N pts (x/3 fechas)" + lista con OK/--).
+
+### Hito 10 — Sistema de cinemáticas
+- `cine.h/.c` data-driven (`assets/data/cine_<id>.txt`: `t dx dy dz tx ty tz fov`; offsets rotados por yaw; smoothstep; skip idempotente; máx 32 kf).
+- Datos: `cine_intro.txt` (5 kf, 7 s), `cine_presentacion.txt` (5 kf, 7 s, tecla K) y **nuevo `cine_llegada.txt` (3 kf, 3 s)**.
+- **Pulido de sesión**: cinemática de LLEGADA al ganar un sprint (trigger en el sitio de `EventosNotifySprint`, `main.c` ~256). E2E numérico: `CINE_PROBE id=llegada` cruza **kf 0→2 (t=0.10/1.28/3.08), fov 52→56, end limpio** (el disparo solo existe en la rama de victoria, imposible en ARRANQUE).
+- **Bug real corregido**: `CinePlay` reutilizaba los datos de la ÚLTIMA cinemática cargada aunque se pidiera otro id (`if (!s_loadedOk && !CineLoad(id))`); ahora recarga si `strcmp(id, s_id) != 0`. Detectado al añadir la 3ª cinemática al harness; `tools/cine_test` **9/9** (antes 2 FAIL).
+
+### Opciones por secciones
+- HECHO (sesión previa): `options.c` con 5 secciones (VIDEO/AUDIO/JUEGO/CONTROLES/SALIR), navegación AVPAG/REPGAG/TAB, cabecera activa resaltada; accessors `OptionsSection*` en options.h. `tools/options_sec_test` 4/4 (24 líneas, cobertura total).
+
+### Headlights (recordatorio del admin)
+- Pool nocturno ya existente + **flares aplicados** (ver Hito 6). La luz que RECIBE el mundo (horneado de vértices) está en el parche sugerido P1 para BRAVO en `docs/INVEST-ATMOSFERA-H6.md`.
+
+## 2. Auditoría de físicas
+- `docs/AUDITORIA-FISICAS-H1.md` (Hito 1) + **anexo §5** (contacto 7b + daños 8), añadida esta sesión.
+
+## 3. Documentos de investigación
+- `docs/INVEST-ATMOSFERA-H6.md` (con parches P1-P3 para BRAVO y nota RLSW).
+- `docs/INVEST-STREAMING-LOD-H6.md` (con parches P4-P7).
+- `docs/MATRIZ-MODOS-H4.md` completada (hallazgo 3: sprint/velocidad con pago real; pasivos por vuelta hasta contador).
+
+## 4. Interfaces nuevas para BRAVO (en include/*.h)
+- `car.h`: `CarWallInfo` (con `hitPos` world), `CarWallResolve`, `CarFlaresDraw`.
+- `drift_fx.h`: `DriftFxSpawn/Update/Draw`, `DriftMarkAdd/Draw`.
+- `car_damage.h`: `CarDamageBind/Restore/Release`.
+- `campeonato.h`: `ChampNotifyDuel`, `ChampTotal`, `ChampFechaCount/DoneCount/FechaDone/FechaPoints`, `ChampMsg/ChampMsgTick`.
+- `cine.h`: `CinePlay/Update/Skip/Active/Pose/CurrentId/Clock/LastKeyIdx`, `CineLoad/KeyCount/Duration`.
+- `options.h`: `OptionsSectionCount/First/Name/Of/LineCount`.
+- `sfx_game.h`: `SfxGameCrashPan(strength, pan)`.
+- `save.h`: `SaveSetCarWear/GetCarWear`.
+- `garage.h`: `GarageRepairCost`.
+
+## 5. Peticiones a BRAVO
+1. Parche sugerido ghost en `track.c`: `GhostDraw` → `GhostFxDraw(pos, yaw)` (3 líneas).
+2. `TrackSetLights(pos, fwd, nightF)` para el P1 de INVEST-ATMOSFERA (pool horneado en vía).
+3. `TrackSkidMark` de japon: main.c ya alimenta `DriftMarkAdd` fuera de japon; si BRAVO pinta marcas propias en japon, usar el mismo pool para no duplicar.
+4. Aviso: `rlSetBlendMode` es no-op en RLSW (API 1.1): sus flares de farola (P2) necesitan la variante GL o alpha alto.
+5. CI: run fallido de `09c04f5` fue infra (apt 403), sin acción de código.
+
+## 6. CI al cierre
+- (se actualiza al final de la sesión)
+
+## 7. HEAD final
+- (se actualiza al final de la sesión)
+
+## 8. Deuda conocida / seguimiento
+- `tools/car_lights_qa.c` falla también en HEAD previo a esta sesión (pilotos=0 día/noche/freno; no está en la lista de CI) — posible regresión anterior del swap R/B o del placeholder; no es de esta sesión, pendiente de investigación.
+- El driver virtual E2E corre 40-55 km/h y no completa vueltas (documentado en MATRIZ-MODOS-H4.md).
