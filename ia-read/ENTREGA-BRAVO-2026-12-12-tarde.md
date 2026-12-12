@@ -70,11 +70,32 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
   gen_creditos.py ampliado con la etiqueta Bumpers; creditos.txt OK.
 - Láminas: `ia-read/laminas-tuning-2026-12-12/` (10 laminas + hoja).
 
+## 5. Interior de carreras (3 piezas universales)
+
+- `assets/tuning/interior/`: jaula-universal.glb (2.09×3.73×1.99 m,
+  origen = centro del suelo del habitáculo), baquet-universal.glb
+  (Bride, 0.81×0.82×1.20 m, origen = suelo bajo los raíles),
+  volante-universal.glb (0.358 m de diámetro, origen = centro de la
+  columna). Convención de piezas: centro x=0, base z=0, material plano
+  blanco pintable. Ingesta: `tools/cars/ingesta_interior.py`. Láminas:
+  `ia-read/laminas-tuning-2026-12-12/`. Commit da1861b.
+
+## 6. Escapes universales (3 piezas)
+
+- `assets/tuning/escapes/`: escape-tg001.glb (766 tris, 0.13×0.44×0.13 m,
+  escala real), escape-drift.glb (8960 tris, sistema completo
+  1.10×4.86×1.54 m, cm→m), escape-muffler.glb (7560 tris, 1.10×0.28×0.21 m,
+  mm→m). Misma convención de piezas (origen = punto de montaje, centro
+  x=0, base z=0, material blanco). Ingesta: `tools/cars/ingesta_escapes.py`.
+  Créditos añadidos a `assets/data/creditos.txt` vía gen_creditos.py
+  (etiqueta "Escapes") + `assets/tuning/escapes/LICENSES.md`. Commit 862dd56.
+
 ## 4. Hojas de revisión para el admin
 
 - `ia-read/laminas-reemplazos-2026-12-12/`: laminas toon de los 10 coches
   nuevos, raw de candidatos, `hoja_coches_31.png` (flota completa 31).
 - `ia-read/laminas-tuning-2026-12-12/`: 10 piezas nuevas + hoja.
+- `ia-read/laminas-escapes-2026-12-12/`: 3 escapes + hoja_escapes.png.
 
 ## Verificación final
 
@@ -96,6 +117,8 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
 - 0bcff21 Flota: +2 (Celica, 360 Modena) 31/31
 - + F11 Touring como 32.º coche (commit final de tarde)
 - ff27a67 Tuning: 6 bumpers + 4 alerones Evo VI
+- da1861b Interior de carreras (jaula/baquet/volante)
+- 862dd56 Tuning: 3 escapes universales + créditos + láminas
 - + commit final de hojas y esta ENTREGA.
 
 ## Peticiones de interface (para ALFA / coordinación)
@@ -107,7 +130,11 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
    si ALFA prefiere el gancho en su territorio (car.c dibuja).
 2. **Alerones Evo VI**: añadir 4 variantes más a kSpoilerGlbPaths si el
    admin las aprueba (TUNING_SPOILER_COUNT 12 → 16).
-3. Los 10 coches nuevos entran por g_modelPaths (model.c); save.c usa
+3. **Interior + escapes**: piezas listas para ganchos futuros
+   (jaula/baquet/volante en cámara interior o garaje; escapes en tuning).
+   Ninguna se referencia todavía desde juego: veredicto estético del admin
+   primero (láminas en ia-read/laminas-tuning y laminas-escapes).
+4. Los 10 coches nuevos entran por g_modelPaths (model.c); save.c usa
    carId string → sin migración.
 
 ## Deuda / pendientes para el próximo turno
