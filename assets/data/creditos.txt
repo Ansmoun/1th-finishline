@@ -65,6 +65,7 @@ Coche mx5_toon.glb © Lexyc16 — Sketchfab (CC-BY 4.0)
 Coche nsx_toon.glb © Lexyc16 — Sketchfab (CC-BY 4.0)
 Coche p930_toon.glb © Lexyc16 — Sketchfab (CC-BY 4.0)
 Coche evo9h_toon.glb © heynic (vecarz) — Sketchfab (CC-BY 4.0)
+Coche evo6h_toon.glb © heynic (www.vecarz.com) — Sketchfab (CC-BY 4.0)
 Motor assets/cars/audio/*_engine.wav (10) © GPL v3 — VDrift
 
 == MUSICA Y SFX

@@ -976,6 +976,63 @@ PRESETS = {
         ],
         "mat_map": {},
     },
+    # Mitsubishi Lancer Evolution 6 (heynic/www.vecarz.com, uid
+    # c3d5dcd8ff724bc88c46760d92fc5188, CC-BY): 99 mallas / 80904 tris a
+    # escala ~1/120 (oriented_frame normaliza). Ruedas ya separadas por
+    # esquina (WHEEL_mm_wheel_wheel 1798 tris x4, TYRE_mm_tyre_tire 504 x4,
+    # disk x4, calipers misc); 9 mallas SIN prefijo son las del lado opuesto
+    # (nombres reutilizados). Morro en -Y (HEADLIGHT_LENS y=-0.0195 vs
+    # TAILLIGHT_LENS y=+0.0207) -> yaw 180 (patron r34/S14). Cuerpo =
+    # material (23.5k, 12 mallas): reglas material_7/material_19 ANTES de la
+    # generica (sustrito). Interior int1+mat0N. Decimado 80.9k -> <=40k.
+    "evo6h": {
+        "yaw_deg": 180.0,
+        "target_len": 4.36,
+        "wheel_split": None,
+        "wheel_split_extra": [],
+        "rules_on": "mesh",
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("HEADLIGHT_LENS", "light_front", (0.85, 0.85, 0.85)),
+            ("TAILLIGHT_LENS", "light_tail", (0.70, 0.08, 0.05)),
+            ("BOOT_mm_lights", "light_tail", (0.70, 0.08, 0.05)),
+            ("BRAKES", "light_tail", (0.70, 0.08, 0.05)),
+            ("CHASSIS_mm_lights", "light_tail", (0.80, 0.80, 0.82)),
+            ("lights", "light_front", (0.85, 0.85, 0.85)),
+            ("wheel_wheel", "wheel_rim", (0.52, 0.52, 0.55)),
+            ("wheel1_wheel", "wheel_rim", (0.52, 0.52, 0.55)),
+            ("wheel2_wheel", "wheel_rim", (0.52, 0.52, 0.55)),
+            ("tyre_tire", "tire", (0.06, 0.06, 0.06)),
+            ("tyre1_tire", "tire", (0.06, 0.06, 0.06)),
+            ("tyre2_tire", "tire", (0.06, 0.06, 0.06)),
+            ("_mm_ext_ext", "carpaint_body", "white"),
+            ("disk", "brake_disc", (0.35, 0.35, 0.37)),
+            ("windows", "glass_windows", None),
+            ("glass_surr", "exterior_detail", (0.05, 0.05, 0.06)),
+            ("_mm_sw_sw", "interior_shell", None),
+            ("_mm_cab_cab", "exterior_detail", (0.45, 0.45, 0.47)),
+            ("mat0", "interior_shell", None),
+            ("int1", "interior_shell", None),
+            ("misc", "exterior_detail", (0.12, 0.12, 0.13)),
+            ("phong1", "exterior_detail", (0.45, 0.45, 0.47)),
+            ("standardSurface1", "exterior_detail", (0.10, 0.10, 0.11)),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "tire", "brake_disc",
+            "light_front", "light_tail", "interior_shell",
+            "exterior_detail",
+        ],
+        "mat_map": {},
+        "decimate_mat_rules": [
+            ("carpaint_body", 0.30), ("interior_shell", 0.32),
+            ("wheel_rim", 0.45), ("tire", 0.70), ("brake_disc", 0.80),
+            ("exterior_detail", 0.45), ("light_front", 0.55),
+            ("light_tail", 0.55), ("glass_windows", 0.80),
+        ],
+    },
 }
 
 # ------------------------------------------------------------- utilidades

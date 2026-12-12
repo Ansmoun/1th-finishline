@@ -14,14 +14,14 @@ pasos que los commits posteriores ya arreglan, ver "CI" abajo).
   (incluye los 13 que battery2 no cubre: stats_h7_test, colision_h7_test,
   danio_h8_test, vinyl_perf_test, faro/farola_flare_qa, garage_rines_qa,
   uisnap_pause, select_cards_test, options_sec_test, cine_test, etc.).
-- wheeltest: 34/34 coches OK, 0 sin ruedas (flota final 34).
-- rin_glb_probe: 170 sets GLB, fallos=0 (5 sets del Evo IX).
+- wheeltest: 35/35 coches OK, 0 sin ruedas (flota final 35).
+- rin_glb_probe: 175 sets GLB, fallos=0 (5 sets Evo IX + 5 Evo 6).
 - arranque_flota_test (de ALFA, corrido local sobre flota 33): 0 fallos,
   rango 1.8–9.2 s.
 
 ## 2. Hecho por hito
 
-### Hito 5 (coches extra) — AMPLIACIÓN MASIVA: flota 19 → 34 coches
+### Hito 5 (coches extra) — AMPLIACIÓN MASIVA: flota 19 → 35 coches
 
 Todos con el pipeline toon propio (buscar CC-BY → sondas numéricas → preset →
 toon+decimado → integración → wheeltest/rin_glb_probe → lámina → créditos):
@@ -40,8 +40,9 @@ toon+decimado → integración → wheeltest/rin_glb_probe → lámina → créd
 | 32 | Honda NSX 1990 | Lexyc16 | 100.362→38.740 | 1.56 | 12 pcs | 5o |
 | 33 | Porsche 911 (930) Turbo 1975 | Lexyc16 | 61.218→38.283 | 1.40 | 12 pcs | 5p |
 | 34 | Mitsubishi Lancer Evolution IX 2006 | heynic/vecarz | 30.469 (sin decimar) | 1.90 | 12 pcs | 5q |
+| 35 | Mitsubishi Lancer Evolution VI 1999 | heynic/vecarz | 80.904→29.631 | 2.17 | 12 pcs | 5r |
 
-Criterio presupuesto Celeron (<=40k tris/coche): CUMPLIDO en los 10 coches
+Criterio presupuesto Celeron (<=40k tris/coche): CUMPLIDO en los 11 coches
 nuevos de esta sesión (medido, reimport con bpy: 18.2k/37.4k/36.9k/38.7k/
 38.3k; S15 29.2k; Alto 20.6k; Beat 38.9k).
 
@@ -128,15 +129,15 @@ buscables).
 
 lamina_hito5_gt86, 5b_rx8, 5c_elise, 5d_dc2, 5e_rsx, 5f_fto, 5g_s13,
 5h_alto (EddyNL descartado), 5i_s15, 5j_alto2, 5k_beat, 5l_s14lx, 5m_fc,
-5n_mx5, 5o_nsx, 5p_p930, 5q_evo9h + lamina_cappu_concept (cruda, pendiente veredicto).
+5n_mx5, 5o_nsx, 5p_p930, 5q_evo9h, 5r_evo6h + lamina_cappu_concept (cruda, pendiente veredicto).
 El veredicto estético es SOLO del admin; todas las sondas son numéricas.
 
 ## 5. Créditos
 
 - `assets/cars/LICENSES.md` (tabla Sketchfab): +9 filas esta sesión (s15,
-  alto2, beat, s14lx, fc, mx5, nsx, p930, evo9h + anteriores del día).
+  alto2, beat, s14lx, fc, mx5, nsx, p930, evo9h, evo6h + anteriores del día).
 - `assets/data/creditos.txt` regenerado con `tools/gen_creditos.py`: 27 VRM
-  (22 obligatorio), 35 filas de coches/audio. Test de créditos en verde.
+  (22 obligatorio), 36 filas de coches/audio. Test de créditos en verde.
 - Todas las licencias CC-BY 4.0 (fuente y uid en la tabla).
 
 ## 6. CI
