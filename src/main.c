@@ -56,6 +56,8 @@ static float s_spPlayer = 100.0f;
 static float s_spRival = 100.0f;
 /* J3 (feedback TXR): aviso instantaneo al romperse una SP. */
 static float s_spMsgT = 0.0f;
+/* Hito 2: aviso del preset de camara activo (feedback inmediato, contrato UI) */
+static float s_camMsgT = 0.0f;
 static bool s_spMsgWon = false;
 
 static void SpFlashMsg(bool won)
@@ -1245,8 +1247,16 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
 
     float gndY = TrackHeightAt(car->position.x, car->position.z);
     if (gndY > -999.0f) car->position.y = gndY + 0.5f;
+    /* Hito 2: FOV de OPCIONES como base del FOV dinamico (antes el fovy
+     * fijo pisaba el dinamico cada frame), ciclo de presets con B y
+     * editor de la perseguida (B + PGUP/DN, HOME/END, INS/DEL, ,/.) */
+    ChaseCamSetFovBase(cc, (float)OptionsGetFov());
+    ChaseCamEdit(cc, dt);
+    if (IsKeyPressed(KEY_B)) {
+        ChaseCamCycle(cc);
+        s_camMsgT = 2.0f;
+    }
     ChaseCamUpdate(cc, car, dt);
-    cc->cam.fovy = (float)OptionsGetFov();
 
     if (IsKeyPressed(KEY_F1)) *showHud = !*showHud;
     if (IsKeyPressed(KEY_F7)) ModelToggleUvFlipV();
@@ -1388,6 +1398,17 @@ int main(void) {
         }
     }
     ChaseCam cc; ChaseCamInit(&cc); ChaseCamSnap(&cc, &car);
+    /* Hito 2: preset forzado para verificacion E2E headless */
+    {
+        const char *camEnv = getenv("1TH_CAMERA_PRESET");
+        if (camEnv) {
+            int p = atoi(camEnv);
+            if (p >= 0 && p < CAM_PRESET_N) {
+                cc.preset = p;
+                ChaseCamSnap(&cc, &car);
+            }
+        }
+    }
 
     ModelSlot slots[MODEL_COUNT] = {0};
     ModelInitSlots(slots);
@@ -1548,6 +1569,21 @@ int main(void) {
                        (int)state, nTr, tp.x, tp.z,
                        rcs ? rcs->pos.x : 0.0f, rcs ? rcs->pos.z : 0.0f,
                        JaponGetTimeOfDay(), JaponRainLevel(), s_results.clock);
+                fflush(stdout);
+            }
+        }
+        /* Hito 2: sonda de camara (1TH_CAM_PROBE): preset/pos/fov de la
+           camara cada 2 s para verificacion E2E de presets y editor. */
+        if (getenv("1TH_CAM_PROBE") != NULL) {
+            static float s_camProbeT = 0.0f;
+            s_camProbeT += dt;
+            if (s_camProbeT >= 2.0f) {
+                s_camProbeT = 0.0f;
+                Vector3 p = cc.cam.position, t = cc.cam.target;
+                printf("CAM_PROBE preset=%d (%s) pos=(%.2f,%.2f,%.2f) "
+                       "tgt=(%.2f,%.2f,%.2f) fovy=%.1f\n",
+                       cc.preset, ChaseCamPresetName(cc.preset),
+                       p.x, p.y, p.z, t.x, t.y, t.z, cc.cam.fovy);
                 fflush(stdout);
             }
         }
@@ -1716,6 +1752,15 @@ int main(void) {
             }
             EndMode2D();
             EventosToastDraw();
+            /* Hito 2: feedback del preset de camara (2 s, abajo izquierda,
+               fuera del cluster y del minimapa) */
+            if (s_camMsgT > 0.0f) {
+                s_camMsgT -= dt;
+                UIText(TextFormat("CAMARA: %s", ChaseCamPresetName(cc.preset)),
+                       (int)(18 * UIGetScale()),
+                       GetScreenHeight() - (int)(26 * UIGetScale()),
+                       (int)(15 * UIGetScale()), Fade(UI_ACCENT, 0.9f));
+            }
             TutorialDraw();
             /* A7: mientras dura un derrape activo el panel de resultados se
                oculta (su reloj se pausa: no pierde tiempo de lectura) y
