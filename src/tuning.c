@@ -24,7 +24,9 @@ static const char *kSpoilerColNames[] = { "carbono", "blanco", "rojo", "negro" }
 #define SPOILER_COL_COUNT ((int)(sizeof(kSpoilerCols) / sizeof(kSpoilerCols[0])))
 
 static const char *kSpoilerNames[] = { "oem", "ducktail", "GT", "biplano", "lip",
-                                       "GT devpoly", "GT bcl" };
+                                       "GT bajo", "GT cuello", "GT plano",
+                                       "GT medio", "GT alto",
+                                       "devpoly A", "devpoly B", "devpoly C" };
 
 void TuningInit(TuningState *t)
 {
@@ -47,16 +49,22 @@ const char *TuningSpoilerColorName(int i)
 
 /* Hito 2: piezas de aleron GLB (cache estatico, nunca liberado; misma
    politica que los sets de llantas). */
-static const char *kSpoilerGlbPaths[2] = {
-    "assets/tuning/alerones/aleron-devpoly-gt.glb",
-    "assets/tuning/alerones/aleron-bcl-gt.glb",
+static const char *kSpoilerGlbPaths[8] = {
+    "assets/tuning/alerones/aleron-gt-bajo.glb",
+    "assets/tuning/alerones/aleron-gt-cuello.glb",
+    "assets/tuning/alerones/aleron-gt-plano.glb",
+    "assets/tuning/alerones/aleron-gt-medio.glb",
+    "assets/tuning/alerones/aleron-gt-alto.glb",
+    "assets/tuning/alerones/aleron-devpoly-a.glb",
+    "assets/tuning/alerones/aleron-devpoly-b.glb",
+    "assets/tuning/alerones/aleron-devpoly-c.glb",
 };
-static Model g_spGlbCache[2];
-static bool  g_spGlbTried[2];
+static Model g_spGlbCache[8];
+static bool  g_spGlbTried[8];
 
 static Model *SpoilerGlbModel(int idx)
 {
-    if (idx < 0 || idx >= 2) return NULL;
+    if (idx < 0 || idx >= 8) return NULL;
     if (!g_spGlbTried[idx]) {
         g_spGlbTried[idx] = true;
         Model m;
