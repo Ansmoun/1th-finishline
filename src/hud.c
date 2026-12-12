@@ -1095,3 +1095,40 @@ void DrawArranqueHud(void)
                (int)(cx - gap - r), (int)(cy + r + 14.0f * s),
                (int)(13 * s), Fade(RAYWHITE, 0.75f));
 }
+
+/* ---- Hito 3 (HUD vivo): muelle del HUD ------------------------------- */
+
+void HudBobReset(HudBob *b)
+{
+    b->px = b->vx = b->py = b->vy = b->pr = b->vr = 0.0f;
+}
+
+void HudBobStep(HudBob *b, float vNorm, float latG, float longG,
+                float roll, bool nitro, float t, float dt,
+                Vector2 *outOff, float *outRot)
+{
+    float spdF = fmaxf(0.0f, fminf(vNorm, 1.0f));
+    float lG = fmaxf(-2.0f, fminf(latG, 2.0f));
+    float gG = fmaxf(-2.0f, fminf(longG, 2.0f));
+    const float omega = 7.0f, zeta = 0.30f;
+    float w2 = omega * omega, twoZW = 2.0f * zeta * omega;
+    /* vaiven lento de crucero + respiracion de nitro (mas rapida y de
+       mayor amplitud, solo con nitro activo): sutil, acotada abajo. */
+    float bob = sinf(t * 1.4f) * 2.5f;
+    if (nitro) bob += sinf(t * 9.0f) * 3.0f;
+    float tx = (-lG * 14.0f) * spdF;
+    float ty = ((gG * 8.0f + bob) * spdF);
+    float tr = fmaxf(-HUD_BOB_MAX_ROT,
+                     fminf(roll * 20.0f - lG * 2.4f, HUD_BOB_MAX_ROT)) * spdF;
+    b->vx += (tx - b->px) * w2 * dt - b->vx * twoZW * dt;
+    b->vy += (ty - b->py) * w2 * dt - b->vy * twoZW * dt;
+    b->vr += (tr - b->pr) * w2 * dt - b->vr * twoZW * dt;
+    b->px += b->vx * dt;
+    b->py += b->vy * dt;
+    b->pr += b->vr * dt;
+    b->px = fmaxf(-HUD_BOB_MAX_OFF, fminf(b->px, HUD_BOB_MAX_OFF));
+    b->py = fmaxf(-HUD_BOB_MAX_OFF, fminf(b->py, HUD_BOB_MAX_OFF));
+    b->pr = fmaxf(-HUD_BOB_MAX_ROT, fminf(b->pr, HUD_BOB_MAX_ROT));
+    if (outOff) { outOff->x = b->px; outOff->y = b->py; }
+    if (outRot) *outRot = b->pr;
+}
