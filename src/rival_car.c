@@ -34,8 +34,24 @@ static bool      s_lineCrossed = false;   /* el primer cruce de linea ARRANCA la
 #define RIVAL_SEG_MAX   40.0f   /* segmento de ruta mas largo que esto = salto
                                    (cierre fantasma del tramo abierto del Mundo:
                                    P[1072]->P[0] mide 412.7 m), no navegable */
+#define RIVAL_CATCHUP_MAX 0.12f /* goma: +12% de vMax maximo (solo si va detras) */
+#define RIVAL_ERR_SCALE  0.10f  /* errores/seg a ritmo 0 (ritmo alto = 0) */
 
 static float s_ritmo = 1.0f;
+static float s_catch = 0.0f;        /* boost de goma en curso (sonda) */
+static int   s_errCount = 0;        /* errores disparados (sonda) */
+static float s_errT = 0.0f, s_errLat = 0.0f;
+static unsigned int s_rng = 0x9E3779B9u;
+
+void RivalCarTestSeed(unsigned int seed) { s_rng = seed ? seed : 1u; }
+float RivalCarCatchBoost(void) { return s_catch; }
+int   RivalCarErrCount(void) { return s_errCount; }
+
+static float Rng01(void)
+{
+    s_rng = s_rng * 1664525u + 1013904223u;
+    return (float)(s_rng >> 8) / 16777216.0f;
+}
 
 static float MaxDim3(float a, float b, float c)
 {
@@ -225,6 +241,11 @@ bool RivalCarStart(const RivalDef *rv)
 {
     s_rc.active = false;
     if (rv == NULL || rv->coche[0] == '\0') return false;
+    /* Hito 5 (bug de la sonda): el ritmo del rival NUEVO vale aunque el
+       modelo este cacheado (dos rivales comparten coche: sin esto el
+       segundo heredaba el ritmo del primero). */
+    snprintf(s_rc.nombre, sizeof(s_rc.nombre), "%.47s", rv->nombre);
+    s_ritmo = (rv->ritmo > 0.2f && rv->ritmo < 2.0f) ? rv->ritmo : 1.0f;
     if (s_slotReady && strcmp(s_loadedPath, rv->coche) == 0) {
         s_rc.active = true;
         return true;
@@ -247,8 +268,6 @@ bool RivalCarStart(const RivalDef *rv)
     s_slot.oy = -bb.min.y - 0.5f / s_slot.scale;
     s_slot.loaded = true;
     snprintf(s_loadedPath, sizeof(s_loadedPath), "%s", rv->coche);
-    snprintf(s_rc.nombre, sizeof(s_rc.nombre), "%.47s", rv->nombre);
-    s_ritmo = (rv->ritmo > 0.2f && rv->ritmo < 2.0f) ? rv->ritmo : 1.0f;
     s_slotReady = true;
     s_rc.active = true;
     TRACELOG(LOG_INFO, "RIVAL: %s listo (%s)", s_rc.nombre, rv->coche);
@@ -274,12 +293,41 @@ void RivalCarReset(void)
     s_prevU = CenterlineU(s_rc.pos);
     s_rc.u = s_prevU;
     s_lineCrossed = false;
+    s_catch = 0.0f;
+    s_errT = 0.0f;
+    s_errLat = 0.0f;
+    s_errCount = 0;
+    s_rng = 0x9E3779B9u;
 }
 
 void RivalCarUpdate(const Vector3 *playerPos, float dt)
 {
     (void)playerPos;
     if (!s_rc.active || !s_slotReady) return;
+    /* Hito 5: catch-up justo (goma de UNA direccion): el rival recupera
+       solo cuando va DETRAS del jugador y el jugador esta en la via.
+       Zona muerta (no se nota en la meta) y tope moderado. */
+    s_catch = 0.0f;
+    float uPlayer = -1.0f;
+    float dPlayer = 0.0f;
+    if (playerPos != NULL) {
+        if (TrackIsJaponTrack())
+            uPlayer = JaponProgressAt(playerPos->x, playerPos->z, &dPlayer);
+        else if (TrackIsModelTrack())
+            uPlayer = RouteProgressAt(playerPos->x, playerPos->z, &dPlayer);
+        else
+            uPlayer = WorldProgressAt(playerPos->x, playerPos->z, &dPlayer);
+    }
+    if (uPlayer >= 0.0f && dPlayer <= 60.0f) {
+        float du = uPlayer - s_rc.u;
+        while (du > 0.5f) du -= 1.0f;
+        while (du < -0.5f) du += 1.0f;
+        if (du > 0.02f) {
+            float k = du / 0.10f;
+            if (k > 1.0f) k = 1.0f;
+            s_catch = RIVAL_CATCHUP_MAX * k;
+        }
+    }
     Vector3 nearP;
     float nearYaw = 0.0f;
     int iNear = CenterlineIndexNear(s_rc.pos, &nearP, &nearYaw);
@@ -326,18 +374,38 @@ void RivalCarUpdate(const Vector3 *playerPos, float dt)
         s_rc.yaw += diff;
 
         /* velocidad objetivo: la reactiva (recuperacion si ya esta desalineado)
-           acotada por la anticipada: v^2 en el apex + frenada hasta el */
+           acotada por la anticipada: v^2 en el apex + frenada hasta el.
+           Hito 5: el techo sube con el catch-up (solo si va detras). */
+        float vCap = RIVAL_VMAX * s_ritmo * (1.0f + s_catch);
         float roadDiff = fabsf(WrapAngle(nearYaw - s_rc.yaw));
-        float vTgt = RIVAL_VMAX * s_ritmo
+        float vTgt = vCap
                    * (0.35f + 0.65f * (1.0f - fminf(1.0f, roadDiff / 1.1f)));
         if (rMin < 1e8f) {
             float aLat = RIVAL_A_LAT * (0.75f + 0.25f * s_ritmo);
             float vCorner = sqrtf(aLat * rMin);
-            if (vCorner > RIVAL_VMAX * s_ritmo) vCorner = RIVAL_VMAX * s_ritmo;
+            if (vCorner > vCap) vCorner = vCap;
             float vAllowed = sqrtf(vCorner * vCorner
                                    + 2.0f * RIVAL_BRAKE_A * RIVAL_BRAKE_MGN * dApex);
-            if (vAllowed > RIVAL_VMAX * s_ritmo) vAllowed = RIVAL_VMAX * s_ritmo;
+            if (vAllowed > vCap) vAllowed = vCap;
             if (vAllowed < vTgt) vTgt = vAllowed;
+        }
+        /* Hito 5: errores por nivel — el ritmo alto casi no falla; el
+           error manda al rival al exterior y le corta gas un momento
+           (percibible, no determinista). Se evalua tras la frenada
+           anticipada para que el error sea VISIBLE, no absorbido. */
+        float errProb = RIVAL_ERR_SCALE * (1.05f - s_ritmo);
+        if (errProb < 0.0f) errProb = 0.0f;
+        if (s_errT <= 0.0f && errProb > 0.0f && Rng01() < errProb * dt) {
+            s_errT = 0.8f + 0.6f * Rng01();
+            s_errLat = (1.5f + 1.5f * Rng01()) * (Rng01() < 0.5f ? -1.0f : 1.0f);
+            s_errCount++;
+        }
+        float vErrK = 1.0f;
+        if (s_errT > 0.0f) {
+            s_errT -= dt;
+            latTgt -= s_errLat;
+            vErrK = 0.85f;
+            vTgt *= vErrK;
         }
 
         /* velocidad con limites de aceleracion/frenada (antes: exponencial
