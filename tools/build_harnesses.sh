@@ -79,6 +79,7 @@ build portrait_test tools/portrait_test.c
 # harnesses de render/verificacion
 build wheeltest tools/cars/wheeltest.c
 build spoiler_anclaje tools/cars/spoiler_anclaje.c
+build rin_glb_probe tools/cars/rin_glb_probe.c
 build rin_ab tools/rin_ab.c
 build vinyl_snap tools/cars/vinyl_snap.c
 build tuning_restore_test tools/cars/tuning_restore_test.c

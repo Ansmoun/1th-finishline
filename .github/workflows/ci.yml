@@ -69,6 +69,14 @@ jobs:
             -o build/spoiler_anclaje -lGL -lm -lpthread -ldl -lrt -lX11
           ./build/spoiler_anclaje
 
+      - name: Sonda de rines GLB (18 coches x 5 sets DevPoly, Hito 2)
+        run: |
+          SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
+          gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude -Itools/chars \
+            tools/cars/rin_glb_probe.c $SRCS /tmp/raylib/src/libraylib.a \
+            -o build/rin_glb_probe -lGL -lm -lpthread -ldl -lrt -lX11
+          ./build/rin_glb_probe
+
       - name: Regresion de vinilos (bake en los 14 coches)
         run: |
           SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)

@@ -39,6 +39,8 @@ static void ProxyDrawBody(void)
         ModelDrawWheels((ModelSlot *)s, (Vector3) { s->ox, s->oy, s->oz },
                         s_proxyCar.steerAngle, s_proxyCar.wheelSpin,
                         -s_proxyCar.sus_deflF, -s_proxyCar.sus_deflR);
+        /* Hito 2: A/B de tuning (spoiler GLB/rines) en el mismo transform */
+        TuningDraw((ModelSlot *)s);
         rlPopMatrix();
         return;
     }
@@ -67,6 +69,32 @@ static void ProxyLoadModel(void)
         ModelLoadPreferred(s_slots, &s_curSlot);
     }
     s_modelsLoaded = true;
+    /* Hito 2: forzar tuning del proxy por entorno (A/B de capturas):
+       JPN_TUNE_SPOILER=N cicla N veces desde oem (0 = sin pieza),
+       JPN_TUNE_WSET=S aplica el set de ruedas S (12-16 = rines GLB). */
+    {
+        ModelSlot *sl = (s_curSlot >= 0) ? &s_slots[s_curSlot] : NULL;
+        const char *esp = getenv("JPN_TUNE_SPOILER");
+        const char *ews = getenv("JPN_TUNE_WSET");
+        if (sl != NULL && sl->loaded) {
+            if (esp != NULL) {
+                int n = atoi(esp);
+                for (int i = 0; i < n; i++) TuningCycleSpoiler(sl);
+            }
+            if (ews != NULL && atoi(ews) > 0) {
+                int ws = atoi(ews);
+                int ok = TuningApplyWheelSet(sl, ws);
+                int tris = 0, meshes = 0;
+                for (int k = 0; k < sl->wheelCount; k++)
+                    for (int mi = 0; mi < sl->wheelM[k].meshCount; mi++) {
+                        meshes++;
+                        tris += sl->wheelM[k].meshes[mi].triangleCount;
+                    }
+                printf("TUNING WSET %d: ok=%d wheelSet=%d ruedas=%d mallas=%d tris=%d\n",
+                       ws, ok, sl->tuning.wheelSet, sl->wheelCount, meshes, tris);
+            }
+        }
+    }
 }
 
 static void Shot(const char *base, const char *suf, Camera3D cam, Vector3 lis)
@@ -471,7 +499,24 @@ int main(int argc, char **argv)
         cb.projection = CAMERA_PERSPECTIVE;
         cb.up = (Vector3) { 0, 1, 0 };
         float fx = sinf(s_proxyCar.yaw), fz = cosf(s_proxyCar.yaw);
-        cb.position = (Vector3) { q.x + fx * 7.5f, q.y + 2.2f, q.z + fz * 7.5f };
+        /* Hito 2: distancia de camara ajustable para el A/B de piezas
+           (JPN_CAM_DIST, por defecto 7.5 m) */
+        float camDist = 7.5f;
+        {
+            const char *cd = getenv("JPN_CAM_DIST");
+            if (cd != NULL && atof(cd) > 1.0f) camDist = (float)atof(cd);
+        }
+        /* Hito 2: desplazamiento lateral (JPN_CAM_SIDE, en metros sobre el
+           eje derecho del coche) para ver las caras exteriores de los rines */
+        float camSide = 0.0f;
+        {
+            const char *cs = getenv("JPN_CAM_SIDE");
+            if (cs != NULL) camSide = (float)atof(cs);
+        }
+        float rx = cosf(s_proxyCar.yaw), rz = -sinf(s_proxyCar.yaw);
+        cb.position = (Vector3) { q.x + fx * camDist + rx * camSide,
+                                  q.y + 2.2f,
+                                  q.z + fz * camDist + rz * camSide };
         cb.target = (Vector3) { q.x, q.y + 0.6f, q.z };
         Shot(base, (argc > 7) ? argv[7] : "freno", cb, q);
         s_proxyOn = false;
