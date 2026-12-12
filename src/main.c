@@ -1308,8 +1308,16 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                 float s = imp / 18.0f;
                 if (s > 1.0f) s = 1.0f;
                 /* A5: choque por SFX propio (variantes WAV); el golpe suave
-                   de trafico sigue por el bus audio_sys. */
-                SfxGameCrash(s);
+                   de trafico sigue por el bus audio_sys. Hito 7b: paneo
+                   estereo segun el lado del impacto (offset del hit sobre
+                   el eje derecho del coche, saturado a +-1.5 m). */
+                Vector3 rgt = CarRight(car);
+                float side = (wi.hitPos.x - car->position.x) * rgt.x
+                           + (wi.hitPos.z - car->position.z) * rgt.z;
+                float pan = side / 1.5f;
+                if (pan > 1.0f) pan = 1.0f;
+                if (pan < -1.0f) pan = -1.0f;
+                SfxGameCrashPan(s, pan);
             }
             int cs = *curSlot;
             if (imp > 6.0f && cs >= 0 && slots[cs].loaded) {
