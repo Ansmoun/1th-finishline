@@ -273,5 +273,125 @@
   "license": "CC Attribution",
   "user": "mikhail.cambridge13",
   "label": "Civic Si EM1"
+ },
+ "car_s15_aero": {
+  "license": "CC-BY",
+  "user": "homicivan53",
+  "label": "2002 Nissan Silvia S15 Spec R Aero"
+ },
+ "car_mr2_sw20": {
+  "license": "CC-BY",
+  "user": "Car2022",
+  "label": "Toyota MR2 (SW20)"
+ },
+ "car_az1_lowpoly": {
+  "license": "CC-BY",
+  "user": "melonlemonmolen",
+  "label": "Low Poly Autozam AZ-1"
+ },
+ "car_mustang05_gt": {
+  "license": "CC-BY",
+  "user": "Mega_Gromblxalo",
+  "label": "Ford mustang 2005 GT"
+ },
+ "car_180sx_blacksnow": {
+  "license": "CC-BY",
+  "user": "BlackSnow02",
+  "label": "Nissan Silvia 180sx [Free]"
+ },
+ "car_s2000_ap1_car2022": {
+  "license": "CC-BY",
+  "user": "Car2022",
+  "label": "Honda S2000 (AP1)"
+ },
+ "car_civic_eg6_lowpoly": {
+  "license": "CC-BY",
+  "user": "RedLuckyBlockOSC",
+  "label": "Honda Civic EG6 (Low Poly)"
+ },
+ "tune_wheels10_devpoly": {
+  "license": "CC-BY",
+  "user": "DevPoly3D",
+  "label": "Car Wheels Pack \u2013 10 Unique Rim Designs"
+ },
+ "tune_spoilerpack_devpoly": {
+  "license": "CC-BY",
+  "user": "DevPoly3D",
+  "label": "Ultimate Car Spoiler Pack | Game-Ready"
+ },
+ "tune_wheelpack_razor99": {
+  "license": "CC-BY",
+  "user": "Razor99",
+  "label": "Low poly wheel pack"
+ },
+ "tune_spoon_sw388": {
+  "license": "CC-BY",
+  "user": "TinoD2",
+  "label": "Spoon SW388 (Low&High Poly)"
+ },
+ "tune_s14_bumper_vertex": {
+  "license": "CC-BY",
+  "user": "nohal",
+  "label": "S14 Zenki Vertex Front Bumper"
+ },
+ "tune_bcl_wing": {
+  "license": "CC-BY",
+  "user": "Socksthecat",
+  "label": "Big Country Labs Style Spoiler Wing"
+ },
+ "env_house_01": {
+  "license": "CC-BY",
+  "user": "reckzilla",
+  "label": "Japanese Residential Home 01"
+ },
+ "env_house_02": {
+  "license": "CC-BY",
+  "user": "reckzilla",
+  "label": "Japanese Residential Home 02"
+ },
+ "env_house_03": {
+  "license": "CC-BY",
+  "user": "reckzilla",
+  "label": "Japanese Residential Home 03"
+ },
+ "env_shrine_lowpoly": {
+  "license": "CC-BY",
+  "user": "aonia",
+  "label": "Low poly japanese shrine"
+ },
+ "env_torii_bazyl": {
+  "license": "CC-BY",
+  "user": "Bazylonator",
+  "label": "Japanese Torii gate Game Asset"
+ },
+ "env_street_props": {
+  "license": "CC-BY",
+  "user": "alienkatgames",
+  "label": "Japanese Street Props"
+ },
+ "env_traffic_jp": {
+  "license": "CC-BY",
+  "user": "erikkinc",
+  "label": "Japanese Traffic Assets"
+ },
+ "env_jp_city_pack": {
+  "license": "CC-BY",
+  "user": "Denzo082",
+  "label": "Pack japanes city"
+ },
+ "env_trees_nicholas": {
+  "license": "CC-BY",
+  "user": "Nicholas01",
+  "label": "Low Poly Trees Free"
+ },
+ "env_neon_city": {
+  "license": "CC-BY",
+  "user": "loveydovey34",
+  "label": "Stylized Neon Japanese City"
+ },
+ "env_vending_red": {
+  "license": "CC-BY",
+  "user": "tokyo45otaku",
+  "label": "Red Japanese Vending Machine"
  }
 }
