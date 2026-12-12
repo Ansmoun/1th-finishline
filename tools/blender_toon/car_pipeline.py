@@ -1432,6 +1432,83 @@ PRESETS = {
         ],
         "mat_map": {},
     },
+    # Toyota Celica GT-Four (Car2022, uid 61dd3dc3c803421f9006102571ce3ffa,
+    # CC-BY): 172 mallas / 44600 tris, materiales semanticos (Car_Body_Paint,
+    # Lights_Pod/Glass, Window_Glass, Tarmac_Wheel/Tyre_Wall/Tyre_Tread,
+    # Discs, Matt, Mattext, bare_metal, cloth, metal). Ruedas por esquina x4
+    # piezas. Morro en +Y (Lights_Pod y=+1.95; pilotos y=-0.85) -> yaw 0.
+    # OJO: "matt" es subcadena de "mattext" -> regla mattext primero.
+    # Decimado 44.6k -> <=40k.
+    "celica": {
+        "yaw_deg": 0.0,
+        "target_len": 4.42,
+        "wheel_split": None,
+        "wheel_split_extra": [],
+        "rules_on": "material",
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("mattext", "exterior_detail", (0.20, 0.20, 0.21)),
+            ("matt", "interior_shell", (0.22, 0.22, 0.24)),
+            ("car_body_paint", "carpaint_body", "white"),
+            ("lights_pod", "light_front", (0.85, 0.85, 0.85)),
+            ("lights_glass", "light_front", (0.90, 0.87, 0.78)),
+            ("window_glass", "glass_windows", (0.10, 0.11, 0.13)),
+            ("tarmac_wheel", "wheel_rim", (0.35, 0.36, 0.38)),
+            ("tyre_wall", "tire", (0.045, 0.045, 0.045)),
+            ("tyre_tread", "tire", (0.045, 0.045, 0.045)),
+            ("discs", "brake_disc", (0.40, 0.40, 0.42)),
+            ("bare_metal", "exterior_detail", (0.60, 0.61, 0.63)),
+            ("cloth", "interior_shell", (0.25, 0.25, 0.27)),
+            ("metal", "exterior_detail", (0.55, 0.56, 0.58)),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "tire", "brake_disc",
+            "light_front", "glass_windows", "interior_shell",
+            "exterior_detail",
+        ],
+        "mat_map": {},
+        "decimate_mat_rules": [
+            ("carpaint_body", 0.85), ("exterior_detail", 0.70),
+            ("interior_shell", 0.70),
+        ],
+    },
+    # Ferrari 360 Modena (tangwang920, uid 47ddc201c2664c518e1058542431663d,
+    # CC-BY): 172 mallas / ~69k tris, mm-scale (largo 0.044 -> x101.7).
+    # Materiales: material_13 = cuerpo (3 piezas), material_10 = ruedas x4
+    # por esquina (mm: ±0.008, ±0.012/0.014), int1/Leather_Mat0/leather_Black
+    # = interior (domina el conteo), misc = detalle. Morro en +Y (overhang
+    # 0.008 delante vs 0.010 detras) -> yaw 0. Sin mallas de luces (fallo
+    # menor perdonado). Decimado fuerte del interior: 69k -> <=40k.
+    "f360": {
+        "yaw_deg": 0.0,
+        "target_len": 4.477,
+        "wheel_split": None,
+        "wheel_split_extra": [],
+        "rules_on": "material",
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("material_13", "carpaint_body", "white"),
+            ("material_10", "wheel_rim", (0.35, 0.36, 0.38)),
+            ("int1", "interior_shell", (0.22, 0.22, 0.24)),
+            ("leather", "interior_shell", (0.25, 0.25, 0.27)),
+            ("misc", "exterior_detail", (0.20, 0.20, 0.21)),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "interior_shell",
+            "exterior_detail",
+        ],
+        "mat_map": {},
+        "decimate_mat_rules": [
+            ("carpaint_body", 0.68), ("interior_shell", 0.25),
+            ("wheel_rim", 0.90), ("exterior_detail", 0.50),
+        ],
+    },
 }
 
 # ------------------------------------------------------------- utilidades
