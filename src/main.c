@@ -1104,6 +1104,8 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                 static float s_revClock = 0.0f;
                 static float s_stuckT = 0.0f;
                 static int s_revCount = 0;
+                static Vector3 s_revPos = { 0 };
+                static float s_revEsc = 0.0f;
                 if (!s_revMode) {
                     /* disparo de maniobra: atascado (< 1.0 m/s) O morro
                        mal puesto (> 1.2 rad sostenido) a baja velocidad
@@ -1115,10 +1117,21 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                     else s_stuckT = 0.0f;
                     if (s_stuckT > 1.2f) {
                         s_revMode = true;
+                        /* escalacion: si el reintento cae en el mismo
+                           bolsillo (< 8 m del intento anterior), la
+                           reversa se alarga (horquilla de aalborg idx
+                           404: 3 intentos sin salir con reloj fijo) */
+                        float dxr = car->position.x - s_revPos.x;
+                        float dzr = car->position.z - s_revPos.z;
+                        if (dxr * dxr + dzr * dzr < 64.0f) {
+                            s_revEsc += 1.0f;
+                            if (s_revEsc > 3.0f) s_revEsc = 3.0f;
+                        } else s_revEsc = 0.0f;
+                        s_revPos = car->position;
                         /* mas morro fuera de sitio => mas maniobra
                            (horquillas 180 en carretera estrecha) */
-                        float need = 1.5f + 2.0f * aN;
-                        if (need > 4.5f) need = 4.5f;
+                        float need = 1.5f + 2.0f * aN + s_revEsc;
+                        if (need > 6.0f) need = 6.0f;
                         s_revClock = need;
                         s_revCount++;
                     }
