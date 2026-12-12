@@ -18,6 +18,7 @@
 #include "model.h"
 #include "track.h"
 #include "ghost_fx.h"
+#include "drift_fx.h"
 #include "world.h"
 #include "japon.h"
 #include "japon_debug.h"
@@ -580,6 +581,8 @@ static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const M
     DrawSprintMeta3D();
     DrawCarSlot(car, curSlot, slots);
     RivalCarDraw();
+    /* Hito 7 (d): humo de drift (billboards, presupuesto Celeron). */
+    DriftFxDraw(cc->cam);
     EndMode3D();
 }
 
@@ -1266,6 +1269,46 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
 
     /* A7 (#29): el tick de cadena alimente el pending con multiplicador. */
     Economy_DriftTick(car->drifting, dt, car->driftAmount * fabsf(car->t_vF) * dt);
+
+    /* Hito 7 (d): humo de drift (pool fijo, billboards) + marcas: la API
+     * TrackSkidMark es de BRAVO (solo pinta en pista japon), se alimenta
+     * desde aqui con la fuerza de derrape medida. */
+    {
+        static float s_fxAcc = 0.0f;
+        static int   s_fxWheel = 0;
+        Vector3 fwd = CarForward(car);
+        Vector3 rgt = CarRight(car);
+        float latV = car->velocity.x * rgt.x + car->velocity.z * rgt.z;
+        float spd = sqrtf(car->velocity.x * car->velocity.x
+                          + car->velocity.z * car->velocity.z);
+        float strength = car->driftAmount * spd;
+        if (car->drifting && strength > 6.0f) {
+            float sk = strength / 20.0f;
+            if (sk > 1.0f) sk = 1.0f;
+            for (int w = 0; w < 2; w++) {
+                float side = (w == 0) ? 0.80f : -0.80f;
+                TrackSkidMark(car->position.x - fwd.x * 1.30f + rgt.x * side,
+                              car->position.z - fwd.z * 1.30f + rgt.z * side,
+                              sk);
+            }
+        }
+        if (car->drifting && fabsf(latV) > 3.0f && spd > 5.0f) {
+            s_fxAcc += dt;
+            while (s_fxAcc >= 0.035f) {
+                s_fxAcc -= 0.035f;
+                s_fxWheel ^= 1;
+                float side = s_fxWheel ? 0.80f : -0.80f;
+                Vector3 wp = { car->position.x - fwd.x * 1.30f + rgt.x * side,
+                               car->position.y - 0.30f,
+                               car->position.z - fwd.z * 1.30f + rgt.z * side };
+                Vector3 vv = { rgt.x * latV * 0.35f, 1.1f, rgt.z * latV * 0.35f };
+                DriftFxSpawn(wp, vv, 0.45f, 0.7f);
+            }
+        } else {
+            s_fxAcc = 0.0f;
+        }
+        DriftFxUpdate(dt);
+    }
 
     float gndY = TrackHeightAt(car->position.x, car->position.z);
     if (gndY > -999.0f) car->position.y = gndY + 0.5f;
