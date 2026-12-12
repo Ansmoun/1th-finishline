@@ -531,6 +531,56 @@ PRESETS = {
             "wdisc_2": ("brake_disc", None), "wdisc_3": ("brake_disc", None),
         },
     },
+    # Honda Beat PP1 (supercarmodels, uid 66e802c0bf7c4bda8fc3bc177fcc5ccb,
+    # CC-BY): 64 mallas, 989k tris, SIN texturas (factores planos). Longitud
+    # en Z crudo (tras import glTF->Blender queda en Y, assert de
+    # oriented_frame OK). Ruedas YA separadas por esquina (Object_110..116,
+    # 4x48k tris) con rin ("material" gris 0.678) y tire (negro) como
+    # PRIMITIVAS de la misma malla: renombre por SLOT (rules_per_slot) con
+    # reglas identidad para los datablocks compartidos. carpaint naranja
+    # (1.0,0.72,0) -> blanco tintable + ao_bake. Decimado agresivo: 989k ->
+    # <=40k (presupuesto Celeron).
+    "beat": {
+        "yaw_deg": 0.0,
+        "target_len": 3.295,
+        "wheel_split": None,
+        "wheel_split_extra": [],
+        "rules_per_slot": True,
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("carpaint", "carpaint_body", "white"),
+            ("material", "wheel_rim", None),
+            ("wheel_rim", "wheel_rim", None),
+            ("tire", "tire", None),
+            ("brakedisk", "brake_disc", None),
+            ("redglass", "light_tail", None),
+            ("orangeglass", "exterior_detail", (0.90, 0.38, 0.05)),
+            ("clearglass", "glass_windows", None),
+            ("windowglass", "glass_windows", None),
+            ("black", "exterior_chassis", None),
+            ("chrome", "exterior_chrome", None),
+            ("mirror", "exterior_chrome", None),
+            ("interior_second", "interior_shell", None),
+            ("mattemetal", "exterior_detail", None),
+            ("material__", "exterior_detail", (0.30, 0.30, 0.32)),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "tire", "brake_disc",
+            "light_tail", "exterior_detail", "exterior_chrome",
+            "exterior_chassis", "interior_shell",
+        ],
+        "mat_map": {},
+        "decimate_mat_rules": [
+            ("carpaint_body", 0.035), ("wheel_rim", 0.05),
+            ("glass_windows", 0.015), ("exterior_chassis", 0.035),
+            ("exterior_chrome", 0.025), ("interior_shell", 0.035),
+            ("light_tail", 0.05), ("exterior_detail", 0.08),
+            ("brake_disc", 0.30), ("tire", 0.10),
+        ],
+    },
     # Suzuki Alto Works 2017 (supercarmodels, uid 0fda9e9048524ddba8f13e64de
     # 958f70, CC-BY): 13 mallas, 20.6k tris, materiales semanticos xxx1Mtl.
     # Sin material de pintura: el cuerpo es "RbumpChrome1Mtl" (gris 0.37
@@ -1081,6 +1131,53 @@ def build_decimate_plan(meshes, rules):
     return out
 
 
+def apply_rules_per_slot(meshes, rules, force_opaque_targets=()):
+    """Reglas por SLOT de material (mallas multi-material, Beat: rin+tire en
+    la misma malla esquina). Para cada slot, la primera regla cuyo substr
+    casa renombra in-place (mode None) o sustituye el slot por un material
+    nuevo (tupla RGB / "white"), conservando material_index de las caras."""
+    n_ren = n_new = 0
+    for ob in meshes:
+        for slot, m in enumerate(ob.data.materials):
+            if m is None:
+                continue
+            for sub, newname, mode in rules:
+                if sub.lower() not in m.name.lower():
+                    continue
+                if mode is None:
+                    m.name = newname
+                    n_ren += 1
+                else:
+                    if mode == "white":
+                        dst = make_mat(newname)
+                        bsdf = next(n for n in dst.node_tree.nodes
+                                    if n.type == "BSDF_PRINCIPLED")
+                        bsdf.inputs["Base Color"].default_value = (
+                            0.90, 0.90, 0.90, 1.0)
+                    elif isinstance(mode, (list, tuple)):
+                        dst = make_mat(newname, tuple(mode))
+                    else:
+                        break
+                    dst.blend_method = "OPAQUE"
+                    try:
+                        dst.surface_render_method = "DITHERED"
+                    except AttributeError:
+                        pass
+                    ob.data.materials[slot] = dst
+                    n_new += 1
+                break
+    for ob in meshes:
+        for m in ob.data.materials:
+            if m is not None and m.name.split(".")[0] in force_opaque_targets:
+                m.blend_method = "OPAQUE"
+                try:
+                    m.surface_render_method = "DITHERED"
+                except AttributeError:
+                    pass
+    log("rules_per_slot: %d renombres in-place, %d slots sustituidos"
+        % (n_ren, n_new))
+
+
 def build_decimate_plan_mat(meshes, rules):
     """Igual que build_decimate_plan pero sobre el nombre del MATERIAL
     (rips tipo S15 con 82 mallas Object_N sin semantica en el nombre)."""
@@ -1231,7 +1328,10 @@ def main():
     if P.get("rules"):
         mm = build_mat_map(meshes, P["rules"], P.get("rules_on", "material"))
     targets = P.get("force_opaque_targets", ())
-    apply_mat_map(meshes, mm, P.get("force_opaque", ()), targets)
+    if P.get("rules_per_slot"):
+        apply_rules_per_slot(meshes, P["rules"], targets)
+    else:
+        apply_mat_map(meshes, mm, P.get("force_opaque", ()), targets)
     if P.get("strip_pbr"):
         strip_pbr(meshes)
     strip_textures(meshes, P.get("keep_tex", []))
