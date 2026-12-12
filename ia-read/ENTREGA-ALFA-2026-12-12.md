@@ -131,7 +131,7 @@
 6. CI: `rin_glb_probe` (paso "Sonda de rines GLB 19x5 DevPoly") segfaulta (exit 139) bajo GL de escritorio en CI con los assets nuevos de BRAVO; local con RLSW pasa (**95 sets, 0 fallos**, GT86 toon incluido). Puntero: crash específico de la ruta GL33 del probe, no de los datos.
 
 ## 6. CI al cierre
-- (se actualiza al final de la sesión)
+- Runs de ALFA en VERDE: `48947064451` (success, 11m43s, commit de auditoría tm_aura) y `48947336160` (success, con el harness nuevo `arranque_flota_test` en la lista de CI). El fallo de la ventana 07:01-07:17 (segfault 139 en sondas GL) quedó diagnosticado y cerrado: doble `CloseWindow()` latente en tm_aura_probe, destapado al pasar stats_h7, corregido por BRAVO y verificado localmente (exit 0). La ENTREGA de BRAVO (`48947598792`) también success.
 
 ## 7. HEAD final
 - (se actualiza al final de la sesión)
