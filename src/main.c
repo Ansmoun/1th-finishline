@@ -593,6 +593,13 @@ static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const M
     PoisDraw3D();
     DrawSprintMeta3D();
     DrawCarSlot(car, curSlot, slots);
+    /* Hito 6 (rec. 2 INVEST-ATMOSFERA): flares aditivos de los faros del
+       jugador (billboards; RLSW no rasteriza quads con textura). */
+    {
+        float nF = 0.0f;
+        JaponSkyPalette(JaponGetTimeOfDay(), NULL, NULL, &nF);
+        CarFlaresDraw(car, nF, cc->cam);
+    }
     RivalCarDraw();
     /* Hito 7 (d): humo de drift (billboards, presupuesto Celeron). */
     DriftFxDraw(cc->cam);
