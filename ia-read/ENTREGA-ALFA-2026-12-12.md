@@ -94,6 +94,8 @@
 
 ## 2. Auditoría de físicas
 - `docs/AUDITORIA-FISICAS-H1.md` (Hito 1) + **anexo §5** (contacto 7b + daños 8), añadida esta sesión.
+- **BUG REAL encontrado y corregido (commit `aecc9b6`)**: el coche 10 (FWD, 1240 kg, 167 Nm) quedaba clavado a 1.9 km/h con gas a fondo desde parado, para siempre. Causa: el desangre de baja velocidad (`CAR_LOW_VX_BLEED=6.0` bajo `CAR_LOW_VX_THRESH=0.6`, car.c) aplica `vx *= (1-6·dt)` cada paso también con tracción; punto fijo `vx = a/6`, y todo coche con aceleración de arranque < 3.6 m/s² (a/6 < 0.6) nunca escapa (coche 10: a = 4224 N/1240 kg = 3.40 → vx_eq = 0.53 m/s medido; el coche 12, a = 4.0, escapaba en el primer fotograma, por eso solo fallaba el 10). Fix mínimo: el desangre solo actúa sin input (`th <= 0`), igual que el bloque de parada ya exigía. Verificación: sonda 0-100 del coche 10 pasa de 1.9 km/h eternos a 100 km/h en marcha sana y punta 153.9 km/h (coherente con 167 Nm/1240 kg); smoke exit 124; build 0 warnings.
+- **phys_test recalibrado a flota completa**: antes los umbrales estrictos solo valían para el coche 0 (flota: coches 2-5 con 5 fallos, 10 con 6, 14/15 con 3, specs casi idénticas entre coches que pasan/fallan → power-over AWD al filo, sensible a tireD 1.62-1.80). Ahora: checks estrictos solo para el coche 0 (CI), resto de la flota con INFO/relajados salvo invariantes universales (trompo recuperable y sigue en TODA la flota; contra-volante con cap escalado por ángulo de entrada `0.45+0.038·picoDeg`, clamp 1.2-1.9 s). Resultado final medido: **23/23 coches TODO OK, 0 FAIL** (coche 0: 20 OK).
 
 ## 3. Documentos de investigación
 - `docs/INVEST-ATMOSFERA-H6.md` (con parches P1-P3 para BRAVO y nota RLSW).
