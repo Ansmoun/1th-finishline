@@ -531,6 +531,57 @@ PRESETS = {
             "wdisc_2": ("brake_disc", None), "wdisc_3": ("brake_disc", None),
         },
     },
+    # Suzuki Alto Works 2017 (supercarmodels, uid 0fda9e9048524ddba8f13e64de
+    # 958f70, CC-BY): 13 mallas, 20.6k tris, materiales semanticos xxx1Mtl.
+    # Sin material de pintura: el cuerpo es "RbumpChrome1Mtl" (gris 0.37
+    # plano, la malla mayor) -> blanco tintable + ao_bake. Ruedas fusionadas
+    # en 2 mallas (Rims1/Tyres1) con clusters PERFECTAMENTE simetricos
+    # (1490x4 / 362x4 verts, r95 0.75/1.09 en las 4 esquinas), a diferencia
+    # del Alto de EddyNL (descartado). Sin materiales de luz: faros/pilotos
+    # van por el sistema de flares del juego. 20.6k < 40k: sin decimado.
+    "alto2": {
+        "yaw_deg": 0.0,
+        "target_len": 3.395,
+        "wheel_split": None,
+        "wheel_split_extra": [
+            {"mesh": "", "mat_substr": "tyres1", "prefix": "wtire",
+             "rest_mat": "exterior_detail",
+             "cuts": [
+                 (1, 1, 2.43, 4.735, 0.0), (-1, 1, -2.43, 4.735, 0.0),
+                 (1, -1, 2.43, -4.745, 0.0), (-1, -1, -2.43, -4.745, 0.0)],
+             "r_cut": 1.25, "half_w": 0.55},
+            {"mesh": "", "mat_substr": "rims1", "prefix": "wrim",
+             "rest_mat": "exterior_detail",
+             "cuts": [
+                 (1, 1, 2.64, 4.74, 0.0), (-1, 1, -2.64, 4.74, 0.0),
+                 (1, -1, 2.64, -4.74, 0.0), (-1, -1, -2.64, -4.74, 0.0)],
+             "r_cut": 0.85, "half_w": 0.55},
+        ],
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": ["glass", "window", "interior", "dash", "rim", "tyre"],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("rbumpchrome", "carpaint_body", "white"),
+            ("rbumptrim", "exterior_detail", None),
+            ("rbumpmisc", "exterior_detail", (0.18, 0.18, 0.19)),
+            ("badges", "exterior_detail", (0.18, 0.18, 0.19)),
+            ("frontbadge", "exterior_detail", (0.18, 0.18, 0.19)),
+            ("rearplate", "exterior_detail", (0.75, 0.74, 0.70)),
+            ("sideskirt", "exterior_detail", None),
+            ("chrome", "exterior_chrome", None),
+            ("interior", "interior_shell", None),
+            ("dash", "interior_dash", None),
+            ("rims", "wheel_rim", None),
+            ("tyres", "tire", None),
+            ("rlglass", "glass_windows", None),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "tire", "exterior_detail",
+            "exterior_chrome", "interior_shell", "interior_dash",
+        ],
+        "mat_map": {},
+    },
     # Suzuki Alto Works stylized (EddyNL, uid 467f2e28ff334919879841216766903b,
     # CC-BY) — DESCARTADO por el criterio de ruedas: Rims/Tires son mallas
     # unicas de 4 esquinas con geometria asimetrica (FL x=-12.5 vs FR x=+15.4,
