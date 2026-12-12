@@ -120,7 +120,8 @@ static int selectedMusicaIdx = 4;
 static const char *kMusicPieceNames[] = {
     "ORIGINAL", "FEVER", "CLIMAX", "EUROPOP",
     "TECNODRIVE", "NIGHTDRIVE", "CHILLWAVE", "ARCADE", "HYPERFLIGHT",
-    "FUNKY-HOUSE", "ROTACION"
+    "FUNKY-HOUSE", "JROCK-BATTLE", "POP-FIELD", "FUNK-TRICK",
+    "COSMIC-ACC", "NEON", "LATE-NIGHT", "ROTACION"
 };
 #define MUSIC_PIECE_N ((int)(sizeof(kMusicPieceNames) / sizeof(kMusicPieceNames[0])))
 static int selectedMusicMenuIdx = 0;
@@ -198,6 +199,13 @@ void OptionsApplyPersisted(void) {
         if (selectedMusicMenuIdx == 4) selectedMusicMenuIdx = MUSIC_PIECE_N - 1;
         if (selectedMusicRaceIdx == 4) selectedMusicRaceIdx = MUSIC_PIECE_N - 1;
         SaveSetOptionInt("mus_v2", 1);
+    }
+    /* A2 (catalogo ampliado, v3): con 11 nombres ROTACION era el 10;
+       ahora es el 16. Migrar los saves que ya estaban en v2. */
+    if (SaveGetOptionInt("mus_v3", 0) == 0) {
+        if (selectedMusicMenuIdx == 10) selectedMusicMenuIdx = MUSIC_PIECE_N - 1;
+        if (selectedMusicRaceIdx == 10) selectedMusicRaceIdx = MUSIC_PIECE_N - 1;
+        SaveSetOptionInt("mus_v3", 1);
     }
     int fov = SaveGetOptionInt("fov", 1);
     if (fov >= 0 && fov < FOV_N) selectedFovIdx = fov;
