@@ -63,6 +63,7 @@ build hud_bob_test tools/hud_bob_test.c
 build arranque_test tools/arranque_test.c
 build ghost_fx_test tools/ghost_fx_test.c
 build rival_h5_test tools/rival_h5_test.c
+build stats_h7_test tools/stats_h7_test.c
 build drift_test tools/drift_test.c
 build ghost_test tools/ghost_test.c
 build traffic_api_test tools/traffic_api_test.c
