@@ -17,5 +17,8 @@ void SfxGameSetVolume(float v);
 void SfxGameUpdate(const Car *car, float dt);
 /* Evento discreto de choque, fuerza 0..1 (variante aleatoria). */
 void SfxGameCrash(float strength);
+/* Hito 7b: choque con paneo (-1 izq, 0 centro, +1 der) segun el lado
+   del impacto; fuerza 0..1. */
+void SfxGameCrashPan(float strength, float pan);
 
 #endif

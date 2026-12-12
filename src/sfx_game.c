@@ -122,6 +122,13 @@ void SfxGameUpdate(const Car *car, float dt)
 
 void SfxGameCrash(float strength)
 {
+    SfxGameCrashPan(strength, 0.0f);
+}
+
+/* Hito 7b (pulido): choque con paneo estereo: pan -1 (izquierda) .. +1
+   (derecha) segun el lado del impacto respecto al coche. */
+void SfxGameCrashPan(float strength, float pan)
+{
     if (!s_ready || (!s_crashLoaded[0] && !s_crashLoaded[1] && !s_crashLoaded[2]))
         return;
     if (strength < 0.0f) strength = 0.0f;
@@ -141,6 +148,9 @@ void SfxGameCrash(float strength)
     if (s == NULL) return;
     float vol = (0.35f + 0.65f * strength) * s_vol;
     if (vol > 1.0f) vol = 1.0f;
+    if (pan < -1.0f) pan = -1.0f;
+    if (pan > 1.0f) pan = 1.0f;
     SetSoundVolume(*s, vol);
+    SetSoundPan(*s, pan);
     PlaySound(*s);
 }
