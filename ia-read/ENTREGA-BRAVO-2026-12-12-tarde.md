@@ -1,0 +1,116 @@
+# ENTREGA BRAVO — 2026-12-12 (tarde, sustitución de flota + tuning)
+
+Sesión BRAVO (assets). Orden vigente: ORDEN-BRAVO-2026-12-12 + instrucciones
+del admin en chat: (1) cero coches de Stunt Rally, (2) reemplazos y toonificado
+del proceso completo, (3) terminar pendientes: más bumpers/parachoques y
+alerones separados 1 por GLB.
+
+## Estado de entrada
+
+- Flota 21 toon (retirada Stunt Rally en dab40d9, sesión previa).
+- Raylib master + Blender 4.2.14 LTS headless operativos (/tmp, efímero).
+- build.sh PLATFORM_MEMORY 0 warnings, smoke 25 s exit 124.
+
+## 1. Alerones separados (hecho, sesión previa de este turno)
+
+- `tools/cars/split_alerones.py`: 8 alerones 1-GLB-por-alerón en
+  `assets/tuning/alerones/` (5 BCL + 3 DevPoly), base z=0, centro x=0.
+- tuning.c: kSpoilerGlbPaths[8], TUNING_SPOILER_COUNT 12 (commit 974bbbc).
+- Lámina: `ia-read/laminas-sesion-2026-12-12/hoja_alerones_8.png`.
+
+## 2. Flota: +10 coches toon nuevos (21 → 31)
+
+Criterio de aceptación: build 0 warnings, smoke 25 s exit 124, wheeltest
+31/31 OK (0 sin ruedas, 0 problemas, ciclo envuelto a 0 exacto), ≤40k tris
+por coche, thumbs 31/31, CI verde (stats_h7_test, garage_test,
+arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
+
+| Coche | Origen (CC-BY) | Tris finales | Ruedas | Notas de pipeline |
+|---|---|---|---|---|
+| Ford Focus RS | amogusstrikesback2 (2f018e56) | 27117 | 12 | reglas semánticas; luces front/back mezcladas → light_front |
+| Porsche 911 (993) Carrera 4S | s0h1o9b (5d90416b) | 6556 | 8 | ruedas por eje fusionadas → 4 wheel_split_extra (2 cortes por eje) |
+| Lamborghini Veneno | adamharmstrong (b7f7df0f) | 7542 | 8 | mm-scale ×41.8; sin mallas de luces (menor) |
+| Suzuki Escudo Pikes Peak | maregajavier (84d8aa5c) | 2647 | 8 | ruedas por esquina; yaw 180 por overhangs (1.61 vs 2.00) |
+| BMW M3 GT2 | amogusstrikesback2 (82726cd7) | 11382 | 8 | mat_0=neumático (d65) / mat_1=llanta (d54) por sonda |
+| Hyundai i20 WRC | amogusstrikesback2 (ebed05a1) | 24299 | 12 | drop de 30 mallas _DAMAGE/shattered/BROKEN |
+| Mazda 3 2011 | ImperialBlue3D (4557b1ab) | 3564 | 4 | 1 malla: wheel_split por clusters medidos (±0.93, ±1.50) |
+| Subaru Impreza WRX STi GDB | Car2022 (0e51cd4c) | 9648 | 4 | wheel_split 4 clusters (±3.39, ±5.105), r_cut 1.30 |
+| Toyota Celica GT-Four ST205 | Car2022 (61dd3dc3) | 37538 | 12 | decimado carpaint 0.85; regla mattext antes que matt |
+| Ferrari 360 Modena | tangwang920 (47ddc201) | 38700 | 12 | decimado interior 0.25 (69k → 38.7k) |
+
+- Yaw resuelto por sondas numéricas (overhangs de axles y sonda de luces:
+  píxeles brillantes/rojos por extremo, ej. impreza08 100 px brillantes en
+  +Y vs 0 en −Y → yaw 0). analyze_image caído (HTTP 403 toda la sesión):
+  verificación 100% PIL/numpy + láminas crudas para el admin.
+- Descartado con números: **brz** (supercarmodels, silueta frontal W/H 2.38
+  vs 1.37 real; extremo +Y colapsado 60×17 px; proporciones 17×8.5×2.5,
+  nombres tipo Meshpart). Lámina: raw_brz.png.
+- No integrados (documentados): **bmwx3** (74k, ruedas fusionadas con
+  faldones, sin clusters separables limpios) y **focus00** (79k, liverie
+  Gendarmerie que exige re-texturizado). Quedan en /tmp/sf para un turno
+  futuro.
+- Créditos: 10 filas nuevas en assets/cars/LICENSES.md; creditos.txt
+  regenerado (31 filas). UIDs verificados contra la API de búsqueda
+  (corregidos los del resumen de sesión previa, que estaban mal).
+
+## 3. Tuning: bumpers/parachoques + alerones Evo VI
+
+- `tools/cars/split_bumpers.py` (nueva). Convención alerones: origen =
+  punto de montaje, centro x=0, base z=0, material único plano blanco
+  pintable. Sin offsets globales (feedback B4 respetado).
+- `assets/tuning/bumpers/` (6 piezas): bumper-s14-supermade (15000 tris,
+  decimado 0.30 desde 50k, 1.69 m), bumper-evo6-a/b/c (8.5-13.8k, 1.77 m,
+  kit Oppenheimer separado por malla), bumper-rear-universal (Dubina 3024
+  tris, 1.75 m), rear-kit-universal (Innova 392 tris, 1.89 m).
+- `assets/tuning/alerones/aleron-evo6-{a,b,c,d}.glb`: 4 alas del kit
+  Oppenheimer (4172-11292 tris, 1.25-1.52 m).
+- LICENSES.md nuevos (bumpers) + sección Lancer VI (alerones);
+  gen_creditos.py ampliado con la etiqueta Bumpers; creditos.txt OK.
+- Láminas: `ia-read/laminas-tuning-2026-12-12/` (10 laminas + hoja).
+
+## 4. Hojas de revisión para el admin
+
+- `ia-read/laminas-reemplazos-2026-12-12/`: laminas toon de los 10 coches
+  nuevos, raw de candidatos, `hoja_coches_31.png` (flota completa 31).
+- `ia-read/laminas-tuning-2026-12-12/`: 10 piezas nuevas + hoja.
+
+## Verificación final
+
+- `RAYLIB_BASE=/tmp/raylib RAYLIB_PLATFORM=PLATFORM_MEMORY ./build.sh` →
+  0 warnings, binario OK.
+- smoke 25 s → exit 124 (correcto).
+- wheeltest 31/31 OK (RESUMEN: ok=31 problemas=0 sinRuedas=0).
+- stats_h7_test OK, garage_test 0 fallos, arranque_flota_test OK,
+  rin_glb_probe 155 sets 0 fallos, garage_rines_qa OK.
+- gen_creditos OK (27 VRM, 31 filas coches/audio/música).
+
+## Commits (main)
+
+- 99cbd2f Flota: +3 (Focus RS, 964, Veneno) 24/24
+- e8bd98f Flota: +3 (Escudo, M3 GT2, i20) 27/27
+- 622cdda Créditos 6 coches + uids reales
+- de6deca Láminas crudas y toon (admin)
+- 62b0d2b Flota: +2 (Mazda 3, Impreza) 29/29
+- 0bcff21 Flota: +2 (Celica, 360 Modena) 31/31
+- ff27a67 Tuning: 6 bumpers + 4 alerones Evo VI
+- + commit final de hojas y esta ENTREGA.
+
+## Peticiones de interface (para ALFA / coordinación)
+
+1. **Bumpers**: no hay sistema de parachoques en tuning.c todavía. Propongo
+   kBumperGlbPaths + TuningBumperCount/Name/Cycle + anclaje por bbox del
+   coche (morro: y = bbox_frontal − pieza.d_y/2; base z al suelo). Las 6
+   piezas ya cumplen la convención de alerones. patch sugerido disponible
+   si ALFA prefiere el gancho en su territorio (car.c dibuja).
+2. **Alerones Evo VI**: añadir 4 variantes más a kSpoilerGlbPaths si el
+   admin las aprueba (TUNING_SPOILER_COUNT 12 → 16).
+3. Los 10 coches nuevos entran por g_modelPaths (model.c); save.c usa
+   carId string → sin migración.
+
+## Deuda / pendientes para el próximo turno
+
+- bmwx3 y focus00 sondeados no integrados (ver §2).
+- mazda3: ventanas integradas en el mismo material del cuerpo (fallo
+  menor; lámina para decidir el admin).
+- Láminas hoja_coches de la sesión 2026-12-12 (matutina) desactualizadas:
+  sustituidas por hoja_coches_31.png.
