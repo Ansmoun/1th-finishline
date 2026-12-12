@@ -71,6 +71,7 @@ sintético (tools/gen_engine_wav.py queda como utilidad histórica).
 | gt86.glb      | Toyota GT86 Stock       | Racing Carz U3D | CC-BY 4.0 | sketchfab.com/3d-models/c4732cfe6f65408eb387668b7a36f768 |
 | rx8_toon.glb  | Mazda RX-8              | rSquare    | CC-BY 4.0 | sketchfab.com/3d-models/6ad688c8f3c24d439d56cc24c62fdbea |
 | elise_toon.glb | Lotus Elise Series 2   | ImperialBlue3D | CC-BY | sketchfab.com/3d-models/963cb603918245b189717983c5036845 |
+| dc2_toon.glb  | Honda Integra Type R DC2 (1998) | supercarmodels | CC-BY | sketchfab.com/3d-models/8d01854cdd6d47a3961d6fc671582a3f |
 
 Toon pipeline del proyecto (tools/blender_toon/car_pipeline.py): orientacion,
 corte de ruedas fusionadas, recolor blanco selectivo, decimado. El AE86 trae

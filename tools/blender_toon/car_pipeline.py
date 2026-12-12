@@ -222,6 +222,47 @@ PRESETS = {
         },
         "expect_tris": {"Body_Material.001_0": 1008},
     },
+    # Honda Integra Type R (DC2) 1998 — supercarmodels, uid
+    # 8d01854cdd6d47a3961d6fc671582a3f, CC-BY. 16.2k tris, 6 mallas con
+    # materiales semanticos (Body/Bonnet/Glass/wh(wheels)/Numberplate/
+    # interior punch). Ruedas fusionadas en Object_7 (exactamente 4 cilindros
+    # identicos, sonda: centros (±2.76, ±4.42, 0) en marco propio, r=1.037,
+    # halfw=0.552) -> corte por cilindro como el r34. Morro en +Y (malla
+    # Bonnet en y=24-26, por delante del body). Placa y interior traen RGBA
+    # con alfa parcial (50%): binarizar post-export con glb_alpha_binarize
+    # para no reventar la sonda CI de alfa parcial.
+    "dc2": {
+        "yaw_deg": 0.0,
+        "target_len": 4.39,
+        "wheel_split": {
+            "mesh": "Object_7",
+            "cuts": [
+                (1, -1, 2.764, -4.423, 0.0),
+                (-1, -1, -2.764, -4.419, 0.0),
+                (1, 1, 2.757, 4.419, 0.0),
+                (-1, 1, -2.757, 4.423, 0.0),
+            ],
+            "r_cut": 1.12,
+            "half_w": 0.64,
+        },
+        "decimate": None,      # 16.2k tris, bajo presupuesto de 40k
+        "ao_bake": [],
+        "strip_pbr": True,
+        "force_opaque": [
+            "Object_6",
+            "Object_2",
+            "Object_7",
+        ],
+        "mat_map": {
+            "Object_6": ("carpaint_body", "white_lift_v"),
+            "Object_2": ("carpaint_bonnet", "white_lift_v"),
+            "Object_3": ("glass_windows", None),
+            "Object_4": ("exterior_detail", None),
+            "Object_5": ("interior_shell", None),
+            "Object_7": ("wheel_extra", None),
+        },
+        "expect_tris": {"Object_6": 9436},
+    },
 }
 
 # ------------------------------------------------------------- utilidades
@@ -666,6 +707,7 @@ def main():
         wheels = split_wheels(body, ws["cuts"], ws["r_cut"], ws["half_w"],
                               "carpaint_body")
         meshes = meshes + wheels
+        meshes = [ob for ob in meshes if len(ob.data.vertices) > 0]
     oriented_frame(meshes, P["yaw_deg"], P["target_len"])
     apply_mat_map(meshes, P["mat_map"], P.get("force_opaque", ()))
     if P.get("strip_pbr"):
