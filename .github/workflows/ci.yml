@@ -45,7 +45,7 @@ jobs:
             -o build/tuning_restore_test -lGL -lm -lpthread -ldl -lrt -lX11
           ./build/tuning_restore_test
 
-      - name: Auditoria de coches (23 GLB cargan con meshes)
+      - name: Auditoria de coches (24 GLB cargan con meshes)
         run: |
           SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
           gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude -Itools/chars \
@@ -53,7 +53,7 @@ jobs:
             -o build/car_audit -lGL -lm -lpthread -ldl -lrt -lX11
           ./build/car_audit assets/cars/*.glb
 
-      - name: Regresion de llantas (23 coches x 8 sets Kenney)
+      - name: Regresion de llantas (24 coches x 8 sets Kenney)
         run: |
           SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
           gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude -Itools/chars \
@@ -69,7 +69,7 @@ jobs:
             -o build/spoiler_anclaje -lGL -lm -lpthread -ldl -lrt -lX11
           ./build/spoiler_anclaje
 
-      - name: Sonda de rines GLB (23 coches x 5 sets DevPoly, Hito 2)
+      - name: Sonda de rines GLB (24 coches x 5 sets DevPoly, Hito 2)
         run: |
           SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
           gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude -Itools/chars \
