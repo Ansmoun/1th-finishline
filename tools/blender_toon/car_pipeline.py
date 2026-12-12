@@ -1249,6 +1249,115 @@ PRESETS = {
         ],
         "mat_map": {},
     },
+    # Suzuki Escudo Pikes Peak (maregajavier, uid 77b8a93653d94a25864fa7e26bd2c144,
+    # CC-BY): 12 mallas / 2600 tris. Ruedas por esquina x2 piezas (tara
+    # Material.004/.009/.011/.013 d1.16-1.32, rin .005/.008/.010/.012 d0.95-1.09).
+    # Morro en -Y: overhang delantero 1.61 vs 2.00 y neumaticos traseros
+    # mayores (1.32 vs 1.16, tipico del Pikes Peak) -> yaw 180. Aleron alto
+    # Object_4. Sin decimado: 2.6k << 40k.
+    "escudo": {
+        "yaw_deg": 180.0,
+        "target_len": 4.00,
+        "wheel_split": None,
+        "wheel_split_extra": [],
+        "rules_on": "material",
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("material.004", "tire", (0.045, 0.045, 0.045)),
+            ("material.009", "tire", (0.045, 0.045, 0.045)),
+            ("material.011", "tire", (0.045, 0.045, 0.045)),
+            ("material.013", "tire", (0.045, 0.045, 0.045)),
+            ("material.005", "wheel_rim", (0.55, 0.55, 0.58)),
+            ("material.008", "wheel_rim", (0.55, 0.55, 0.58)),
+            ("material.010", "wheel_rim", (0.55, 0.55, 0.58)),
+            ("material.012", "wheel_rim", (0.55, 0.55, 0.58)),
+            ("material.001", "carpaint_body", "white"),
+            ("material.003", "exterior_detail", (0.60, 0.61, 0.63)),
+            ("material.002", "exterior_detail", (0.15, 0.15, 0.16)),
+            ("material", "exterior_chassis", (0.10, 0.10, 0.11)),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "tire", "exterior_detail",
+            "exterior_chassis",
+        ],
+        "mat_map": {},
+    },
+    # BMW M3 GT2 (amogusstrikesback2, uid 1a35e2c1c6ff4b8b81c0b64a2b7d2f6a,
+    # CC-BY): 15 mallas / 11382 tris, escala x100 (largo 461). Ruedas por
+    # esquina x2 piezas: mat_0 (d65, exterior) = neumatico, mat_1 (d54,
+    # interior) = llanta. Morro en -Y: overhang delantero 87.5 vs 103.9
+    # -> yaw 180. Sin decimado: 11.4k << 40k.
+    "m3gt2": {
+        "yaw_deg": 180.0,
+        "target_len": 4.61,
+        "wheel_split": None,
+        "wheel_split_extra": [],
+        "rules_on": "material",
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("mat_0", "tire", (0.045, 0.045, 0.045)),
+            ("mat_1", "wheel_rim", (0.35, 0.36, 0.38)),
+            ("mat_2", "carpaint_body", "white"),
+            ("mat_5", "exterior_detail", (0.85, 0.85, 0.85)),
+            ("mat_9", "exterior_chassis", (0.08, 0.08, 0.09)),
+            ("mat_4", "exterior_detail", (0.20, 0.20, 0.21)),
+            ("mat_3", "interior_shell", (0.30, 0.30, 0.32)),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "tire", "exterior_detail",
+            "exterior_chassis", "interior_shell",
+        ],
+        "mat_map": {},
+    },
+    # Hyundai i20 (amogusstrikesback2, uid 9ec3ba6c82344a5a86aa13c4e6b3db1b,
+    # CC-BY): 92 mallas / ~30k tris, escala x100, estilo Assetto Corsa
+    # (LOD_A + variantes _DAMAGE/_BROKEN/shattered que se dropean). Ruedas
+    # por esquina x4 piezas con nombre (WHEEL_FL/FR/BL/BR + TYRE/WHEEL/
+    # ROTOR/BRAKE_CALIPER). Morro en +Y (FRONTBUMPER y=+0.018, WHEEL_FL/FR
+    # y=+0.013; BOOT/CHASSIS_lights y=-0.016) -> yaw 0. Luces por malla:
+    # BODY_mm_lights delante, CHASSIS/BOOT_mm_lights detras.
+    "i20": {
+        "yaw_deg": 0.0,
+        "target_len": 4.05,
+        "wheel_split": None,
+        "wheel_split_extra": [],
+        "drop_substr": ["_DAMAGE_", "shattered", "BROKEN"],
+        "rules_on": "mesh",
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("_tyre_", "tire", (0.045, 0.045, 0.045)),
+            ("_wheel_", "wheel_rim", (0.55, 0.55, 0.58)),
+            ("_rotor_", "brake_disc", (0.40, 0.40, 0.42)),
+            ("_caliper", "brake_caliper", (0.70, 0.10, 0.10)),
+            ("body_mm_lights", "light_front", (0.90, 0.87, 0.78)),
+            ("chassis_mm_lights", "light_tail", (0.75, 0.08, 0.05)),
+            ("boot_mm_lights", "light_tail", (0.75, 0.08, 0.05)),
+            ("brakes_mm_lights", "light_tail", (0.75, 0.08, 0.05)),
+            ("_windows", "glass_windows", (0.10, 0.11, 0.13)),
+            ("_cab_", "interior_shell", (0.25, 0.25, 0.27)),
+            ("_badges", "exterior_detail", (0.20, 0.20, 0.21)),
+            ("_misc_", "exterior_detail", (0.20, 0.20, 0.21)),
+            ("_ext_", "carpaint_body", "white"),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "tire", "brake_disc",
+            "brake_caliper", "light_front", "light_tail", "glass_windows",
+            "interior_shell", "exterior_detail",
+        ],
+        "mat_map": {},
+        "decimate_mat_rules": [
+            ("carpaint_body", 0.85),
+        ],
+    },
 }
 
 # ------------------------------------------------------------- utilidades

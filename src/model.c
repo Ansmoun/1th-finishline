@@ -385,6 +385,9 @@ static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/cars/focusrs_toon.glb",
     "assets/cars/p964_toon.glb",
     "assets/cars/veneno_toon.glb",
+    "assets/cars/escudo_toon.glb",
+    "assets/cars/m3gt2_toon.glb",
+    "assets/cars/i20_toon.glb",
 };
 
 static const char *g_modelNames[MODEL_COUNT] = {
@@ -412,6 +415,9 @@ static const char *g_modelNames[MODEL_COUNT] = {
     "Ford Focus RS (toon)",
     "Porsche 911 Carrera 964 (toon)",
     "Lamborghini Veneno (toon)",
+    "Suzuki Escudo Pikes Peak (toon)",
+    "BMW M3 GT2 (toon)",
+    "Hyundai i20 WRC (toon)",
 };
 
 #define PREF_COUNT 2
