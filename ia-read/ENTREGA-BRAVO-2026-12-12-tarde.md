@@ -113,6 +113,17 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
   licencia válida tras 6 queries (solo ropa y un scan completo de S15).
   Pendiente para otro turno o de fabricación propia.
 
+## 9. Alerones universales, 2.ª tanda (4 piezas)
+
+- `assets/tuning/alerones/`: aleron-jolly.glb (508 tris, 1.66 m),
+  aleron-uni1.glb (1808 tris, 1.46 m), aleron-uni2.glb (3072 tris,
+  1.62 m), aleron-gt3rs.glb (1416 tris, 1.60 m, escala x0.138). Convención
+  Z-up como los evo6. Ingesta: `tools/cars/ingesta_alerones2.py`. Láminas:
+  hoja_alerones2.png. Créditos añadidos. Commit da33943.
+- aleron-bcl descartado como duplicado del kit BCL ya separado (aleron-gt-*).
+- Nota interface: TUNING_SPOILER_COUNT 12 → 16 si el admin aprueba estas 4
+  (más las 4 evo6 ya avisadas en §Petición 2 → 20).
+
 ## 4. Hojas de revisión para el admin
 
 - `ia-read/laminas-reemplazos-2026-12-12/`: laminas toon de los 10 coches
@@ -147,6 +158,7 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
 - 5f618b0 ENTREGA: secciones interior y escapes
 - 58689a4 Tuning: 3 capos con toma de aire + créditos + láminas
 - 6c20c54 Tuning: parachoques frear separados + créditos + láminas
+- da33943 Tuning: 4 alerones universales nuevos + láminas
 - + commit final de hojas y esta ENTREGA.
 
 ## Peticiones de interface (para ALFA / coordinación)
