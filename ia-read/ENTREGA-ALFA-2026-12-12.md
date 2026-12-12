@@ -69,6 +69,9 @@
 - **Pulido de sesión**: cinemática de LLEGADA al ganar un sprint (trigger en el sitio de `EventosNotifySprint`, `main.c` ~256). E2E numérico: `CINE_PROBE id=llegada` cruza **kf 0→2 (t=0.10/1.28/3.08), fov 52→56, end limpio** (el disparo solo existe en la rama de victoria, imposible en ARRANQUE).
 - **Bug real corregido**: `CinePlay` reutilizaba los datos de la ÚLTIMA cinemática cargada aunque se pidiera otro id (`if (!s_loadedOk && !CineLoad(id))`); ahora recarga si `strcmp(id, s_id) != 0`. Detectado al añadir la 3ª cinemática al harness; `tools/cine_test` **9/9** (antes 2 FAIL).
 
+### Integración del parche de BRAVO (garage × wheelsets GLB)
+- Aplicado el patch de `ia-read/PATCH-GARAGE-WSETPRECIO.md`: `GarageWsetPrecio` ahora devuelve el precio de los sets de rin GLB 12-16 vía `TuningWheelSetPrecio` (1600-2400, monotonos) y -1 fuera de catálogo. Contrato de `tools/garage_test.c` actualizado (4 checks nuevos): **0 fallos**, build 0 warnings, smoke exit 124.
+
 ### Opciones por secciones
 - HECHO (sesión previa): `options.c` con 5 secciones (VIDEO/AUDIO/JUEGO/CONTROLES/SALIR), navegación AVPAG/REPGAG/TAB, cabecera activa resaltada; accessors `OptionsSection*` en options.h. `tools/options_sec_test` 4/4 (24 líneas, cobertura total). Verificación visual-numérica del bloque en pausa: `tools/uisnap_pause.c` (delta de GOLD con 2 fechas puntuadas: **922 px** vs reset).
 
