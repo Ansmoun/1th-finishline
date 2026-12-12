@@ -79,7 +79,7 @@ static void SpFlashMsg(bool won)
    llevar piezas distintas (OptionsGetMusicMenu/OptionsGetMusicRace);
    ROTACION (MUSIC_PIECES) avanza una pieza por contexto. Fuentes y
    licencias: assets/audio/LICENSES.md y docs/verificacion/musica/ */
-#define MUSIC_PIECES 10
+#define MUSIC_PIECES 16
 static const char *kMusicPieceFiles[MUSIC_PIECES - 1] = {
     "assets/audio/race_eurobeat_fever.wav",
     "assets/audio/race_eurobeat_climax.wav",
@@ -90,6 +90,14 @@ static const char *kMusicPieceFiles[MUSIC_PIECES - 1] = {
     "assets/audio/race_arcade_tune.wav",
     "assets/audio/race_hyperflight.wav",
     "assets/audio/race_funky_house.wav",
+    /* Catalogo A2 (BRAVO, ia-read/PATCH-MUSICA-A2.md): 4 de carrera +
+       2 de menu; la rotacion de carrera cicla solo 1..13 (ver abajo). */
+    "assets/audio/race_jrock_battle.wav",
+    "assets/audio/race_pop_funnyfield.wav",
+    "assets/audio/race_funk_trickstyle.wav",
+    "assets/audio/race_cosmic_accel.wav",
+    "assets/audio/menu_nightneon.wav",
+    "assets/audio/menu_latenight.wav",
 };
 static Music s_musicOrigMenu = { 0 };
 static Music s_musicOrigRace = { 0 };
@@ -116,11 +124,13 @@ static void MusicPickPiece(int which, bool forceRotate)
     if (sel == MUSIC_PIECES) {
         if (which == 1) { s_musicPiece = s_musicRotMenu; s_musicRotMenu = (s_musicRotMenu + 1) % MUSIC_PIECES; }
         else {
-            /* En carrera la rotacion cicla solo 1..9: la pieza 0 es la
-               original rechazada por el admin y no debe volver a sonar. */
+            /* En carrera la rotacion cicla solo las piezas de CARRERA
+               1..13: la 0 es la original rechazada por el admin y las
+               14-15 (NEON/LATE-NIGHT) son de menu (decision ALFA (b) del
+               PATCH-MUSICA-A2). */
             if (s_musicRotRace <= 0) s_musicRotRace = 1;
             s_musicPiece = s_musicRotRace;
-            s_musicRotRace = 1 + (s_musicRotRace % (MUSIC_PIECES - 1));
+            s_musicRotRace = 1 + (s_musicRotRace % (MUSIC_PIECES - 3));
         }
     } else {
         s_musicPiece = sel % MUSIC_PIECES;

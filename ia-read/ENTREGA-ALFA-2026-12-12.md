@@ -72,6 +72,9 @@
 ### Integración del parche de BRAVO (garage × wheelsets GLB)
 - Aplicado el patch de `ia-read/PATCH-GARAGE-WSETPRECIO.md`: `GarageWsetPrecio` ahora devuelve el precio de los sets de rin GLB 12-16 vía `TuningWheelSetPrecio` (1600-2400, monotonos) y -1 fuera de catálogo. Contrato de `tools/garage_test.c` actualizado (4 checks nuevos): **0 fallos**, build 0 warnings, smoke exit 124.
 
+### Integración del catálogo A2 de música (patch de BRAVO)
+- Aplicado `ia-read/PATCH-MUSICA-A2.md`: 6 piezas nuevas (4 carrera + 2 menú) en la rotación (`MUSIC_PIECES 16`), nombres en OPCIONES (`kMusicPieceNames`, 17 entradas) y **decisión ALFA (b)**: la rotación de carrera cicla solo las piezas de carrera 1..13 (las de menú 14-15 no suenan en carrera). Migración de saves **mus_v3**: el viejo ROTACION (10, catálogo de 11) → 16. `options_test` contrato actualizado: **0 fallos**; `music_loop_test` TODO OK (11 piezas); `music_audit` 0 fallos (H/Mix declarado en LICENSES.md).
+
 ### Opciones por secciones
 - HECHO (sesión previa): `options.c` con 5 secciones (VIDEO/AUDIO/JUEGO/CONTROLES/SALIR), navegación AVPAG/REPGAG/TAB, cabecera activa resaltada; accessors `OptionsSection*` en options.h. `tools/options_sec_test` 4/4 (24 líneas, cobertura total). Verificación visual-numérica del bloque en pausa: `tools/uisnap_pause.c` (delta de GOLD con 2 fechas puntuadas: **922 px** vs reset).
 

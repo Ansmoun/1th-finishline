@@ -8,6 +8,10 @@
 #include "rlgl.h"
 #include "options.h"
 #include "save.h"
+
+/* catalogo A2 ampliado: 17 entradas en kMusicPieceNames (options.c);
+   ROTACION es la ultima (indice 16) */
+#define MUSIC_PIECE_N 17
 #include "audio_sys.h"
 #include <stdio.h>
 #include <string.h>
@@ -77,25 +81,36 @@ int main(void) {
     /* A1(b): pieza musical de menu/carrera persistida y validada */
     AplicaMusica(999, 999);
     Check("pieza musical por defecto ORIGINAL (menu)", OptionsGetMusicMenu() == 0);
-    /* A1(c): carrera default ROTACION (la original fue rechazada) */
-    Check("pieza musical por defecto ROTACION (carrera)", OptionsGetMusicRace() == 10);
+    /* A1(c): carrera default ROTACION (la original fue rechazada).
+       Catalogo A2 ampliado: ROTACION = MUSIC_PIECE_N-1 (16). */
+    Check("pieza musical por defecto ROTACION (carrera)",
+          OptionsGetMusicRace() == MUSIC_PIECE_N - 1);
     AplicaMusica(1, 2);
     Check("mus_menu 1 -> MINUET", OptionsGetMusicMenu() == 1);
     Check("mus_race 2 -> TOCATA", OptionsGetMusicRace() == 2);
     Check("menu y carrera admiten piezas distintas",
           OptionsGetMusicMenu() != OptionsGetMusicRace());
-    /* A2: save viejo (sin mus_v2) con valor 4 = ROTACION se migra a 10 */
+    /* A2: save viejo (sin mus_v2) con valor 4 = ROTACION se migra al
+       ultimo indice del catalogo vigente */
     SaveSetOptionInt("mus_v2", 0);
     AplicaMusica(3, 4);
     Check("mus_menu 3 -> BADINERIE", OptionsGetMusicMenu() == 3);
     Check("mus_race 4 de save viejo se migra a ROTACION",
-          OptionsGetMusicRace() == 10);
+          OptionsGetMusicRace() == MUSIC_PIECE_N - 1);
     Check("migracion marca mus_v2", SaveGetOptionInt("mus_v2", -1) == 1);
-    /* A2: con mus_v2 marcado, 4 = EUROBEAT y 10 = ROTACION literales */
+    /* A2 (v3, catalogo A2 ampliado): con mus_v2 y mus_v3 marcados los
+       indices son literales; ROTACION = MUSIC_PIECE_N-1 y el viejo 10
+       (ROTACION del catalogo de 11) es ahora JROCK-BATTLE. */
     SaveSetOptionInt("mus_v2", 1);
+    SaveSetOptionInt("mus_v3", 1);
     AplicaMusica(4, 10);
     Check("mus_menu 4 -> EUROBEAT (catalogo A2)", OptionsGetMusicMenu() == 4);
-    Check("mus_race 10 -> ROTACION (catalogo A2)", OptionsGetMusicRace() == 10);
+    Check("mus_race 10 -> JROCK-BATTLE (literal, catalogo A2)",
+          OptionsGetMusicRace() == 10
+          && OptionsGetMusicRace() != MUSIC_PIECE_N - 1);
+    AplicaMusica(0, MUSIC_PIECE_N - 1);
+    Check("mus_race 16 -> ROTACION (catalogo A2)",
+          OptionsGetMusicRace() == MUSIC_PIECE_N - 1);
     AplicaMusica(9, 7);
     Check("mus_menu 9 -> RALLY-HOUSE", OptionsGetMusicMenu() == 9);
     Check("mus_race 7 -> FUNK", OptionsGetMusicRace() == 7);
