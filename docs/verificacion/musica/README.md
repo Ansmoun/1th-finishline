@@ -78,6 +78,22 @@ sin crossfade. Los originales completos pesan >8 MB y se guardan tal
 cual; para Trick style se conserva extracto del tramo usado (patrón
 `_EXTRACTO` del barrido OGA) más la URL fuente.
 
+## Ingesta Amacha (甘茶の音楽工房) 2026-12-12
+
+Piezas para menú/resultados (city-pop/chillwave nocturno, 90-110 BPM)
+según la propuesta. Licencia a nivel de sitio verificada en
+https://amachamusic.chagasi.com/terms.html (2026-12-12): uso comercial y
+en juegos permitido, prohibida la reventa/redistribución del audio en sí,
+crédito no obligatorio pero apreciado. BPM estimado por autocorrelación
+(la pieza de Late Night Bridge ambigua 92/109 por duplicación de octava).
+
+| Pieza integrada (assets/audio) | Candidato (este directorio) | Página | Autor | BPM | Duración loop | Costura (ratio/salto) |
+|---|---|---|---|---|---|---|
+| menu_nightneon.wav | candidato_amacha_neonpurple.mp3 | https://amachamusic.chagasi.com/image_otona.html | 甘茶 (Amacha) | ~109 | 90.0 s | 1.04 / 0.41 |
+| menu_latenight.wav | candidato_amacha_latenightbridge.mp3 | https://amachamusic.chagasi.com/image_otona.html | 甘茶 (Amacha) | ~92-109 | 90.0 s | 0.88 / 0.18 |
+
+Adaptación con `tools/ingesta_bgm.py` (mismo pipeline).
+
 ## Descarte de candidatos
 
 - "06-06-19 Synthwave" (CC-BY-SA): licencia ShareAlike NO permitida por la

@@ -48,6 +48,8 @@ int main(void)
         "assets/audio/race_jrock_battle.wav",
         "assets/audio/race_pop_funnyfield.wav",
         "assets/audio/race_funk_trickstyle.wav",
+        "assets/audio/menu_nightneon.wav",
+        "assets/audio/menu_latenight.wav",
     };
     int n = (int)(sizeof(files) / sizeof(files[0]));
     for (int i = 0; i < n; i++) {
