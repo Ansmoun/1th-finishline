@@ -47,6 +47,9 @@ static void ProxyDrawBody(void)
     CarDraw(&s_proxyCar);
 }
 
+/* Hito 6 (rec. 2): la camara activa, para los billboards de faro */
+static Camera3D s_extraCam;
+
 static void ExtraDraw(void)
 {
     if (!s_proxyOn) return;
@@ -54,6 +57,7 @@ static void ExtraDraw(void)
     float nightF = 0.0f;
     JaponSkyPalette(JaponGetTimeOfDay(), NULL, NULL, &nightF);
     CarLightsDraw(&s_proxyCar, nightF);
+    CarFlaresDraw(&s_proxyCar, nightF, s_extraCam);
 }
 
 static int s_forcedSlot = -1; /* -1 = ModelLoadPreferred (evo9/brz) */
@@ -117,6 +121,7 @@ static void Shot(const char *base, const char *suf, Camera3D cam, Vector3 lis)
     BeginDrawing();
     ClearBackground(JaponGetSkyColor());
     BeginMode3D(cam);
+    s_extraCam = cam;
     JaponDraw();
     ExtraDraw();
     EndMode3D();
@@ -658,6 +663,7 @@ int main(int argc, char **argv)
                         BeginDrawing();
                         ClearBackground(JaponGetSkyColor());
                         BeginMode3D(cb);
+                        s_extraCam = cb;
                         JaponDraw();
                         ExtraDraw();
                         EndMode3D();
