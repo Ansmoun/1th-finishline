@@ -54,6 +54,21 @@ FALTANTES (búsqueda pendiente):
   rin_glb_probe 165 sets fallos=0), rin compartiendo Material.002 con trim
   -> rules_on "mesh". Integrado como coche 33 (assets/cars/p930_toon.glb,
   lamina ia-read/lamina_hito5p_p930.png).
+  Evo IX 2006: RESUELTO con heynic/vecarz (uid
+  c2b6b2d2cb384b2581913eda244de796, CC-BY 4.0): 30469 tris SIN decimar,
+  1.90 MB, 226 mallas con materiales semanticos (Car_Body_Paint x107,
+  Tyre_Wall/Tyre_Tread, Discs, Suspension, Lights_*), ruedas ya separadas
+  por esquina (rin+2 tires+disco x4 = ruedas=12 ciclo exacto, rin_glb_probe
+  170 sets fallos=0). Los otros dos "Wheel" son retrovisores con el mismo
+  material: reglas exactas de rin primero. Morro +Y (yaw 0). Integrado como
+  coche 34 (assets/cars/evo9h_toon.glb, lamina ia-read/lamina_5q_evo9h.png).
+  Pendientes CC-BY sin integrar (verificar ruedas separadas antes de
+  invertir tiempo): Impreza WRX STI 2006 ddiaz-design (52.4k, uid
+  e1486bac59734e188401721aa3efd59f), Impreza 2011 Hatchback ddiaz-design
+  (34.3k, f7ce18246466400e8a2b99337b183b74), Evo IX MR 2006 ddiaz-design
+  (34.4k, f0509bed976d453c92dfcd83a5ac14e5), Evo 6 heynic (48.8k,
+  c3d5dcd8ff724bc88c46760d92fc5188), Evo X 2008 outpiston (27.5k,
+  9ac3d7be859d4b018c480cf865d5b309).
   NSX 1990: RESUELTO tambien con Lexyc16 (uid 1cc15628a00a4739a6b6c01128927c8d,
   CC-BY 4.0): 100362 -> 38740 tris (decimado agresivo, rines de 10.7k tris
   x4), 1.56 MB, ruedas ya separadas x4 piezas (ruedas=12 ciclo exacto,
