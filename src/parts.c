@@ -176,29 +176,12 @@ static const SteeringPart kSteering[] = {
 
 /*
  * Cada coche = una pieza de cada categoria. El indice debe coincidir
- * con g_modelPaths de model.c:
- *  0 evo9 | 1 brz | 2 sr_xz | 3 sr_sz | 4 sr_s8 | 5 sr_fn | 6 sr_lk4
- *  7 sr_hi | 8 sr_y7 | 9 sr_360 | 10 sr_3S | 11 sr_CT | 12 sr_FM
- *  13 sr_N1 | 14 sr_S1 | 15 sr_TC6
+ * con g_modelPaths de model.c. Tras retirar los 16 coches de Stunt
+ * Rally (orden del admin 2026-12-12 pm) el catalogo es 100% toon y
+ * todos los coches usan el build base (todo a 0); las tablas
+ * kEngines/kGearboxes/kChassis quedan para el taller.
  */
-static const CarBuild kBuilds[MODEL_COUNT] = {
-    { 5,  5,  5,  5,  5,  1  },
-    { 6,  6,  6,  6,  6,  3  },
-    { 7,  7,  7,  7,  7,  4  },
-    { 9,  9,  9,  9,  9,  3  },
-    { 11, 11, 11, 11, 11, 8  },
-    { 12, 12, 12, 12, 12, 4  },
-    { 13, 13, 13, 13, 13, 8  },
-    { 14, 14, 14, 14, 8,  3  },
-    { 15, 15, 15, 15, 11, 1  },
-    { 16, 16, 16, 16, 1,  5  },
-    { 17, 17, 17, 17, 2,  0  },
-    { 18, 18, 18, 18, 3,  3  },
-    { 19, 19, 19, 19, 4,  2  },
-    { 20, 20, 20, 20, 4,  5  },
-    { 21, 21, 21, 21, 4,  5  },
-    { 22, 22, 22, 22, 4,  3  },
-};
+static const CarBuild kBuilds[MODEL_COUNT] = { { 0 } };
 
 #define NELEMS(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
