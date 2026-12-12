@@ -8,6 +8,7 @@ bool    JaponLoadData(void);
 void    JaponDataUnload(void);
 bool    JaponBuild(void);
 void    JaponDraw(void);
+void    JaponLampFlareDraw(Vector3 lamp, Vector3 listener, float onF);
 void    JaponUnload(void);
 float   JaponHeightAt(float x, float z);
 float   JaponHeightFar(float x, float z);

@@ -3304,6 +3304,41 @@ static void SprayDraw(void)
     }
 }
 
+/* P2: flare aditivo de UNA farola (halo billboard que mira al oyente).
+ * Solo tiene sentido de noche profunda (onF > 0.6, la receta de la
+ * propuesta): blending aditivo como los flares de faros de car.c,
+ * restaurando RL_BLEND_ALPHA al salir. 2 quads por lampara activa
+ * (interior brillante + exterior suave), fundido por distancia al
+ * oyente (presupuesto Celeron). Publico para el QA numerico de
+ * tools/farola_flare_qa.c. */
+void JaponLampFlareDraw(Vector3 lamp, Vector3 listener, float onF)
+{
+    float dx = listener.x - lamp.x, dy = listener.y - lamp.y,
+          dz = listener.z - lamp.z;
+    float dl = sqrtf(dx * dx + dy * dy + dz * dz) + 1e-6f;
+    if (dl >= 150.0f) return;
+    float fl = (onF - 0.6f) / 0.4f * (1.0f - dl / 150.0f);
+    if (fl <= 0.01f) return;
+    if (fl > 1.0f) fl = 1.0f;
+    float inv = 1.0f / dl;
+    dx *= inv; dy *= inv; dz *= inv;
+    /* billboard: normal del plano (+Y) girada a yaw=atan2(dx,dz) y
+     * pitch=acos(dy) para mirar al oyente (T*Ry*Rx*(0,1,0) = dir) */
+    float yaw = atan2f(dx, dz) * RAD2DEG;
+    float pitch = acosf(dy) * RAD2DEG;
+    rlSetBlendMode(RL_BLEND_ADDITIVE);
+    rlPushMatrix();
+    rlTranslatef(lamp.x, lamp.y, lamp.z);
+    rlRotatef(yaw, 0.0f, 1.0f, 0.0f);
+    rlRotatef(pitch, 1.0f, 0.0f, 0.0f);
+    DrawPlane((Vector3) { 0.0f, 0.0f, 0.0f }, (Vector2) { 1.7f, 1.7f },
+              (Color) { 255, 224, 160, (unsigned char)(110.0f * fl) });
+    DrawPlane((Vector3) { 0.0f, 0.0f, 0.0f }, (Vector2) { 4.2f, 4.2f },
+              (Color) { 255, 200, 120, (unsigned char)(46.0f * fl) });
+    rlPopMatrix();
+    rlSetBlendMode(RL_BLEND_ALPHA);
+}
+
 /* M10: brillo nocturno de las farolas (el bulbo horneado se apaga con la
  * luz ambiental; de noche se superpone un cubo calido brillante).
  * M10xM12: con lluvia intensa de dia el ambiente se apaga (el sol no
@@ -3323,6 +3358,11 @@ static void LampGlowDraw(void)
         if (dx * dx + dz * dz > 300.0f * 300.0f) continue;
         DrawCube((Vector3) { s_furn[i].x, s_furn[i].y + 4.72f, s_furn[i].z },
                  0.52f, 0.22f, 0.52f, (Color) { 255, 240, 190, 255 });
+        /* P2: halo aditivo de noche profunda (receta de la propuesta) */
+        if (onF > 0.6f)
+            JaponLampFlareDraw(
+                (Vector3) { s_furn[i].x, s_furn[i].y + 4.72f, s_furn[i].z },
+                s_listener, onF);
         /* charco de luz en el suelo: quad horizontal calido, la pieza que
          * hace la farola PERCEPTIBLE de noche (budget: 1 quad por lampara
          * en 300 m, sin shaders ni passes extra) */
