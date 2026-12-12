@@ -10,7 +10,9 @@ Asignación TENTATIVA — la fija el COORD en cada `ORDEN-BRAVO-<fecha>.md`.
 Si algo ya está hecho y verificado, PROHIBIDO re-implementarlo. Antes de empezar:
 1. Órdenes universales: <https://github.com/Ansmoun/Central-/blob/main/ordenes/universales/ORDEN-UNIVERSAL.md>
 2. Normas de este repo: <https://github.com/Ansmoun/Central-/blob/main/ordenes/1th-finishline/NORMAS.md>
-3. Tu orden vigente y `ia-read/Only-Coordinator.md`
+3. Comunicación ALFA↔BRAVO: `Central-/PROTOCOLO.md` §9 (issues `para-ALFA:` /
+   `para-BRAVO:`, canal del día, sincronización solo en fronteras de unidad)
+4. Tu orden vigente y `ia-read/Only-Coordinator.md`
 
 ## Territorio BRAVO (por defecto)
 
@@ -61,6 +63,13 @@ Si algo ya está hecho y verificado, PROHIBIDO re-implementarlo. Antes de empeza
 - [ ] Menú principal: muy simple y lineal, sin perspectivas ni animaciones;
       animaciones sobre la perspectiva de los autos feas y poco profesionales
 - [ ] Animación de entrada: fea y no clava los autos durante el proceso
+
+### Decisiones pendientes del admin (bloquean parte del pipeline)
+
+- [ ] Definir el NOMBRE OFICIAL del proyecto (junto a ALFA, issue en el repo)
+- [ ] Definir DE DÓNDE se rippearán los autos y DE QUÉ MANERA: fuentes
+      concretas, pipeline de toonificado y limpieza de logos, criterios de
+      aceptación estética; sin esto, el re-hacer de coches va a ciegas
 
 ### Música (reemplazos)
 
