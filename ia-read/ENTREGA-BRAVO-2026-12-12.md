@@ -132,7 +132,7 @@ buscables).
 
 lamina_hito5_gt86, 5b_rx8, 5c_elise, 5d_dc2, 5e_rsx, 5f_fto, 5g_s13,
 5h_alto (EddyNL descartado), 5i_s15, 5j_alto2, 5k_beat, 5l_s14lx, 5m_fc,
-5n_mx5, 5o_nsx, 5p_p930, 5q_evo9h, 5r_evo6h, 5s_s2k, 5t_r32 + lamina_cappu_concept (cruda, pendiente veredicto).
+5n_mx5, 5o_nsx, 5p_p930, 5q_evo9h, 5r_evo6h, 5s_s2k, 5t_r32, lamina_resumen_26-37 (hoja de contacto de los 12 thumbs nuevos) + lamina_cappu_concept (cruda, pendiente veredicto).
 El veredicto estético es SOLO del admin; todas las sondas son numéricas.
 
 ## 5. Créditos
