@@ -202,7 +202,22 @@ static void TuningBuildMesh(ModelSlot *slot)
             dst.indices = (unsigned short *)MemAlloc(src.triangleCount * 3 * sizeof(unsigned short));
             memcpy(dst.indices, src.indices, src.triangleCount * 3 * sizeof(unsigned short));
         }
-        UploadMesh(&dst, false);
+        /* Hito 2 fix: NO pasar colors propios. En el camino GL11/software
+           (PLATFORM_MEMORY) DrawMesh activa GL_COLOR_ARRAY si la malla trae
+           colors y el color por-vertice SOBRESCRIBE rlColor4ub (el color del
+           material): una malla con colors blancos se dibuja BLANCA sobre
+           fondo claro = invisible. Sin array de colors manda el color del
+           material (baseColorFactor del GLB), que es lo correcto aqui. */
+        dst.colors = NULL;
+        /* Hito 2 fix: NO subir a GPU. Con PLATFORM_MEMORY el rasterizador es
+           software (RLSW) y dibuja desde los punteros CPU con vaoId=0 (asi
+           llegan las mallas del loader y por eso el coche se ve); una malla
+           pasada por UploadMesh queda en el camino de buffers GPU de rlsw y
+           no rasteriza NADA (sets GLB de ruedas invisibles: Kenney 1-8 y
+           rines DevPoly 12-16). La copia CPU con vaoId=0 es lo que rlsw
+           espera; en GL real raylib sube lazily al dibujar. */
+        dst.vaoId = 0;
+        dst.vboId = NULL;
         t->mesh = dst;
         t->meshBuilt = true;
         return;
@@ -505,8 +520,22 @@ static bool StripRimFaces(Mesh *m)
     return true;
 }
 
+static Texture2D s_whiteTex = { 0 };
+static bool     s_whiteTexTried = false;
+
+static Texture2D WhiteTex(void)
+{
+    if (!s_whiteTexTried) {
+        s_whiteTexTried = true;
+        Image img = GenImageColor(1, 1, WHITE);
+        s_whiteTex = LoadTextureFromImage(img);
+        UnloadImage(img);
+    }
+    return s_whiteTex;
+}
+
 static bool BakeWheel(const Model *base, float scale, float wclamp, Color tint,
-                      bool stripRim, Model *out)
+                      bool stripRim, Vector3 shift, Model *out)
 {
     if (base->meshCount <= 0 || base->meshes == NULL) return false;
     memset(out, 0, sizeof(Model));
@@ -530,9 +559,9 @@ static bool BakeWheel(const Model *base, float scale, float wclamp, Color tint,
         dst.triangleCount = src.triangleCount;
         dst.vertices = (float *)MemAlloc(vc * 3 * sizeof(float));
         for (int i = 0; i < vc; i++) {
-            dst.vertices[i * 3 + 0] = src.vertices[i * 3 + 0] * scale * wclamp;
-            dst.vertices[i * 3 + 1] = src.vertices[i * 3 + 1] * scale;
-            dst.vertices[i * 3 + 2] = src.vertices[i * 3 + 2] * scale;
+            dst.vertices[i * 3 + 0] = src.vertices[i * 3 + 0] * scale * wclamp + shift.x;
+            dst.vertices[i * 3 + 1] = src.vertices[i * 3 + 1] * scale + shift.y;
+            dst.vertices[i * 3 + 2] = src.vertices[i * 3 + 2] * scale + shift.z;
         }
         if (src.texcoords != NULL) {
             dst.texcoords = (float *)MemAlloc(vc * 2 * sizeof(float));
@@ -561,7 +590,16 @@ static bool BakeWheel(const Model *base, float scale, float wclamp, Color tint,
         if ((tint.r != 255 || tint.g != 255 || tint.b != 255)
             && m->maps[MATERIAL_MAP_ALBEDO].texture.id != 0)
             m->maps[MATERIAL_MAP_ALBEDO].color = tint;
+        /* Hito 2 fix: los materiales del cache GLB salen del loader con
+           shader.id=0 (ModelApplyCarShader solo se aplica al coche) y el
+           DrawModel no rasteriza nada: ruedas GLB enteras invisibles.
+           Asignar el shader del coche y textura blanca 1x1 a los mapas
+           sin albedo (el FS muestrea texture0 siempre; el color de la
+           pieza vive en maps[ALBEDO].color -> colDiffuse). */
+        if (m->maps[MATERIAL_MAP_ALBEDO].texture.id == 0)
+            m->maps[MATERIAL_MAP_ALBEDO].texture = WhiteTex();
     }
+    ModelApplyCarShader(out);
     out->transform = MatrixIdentity();
     return true;
 }
@@ -629,7 +667,8 @@ static bool ApplyRimSet(ModelSlot *slot, int style)
     TuningState *t = &slot->tuning;
     for (int k = 0; k < slot->wheelCount; k++) {
         Model baked = { 0 };
-        if (!BakeWheel(&slot->wheelOrig[k], 1.0f, 1.0f, slot->tint, true, &baked))
+        if (!BakeWheel(&slot->wheelOrig[k], 1.0f, 1.0f, slot->tint, true,
+                       (Vector3) { 0, 0, 0 }, &baked))
             return false;
         Mesh rim = { 0 };
         float dia = t->wheelDiaValid ? t->wheelDia[k] : 0.0f;
@@ -690,12 +729,25 @@ static bool ApplyRimGlbSet(ModelSlot *slot, int idx)
     BoundingBox gb = GetModelBoundingBox(*g);
     float kdia = fmaxf(gb.max.y - gb.min.y, gb.max.z - gb.min.z);
     float kwid = gb.max.x - gb.min.x;
+    /* Hito 2 fix: el GLB viene centrado en su origen, pero ModelDrawWheels
+       pivotea y recoloca alrededor de wheelCtr[k] en espacio cuerpo (las
+       ruedas nativas ya viven ahi). Sin este traslado el rin horneado se
+       queda en el origen del coche: enterrado en la carroceria / fuera de
+       camara (sets GLB invisibles en el A/B). */
+    Vector3 gc = { 0.5f * (gb.min.x + gb.max.x),
+                   0.5f * (gb.min.y + gb.max.y),
+                   0.5f * (gb.min.z + gb.max.z) };
     for (int k = 0; k < slot->wheelCount; k++) {
         float s = (kdia > 1e-6f && t->wheelDia[k] > 1e-6f) ? t->wheelDia[k] / kdia : 1.0f;
         float wclamp = 1.0f;
         if (kwid > 1e-6f && t->wheelWid[k] > 1e-6f)
             wclamp = fminf(1.15f, t->wheelWid[k] / (kwid * s));
-        if (!BakeWheel(g, s, wclamp, slot->tint, false, &slot->wheelM[k]))
+        Vector3 shift = {
+            slot->wheelCtr[k].x - gc.x * s * wclamp,
+            slot->wheelCtr[k].y - gc.y * s,
+            slot->wheelCtr[k].z - gc.z * s,
+        };
+        if (!BakeWheel(g, s, wclamp, slot->tint, false, shift, &slot->wheelM[k]))
             return false;
     }
     return true;
@@ -713,6 +765,12 @@ static bool ApplyWheelSet(ModelSlot *slot, int set)
     TuningState *t = &slot->tuning;
     float kdia = WheelMeshDiameter(&base->meshes[0]);
     float kwid = MeshWidth(&base->meshes[0]);
+    /* Hito 2 fix: mismo traslado que ApplyRimGlbSet — los GLB Kenney vienen
+       centrados en su origen y sin esto no llegan a la rueda del coche. */
+    BoundingBox kb = GetModelBoundingBox(*base);
+    Vector3 kc = { 0.5f * (kb.min.x + kb.max.x),
+                   0.5f * (kb.min.y + kb.max.y),
+                   0.5f * (kb.min.z + kb.max.z) };
     for (int k = 0; k < slot->wheelCount; k++) {
         float s = (kdia > 1e-6f && t->wheelDia[k] > 1e-6f) ? t->wheelDia[k] / kdia : 1.0f;
         /* sets anchos (tractores): limitar el ancho horneado al original
@@ -720,7 +778,12 @@ static bool ApplyWheelSet(ModelSlot *slot, int set)
         float wclamp = 1.0f;
         if (kwid > 1e-6f && t->wheelWid[k] > 1e-6f)
             wclamp = fminf(1.15f, t->wheelWid[k] / (kwid * s));
-        if (!BakeWheel(base, s, wclamp, slot->tint, false, &slot->wheelM[k])) return false;
+        Vector3 shift = {
+            slot->wheelCtr[k].x - kc.x * s * wclamp,
+            slot->wheelCtr[k].y - kc.y * s,
+            slot->wheelCtr[k].z - kc.z * s,
+        };
+        if (!BakeWheel(base, s, wclamp, slot->tint, false, shift, &slot->wheelM[k])) return false;
     }
     return true;
 }
