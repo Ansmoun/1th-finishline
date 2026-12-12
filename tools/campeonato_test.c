@@ -41,7 +41,7 @@ int main(void)
     bool r1 = ChampNotifyDuel(e1->pista, 2);
     bool dup = ChampNotifyDuel(e0->pista, 1);
     int totalMid = ChampTotal();
-    bool r2 = ChampNotifyDuel(e2->pista, 3);
+    ChampNotifyDuel(e2->pista, 3);
     snprintf(buf, sizeof(buf), "r0=%d r1=%d dup=%d total=%d",
              r0, r1, dup, totalMid);
     Check("puntuacion por duelo", r0 && r1 && !dup && totalMid == 16, buf);

@@ -643,9 +643,16 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
        la primera carrera (sonda CINE_PROBE por keyframe). */
     static int s_cinePlayed = 0;
     const char *cineEnv = getenv("1TH_CINE");
-    if (!s_cinePlayed && cineEnv && cineEnv[0]) {
-        CinePlay(cineEnv, car->position, car->yaw);
+    if (!s_cinePlayed) {
         s_cinePlayed = 1;
+        if (cineEnv && cineEnv[0]) {
+            /* camino E2E de la sonda: 1TH_CINE=<id> */
+            CinePlay(cineEnv, car->position, car->yaw);
+        } else if (getenv("1TH_AUTOPLAY") == NULL) {
+            /* Hito 10 (jugador): intro de presentacion en la 1a carrera
+               (skip con ESC/ENTER/ESPACIO) */
+            CinePlay("intro", car->position, car->yaw);
+        }
     }
     /* F3 (E2E): 1TH_AUTOPLAY_SPAWN_U=<u> nace sobre la ruta en ese
        progreso (0..1) mirando en sentido de carrera: valida el cierre
