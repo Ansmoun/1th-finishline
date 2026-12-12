@@ -280,3 +280,20 @@ Bugs y recetas nuevos, todos verificados por sonda:
     (default blanco) que viven de su textura quedan planos BLANCOS — dar
     modo tupla RGB en las rules a ruedas/frenos (S15: oscuros 0.4% -> 2.3%
     en lamina A/B).
+
+### 10.3 Alto2/Beat (coches 27-28) — probe crudo del GLB miente
+17. **Sonda de POSITIONS cruda invalida con cuantizacion**: el exportador
+    glTF escribe KHR_mesh_quantization (posiciones int escaladas por
+    transforms de nodo). Leer los accessors crudos sin de-cuantizar da
+    extensiones absurdas (X=825 en s13/s15/alto2) y ejes permutados en las
+    piezas de rueda. Sonda autoritativa: reimportar el GLB con bpy y medir
+    matrix_world @ v.co. El "X=825 fantasma" NO existe en la geometria real.
+18. **rules_per_slot**: mallas multi-material (Beat: rin "material" gris +
+    "tire" negro como primitivas de la MISMA malla esquina) necesitan
+    renombre por SLOT, no por malla (apply_mat_map machaca los slots con el
+    primer match). Renombres in-place de datablocks compartidos: tras el
+    primer rename el nombre original desaparece para las mallas siguientes
+    — anadir reglas IDENTIDAD ("wheel_rim"->"wheel_rim") al final de rules.
+19. **Ruedas ya separadas por esquina (Beat, Object_110..116)**: sin
+    wheel_split; el C-side las detecta (wheeltest ruedas=12). El decimado
+    va por material ("tire" 47k era un material SIN regla -> 0.10).
