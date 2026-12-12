@@ -730,20 +730,26 @@ static void CarPhysicsStep(Car *c, float dt) {
 
     float nvx = c->velocity.x * fwd.x + c->velocity.z * fwd.z;
     float nvy = c->velocity.x * rgt.x + c->velocity.z * rgt.z;
-    /* El desangre mata jitter en parado, pero si se aplica con traccion
-     * pelea contra ella: punto fijo vx = a/CAR_LOW_VX_BLEED, y todo coche
-     * con arranque < 0.6*6 = 3.6 m/s^2 queda clavado para siempre (coche
-     * 10: a=3.40 -> vx=0.53 km/h eterno). Puerta fisica: solo desangra
-     * sin fuerza de motor, cubre gas y reversa (el pedal de reversa es
-     * br, no th). Igual que el bloque de parada de arriba. */
-    if (fabsf(nvx) < CAR_LOW_VX_THRESH && driveForce == 0.0f) {
+    /* El desangre mata jitter en parado, pero su componente longitudinal
+     * pelea con la traccion: punto fijo vx = a/CAR_LOW_VX_BLEED, y todo
+     * coche con arranque < 0.6*6 = 3.6 m/s^2 queda clavado para siempre
+     * (coche 10: a=3.40 -> vx=0.53 km/h eterno). Separado: el longitudinal
+     * solo actua sin fuerza de motor (cubre gas y reversa, cuyo pedal es
+     * br); el lateral y el de yaw se quedan SIEMPRE porque estabilizan
+     * derrapes a baja velocidad (banco de agarre de stats_h7) y no luchan
+     * contra la traccion. */
+    if (fabsf(nvx) < CAR_LOW_VX_THRESH) {
         float bleed = fmaxf(0.0f, 1.0f - CAR_LOW_VX_BLEED * dt);
         float yawBleed = fmaxf(0.0f, 1.0f - CAR_LOW_YAW_BLEED * dt);
-        float dvx = nvx * bleed - nvx;
         float dvy = nvy * bleed - nvy;
-        c->velocity.x += dvx * fwd.x + dvy * rgt.x;
-        c->velocity.z += dvx * fwd.z + dvy * rgt.z;
+        c->velocity.x += dvy * rgt.x;
+        c->velocity.z += dvy * rgt.z;
         c->yawRate *= yawBleed;
+        if (driveForce == 0.0f) {
+            float dvx = nvx * bleed - nvx;
+            c->velocity.x += dvx * fwd.x;
+            c->velocity.z += dvx * fwd.z;
+        }
         nvy = c->velocity.x * rgt.x + c->velocity.z * rgt.z;
     }
 

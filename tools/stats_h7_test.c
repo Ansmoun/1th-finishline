@@ -47,26 +47,25 @@ static float SpeedAfter(const CarSpec *sp, float seg)
 
 static float LatGAfter(const CarSpec *sp)
 {
-    /* banco de agarre: 20 m/s con volante a fondo, G lateral media en
-     * la segunda mitad del giro (regimen estable) */
+    /* banco de agarre: 20 m/s en el eje de avance real (mundo -z, la
+     * convencion de phys_test) con volante a fondo 4 s; G lateral = el
+     * v*omega del regimen final (curva sostenida). El banco viejo ponia
+     * velocity.x=20, que con yaw=0 es una patada LATERAL: el coche
+     * derrapaba hasta parar y solo "pasaba" porque el desangre de baja
+     * velocidad (bug del coche 10, ya corregido) lo mantenia aparcado
+     * midiendo la fuerza del neumatico a 0 km/h. */
     Car c;
     CarInit(&c);
     CarApplySpec(&c, sp);
     CarSetTerrain(&c, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
-    /* velocidad inicial LONGITUDINAL (forward es -z a yaw 0): con
-     * velocity.x el coche arranca en slip 90 y el banco media la fase
-     * de desangre del derrape, no el regimen estable (base 0.27 vs
-     * etapa3 0.08 g: mas agarre scrubbea antes y salia MENOS G). */
     c.velocity.z = -20.0f;
-    float gSum = 0.0f;
-    int nS = 0;
-    for (float t = 0.0f; t < 2.0f; t += 0.01f) {
-        CarTestSetInputs(&c, 0.5f, 0.3f, 0.0f, 0.0f);
+    for (float t = 0.0f; t < 4.0f; t += 0.01f) {
+        CarTestSetInputs(&c, 1.0f, 0.35f, 0.0f, 0.0f);
         CarTestStep(&c, 0.01f);
         CarSetTerrain(&c, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
-        if (t >= 1.0f) { gSum += fabsf(c.accelLocal.y); nS++; }
     }
-    return (nS > 0) ? gSum / (float)nS / 9.81f : 0.0f;
+    float v2 = c.velocity.x * c.velocity.x + c.velocity.z * c.velocity.z;
+    return fabsf(sqrtf(v2) * c.yawRate) / 9.81f;
 }
 
 int main(void)
