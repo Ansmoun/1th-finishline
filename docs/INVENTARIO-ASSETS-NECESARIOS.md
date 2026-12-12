@@ -45,14 +45,21 @@ FALTANTES (búsqueda pendiente):
   genericos Material.0NN clasificados por sonda color+bbox (preset s14lx).
   Integrado como coche 29 (assets/cars/s14lx_toon.glb, lamina
   ia-read/lamina_hito5l_s14lx.png). El de ScanGallery sigue descartado.
-  Otros Lexyc16 CC-BY disponibles sin integrar: Miata MX-5 NA (27.8k),
-  NSX 1990 (53.2k), 911 930 Turbo (34.3k), Z Proto (36.9k), SC300 (51.8k).
+  Otros Lexyc16 CC-BY disponibles sin integrar: NSX 1990 (53.2k),
+  911 930 Turbo (34.3k), Z Proto (36.9k), SC300 (51.8k).
   RX-7 FC: RESUELTO tambien con Lexyc16 (uid 8ac0df459f514950ab83ac37109a06ab,
   CC-BY 4.0): 40926 -> 37351 tris (decimado ligero interior/chasis/cristal),
   1.99 MB, ruedas ya separadas (rin .005 + tire .006 x4, ruedas=8 ciclo
   exacto), plano de sombra gigante eliminado (drop_matsubstr .010), morro
   +Y (parabrisas .015 texturizado alpha 0.42). Integrado como coche 30
   (assets/cars/fc_toon.glb, lamina ia-read/lamina_hito5m_fc.png).
+- Miata MX-5 NA: RESUELTO con Lexyc16 (uid d51fcd44b74f4daf8012c41e0400c041,
+  CC-BY 4.0): 51168 -> 36866 tris (decimado cuerpo/interior/rines), 1.15 MB,
+  ruedas ya separadas x3 piezas (ruedas=12 ciclo exacto), nombres
+  Cube.NNN_Material.NNN -> rules_on "mesh" (barra roja del piloto separada
+  del cuerpo compartiendo Material.002), plano vertical parasito eliminado.
+  Integrado como coche 31 (assets/cars/mx5_toon.glb, lamina
+  ia-read/lamina_hito5n_mx5.png).
 - Más generaciones de Impreza/Lancer si aparecen limpias.
 
 CUBIERTOS 2026-12-12 (sesion BRAVO, pipeline toon, veredicto estetico pendiente

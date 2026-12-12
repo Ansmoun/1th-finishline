@@ -754,6 +754,55 @@ PRESETS = {
             ("glass_windows", 0.80), ("light_tail", 0.80),
         ],
     },
+    # Mazda MX-5 NA (Lexyc16, uid d51fcd44b74f4daf8012c41e0400c041, CC-BY):
+    # 24 mallas / 51316 tris, nombres estilo Blender "Cube.NNN_Material.NNN_0"
+    # (el material va DENTRO del nombre de malla) -> rules_on "mesh". Cola
+    # en -Y (barra roja Cube.007_Material.002 y housing .001 en y=-201) ->
+    # yaw 0. Cuerpo rojo Material.002 COMPARTIDO con la barra del piloto:
+    # regla cube.007 antes que la general (primera coincidencia gana).
+    # Ruedas ya separadas x3 piezas (tire .014 d45.8, rin .015 d34.9, buje
+    # .017 plano). Plano vertical parasito (Plane_Material.005_0) fuera via
+    # drop_substr "plane" (sin tocar el underbody Cube.001_Material.005_0).
+    # Cristal .010/.004 (alpha ~0.83). Cubierta de pop-ups .013 blanca ->
+    # carpaint_body. Decimado 51.3k -> <=40k.
+    "mx5": {
+        "yaw_deg": 0.0,
+        "target_len": 3.97,
+        "wheel_split": None,
+        "wheel_split_extra": [],
+        "drop_substr": ["Plane_Material"],
+        "rules_on": "mesh",
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("cube.007_material.002", "light_tail", (0.80, 0.05, 0.05)),
+            ("cube.007_material.001", "light_tail", (0.15, 0.15, 0.16)),
+            ("cube.007_material.008", "light_tail", (0.90, 0.38, 0.05)),
+            ("cube.007_material.009", "light_tail", (0.90, 0.38, 0.05)),
+            ("material.014", "tire", (0.045, 0.045, 0.045)),
+            ("material.015", "wheel_rim", (0.25, 0.26, 0.28)),
+            ("material.017", "wheel_rim", (0.12, 0.12, 0.13)),
+            ("material.010", "glass_windows", None),
+            ("material.004", "glass_windows", None),
+            ("material.012", "exterior_detail", (0.20, 0.20, 0.21)),
+            ("material.013", "carpaint_body", "white"),
+            ("material.001", "interior_shell", None),
+            ("material.005", "exterior_chassis", None),
+            ("material.002", "carpaint_body", "white"),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "tire", "exterior_detail",
+            "exterior_chassis", "interior_shell", "light_tail",
+        ],
+        "mat_map": {},
+        "decimate_mat_rules": [
+            ("carpaint_body", 0.75), ("interior_shell", 0.60),
+            ("exterior_detail", 0.60), ("exterior_chassis", 0.70),
+            ("glass_windows", 0.80), ("wheel_rim", 0.70), ("tire", 0.75),
+        ],
+    },
 }
 
 # ------------------------------------------------------------- utilidades
