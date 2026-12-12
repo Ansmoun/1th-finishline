@@ -353,10 +353,52 @@ int main(int argc, char **argv)
               liftRecovered, buf);
     }
 
+    /* H1 (orden 2026-12-12, criterio c): el drift NO corta la traccion.
+       En derrape asentado (beta 30-50 deg) a fondo, el coche sigue
+       ACELERABLE: la velocidad TOTAL gana claramente frente al mismo
+       derrape SIN gas (coast), y el lateral trasero no se anula
+       (|ay| > 1 m/s^2: el neumatico sigue empujando). Codifica con
+       numeros "el drift anula la traccion" (queja admin). */
+    {
+        float vEnd[2] = { 0.0f, 0.0f };
+        float ayMin = 99.0f, betaMed = 0.0f;
+        int nS = 0;
+        for (int k = 0; k < 2; k++) {
+            SetupCar(&c, carIdx);
+            c.velocity = (Vector3) { 0.0f, 0.0f, -20.0f };
+            for (float t = 0.0f; t < 1.7f; t += 0.01f) {
+                float hb = (t < 0.5f) ? 1.0f : 0.0f;
+                float st = (t < 0.5f) ? 0.8f : 0.45f;
+                CarTestSetInputs(&c, st, k ? 0.0f : 1.0f, 0.0f, hb);
+                CarTestStep(&c, 0.01f);
+                CarSetTerrain(&c, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true);
+                if (k == 0 && t >= 0.6f && t <= 1.6f) {
+                    Vector3 fwd = CarForward(&c), rgt = CarRight(&c);
+                    float lvy = c.velocity.x * rgt.x + c.velocity.z * rgt.z;
+                    float beta = fabsf(atan2f(lvy, fmaxf(fabsf(c.velocity.x
+                                     * fwd.x + c.velocity.z * fwd.z), 0.01f)));
+                    float ay = fabsf(c.accelLocal.y);
+                    if (ay < ayMin) ayMin = ay;
+                    if (beta >= 0.30f && beta <= 0.90f) { betaMed += beta; nS++; }
+                }
+                if (t >= 1.6f) {
+                    vEnd[k] = sqrtf(c.velocity.x * c.velocity.x
+                                  + c.velocity.z * c.velocity.z);
+                }
+            }
+        }
+        betaMed /= (nS > 0 ? nS : 1);
+        float gain = vEnd[0] - vEnd[1];
+        snprintf(buf, sizeof(buf),
+                 "beta media=%.0f deg v(gas)=%.1f v(coast)=%.1f m/s ganancia=%.1f |ay|min=%.1f",
+                 betaMed * 57.2957795f, vEnd[0], vEnd[1], gain, ayMin);
+        Check("H1: traccion conservada en derrape (acelerable y lateral vivo)",
+              gain > 1.5f && ayMin > 1.0f, buf);
+    }
+
     /* QUEJA ADMIN 2: "el coche derrapa por todo": con gas PARCIAL (0.35)
        en curva sostenida el drift NO debe auto-sostenerse (power-over solo
-       a partir de CAR_DRIFT_TH_MIN con margen). */
-    {
+       a partir de CAR_DRIFT_TH_MIN con margen). */    {
         SetupCar(&c, carIdx);
         c.velocity = (Vector3) { 0.0f, 0.0f, -20.0f };
         float betaEnd = 0.0f;
