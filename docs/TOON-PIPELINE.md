@@ -259,3 +259,24 @@ Bugs y recetas nuevos, todos verificados por sonda:
     pasado a to_track_quat('-Z','Y'); Vector(cam_loc).to_track_quat apunta
     hacia FUERA y renderiza solo fondo. EEVEE no arranca headless (sin
     libEGL): laminas en Cycles CPU, 32 samples.
+
+### 10.2 S15 (coche 26) — 79 materiales semanticos, ruedas fusionadas en 3 mallas
+14. **Object_N de Blender ≠ indices del glTF, parte 2**: en el S15 los
+    Object_79/80 de Blender son piezas de CARROCERIA (el neumatico real es
+    Object_81 y las llantas Object_82). Resolver mallas para wheel_split
+    SIEMPRE por `mat_substr` (los materiales originales siguen vivos en la
+    fase de splits, los renombres van despues); poner `"mesh": ""` para que
+    la busqueda por nombre no capture una malla equivocada (el split con 0
+    esquinas NO falla: es un no-op silencioso).
+15. **decimate_mat_rules matchea NOMBRES POST-RENAME**: el plan se construye
+    despues de apply_mat_map; las reglas deben casar con los targets
+    (`carpaint_body`, `wheel_rim`, ...) porque `paint1` ya no existe en ese
+    punto. Un plan vacio = decimado no-op silencioso (73k tris sin tocar).
+16. **strip_textures / keep_tex**: un rip con 79 materiales semanticos
+    arrastra 78 imagenes (15.2 MB). Nuevo paso `strip_textures` con preset
+    key `keep_tex` (substrings): quita los nodos imagen de los materiales
+    que no casan (el shader toon no los usa). S15: 15.24 MB -> 1.74 MB, 6
+    imagenes (luces + cristal). PELIGRO: los materiales SIN baseColorFactor
+    (default blanco) que viven de su textura quedan planos BLANCOS — dar
+    modo tupla RGB en las rules a ruedas/frenos (S15: oscuros 0.4% -> 2.3%
+    en lamina A/B).
