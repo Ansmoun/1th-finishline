@@ -31,3 +31,4 @@ dc2_toon=0
 rsx_toon=0
 fto_toon=0
 s13_toon=0
+s15_toon=0
