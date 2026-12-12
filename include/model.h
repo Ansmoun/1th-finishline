@@ -50,6 +50,17 @@ int  ModelSetWheelFrom(int carId, int srcCarId, int wheelSet);
 #define TUNING_SPOILER_COUNT 20  /* variantes ademas de oem (0); 5-20 = piezas GLB (1 aleron por opcion) */
 #define TUNING_WHEELSET_COUNT 8  /* llantas Kenney CC0 (0 = originales) */
 #define TUNING_RIMGLB_COUNT 10   /* sets de rin GLB (DevPoly3D 10/10 celdas), tras los procedurales */
+#define TUNING_BUMPERF_COUNT 1   /* parachoques delantero GLB (0 = oem) */
+#define TUNING_BUMPERR_COUNT 1   /* parachoques trasero GLB (0 = oem) */
+#define TUNING_ESCAPE_COUNT 3    /* escapes GLB (0 = oem) */
+#define TUNING_CAPO_COUNT 3      /* capos con toma de aire GLB (0 = oem) */
+
+/* kinds para TuningPartAABB / montaje de piezas GLB universales */
+#define TUNING_PART_BUMPERF 0
+#define TUNING_PART_BUMPERR 1
+#define TUNING_PART_ESCAPE  2
+#define TUNING_PART_CAPO    3
+#define TUNING_PART_KIND_COUNT 4
 
 typedef struct {
     int   spoiler;        /* 0 = oem (sin pieza), 1..TUNING_SPOILER_COUNT */
@@ -60,6 +71,10 @@ typedef struct {
     Vector3 bmin, bmax;   /* bbox del modelo en espacio del GLB */
     float len, wid, hgt;  /* dimensiones totales */
     int   wheelSet;       /* 0 = originales, 1..TUNING_WHEELSET_COUNT */
+    int   bumperF;        /* 0 = oem, 1..TUNING_BUMPERF_COUNT (GLB, no persistido todavia) */
+    int   bumperR;        /* 0 = oem, 1..TUNING_BUMPERR_COUNT */
+    int   escape;         /* 0 = oem, 1..TUNING_ESCAPE_COUNT */
+    int   capo;           /* 0 = oem, 1..TUNING_CAPO_COUNT */
     bool  wheelDiaValid;
     float wheelDia[CAR_MAX_WHEEL_MESHES];
     float wheelWid[CAR_MAX_WHEEL_MESHES];
@@ -121,6 +136,15 @@ typedef struct {
 
 void TuningCycleSpoiler(ModelSlot *slot);
 void TuningCycleSpoilerColor(ModelSlot *slot);
+void TuningCycleBumperF(ModelSlot *slot);
+void TuningCycleBumperR(ModelSlot *slot);
+void TuningCycleEscape(ModelSlot *slot);
+void TuningCycleCapo(ModelSlot *slot);
+const char *TuningPartName(int kind, int v);
+/* AABB en espacio del coche (tras escala+anclaje) de la pieza kind/v;
+   devuelve 0 OK, -1 pieza sin GLB o variante invalida. Para sondas. */
+int TuningPartAABB(const ModelSlot *slot, int kind, int v,
+                   Vector3 *omin, Vector3 *omax);
 void TuningCycleWheels(ModelSlot *slot);
 void TuningResetWheels(ModelSlot *slot);
 void TuningRebakeWheels(ModelSlot *slot);

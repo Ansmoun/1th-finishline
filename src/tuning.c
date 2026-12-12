@@ -87,6 +87,190 @@ static Model *SpoilerGlbModel(int idx)
     return (g_spGlbCache[idx].meshCount > 0) ? &g_spGlbCache[idx] : NULL;
 }
 
+/* --- piezas GLB universales: bumpers, escapes, capos -------------------
+   Convencion de piezas (misma que los alerones GLB): origen en la base
+   (y=0), centro en x/z, arriba = +Y, largo del coche = Z. Escala y
+   anclaje derivados SIEMPRE del bbox del coche y del bbox de la pieza
+   (medidos, nada de offsets fijos). Dibujo directo del mesh cacheado
+   con Matrix (sin horneado por slot). */
+
+static const char *kPartPaths[TUNING_PART_KIND_COUNT][3] = {
+    { "assets/tuning/bumpers/bumper-front-frear.glb" },
+    { "assets/tuning/bumpers/bumper-rear-frear.glb" },
+    { "assets/tuning/escapes/escape-tg001.glb",
+      "assets/tuning/escapes/escape-drift.glb",
+      "assets/tuning/escapes/escape-muffler.glb" },
+    { "assets/tuning/capos/capo-scoop-a.glb",
+      "assets/tuning/capos/capo-scoop-b.glb",
+      "assets/tuning/capos/capo-scoop-c.glb" },
+};
+static const int kPartCounts[TUNING_PART_KIND_COUNT] = {
+    TUNING_BUMPERF_COUNT, TUNING_BUMPERR_COUNT,
+    TUNING_ESCAPE_COUNT, TUNING_CAPO_COUNT,
+};
+static const char *kPartNames[TUNING_PART_KIND_COUNT][4] = {
+    { "oem", "frear" },
+    { "oem", "frear" },
+    { "oem", "punta tg001", "sistema drift", "muffler" },
+    { "oem", "scoop A", "scoop B", "scoop C" },
+};
+static Model g_partCache[TUNING_PART_KIND_COUNT][3];
+static bool  g_partTried[TUNING_PART_KIND_COUNT][3];
+
+static Model *PartGlbModel(int kind, int idx)
+{
+    if (kind < 0 || kind >= TUNING_PART_KIND_COUNT) return NULL;
+    if (idx < 0 || idx >= kPartCounts[kind]) return NULL;
+    if (!g_partTried[kind][idx]) {
+        g_partTried[kind][idx] = true;
+        Model m;
+        if (ModelTryLoadRel(kPartPaths[kind][idx], &m) && m.meshCount > 0)
+            g_partCache[kind][idx] = m;
+        else
+            memset(&g_partCache[kind][idx], 0, sizeof(Model));
+    }
+    Model *g = &g_partCache[kind][idx];
+    return (g->meshCount > 0 && g->meshes[0].vertices != NULL) ? g : NULL;
+}
+
+static void TuningEnsureDims(ModelSlot *slot)
+{
+    TuningState *t = &slot->tuning;
+    if (t->dimsValid) return;
+    BoundingBox bb = GetModelBoundingBox(slot->model);
+    t->bmin = bb.min;
+    t->bmax = bb.max;
+    t->len = bb.max.z - bb.min.z;
+    t->wid = bb.max.x - bb.min.x;
+    t->hgt = bb.max.y - bb.min.y;
+    t->dimsValid = true;
+}
+
+/* Anclaje de la pieza kind/idx sobre el coche del slot: base (posicion
+   del origen de la pieza: base, centro x/z) y escala. Devuelve false si
+   la pieza no cargo. */
+static bool PartAnchor(const ModelSlot *slot, int kind, int idx,
+                       Vector3 *base, float *outS, BoundingBox *outPb)
+{
+    Model *g = PartGlbModel(kind, idx);
+    if (g == NULL) return false;
+    TuningEnsureDims((ModelSlot *)slot);
+    const TuningState *t = &slot->tuning;
+    BoundingBox pb = GetModelBoundingBox(*g);
+    float px = pb.max.x - pb.min.x;
+    float pz = pb.max.z - pb.min.z;
+    float cx = 0.5f * (t->bmin.x + t->bmax.x);
+    float s;
+    Vector3 a;
+
+    if (kind == TUNING_PART_BUMPERF || kind == TUNING_PART_BUMPERR) {
+        s = (px > 1e-6f) ? 0.94f * t->wid / px : 1.0f;
+        a.x = cx;
+        a.y = t->bmin.y + 0.16f * t->hgt;
+        if (kind == TUNING_PART_BUMPERF)
+            a.z = t->bmin.z + 0.35f * pz * s;
+        else
+            a.z = t->bmax.z - 0.35f * pz * s;
+    } else if (kind == TUNING_PART_ESCAPE) {
+        if (pz > 2.0f) {
+            /* sistema completo: escala por longitud del coche, acotada
+               por altura (el GLB trae un tramo vertical muy alto) */
+            float py = pb.max.y - pb.min.y;
+            float sLen = (pz > 1e-6f) ? 0.35f * t->len / pz : 1.0f;
+            float sHgt = (py > 1e-6f) ? 0.35f * t->hgt / py : 1.0f;
+            s = (sLen < sHgt) ? sLen : sHgt;
+            a.x = cx;
+        } else if (px > 0.8f) {
+            /* muffler ancho: escala por anchura */
+            s = (px > 1e-6f) ? 0.30f * t->wid / px : 1.0f;
+            a.x = cx;
+        } else {
+            /* punta: diametro ~7.5% de la via, montada a un lado */
+            s = (px > 1e-6f) ? 0.075f * t->wid / px : 1.0f;
+            a.x = cx + 0.18f * t->wid;
+        }
+        a.y = t->bmin.y + 0.10f * t->hgt;
+        a.z = t->bmax.z + 0.03f * t->len - 0.5f * pz * s;
+    } else {
+        /* capo: sobre el capo delantero (hood ~68% de la altura total) */
+        s = (px > 1e-6f) ? 0.32f * t->wid / px : 1.0f;
+        a.x = cx;
+        a.y = t->bmax.y * 0.68f - 0.02f * t->hgt;
+        a.z = t->bmin.z + 0.20f * t->len;
+    }
+    *base = a;
+    *outS = s;
+    if (outPb) *outPb = pb;
+    return true;
+}
+
+int TuningPartAABB(const ModelSlot *slot, int kind, int v,
+                   Vector3 *omin, Vector3 *omax)
+{
+    if (v <= 0) return -1;
+    int idx = v - 1;
+    Vector3 base;
+    float s;
+    BoundingBox pb;
+    if (!PartAnchor(slot, kind, idx, &base, &s, &pb)) return -1;
+    Vector3 c[8] = {
+        { pb.min.x, pb.min.y, pb.min.z }, { pb.max.x, pb.min.y, pb.min.z },
+        { pb.min.x, pb.max.y, pb.min.z }, { pb.max.x, pb.max.y, pb.min.z },
+        { pb.min.x, pb.min.y, pb.max.z }, { pb.max.x, pb.min.y, pb.max.z },
+        { pb.min.x, pb.max.y, pb.max.z }, { pb.max.x, pb.max.y, pb.max.z },
+    };
+    Vector3 mn = { 1e9f, 1e9f, 1e9f }, mx = { -1e9f, -1e9f, -1e9f };
+    for (int i = 0; i < 8; i++) {
+        Vector3 p = { base.x + c[i].x * s, base.y + c[i].y * s,
+                      base.z + c[i].z * s };
+        if (p.x < mn.x) mn.x = p.x;
+        if (p.y < mn.y) mn.y = p.y;
+        if (p.z < mn.z) mn.z = p.z;
+        if (p.x > mx.x) mx.x = p.x;
+        if (p.y > mx.y) mx.y = p.y;
+        if (p.z > mx.z) mx.z = p.z;
+    }
+    if (omin) *omin = mn;
+    if (omax) *omax = mx;
+    return 0;
+}
+
+const char *TuningPartName(int kind, int v)
+{
+    if (kind < 0 || kind >= TUNING_PART_KIND_COUNT) return "?";
+    if (v < 0 || v > kPartCounts[kind]) return "?";
+    return kPartNames[kind][v];
+}
+
+static void TuningCyclePart(int *field, int count)
+{
+    *field = (*field + 1) % (count + 1);
+}
+
+void TuningCycleBumperF(ModelSlot *slot)
+{
+    (void)slot;
+    TuningCyclePart(&slot->tuning.bumperF, TUNING_BUMPERF_COUNT);
+}
+
+void TuningCycleBumperR(ModelSlot *slot)
+{
+    (void)slot;
+    TuningCyclePart(&slot->tuning.bumperR, TUNING_BUMPERR_COUNT);
+}
+
+void TuningCycleEscape(ModelSlot *slot)
+{
+    (void)slot;
+    TuningCyclePart(&slot->tuning.escape, TUNING_ESCAPE_COUNT);
+}
+
+void TuningCycleCapo(ModelSlot *slot)
+{
+    (void)slot;
+    TuningCyclePart(&slot->tuning.capo, TUNING_CAPO_COUNT);
+}
+
 typedef struct {
     Vector3 *pos;
     Vector3 *nrm;
@@ -312,7 +496,6 @@ void TuningCycleSpoilerColor(ModelSlot *slot)
 void TuningDraw(const ModelSlot *slot)
 {
     const TuningState *t = &slot->tuning;
-    if (t->spoiler <= 0 || !t->meshBuilt) return;
     static Material mat = { 0 };
     static int lastColor = -1;
     if (mat.shader.id == 0) {
@@ -322,9 +505,41 @@ void TuningDraw(const ModelSlot *slot)
         mat.maps[MATERIAL_MAP_ALBEDO].color = kSpoilerCols[t->colorIdx];
         lastColor = t->colorIdx;
     }
-    rlTranslatef(slot->ox, slot->oy, slot->oz);
-    DrawMesh(t->mesh, mat, MatrixIdentity());
-    rlTranslatef(-slot->ox, -slot->oy, -slot->oz);
+    if (t->spoiler > 0 && t->meshBuilt) {
+        rlTranslatef(slot->ox, slot->oy, slot->oz);
+        DrawMesh(t->mesh, mat, MatrixIdentity());
+        rlTranslatef(-slot->ox, -slot->oy, -slot->oz);
+    }
+
+    /* piezas GLB universales: con SU material del GLB (texturas/factor de
+       color de origen), no con el tinte del aleron */
+    static const int kKinds[TUNING_PART_KIND_COUNT] = {
+        TUNING_PART_BUMPERF, TUNING_PART_BUMPERR,
+        TUNING_PART_ESCAPE, TUNING_PART_CAPO
+    };
+    for (int k = 0; k < TUNING_PART_KIND_COUNT; k++) {
+        int kind = kKinds[k];
+        int v;
+        switch (kind) {
+        case TUNING_PART_BUMPERF: v = t->bumperF; break;
+        case TUNING_PART_BUMPERR: v = t->bumperR; break;
+        case TUNING_PART_ESCAPE:  v = t->escape;  break;
+        default:                  v = t->capo;    break;
+        }
+        if (v <= 0) continue;
+        Vector3 a;
+        float s;
+        BoundingBox pb;
+        if (!PartAnchor(slot, kind, v - 1, &a, &s, &pb)) continue;
+        Model *g = PartGlbModel(kind, v - 1);
+        if (g == NULL) continue;
+        rlTranslatef(slot->ox + a.x, slot->oy + a.y, slot->oz + a.z);
+        rlScalef(s, s, s);
+        Material *pm = &mat;
+        DrawMesh(g->meshes[0], *pm, MatrixIdentity());
+        rlScalef(1.0f / s, 1.0f / s, 1.0f / s);
+        rlTranslatef(-(slot->ox + a.x), -(slot->oy + a.y), -(slot->oz + a.z));
+    }
 }
 
 void TuningUnload(TuningState *t)
