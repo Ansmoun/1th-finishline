@@ -73,31 +73,31 @@ static void SpFlashMsg(bool won)
 }
 /* A1(c) 2026-12-09: catalogo nuevo desde OpenGameArt (veredicto admin: la
    musica generada fue rechazada). Pieza 0 = original (menu/carrera,
-   race_loop.wav), 1..9 = piezas OGA adaptadas a loop 90-120 s / 22050 Hz
+   race_loop.ogg), 1..9 = piezas OGA adaptadas a loop 90-120 s / 22050 Hz
    mono (fever/climax eurobeat, europop 2000s, tecnodrive, nightdrive,
    chillwave, arcade, hyperflight, funky-house). Menu y carrera pueden
    llevar piezas distintas (OptionsGetMusicMenu/OptionsGetMusicRace);
    ROTACION (MUSIC_PIECES) avanza una pieza por contexto. Fuentes y
-   licencias: assets/audio/LICENSES.md y docs/verificacion/musica/ */
+   licencias: assets/audio/LICENSES.md y tools/gen_creditos.py */
 #define MUSIC_PIECES 16
 static const char *kMusicPieceFiles[MUSIC_PIECES - 1] = {
-    "assets/audio/race_eurobeat_fever.wav",
-    "assets/audio/race_eurobeat_climax.wav",
-    "assets/audio/race_europop_tecnomania.wav",
-    "assets/audio/race_techno_drive.wav",
-    "assets/audio/race_nightdrive.wav",
-    "assets/audio/race_chillwave_night.wav",
-    "assets/audio/race_arcade_tune.wav",
-    "assets/audio/race_hyperflight.wav",
-    "assets/audio/race_funky_house.wav",
+    "assets/audio/race_eurobeat_fever.ogg",
+    "assets/audio/race_eurobeat_climax.ogg",
+    "assets/audio/race_europop_tecnomania.ogg",
+    "assets/audio/race_techno_drive.ogg",
+    "assets/audio/race_nightdrive.ogg",
+    "assets/audio/race_chillwave_night.ogg",
+    "assets/audio/race_arcade_tune.ogg",
+    "assets/audio/race_hyperflight.ogg",
+    "assets/audio/race_funky_house.ogg",
     /* Catalogo A2 (BRAVO, ia-read/PATCH-MUSICA-A2.md): 4 de carrera +
        2 de menu; la rotacion de carrera cicla solo 1..13 (ver abajo). */
-    "assets/audio/race_jrock_battle.wav",
-    "assets/audio/race_pop_funnyfield.wav",
-    "assets/audio/race_funk_trickstyle.wav",
-    "assets/audio/race_cosmic_accel.wav",
-    "assets/audio/menu_nightneon.wav",
-    "assets/audio/menu_latenight.wav",
+    "assets/audio/race_jrock_battle.ogg",
+    "assets/audio/race_pop_funnyfield.ogg",
+    "assets/audio/race_funk_trickstyle.ogg",
+    "assets/audio/race_cosmic_accel.ogg",
+    "assets/audio/menu_nightneon.ogg",
+    "assets/audio/menu_latenight.ogg",
 };
 static Music s_musicOrigMenu = { 0 };
 static Music s_musicOrigRace = { 0 };
@@ -1662,10 +1662,10 @@ int main(void) {
     SfxGameInit();
     OptionsApplyPersisted();
     if (IsAudioDeviceReady()) {
-        if (FileExists("assets/audio/menu_loop.wav"))
-            s_musicOrigMenu = LoadMusicStream("assets/audio/menu_loop.wav");
-        if (FileExists("assets/audio/race_loop.wav"))
-            s_musicOrigRace = LoadMusicStream("assets/audio/race_loop.wav");
+        if (FileExists("assets/audio/menu_loop.ogg"))
+            s_musicOrigMenu = LoadMusicStream("assets/audio/menu_loop.ogg");
+        if (FileExists("assets/audio/race_loop.ogg"))
+            s_musicOrigRace = LoadMusicStream("assets/audio/race_loop.ogg");
         for (int i = 0; i < MUSIC_PIECES - 1; i++) {
             if (FileExists(kMusicPieceFiles[i]))
                 s_musicBach[i] = LoadMusicStream(kMusicPieceFiles[i]);
