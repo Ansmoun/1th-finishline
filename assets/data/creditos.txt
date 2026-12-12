@@ -52,6 +52,12 @@ Coche evo9h_toon.glb © heynic (vecarz) — Sketchfab (CC-BY 4.0)
 Coche evo6h_toon.glb © heynic (www.vecarz.com) — Sketchfab (CC-BY 4.0)
 Coche s2k_toon.glb © JUSTGAME — Sketchfab (CC-BY 4.0)
 Coche r32dh_toon.glb © David_Holiday — Sketchfab (CC-BY 4.0)
+Coche focusrs_toon.glb © amogusstrikesback2 — Sketchfab (CC-BY)
+Coche p964_toon.glb © s0h1o9b — Sketchfab (CC-BY)
+Coche veneno_toon.glb © adamharmstrong — Sketchfab (CC-BY)
+Coche escudo_toon.glb © maregajavier — Sketchfab (CC-BY)
+Coche m3gt2_toon.glb © amogusstrikesback2 — Sketchfab (CC-BY)
+Coche i20_toon.glb © amogusstrikesback2 — Sketchfab (CC-BY)
 
 == MUSICA Y SFX
 Audio assets/audio/race_jrock_battle.wav — OpenTracks (ex DOVA-SYNDROME): "Will you still cry?" de まんぼう二等兵 — https://dova-s.jp/bgm/detail/5060 (adaptado: loop 108.5 s en los puntos de loop declarados por el autor, 10.847-119.322 s) (Licencia de uso libre de OpenTracks (https://opentracks.com/help/articles/license/), comercial incluido)

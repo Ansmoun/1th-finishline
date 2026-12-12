@@ -1120,7 +1120,7 @@ PRESETS = {
         ],
         "mat_map": {},
     },
-    # Ford Focus RS (amogusstrikesback2, uid 56274e0f38854c32b7a09a2dc92677c5,
+    # Ford Focus RS (amogusstrikesback2, uid 2f018e569a8443589b5595b996af80cb,
     # CC-BY): 29 mallas / 33840 tris, nombres semanticos (chassis_carpaint,
     # Wheel_FL_tyre, bone_caliper_FL, detach_bumper_F/B, detach_Wing_B,
     # lights_*). Ruedas ya separadas por esquina (tyre d0.674 + details d0.535
@@ -1167,7 +1167,7 @@ PRESETS = {
             ("carpaint_body", 0.80), ("exterior_detail", 0.70),
         ],
     },
-    # Porsche 911 Carrera (964) (s0h1o9b, uid 824b3ea083314d5ea3b556e7a322b426,
+    # Porsche 911 Carrera (964) (s0h1o9b, uid 5d90416b06854a369e566d3fa286c692,
     # CC-BY): 25 mallas / 6488 tris, materiales semanticos (body, windows,
     # lights, tyres, rims). Ruedas por EJE fusionadas izq+der en un objeto
     # (Cylinder.002 delante y=+1.16, Cylinder.003 detras y=-1.25): el motor
@@ -1219,7 +1219,7 @@ PRESETS = {
         ],
         "mat_map": {},
     },
-    # Lamborghini Veneno (adamharmstrong, uid 2b64e0d15c9145f0a6d17cbba4a37ba8,
+    # Lamborghini Veneno (adamharmstrong, uid b7f7df0f7fe44d9aa8a2c7d982856c0c,
     # CC-BY): 17 mallas / 7483 tris, mm-scale (largo 0.115) -> target_len 4.79.
     # Materiales: Car_Body_blinn (cuerpo+capo+puertas+aleron+hubs), Tire_lambert
     # x4 por esquina, Glass_blinn. Morro en +Y (capo y=+0.041, parabrisas
@@ -1249,7 +1249,7 @@ PRESETS = {
         ],
         "mat_map": {},
     },
-    # Suzuki Escudo Pikes Peak (maregajavier, uid 77b8a93653d94a25864fa7e26bd2c144,
+    # Suzuki Escudo Pikes Peak (maregajavier, uid 84d8aa5caa0441238ff62a1c64f5423a,
     # CC-BY): 12 mallas / 2600 tris. Ruedas por esquina x2 piezas (tara
     # Material.004/.009/.011/.013 d1.16-1.32, rin .005/.008/.010/.012 d0.95-1.09).
     # Morro en -Y: overhang delantero 1.61 vs 2.00 y neumaticos traseros
@@ -1285,7 +1285,7 @@ PRESETS = {
         ],
         "mat_map": {},
     },
-    # BMW M3 GT2 (amogusstrikesback2, uid 1a35e2c1c6ff4b8b81c0b64a2b7d2f6a,
+    # BMW M3 GT2 (amogusstrikesback2, uid 82726cd7ebd04c4f92ab0ce0a1517a98,
     # CC-BY): 15 mallas / 11382 tris, escala x100 (largo 461). Ruedas por
     # esquina x2 piezas: mat_0 (d65, exterior) = neumatico, mat_1 (d54,
     # interior) = llanta. Morro en -Y: overhang delantero 87.5 vs 103.9
@@ -1315,7 +1315,7 @@ PRESETS = {
         ],
         "mat_map": {},
     },
-    # Hyundai i20 (amogusstrikesback2, uid 9ec3ba6c82344a5a86aa13c4e6b3db1b,
+    # Hyundai i20 (amogusstrikesback2, uid ebed05a17ac14cbdbd8f921864e68f2b,
     # CC-BY): 92 mallas / ~30k tris, escala x100, estilo Assetto Corsa
     # (LOD_A + variantes _DAMAGE/_BROKEN/shattered que se dropean). Ruedas
     # por esquina x4 piezas con nombre (WHEEL_FL/FR/BL/BR + TYRE/WHEEL/
