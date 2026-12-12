@@ -234,6 +234,12 @@ void VinylInit(VinylState *v)
 {
     memset(v, 0, sizeof(*v));
     v->bodyMeshHint = -1;
+    v->uploadVerified = 0;
+    v->decalScaled.data = NULL;
+    v->dsIdx = -1; v->dsRot = -1; v->dsFlip = false;
+    v->dsW = v->dsH = 0;
+    v->dirtyValid = false;
+    v->dirty = (Rectangle){ 0, 0, 0, 0 };
     for (int i = 0; i < VINYL_MAX_LAYERS; i++) {
         v->lay[i].decal = -1;
         v->lay[i].x = 0.5f;
@@ -406,19 +412,51 @@ bool VinylEnsureBase(VinylState *v, Model *m)
     v->bodyMat = best;
     v->hasBase = true;
     v->hasCanvas = false;
+    if (v->paintedValid) { UnloadImage(v->painted); v->paintedValid = false; v->painted.data = NULL; }
+    if (v->decalScaled.data != NULL) { UnloadImage(v->decalScaled); v->decalScaled.data = NULL; v->dsIdx = -1; }
+    v->uploadVerified = 0;
+    v->dirtyValid = false;
     return true;
 }
 
-static void VinylUpload(VinylState *v, Model *m)
+/* Hito 7 (perf): copia de imagen reutilizando la asignacion del destino
+   (el editor hornea por frame: malloc/free de ~4 MB por frame fragmenta
+   y costo mas que el memcpy). */
+static void ImageCopyInPlace(Image *dst, const Image *src)
+{
+    if (dst->data != NULL && dst->width == src->width
+        && dst->height == src->height && dst->format == src->format
+        && dst->mipmaps == src->mipmaps) {
+        int n = GetPixelDataSize(src->width, src->height, src->format);
+        if (dst->data != src->data) memcpy(dst->data, src->data, (size_t)n);
+        return;
+    }
+    if (dst->data != NULL) UnloadImage(*dst);
+    *dst = ImageCopy(*src);
+}
+
+static void VinylUpload(VinylState *v, Model *m, const Rectangle *rect)
 {
     Texture2D *tex = &m->materials[v->bodyMat].maps[MATERIAL_MAP_ALBEDO].texture;
     if (tex->id == 0) return;
+    if (rect != NULL && tex->format == v->canvas.format
+        && tex->width == v->canvas.width && tex->height == v->canvas.height) {
+        /* subida parcial (solo el rect sucio): el caso del arrastre */
+        UpdateTextureRec(*tex, *rect, v->canvas.data);
+        return;
+    }
     if (tex->format == v->canvas.format && tex->width == v->canvas.width
         && tex->height == v->canvas.height) {
+        /* Hito 7 (perf): la verificacion de B2 (readback de ~2 MB +
+           memcmp) se hace UNA vez por textura, no en cada horneado del
+           arrastre. Resultado memoizado en uploadVerified. */
         UpdateTexture(*tex, v->canvas.data);
-        /* B2: verificar que el update llego al sampler. El renderer por
-         * software (RLSW) no lo refleja (UpdateTexture no-op, readback
-         * sigue devolviendo la base): recargar la textura entera. */
+        if (v->uploadVerified > 0) return;
+        if (v->uploadVerified < 0) {  /* recarga entera (RLSW) */
+            UnloadTexture(*tex);
+            *tex = LoadTextureFromImage(v->canvas);
+            return;
+        }
         Image rb = LoadImageFromTexture(*tex);
         if (rb.data != NULL) {
             int n = GetPixelDataSize(rb.width, rb.height, rb.format);
@@ -427,12 +465,17 @@ static void VinylUpload(VinylState *v, Model *m)
             bool ok = (n == nc)
                    && (memcmp(rb.data, v->canvas.data, (size_t)n) == 0);
             UnloadImage(rb);
+            v->uploadVerified = ok ? 1 : -1;
             if (ok) return;
+        } else {
+            v->uploadVerified = -1;
         }
         /* Readback NULL o no verificado: recargar la textura entera
            (funciona en GL real y en el renderer por software). Antes un
            readback NULL abortaba SIN recargar y el cambio de pintura no
            se veia hasta reiniciar el juego. */
+    } else {
+        v->uploadVerified = 0;
     }
     UnloadTexture(*tex);
     *tex = LoadTextureFromImage(v->canvas);
@@ -458,25 +501,40 @@ void VinylBake(VinylState *v, Model *m)
         return;
     }
 
-    if (v->hasCanvas) UnloadImage(v->canvas);
-    v->canvas = ImageCopy(v->base);
+    /* Hito 7 (perf): la pintura sobre el base solo cambia si cambia la
+       pintura o el base; mover/escalar una capa NO la recalcula. */
+    bool paintOn = (v->paintIdx[0] > 0 || v->paintIdx[1] > 0);
+    if (!paintOn && v->paintedValid) {
+        UnloadImage(v->painted);
+        v->paintedValid = false;
+    }
+    if (v->hasCanvas) { UnloadImage(v->canvas); v->canvas.data = NULL; }
+    if (paintOn) {
+        if (!v->paintedValid) {
+            if (v->painted.data != NULL) UnloadImage(v->painted);
+            v->painted = ImageCopy(v->base);
+            if ((v->paintIdx[0] > 0 || v->paintIdx[1] > 0) && !v->domDone) {
+                PaintDominant(&v->base, &v->dom1, &v->dom2);
+                v->domDone = true;
+            }
+            if (v->paintIdx[0] > 0)
+                PaintRecolorImage(&v->painted, &v->base, v->dom1,
+                                  PaintColor(v->paintIdx[0]), 90.0f);
+            if (v->paintIdx[1] > 0)
+                PaintRecolorImage(&v->painted, &v->base, v->dom2,
+                                  PaintColor(v->paintIdx[1]), 70.0f);
+            v->paintedValid = true;
+        }
+        ImageCopyInPlace(&v->canvas, &v->painted);
+    } else {
+        ImageCopyInPlace(&v->canvas, &v->base);
+    }
     v->hasCanvas = true;
 
-    /* Pintura inteligente ANTES de las capas: repintar solo los pixeles
-       cercanos al tono dominante conserva las lineas oscuras y el sombreado
-       (peticion del admin: la pintura global tiñe hasta los contornos). */
-    if ((v->paintIdx[0] > 0 || v->paintIdx[1] > 0) && !v->domDone) {
-        PaintDominant(&v->base, &v->dom1, &v->dom2);
-        v->domDone = true;
-    }
-    if (v->paintIdx[0] > 0)
-        PaintRecolorImage(&v->canvas, &v->base, v->dom1,
-                          PaintColor(v->paintIdx[0]), 90.0f);
-    if (v->paintIdx[1] > 0)
-        PaintRecolorImage(&v->canvas, &v->base, v->dom2,
-                          PaintColor(v->paintIdx[1]), 70.0f);
-
-    /* Capas compuestas en orden; la activa es la ultima anadida/editada. */
+    /* Capas compuestas en orden; la activa es la ultima anadida/editada.
+       Hito 7 (perf): el decal se muestrea UNA vez por (decal, tamano,
+       rot, espejo); arrastrar la capa no re-muestrea el PNG. */
+    Rectangle dirtyNow = { 0, 0, 0, 0 };
     for (int i = 0; i < v->layCount && i < VINYL_MAX_LAYERS; i++) {
         const VinylLayer *l = &v->lay[i];
         if (l->decal < 0 || l->decal >= s_count) continue;
@@ -502,17 +560,57 @@ void VinylBake(VinylState *v, Model *m)
         float cx1 = dx0 + dw; if (cx1 > (float)v->canvas.width) cx1 = (float)v->canvas.width;
         float cy1 = dy0 + dh; if (cy1 > (float)v->canvas.height) cy1 = (float)v->canvas.height;
         if ((int)cx1 > (int)cx0 && (int)cy1 > (int)cy0) {
+            /* cache del decal ya escalado al tamano destino */
+            int dwi = (int)dw, dhi = (int)dh;
+            if (v->decalScaled.data == NULL || v->dsIdx != l->decal
+                || v->dsRot != l->rotSteps || v->dsFlip != l->flipH
+                || v->dsW != dwi || v->dsH != dhi) {
+                if (v->decalScaled.data != NULL) UnloadImage(v->decalScaled);
+                v->decalScaled = ImageFromImage(*d, (Rectangle){ 0, 0, (float)d->width, (float)d->height });
+                ImageResize(&v->decalScaled, dwi, dhi);
+                v->dsIdx = l->decal; v->dsRot = l->rotSteps;
+                v->dsFlip = l->flipH; v->dsW = dwi; v->dsH = dhi;
+            }
             float u0 = (cx0 - dx0) / dw, v0 = (cy0 - dy0) / dh;
             float u1 = (cx1 - dx0) / dw, v1 = (cy1 - dy0) / dh;
-            ImageDrawImagePro(&v->canvas, *d,
-                              (Rectangle){ u0 * (float)d->width, v0 * (float)d->height,
-                                           (u1 - u0) * (float)d->width,
-                                           (v1 - v0) * (float)d->height },
+            ImageDrawImagePro(&v->canvas, v->decalScaled,
+                              (Rectangle){ u0 * (float)v->decalScaled.width,
+                                           v0 * (float)v->decalScaled.height,
+                                           (u1 - u0) * (float)v->decalScaled.width,
+                                           (v1 - v0) * (float)v->decalScaled.height },
                               (Rectangle){ cx0, cy0, cx1 - cx0, cy1 - cy0 },
                               (Vector2){ 0, 0 }, 0.0f, WHITE);
+            /* rect sucio: union de los rects de capa de este horneado */
+            Rectangle lr = { cx0, cy0, cx1 - cx0, cy1 - cy0 };
+            if (dirtyNow.width <= 0.0f) dirtyNow = lr;
+            else {
+                float mx0 = (dirtyNow.x < lr.x) ? dirtyNow.x : lr.x;
+                float my0 = (dirtyNow.y < lr.y) ? dirtyNow.y : lr.y;
+                float mx1 = (dirtyNow.x + dirtyNow.width > lr.x + lr.width)
+                                ? dirtyNow.x + dirtyNow.width : lr.x + lr.width;
+                float my1 = (dirtyNow.y + dirtyNow.height > lr.y + lr.height)
+                                ? dirtyNow.y + dirtyNow.height : lr.y + lr.height;
+                dirtyNow = (Rectangle){ mx0, my0, mx1 - mx0, my1 - my0 };
+            }
         }
     }
-    VinylUpload(v, m);
+    /* Hito 7 (perf): subir solo el rect sucio (arrastrar) si la textura
+       ya esta verificada; union con el rect del horneado anterior para
+       borrar la posicion previa de la capa. */
+    Rectangle upRect = dirtyNow;
+    bool fullUpload = !v->dirtyValid || v->uploadVerified != 1
+                      || upRect.width <= 0.0f;
+    if (!fullUpload && v->dirty.width > 0.0f) {
+        float mx0 = (v->dirty.x < upRect.x) ? v->dirty.x : upRect.x;
+        float my0 = (v->dirty.y < upRect.y) ? v->dirty.y : upRect.y;
+        float mx1 = (v->dirty.x + v->dirty.width > upRect.x + upRect.width)
+                        ? v->dirty.x + v->dirty.width : upRect.x + upRect.width;
+        float my1 = (v->dirty.y + v->dirty.height > upRect.y + upRect.height)
+                        ? v->dirty.y + v->dirty.height : upRect.y + upRect.height;
+        upRect = (Rectangle){ mx0, my0, mx1 - mx0, my1 - my0 };
+    }
+    VinylUpload(v, m, fullUpload ? NULL : &upRect);
+    if (dirtyNow.width > 0.0f) { v->dirty = dirtyNow; v->dirtyValid = true; }
     if (v->layCount > 0 && v->active >= 0 && v->active < v->layCount
         && v->lay[v->active].decal >= 0)
         snprintf(v->name, sizeof(v->name), "%s", s_files[v->lay[v->active].decal]);
@@ -578,6 +676,14 @@ void VinylUnload(VinylState *v)
 {
     if (v->hasBase) UnloadImage(v->base);
     if (v->hasCanvas) UnloadImage(v->canvas);
+    if (v->paintedValid) UnloadImage(v->painted);
+    v->paintedValid = false;
+    v->painted.data = NULL;
+    if (v->decalScaled.data != NULL) UnloadImage(v->decalScaled);
+    v->decalScaled.data = NULL;
+    v->dsIdx = -1;
+    v->uploadVerified = 0;
+    v->dirtyValid = false;
     v->hasBase = false;
     v->hasCanvas = false;
     v->domDone = false;

@@ -49,6 +49,22 @@ typedef struct {
     /* Tonos dominantes del albedo base (cache; (0,0,0,0) = sin calcular). */
     bool   domDone;
     Color  dom1, dom2;
+    /* Hito 7 (perf): resultado cacheado de la pintura sobre el base
+       (antes de las capas). Evita re-tiltar 2 x 1024^2 px por frame
+       mientras se arrastra un vinilo. */
+    bool   paintedValid;
+    Image  painted;
+    /* Hito 7 (perf): memoria de la verificacion de subida (1 = UpdateTexture
+       llega al sampler, -1 = recargar entera, 0 = sin verificar). */
+    signed char uploadVerified;
+    /* Hito 7 (perf): decal YA escalado (cache del editor: arrastrar no
+       re-muestrea el PNG cada frame) y rect sucio pendiente de subir. */
+    Image  decalScaled;
+    int    dsIdx, dsRot;
+    bool   dsFlip;
+    int    dsW, dsH;
+    bool   dirtyValid;
+    Rectangle dirty;
     char   name[VINYL_MAX_NAME];
 } VinylState;
 
