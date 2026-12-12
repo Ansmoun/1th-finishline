@@ -56,6 +56,11 @@ int main(void)
         "assets/decor/rocas/acantilado-c04.glb",
         "assets/decor/rocas/acantilado-c05.glb",
         "assets/decor/rocas/acantilado-c06.glb",
+        "assets/tuning/rines/rin-devpoly-f.glb",
+        "assets/tuning/rines/rin-devpoly-g.glb",
+        "assets/tuning/rines/rin-devpoly-h.glb",
+        "assets/tuning/rines/rin-devpoly-i.glb",
+        "assets/tuning/rines/rin-devpoly-j.glb",
     };
     int n = (int)(sizeof(paths) / sizeof(paths[0]));
     int ok = 0;
