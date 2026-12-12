@@ -46,8 +46,13 @@ FALTANTES (búsqueda pendiente):
   Integrado como coche 29 (assets/cars/s14lx_toon.glb, lamina
   ia-read/lamina_hito5l_s14lx.png). El de ScanGallery sigue descartado.
   Otros Lexyc16 CC-BY disponibles sin integrar: Miata MX-5 NA (27.8k),
-  RX-7 FC (23.6k), NSX 1990 (53.2k), 911 930 Turbo (34.3k), Z Proto
-  (36.9k), SC300 (51.8k).
+  NSX 1990 (53.2k), 911 930 Turbo (34.3k), Z Proto (36.9k), SC300 (51.8k).
+  RX-7 FC: RESUELTO tambien con Lexyc16 (uid 8ac0df459f514950ab83ac37109a06ab,
+  CC-BY 4.0): 40926 -> 37351 tris (decimado ligero interior/chasis/cristal),
+  1.99 MB, ruedas ya separadas (rin .005 + tire .006 x4, ruedas=8 ciclo
+  exacto), plano de sombra gigante eliminado (drop_matsubstr .010), morro
+  +Y (parabrisas .015 texturizado alpha 0.42). Integrado como coche 30
+  (assets/cars/fc_toon.glb, lamina ia-read/lamina_hito5m_fc.png).
 - Más generaciones de Impreza/Lancer si aparecen limpias.
 
 CUBIERTOS 2026-12-12 (sesion BRAVO, pipeline toon, veredicto estetico pendiente
