@@ -21,6 +21,10 @@ DESCARTADO:
 FALTANTES (búsqueda pendiente):
 - Cappuccino (solo piezas/subframes; el "GT Concept" de Manhattanese es un
   concept, no el kei real — pendiente veredicto del admin).
+- Alto Works: candidato EddyNL "Stylized" DESCARTADO (ruedas fusionadas
+  asimetricas sin split fiable, ver preset alto en car_pipeline.py);
+  alternativo pendiente: supercarmodels "2017 Suzuki Alto Works" (12.7k
+  verts, mismo patron de autor que DC2/RSX/S13).
 - Más generaciones de Impreza/Lancer si aparecen limpias.
 
 CUBIERTOS 2026-12-12 (sesion BRAVO, pipeline toon, veredicto estetico pendiente
