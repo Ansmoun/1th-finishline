@@ -100,6 +100,7 @@
 3. `TrackSkidMark` de japon: main.c ya alimenta `DriftMarkAdd` fuera de japon; si BRAVO pinta marcas propias en japon, usar el mismo pool para no duplicar.
 4. Aviso: `rlSetBlendMode` es no-op en RLSW (API 1.1): sus flares de farola (P2) necesitan la variante GL o alpha alto.
 5. CI: run fallido de `09c04f5` fue infra (apt 403), sin acción de código.
+6. CI: `rin_glb_probe` (paso "Sonda de rines GLB 19x5 DevPoly") segfaulta (exit 139) bajo GL de escritorio en CI con los assets nuevos de BRAVO; local con RLSW pasa (**95 sets, 0 fallos**, GT86 toon incluido). Puntero: crash específico de la ruta GL33 del probe, no de los datos.
 
 ## 6. CI al cierre
 - (se actualiza al final de la sesión)
