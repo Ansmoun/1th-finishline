@@ -202,3 +202,36 @@ nuestra por shader.
   motor los rote/direccione y sustituya.
 - Futuros coches: ver docs/PLAN-COCHES-PADRE (propuesta de pipeline para
   modelos nuevos) — pendiente de redactar tras el veredicto del admin.
+
+## 10. Hallazgos 2026-12-12 (lote RX-8/Elise/DC2/RSX, bpy 5.0.1 headless)
+
+Bugs y recetas nuevos, todos verificados por sonda:
+
+1. **alphaMode BLEND phantom de bpy 5.x**: el exportador glTF escribe
+   `alphaMode: BLEND` en materiales opacos aunque se force `blend_method`
+   y `surface_render_method`. Solucion: post-proceso `strip_blend()` en
+   `export()` (reescritura del chunk JSON, BIN byte a byte).
+2. **metallic heredado oscurece el coche**: modelos con textura
+   metallicRoughness (rx8) salen como espejos oscuros en Cycles y con
+   riesgo en el motor. `strip_pbr` (preset) desenchufa Metallic/Roughness/
+   Normal/Specular y fija metallic=0, rough=0.85.
+3. **white_lift_v**: pintura original oscura (V~0.5, el rojo del rx8)
+   recolorada conservando V queda gris y apaga los tintes del motor.
+   lift 1.75 (clamp 0.93) lleva el cuerpo a nivel blanco pintura; A/B
+   contra evo9 aprobado: luminancia media lateral 108 vs 112.
+4. **Material compartido entre mallas**: cuando N mallas del mat_map usan
+   UN material (rx8, elise), apply_mat_map lo duplica por malla antes de
+   renombrar (uniquify).
+5. **rules por nombre de material**: modelos tipo SidewalkNZ (126 mallas,
+   41 materiales) no se mapean a mano: preset key `rules` = lista de
+   (substr, nuevo_nombre, modo), primera coincidencia gana, y
+   `force_opaque_targets` fuerza OPAQUE por NOMBRE OBJETIVO.
+6. **Ruedas como malla pura**: si la malla de ruedas queda vacia tras el
+   corte (dc2), el resto vacio rompia el vstack — se filtran mallas sin
+   vertices tras split_wheels.
+7. **Alfa parcial en piezas MASK** (placas, decals): binarizar post-export
+   con tools/glb_alpha_binarize.py (la sonda CI de alfa parcial falla con
+   >1000 px en 1..254).
+8. **Orientacion por sondas baratas**: luneta = 100% px oscuros (V<0.25,
+   sat<0.05) muestreando la textura en los UVs de los vertices del extremo
+   (rx8); bonnet/faros/pilotos como grupos geometricos separados (dc2, rsx).
