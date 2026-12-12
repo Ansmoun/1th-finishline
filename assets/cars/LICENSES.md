@@ -81,6 +81,7 @@ sintético (tools/gen_engine_wav.py queda como utilidad histórica).
 | s14lx_toon.glb | Nissan 200SX Silvia S14 | Lexyc16   | CC-BY 4.0 | sketchfab.com/3d-models/f2a917a924734a89a020e7f970e55e7c |
 | fc_toon.glb    | Mazda RX-7 FC3S         | Lexyc16   | CC-BY 4.0 | sketchfab.com/3d-models/8ac0df459f514950ab83ac37109a06ab |
 | mx5_toon.glb   | Mazda MX-5 NA           | Lexyc16   | CC-BY 4.0 | sketchfab.com/3d-models/d51fcd44b74f4daf8012c41e0400c041 |
+| nsx_toon.glb   | Honda NSX 1990          | Lexyc16   | CC-BY 4.0 | sketchfab.com/3d-models/1cc15628a00a4739a6b6c01128927c8d |
 
 Toon pipeline del proyecto (tools/blender_toon/car_pipeline.py): orientacion,
 corte de ruedas fusionadas, recolor blanco selectivo, decimado. El AE86 trae

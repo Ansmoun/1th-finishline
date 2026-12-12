@@ -45,8 +45,14 @@ FALTANTES (búsqueda pendiente):
   genericos Material.0NN clasificados por sonda color+bbox (preset s14lx).
   Integrado como coche 29 (assets/cars/s14lx_toon.glb, lamina
   ia-read/lamina_hito5l_s14lx.png). El de ScanGallery sigue descartado.
-  Otros Lexyc16 CC-BY disponibles sin integrar: NSX 1990 (53.2k),
+  Otros Lexyc16 CC-BY disponibles sin integrar:
   911 930 Turbo (34.3k), Z Proto (36.9k), SC300 (51.8k).
+  NSX 1990: RESUELTO tambien con Lexyc16 (uid 1cc15628a00a4739a6b6c01128927c8d,
+  CC-BY 4.0): 100362 -> 38740 tris (decimado agresivo, rines de 10.7k tris
+  x4), 1.56 MB, ruedas ya separadas x4 piezas (ruedas=12 ciclo exacto,
+  rin_glb_probe 160 sets fallos=0), faros retractiles .017, preset nsx.
+  Integrado como coche 32 (assets/cars/nsx_toon.glb, lamina
+  ia-read/lamina_hito5o_nsx.png).
   RX-7 FC: RESUELTO tambien con Lexyc16 (uid 8ac0df459f514950ab83ac37109a06ab,
   CC-BY 4.0): 40926 -> 37351 tris (decimado ligero interior/chasis/cristal),
   1.99 MB, ruedas ya separadas (rin .005 + tire .006 x4, ruedas=8 ciclo

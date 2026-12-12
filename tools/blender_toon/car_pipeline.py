@@ -803,6 +803,58 @@ PRESETS = {
             ("glass_windows", 0.80), ("wheel_rim", 0.70), ("tire", 0.75),
         ],
     },
+    # Honda NSX 1990 (Lexyc16, uid 1cc15628a00a4739a6b6c01128927c8d, CC-BY):
+    # 38 mallas / 100362 tris (rines de 10679 tris x4). Decimado agresivo
+    # 100k -> <=40k. Ruedas ya separadas x4 piezas (rin .023 d0.46, disco
+    # interior .021 d0.354, buje .018, tire .011 texturizado d0.56). Morro
+    # +Y (conjunto de faros .017 en y=+0.415, matriculas .016 en ambos
+    # extremos), pilotos en -Y (.008/.013/.002/.007/.014). Cuerpo blanco
+    # .003 (0.921) -> white + ao_bake. Cristal .004 alpha 0.78.
+    "nsx": {
+        "yaw_deg": 0.0,
+        "target_len": 4.40,
+        "wheel_split": None,
+        "wheel_split_extra": [],
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            (".023", "wheel_rim", (0.30, 0.31, 0.33)),
+            (".021", "brake_disc", (0.35, 0.35, 0.37)),
+            (".018", "wheel_rim", (0.12, 0.12, 0.13)),
+            (".011", "tire", (0.045, 0.045, 0.045)),
+            (".003", "carpaint_body", "white"),
+            (".004", "glass_windows", None),
+            (".007", "light_tail", None),
+            (".008", "light_tail", (0.75, 0.76, 0.78)),
+            (".013", "light_tail", None),
+            (".002", "light_tail", None),
+            (".014", "light_tail", None),
+            (".017", "light_front", (0.85, 0.85, 0.85)),
+            (".016", "exterior_detail", (0.75, 0.74, 0.70)),
+            (".009", "exterior_detail", (0.12, 0.12, 0.13)),
+            (".012", "interior_dash", None),
+            (".001", "exterior_detail", None),
+            ("material_0", "exterior_chassis", None),
+            (".005", "exterior_chassis", None),
+            (".006", "exterior_chassis", None),
+            (".010", "exterior_chassis", None),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "tire", "brake_disc",
+            "exterior_detail", "exterior_chassis", "interior_dash",
+            "light_front", "light_tail",
+        ],
+        "mat_map": {},
+        "decimate_mat_rules": [
+            ("carpaint_body", 0.42), ("wheel_rim", 0.26), ("tire", 0.75),
+            ("brake_disc", 0.40), ("exterior_chassis", 0.45),
+            ("exterior_detail", 0.50), ("glass_windows", 0.60),
+            ("light_tail", 0.60), ("light_front", 0.50),
+            ("interior_dash", 0.50),
+        ],
+    },
 }
 
 # ------------------------------------------------------------- utilidades
