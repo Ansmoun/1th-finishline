@@ -209,15 +209,11 @@ static void TuningBuildMesh(ModelSlot *slot)
            fondo claro = invisible. Sin array de colors manda el color del
            material (baseColorFactor del GLB), que es lo correcto aqui. */
         dst.colors = NULL;
-        /* Hito 2 fix: NO subir a GPU. Con PLATFORM_MEMORY el rasterizador es
-           software (RLSW) y dibuja desde los punteros CPU con vaoId=0 (asi
-           llegan las mallas del loader y por eso el coche se ve); una malla
-           pasada por UploadMesh queda en el camino de buffers GPU de rlsw y
-           no rasteriza NADA (sets GLB de ruedas invisibles: Kenney 1-8 y
-           rines DevPoly 12-16). La copia CPU con vaoId=0 es lo que rlsw
-           espera; en GL real raylib sube lazily al dibujar. */
-        dst.vaoId = 0;
-        dst.vboId = NULL;
+        /* En GL33/desktop el dibujado va por VAO: sin UploadMesh la copia
+           no existe en GPU. En software (PLATFORM_MEMORY) UploadMesh es
+           no-op (vaoId queda 0 y DrawMesh GL11 lee los punteros CPU), asi
+           que esta llamada es segura en ambas plataformas. */
+        UploadMesh(&dst, false);
         t->mesh = dst;
         t->meshBuilt = true;
         return;
