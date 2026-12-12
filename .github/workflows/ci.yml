@@ -34,7 +34,7 @@ jobs:
       - name: Tests (save, economia, mundo, tuning)
         run: |
           SRCS=$(find src -maxdepth 1 -name '*.c' ! -name 'main.c' | sort)
-          for t in traffic_api_test trafico_test save_test economy_test world_test tutorial_test modos_test select_setup_test vinyl_test paint_test garage_test ui_test input_test drift_test ghost_test minimap_align sectors_test sprint_meta_test eventos_test duelo_test dialog_test options_test liga_test codigos_test capitulos_test data_check save_q2_test portrait_test music_audit music_loop_test phys_test camera_test arranque_test hud_bob_test ghost_fx_test rival_h5_test stats_h7_test vinyl_perf_test colision_h7_test drift_fx_test danio_h8_test campeonato_test cine_test; do
+          for t in traffic_api_test trafico_test save_test economy_test world_test tutorial_test modos_test select_setup_test vinyl_test paint_test garage_test ui_test input_test drift_test ghost_test minimap_align sectors_test sprint_meta_test eventos_test duelo_test dialog_test options_test liga_test codigos_test capitulos_test data_check save_q2_test portrait_test music_audit music_loop_test phys_test camera_test arranque_test hud_bob_test ghost_fx_test rival_h5_test stats_h7_test vinyl_perf_test colision_h7_test drift_fx_test danio_h8_test campeonato_test cine_test options_sec_test; do
             gcc -Wall -Wextra -std=c99 -O2 -I/tmp/raylib/src -Iinclude -Itools/chars \
               tools/$t.c $SRCS /tmp/raylib/src/libraylib.a \
               -o build/$t -lGL -lm -lpthread -ldl -lrt -lX11

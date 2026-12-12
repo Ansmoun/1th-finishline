@@ -25,4 +25,11 @@ int  OptionsGetVrmSim(void);
 /* D3: estilo de cluster de carrera (0 LFA digital, 1 analogico clasico). */
 int  OptionsGetClusterStyle(void);
 
+/* Hito 13: matriz opcion->seccion (tests y documentacion). */
+int  OptionsSectionCount(void);
+int  OptionsSectionFirst(int sec);
+const char *OptionsSectionName(int sec);
+int  OptionsSectionOf(int line);
+int  OptionsLineCount(void);
+
 #endif
