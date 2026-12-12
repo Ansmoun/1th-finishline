@@ -81,9 +81,6 @@ Si algo ya está hecho y verificado, PROHIBIDO re-implementarlo. Antes de empeza
 ### Decisiones pendientes del admin (bloquean parte del pipeline)
 
 - [ ] Definir el NOMBRE OFICIAL del proyecto (junto a ALFA, issue en el repo)
-- [ ] Confirmar fuentes complementarias si el catálogo NFS+archivos no llega a
-      100–125 coches (contrapropuesta pendiente de visto bueno: SLRR y MMOs de
-      carreras muertos con coches ficticios)
 
 ### Música (reemplazos)
 
