@@ -50,5 +50,7 @@ void DrawEventGoalHud(const Vector3 *player);
    t = segundos restantes (fundidos de 0.5 s). */
 void DrawSpFlashHud(bool won, float t);
 void DrawResultsHud(const ResultsInfo *info);
+/* Hito 3: arbol de largada y veredicto (solo en carrera, fase != OFF). */
+void DrawArranqueHud(void);
 
 #endif
