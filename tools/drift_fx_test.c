@@ -39,6 +39,18 @@ int main(void)
     /* accedemos via sonda: esperamos que siga viva y visualizable */
     Check("viva a 0.5 s", DriftFxAlive() == 1, "life 1.0 s");
 
+    /* 3b: marcas de derrape — tope, fade y coste */
+    DriftFxReset();
+    for (int i = 0; i < 300; i++)
+        DriftMarkAdd((Vector3){ (float)i * 0.1f, 0.5f, 0.0f }, 0.3f, 1.0f);
+    Check("tope de marcas", DriftMarkAlive() == DRIFT_MARK_MAX,
+          "300 adds");
+    for (int i = 0; i < 60; i++) DriftFxUpdate(1.0f / 60.0f);
+    Check("marcas siguen vivas a 1 s", DriftMarkAlive() == DRIFT_MARK_MAX,
+          "vida 25 s");
+    for (int i = 0; i < 60 * 30; i++) DriftFxUpdate(1.0f / 60.0f);
+    Check("marcas extintas a >25 s", DriftMarkAlive() == 0, "fade total");
+
     /* 4: coste de dibujo con pool lleno (peor caso) */
     DriftFxReset();
     for (int i = 0; i < DRIFT_FX_MAX; i++)
@@ -63,6 +75,24 @@ int main(void)
     snprintf(buf, sizeof(buf), "%.3f ms por frame con %d billboards",
              ms, DRIFT_FX_MAX);
     Check("coste de dibujo", ms < 0.5, buf);
+
+    /* 4b: coste del batch de marcas con pool lleno */
+    DriftFxReset();
+    for (int i = 0; i < DRIFT_MARK_MAX; i++)
+        DriftMarkAdd((Vector3){ (float)(i % 12) * 0.5f, 0.5f,
+                                (float)(i / 12) * 0.5f },
+                     0.2f * (float)i, 1.0f);
+    BeginDrawing();
+    ClearBackground(BLACK);
+    BeginMode3D(cam);
+    t0 = GetTime();
+    for (int f = 0; f < 120; f++) DriftMarkDraw();
+    ms = (GetTime() - t0) * 1000.0 / 120.0;
+    EndMode3D();
+    EndDrawing();
+    snprintf(buf, sizeof(buf), "%.3f ms por frame con %d marcas (1 draw call)",
+             ms, DRIFT_MARK_MAX);
+    Check("coste de marcas", ms < 0.2, buf);
 
     printf("%s\n", g_fails == 0 ? "DRIFT_FX TODO OK" : "DRIFT_FX FALLOS");
     CloseWindow();
