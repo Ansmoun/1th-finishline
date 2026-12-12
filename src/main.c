@@ -11,6 +11,7 @@
 #include "hud.h"
 #include "ui_core.h"
 #include "car.h"
+#include "arranque.h"
 #include <string.h>
 #include "parts.h"
 #include "camera.h"
@@ -689,6 +690,8 @@ static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
         fflush(stdout);
     }
     RivalCarReset();
+    /* Hito 3: cada carrera arranca con la cuenta atras del semaforo */
+    ArranqueReset();
     if (!crono && !sprint) {
         /* P6: precargar el retrato del rival fuera de la carrera */
         const RivalDef *rvP = RivalForTrack(TrackName(TrackCurrent()));
@@ -1145,7 +1148,26 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         }
     }
     CarUpdate(car, dt);
-    RivalCarUpdate(&car->position, dt);
+    /* Hito 3: en parrilla el coche esta RETENIDO (la cuenta atras corre) y
+       las rpm siguen al acelerador; al caer el verde se aplica el veredicto
+       (perfecta = boost, quemada = rueda patinando). */
+    car->revving = ArranqueHeld();
+    static int s_arrPrevPhase = ARRANQUE_OFF;
+    int arrPhase = ArranquePhase();
+    ArranqueUpdate(car->rpm / car->spec.redline,
+                   IsActionDown(INPUT_ACCELERATE) ? 1.0f : 0.0f, dt);
+    if (arrPhase != ARRANQUE_OFF && ArranquePhase() == ARRANQUE_GO
+        && s_arrPrevPhase != ARRANQUE_GO) {
+        CarApplyLaunch(car, ArranqueVerdict());
+        car->revving = false;
+    }
+    s_arrPrevPhase = ArranquePhase();
+    if (ArranqueHeld()) {
+        car->velocity.x = 0.0f;
+        car->velocity.z = 0.0f;
+        car->yawRate = 0.0f;
+    }
+    if (!ArranqueHeld()) RivalCarUpdate(&car->position, dt);
     {
         const RivalCarState *rcs = RivalCarGet();
         AudioSysSetRival(&rcs->pos, rcs->speed, RivalCarActive());
@@ -1275,7 +1297,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         }
     }
     if (IsKeyPressed(KEY_R)) ResetRace(car, cc, *curSlot);
-    LapUpdate(car, dt);
+    if (!ArranqueHeld()) LapUpdate(car, dt);
     TutorialUpdate(car, dt);
     {
         const PoiDef *poi = PoisDrawOverlay(car->position.x, car->position.z);
@@ -1752,6 +1774,8 @@ int main(void) {
             }
             EndMode2D();
             EventosToastDraw();
+            /* Hito 3: arbol de largada (por encima del HUD, centrado) */
+            DrawArranqueHud();
             /* Hito 2: feedback del preset de camara (2 s, abajo izquierda,
                fuera del cluster y del minimapa) */
             if (s_camMsgT > 0.0f) {

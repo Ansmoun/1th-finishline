@@ -370,8 +370,18 @@ static void CarPhysicsStep(Car *c, float dt) {
     c->wheelSpin -= wheelOmega * dt;
     float ratio = (c->gear >= 1 && c->gear <= sp->gearCount)
                 ? sp->gears[c->gear - 1] * sp->finalDrive : sp->finalDrive;
-    c->rpm = clampf(fmaxf(fabsf(wheelOmega) * ratio * 60.0f / 6.2831853f, sp->idle),
-                    sp->idle, sp->redline * 1.05f);
+    /* Hito 3: en parrilla (cuenta atras) las rpm siguen al ACELERADOR, no
+     * a las ruedas (el coche esta retenido): revving en neutral. */
+    if (c->revving) {
+        float target = sp->idle
+                     + th * (sp->redline - sp->idle) * (0.35f + 0.65f * th);
+        float slew = (sp->redline - sp->idle) * 2.2f * dt;
+        if (target > c->rpm) c->rpm = fminf(c->rpm + slew, target);
+        else c->rpm = fmaxf(c->rpm - slew * 1.4f, target);
+    } else {
+        c->rpm = clampf(fmaxf(fabsf(wheelOmega) * ratio * 60.0f / 6.2831853f, sp->idle),
+                        sp->idle, sp->redline * 1.05f);
+    }
     AutoShift(c);
     ratio = (c->gear >= 1 && c->gear <= sp->gearCount)
           ? sp->gears[c->gear - 1] * sp->finalDrive : sp->finalDrive;
@@ -391,6 +401,11 @@ static void CarPhysicsStep(Car *c, float dt) {
         c->revHoldTime = 0.0f;
 
     float driveForce = 0.0f;
+    /* Hito 3: boost de la largada perfecta (2 s de empuje extra) */
+    if (c->launchBoostT > 0.0f) {
+        c->launchBoostT -= dt;
+        boost *= 1.22f;
+    }
     if (th > 0.0f) {
         driveForce = EngineTorque(sp, c->rpm) * boost * th * ratio * sp->driveEff
                    / sp->wheelRadius;
@@ -608,6 +623,14 @@ static void CarPhysicsStep(Car *c, float dt) {
     float FyF = PacejkaLateral(slipFront, Df * loadFront, sp->tireB, sp->tireC, sp->tireE);
     float FyR = PacejkaLateral(slipRear,  Dr * loadRear,  sp->tireB, sp->tireC, sp->tireE);
     if (driftHold > 0.0f) FyR *= 1.0f - CAR_DRIFT_HOLD_GRIP * driftHold;
+    /* Hito 3: largada QUEMADA — 1.5 s de rueda trasera patinando: el eje
+     * trasero pierde agarre y parte del empuje (ni burnout infinito ni
+     * castigo artificial: es fisica del neumatico sobrepasado). */
+    if (c->wheelspinT > 0.0f) {
+        c->wheelspinT -= dt;
+        FyR *= 0.55f;
+        driveForce *= 0.65f;
+    }
     if (hb > 0.0f) {
         FyR = -signf(slipRearRaw) * sp->handbrakeGrip * loadRear;
         c->yawRate = clampf(c->yawRate, -CAR_HB_YAW_MAX, CAR_HB_YAW_MAX);
@@ -767,6 +790,21 @@ void CarTestStep(Car *c, float dt)
     if (steps > 8) steps = 8;
     float sub = dt / (float)steps;
     for (int i = 0; i < steps; i++) CarPhysicsStep(c, sub);
+}
+
+/* Hito 3: veredicto de la largada al caer el verde. */
+void CarApplyLaunch(Car *c, int verdict)
+{
+    if (verdict == 1) {        /* ARRANQUE_V_PERFECTA */
+        c->launchBoostT = 2.0f;
+        c->wheelspinT = 0.0f;
+    } else if (verdict == 2) { /* ARRANQUE_V_QUEMADA */
+        c->launchBoostT = 0.0f;
+        c->wheelspinT = 1.5f;
+    } else {
+        c->launchBoostT = 0.0f;
+        c->wheelspinT = 0.0f;
+    }
 }
 
 void CarUpdate(Car *c, float dt) {

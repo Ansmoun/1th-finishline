@@ -132,6 +132,13 @@ typedef struct Car {
 
     bool    reversing;
     float   revHoldTime;
+
+    /* Hito 3: arranque por revoluciones. revving = parrilla (rpm por
+     * acelerador en vez de ruedas); launchBoostT = bonus de largada
+     * perfecta; wheelspinT = patinada de largada quemada. */
+    bool    revving;
+    float   launchBoostT;
+    float   wheelspinT;
 } Car;
 
 void    CarInit(Car *c);
@@ -157,5 +164,8 @@ void    CarLightsDraw(const Car *c, float nightF);
 void    CarTestSetInputs(Car *c, float steer, float throttle, float brake,
                          float ebrake);
 void    CarTestStep(Car *c, float dt);
+/* Hito 3: aplica el veredicto de largada (arranque.h ARRANQUE_V_*):
+ * PERFECTA = boost de empuje 2 s; QUEMADA = rueda patinando 1.5 s. */
+void    CarApplyLaunch(Car *c, int verdict);
 
 #endif

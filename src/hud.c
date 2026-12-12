@@ -7,6 +7,7 @@
    El cheat-sheet de controles vive en la pantalla de PAUSA (menu.c). */
 #include "hud.h"
 #include "ui_core.h"
+#include "arranque.h"
 #include "track.h"
 #include "route.h"
 #include "world.h"
@@ -1046,4 +1047,51 @@ void DrawRivalHud(const Vector3 *player)
     UIText(lapTxt, x0 + box - (int)(6 * s) - UIMeasureText(lapTxt, (int)(14 * s)),
            y0 + (int)(24 * s), (int)(14 * s), GRAY);
     (void)gapW;
+}
+
+/* Hito 3: arbol de largada (3 ambar secuencial + verde) centrado arriba,
+ * con el veredicto al caer el verde. States de include/arranque.h. */
+void DrawArranqueHud(void)
+{
+    int phase = ArranquePhase();
+    if (phase == ARRANQUE_OFF) return;
+    float s = UIHudS();
+    int sw = GetScreenWidth();
+    float cx = sw * 0.5f, cy = 46.0f * s;
+    float r = 13.0f * s, gap = 40.0f * s;
+
+    DrawRectangle((int)(cx - gap - r - 10.0f * s), (int)(cy - r - 10.0f * s),
+                  (int)(2.0f * (gap + r + 10.0f * s)),
+                  (int)(2.0f * (r + 10.0f * s)), Fade(BLACK, 0.55f));
+
+    for (int i = 0; i < 3; i++) {
+        float lx = cx - gap + (float)i * gap;
+        bool lit = (phase >= ARRANQUE_AMBAR_1 + i && phase <= ARRANQUE_GO);
+        DrawCircleV((Vector2){ lx, cy }, r,
+                    lit ? (Color){ 255, 170, 30, 255 }
+                        : (Color){ 60, 45, 20, 255 });
+        if (lit) DrawCircleV((Vector2){ lx, cy }, r * 1.45f, Fade((Color){ 255, 170, 30, 255 }, 0.25f));
+    }
+    bool go = (phase >= ARRANQUE_GO);
+    DrawCircleV((Vector2){ cx + gap, cy }, r,
+                go ? (Color){ 60, 230, 80, 255 } : (Color){ 15, 45, 20, 255 });
+    if (go)
+        DrawCircleV((Vector2){ cx + gap, cy }, r * 1.6f,
+                    Fade((Color){ 60, 230, 80, 255 }, 0.30f));
+
+    /* veredicto bajo el arbol (solo 2.5 s tras el verde) */
+    if (phase >= ARRANQUE_GO && phase <= ARRANQUE_DONE) {
+        int v = ArranqueVerdict();
+        if (v == ARRANQUE_V_PERFECTA)
+            UIText("LARGADA PERFECTA", (int)(cx - gap - r),
+                   (int)(cy + r + 14.0f * s), (int)(24 * s), LIME);
+        else if (v == ARRANQUE_V_QUEMADA)
+            UIText("QUEMADA", (int)(cx - gap - r),
+                   (int)(cy + r + 14.0f * s), (int)(24 * s), RED);
+    }
+    /* pista de la mecanica mientras se retiene el coche */
+    if (phase >= ARRANQUE_AMBAR_1 && phase <= ARRANQUE_AMBAR_3)
+        UIText("modula el acelerador - largada perfecta entre 55% y 82% de rpm",
+               (int)(cx - gap - r), (int)(cy + r + 14.0f * s),
+               (int)(13 * s), Fade(RAYWHITE, 0.75f));
 }
