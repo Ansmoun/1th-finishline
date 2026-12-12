@@ -536,6 +536,33 @@ static void DrawSprintMeta3D(void) {
                Fade(UI_ACCENT, 0.85f));
 }
 
+/* Tanda 0.1 (peticion admin): pausa = TODO el juego congelado. El cielo de
+   carrera (mismo criterio F2 del bucle) se centraliza para reusarlo en el
+   snapshot de pausa. */
+static Color RaceSkyColor(void) {
+    Color skyC = SKYBLUE;
+    if (TrackIsModelTrack()) {
+        JaponSkyPalette(JaponGetTimeOfDay(), &skyC, NULL, NULL);
+        float rainL = JaponRainLevel();
+        if (rainL > 0.01f) {
+            skyC.r = (unsigned char)(skyC.r * (1.0f - 0.45f * rainL) + 96.0f * rainL);
+            skyC.g = (unsigned char)(skyC.g * (1.0f - 0.45f * rainL) + 102.0f * rainL);
+            skyC.b = (unsigned char)(skyC.b * (1.0f - 0.30f * rainL) + 112.0f * rainL);
+        }
+    }
+    return skyC;
+}
+
+static void DrawNightOverlay(void) {
+    if (!TrackIsModelTrack()) return;
+    float nightF = 0.0f;
+    JaponSkyPalette(JaponGetTimeOfDay(), NULL, NULL, &nightF);
+    if (nightF > 0.02f)
+        DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(),
+                      (Color){ 10, 14, 34,
+                               (unsigned char)(120.0f * nightF) });
+}
+
 static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const ModelSlot *slots) {
     BeginMode3D(cc->cam);
     PoisSetCamera((void *)&cc->cam);
@@ -546,6 +573,32 @@ static void DrawScene3D(const Car *car, const ChaseCam *cc, int curSlot, const M
     DrawCarSlot(car, curSlot, slots);
     RivalCarDraw();
     EndMode3D();
+}
+
+/* Snapshot del encuadre al entrar en pausa: en pausa NO se renderiza la
+ * escena viva (la lluvia vive en la ruta de dibujo de japon.c y seguia
+ * animandose; ademas la pausa deja de costar 3D en el Celeron). El mundo
+ * queda pixel a pixel congelado hasta reanudar. */
+static RenderTexture2D s_pauseSnap = { 0 };
+static bool s_pauseSnapValid = false;
+
+static void PauseSnapshotCapture(const Car *car, const ChaseCam *cc,
+                                 int curSlot, const ModelSlot *slots) {
+    int sw = GetScreenWidth(), sh = GetScreenHeight();
+    if (s_pauseSnap.texture.id != 0
+        && (s_pauseSnap.texture.width != sw || s_pauseSnap.texture.height != sh)) {
+        UnloadRenderTexture(s_pauseSnap);
+        s_pauseSnap.id = 0;
+        s_pauseSnap.texture.id = 0;
+    }
+    if (s_pauseSnap.texture.id == 0)
+        s_pauseSnap = LoadRenderTexture(sw, sh);
+    BeginTextureMode(s_pauseSnap);
+    ClearBackground(RaceSkyColor());
+    DrawScene3D(car, cc, curSlot, slots);
+    DrawNightOverlay();
+    EndTextureMode();
+    s_pauseSnapValid = true;
 }
 
 static void ResetRace(Car *car, ChaseCam *cc, int curSlot) {
@@ -1244,6 +1297,18 @@ static float s_autoCycEnd(void)
     return 6.0f + extra;
 }
 
+/* Tanda 0.1: segundos de carrera antes de entrar en pausa (sonda E2E). */
+static float s_autoPauseAt(void)
+{
+    float v = 0.0f;
+    const char *c = getenv("1TH_AUTOPLAY_PAUSE");
+    if (c) {
+        v = (float)atof(c);
+        if (v < 0.0f || v > 3600.0f) v = 0.0f;
+    }
+    return v;
+}
+
 int main(void) {
 #ifdef ALFA_WATCHDOG
     {
@@ -1402,6 +1467,13 @@ int main(void) {
                 }
             } else if (state == GAME_STATE_CAR_SELECT && autoT > s_autoCycEnd()) {
                 state = GAME_STATE_GAMEPLAY;
+            } else if (state == GAME_STATE_GAMEPLAY && autoT > s_autoCycEnd()
+                       && s_autoPauseAt() > 0.0f
+                       && autoT > s_autoCycEnd() + s_autoPauseAt()) {
+                /* Tanda 0.1: sonda E2E de pausa (1TH_AUTOPLAY_PAUSE=<seg>):
+                   tras <seg> de carrera entra en GAME_STATE_PAUSE para
+                   verificar con PAUSE_PROBE que el mundo queda congelado. */
+                state = GAME_STATE_PAUSE;
             } else if (state == GAME_STATE_DIALOG) {
                 /* E2E: el dialogo de intro (post primera vuelta) espera
                    confirmacion que el autoplay no pulsa; se ve 3 s y
@@ -1436,6 +1508,26 @@ int main(void) {
         AudioSysUpdate((state == GAME_STATE_GAMEPLAY) ? &car : NULL, curSlot, dt);
         /* A5: capa ambiente propia (derrape/viento/lluvia), bus audio_sys intacto */
         SfxGameUpdate((state == GAME_STATE_GAMEPLAY) ? &car : NULL, dt);
+
+        /* Tanda 0.1: sonda de pausa — cada 2 s vuelca posiciones de trafico,
+           rival, hora y clima. En PAUSE las dos lineas consecutivas deben
+           ser IDENTICAS (mundo congelado, criterio de aceptacion). */
+        if (s_autoPauseAt() > 0.0f) {
+            static float s_probeT = 0.0f;
+            s_probeT += dt;
+            if (s_probeT >= 2.0f) {
+                s_probeT = 0.0f;
+                int nTr = JaponTrafficCount();
+                Vector3 tp = nTr > 0 ? JaponTrafficPos(0) : (Vector3){ 0, 0, 0 };
+                const RivalCarState *rcs = RivalCarGet();
+                printf("PAUSE_PROBE state=%d traf=%d (%.2f,%.2f) rival=(%.2f,%.2f) "
+                       "tod=%.4f rain=%.4f resClock=%.2f\n",
+                       (int)state, nTr, tp.x, tp.z,
+                       rcs ? rcs->pos.x : 0.0f, rcs ? rcs->pos.z : 0.0f,
+                       JaponGetTimeOfDay(), JaponRainLevel(), s_results.clock);
+                fflush(stdout);
+            }
+        }
 
         if (restart) {
             ResetRace(&car, &cc, curSlot);
@@ -1504,27 +1596,29 @@ int main(void) {
             DrawGarageScene(slots, curSlot);
             DrawGarageOverlay(curSlot, slots);
         } else {
-            /* F2 (peticion admin): en pistas TORCS el cielo responde a la
-               hora y al clima elegidos (el mundo japon pinta el suyo). */
-            Color skyC = SKYBLUE;
-            if (TrackIsModelTrack()) {
-                JaponSkyPalette(JaponGetTimeOfDay(), &skyC, NULL, NULL);
-                float rainL = JaponRainLevel();
-                if (rainL > 0.01f) {
-                    skyC.r = (unsigned char)(skyC.r * (1.0f - 0.45f * rainL) + 96.0f * rainL);
-                    skyC.g = (unsigned char)(skyC.g * (1.0f - 0.45f * rainL) + 102.0f * rainL);
-                    skyC.b = (unsigned char)(skyC.b * (1.0f - 0.30f * rainL) + 112.0f * rainL);
-                }
-            }
-            ClearBackground(skyC);
-            DrawScene3D(&car, &cc, curSlot, slots);
-            if (TrackIsModelTrack()) {
-                float nightF = 0.0f;
-                JaponSkyPalette(JaponGetTimeOfDay(), NULL, NULL, &nightF);
-                if (nightF > 0.02f)
-                    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(),
-                                  (Color){ 10, 14, 34,
-                                           (unsigned char)(120.0f * nightF) });
+            /* Tanda 0.1: en pausa se dibuja el snapshot congelado capturado
+               al entrar (nada del mundo se actualiza: ni lluvia de la ruta
+               de dibujo, ni relojes). */
+            if (state == GAME_STATE_PAUSE) {
+                if (!s_pauseSnapValid
+                    || s_pauseSnap.texture.width != GetScreenWidth()
+                    || s_pauseSnap.texture.height != GetScreenHeight())
+                    PauseSnapshotCapture(&car, &cc, curSlot, slots);
+                DrawTexturePro(s_pauseSnap.texture,
+                               (Rectangle){ 0.0f, 0.0f,
+                                            (float)s_pauseSnap.texture.width,
+                                            -(float)s_pauseSnap.texture.height },
+                               (Rectangle){ 0.0f, 0.0f, (float)GetScreenWidth(),
+                                            (float)GetScreenHeight() },
+                               (Vector2){ 0, 0 }, 0.0f, WHITE);
+            } else {
+                s_pauseSnapValid = false;
+                /* F2 (peticion admin): en pistas TORCS el cielo responde a la
+                   hora y al clima elegidos (el mundo japon pinta el suyo). */
+                Color skyC = RaceSkyColor();
+                ClearBackground(skyC);
+                DrawScene3D(&car, &cc, curSlot, slots);
+                DrawNightOverlay();
             }
             /* U11: brillo sin postproceso (overlay multiplicativo barato) */
             {
@@ -1559,12 +1653,14 @@ int main(void) {
                 float ty = ((longG * 8.0f + bob) * spdF);
                 float tr = fmaxf(-0.09f, fminf(car.roll * 20.0f - latG * 2.4f,
                                                0.09f)) * spdF;
-                vx += (tx - px) * w2 * dt - vx * twoZW * dt;
-                vy += (ty - py) * w2 * dt - vy * twoZW * dt;
-                vr += (tr - pr) * w2 * dt - vr * twoZW * dt;
-                px += vx * dt;
-                py += vy * dt;
-                pr += vr * dt;
+                if (state == GAME_STATE_GAMEPLAY) {
+                    vx += (tx - px) * w2 * dt - vx * twoZW * dt;
+                    vy += (ty - py) * w2 * dt - vy * twoZW * dt;
+                    vr += (tr - pr) * w2 * dt - vr * twoZW * dt;
+                    px += vx * dt;
+                    py += vy * dt;
+                    pr += vr * dt;
+                }
                 Camera2D hc = { 0 };
                 hc.target = (Vector2){ GetScreenWidth() * 0.5f,
                                        GetScreenHeight() * 0.5f };
@@ -1592,7 +1688,7 @@ int main(void) {
                 DrawDuelSpHud();
                 if (s_spMsgT > 0.0f) {
                     DrawSpFlashHud(s_spMsgWon, s_spMsgT);
-                    s_spMsgT -= dt;
+                    if (state == GAME_STATE_GAMEPLAY) s_spMsgT -= dt;
                 }
             }
             EndMode2D();
@@ -1601,9 +1697,10 @@ int main(void) {
             /* A7: mientras dura un derrape activo el panel de resultados se
                oculta (su reloj se pausa: no pierde tiempo de lectura) y
                reaparece al terminar el derrape. Evita el solape con el HUD
-               de derrape (mismas esquinas derechas del HUD). */
+               de derrape (mismas esquinas derechas del HUD).
+               Tanda 0.1: los relojes del HUD NO decrementan en pausa. */
             if (s_results.clock > 0.0f && !car.drifting) {
-                s_results.clock -= dt;
+                if (state == GAME_STATE_GAMEPLAY) s_results.clock -= dt;
                 DrawResultsHud(&s_results);
             }
             if (showHud) DrawTelemetry(&car, curSlot, slots, devMode);
@@ -1638,6 +1735,7 @@ int main(void) {
     MusicUnload();
     SfxGameShutdown();
     RivalCarUnload();
+    if (s_pauseSnap.texture.id != 0) UnloadRenderTexture(s_pauseSnap);
     ModelUnloadAll(slots);
     TrackUnload();
     JaponDebugUnload();
