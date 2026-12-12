@@ -919,6 +919,63 @@ PRESETS = {
             ("light_tail", 0.80), ("exterior_detail", 0.70),
         ],
     },
+    # Mitsubishi Lancer Evolution IX (heynic/vecarz, uid
+    # c2b6b2d2cb384b2581913eda244de796, CC-BY): 226 mallas / 30469 tris,
+    # materiales semanticos (Car_Body_Paint x107, Tyre_Wall/Tyre_Tread x4,
+    # Wheel x6, Discs x4, Suspension x12, Lights_*). Ruedas ya separadas por
+    # esquina: rin Wheel-material.002..005 d0.42 en x=+-0.774; los otros dos
+    # Wheel son los RETROVISORES (d0.06, z=0.99) y comparten material ->
+    # reglas exactas de rin primero, generica para espejos despues (primera
+    # coincidencia gana). Morro en +Y (Lights_Satin y=+2.07 vs pilotos
+    # y=-1.89) -> yaw 0. Lentes traseras .002/.003 y Pods .006-.009 ANTES de
+    # la regla generica (sustrito). Sin decimado: 30.5k < 40k.
+    "evo9h": {
+        "yaw_deg": 0.0,
+        "target_len": 4.49,
+        "wheel_split": None,
+        "wheel_split_extra": [],
+        "rules_on": "mesh",
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("Wheel-material.002", "wheel_rim", (0.55, 0.55, 0.58)),
+            ("Wheel-material.003", "wheel_rim", (0.55, 0.55, 0.58)),
+            ("Wheel-material.004", "wheel_rim", (0.55, 0.55, 0.58)),
+            ("Wheel-material.005", "wheel_rim", (0.55, 0.55, 0.58)),
+            ("Tyre_Wall", "tire", (0.09, 0.09, 0.09)),
+            ("Tyre_Tread", "tire", (0.05, 0.05, 0.05)),
+            ("Discs", "brake_disc", (0.35, 0.35, 0.37)),
+            ("Lights_Satin-material.002", "light_tail", (0.70, 0.08, 0.05)),
+            ("Lights_Satin-material.003", "light_tail", (0.70, 0.08, 0.05)),
+            ("Lights_Satin-material", "light_front", (0.85, 0.85, 0.85)),
+            ("Lights_Pod-material.006", "light_tail", (0.70, 0.08, 0.05)),
+            ("Lights_Pod-material.007", "light_tail", (0.70, 0.08, 0.05)),
+            ("Lights_Pod-material.008", "light_tail", (0.70, 0.08, 0.05)),
+            ("Lights_Pod-material.009", "light_tail", (0.70, 0.08, 0.05)),
+            ("Lights_Pod-material", "light_front", (0.85, 0.85, 0.85)),
+            ("Lights_Glass", "light_tail", (0.80, 0.80, 0.82)),
+            ("glass", "glass_windows", None),
+            ("Cabin", "interior_shell", None),
+            ("Car_Body_Paint", "carpaint_body", "white"),
+            ("Wheel-material", "exterior_detail", (0.75, 0.75, 0.77)),
+            ("Suspension", "exterior_detail", (0.10, 0.10, 0.11)),
+            ("Shiny_Metal", "exterior_detail", (0.72, 0.73, 0.75)),
+            ("Grills", "exterior_detail", (0.08, 0.08, 0.09)),
+            ("Matt", "exterior_detail", (0.12, 0.12, 0.13)),
+            ("Mud_Flaps", "tire", (0.06, 0.06, 0.06)),
+            ("Aerials", "exterior_detail", (0.30, 0.30, 0.32)),
+            ("0130_Gainsboro", "exterior_detail", (0.45, 0.45, 0.47)),
+            ("Material", "exterior_detail", (0.45, 0.45, 0.47)),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "tire", "brake_disc",
+            "light_front", "light_tail", "interior_shell",
+            "exterior_detail",
+        ],
+        "mat_map": {},
+    },
 }
 
 # ------------------------------------------------------------- utilidades
