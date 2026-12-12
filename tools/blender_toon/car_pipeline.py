@@ -1120,6 +1120,135 @@ PRESETS = {
         ],
         "mat_map": {},
     },
+    # Ford Focus RS (amogusstrikesback2, uid 56274e0f38854c32b7a09a2dc92677c5,
+    # CC-BY): 29 mallas / 33840 tris, nombres semanticos (chassis_carpaint,
+    # Wheel_FL_tyre, bone_caliper_FL, detach_bumper_F/B, detach_Wing_B,
+    # lights_*). Ruedas ya separadas por esquina (tyre d0.674 + details d0.535
+    # + caliper). Morro en -Y (bumper_F y=-1.89, ruedas FL/FR y=-1.32;
+    # aleron y bumper_B y=+1.86) -> yaw 180. El objeto
+    # lights_position_front_and_back_glows mezcla faros y pilotos en una sola
+    # malla -> light_front; los glows traseros (brakes/back/reverse) -> light_tail.
+    "focusrs": {
+        "yaw_deg": 180.0,
+        "target_len": 4.38,
+        "wheel_split": None,
+        "wheel_split_extra": [],
+        "rules_on": "mesh",
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("bone_caliper", "brake_disc", (0.35, 0.35, 0.37)),
+            ("wheel_fl_details", "wheel_rim", (0.28, 0.29, 0.31)),
+            ("wheel_fr_details", "wheel_rim", (0.28, 0.29, 0.31)),
+            ("wheel_bl_details", "wheel_rim", (0.28, 0.29, 0.31)),
+            ("wheel_br_details", "wheel_rim", (0.28, 0.29, 0.31)),
+            ("detach_wing", "exterior_detail", (0.10, 0.10, 0.11)),
+            ("lights_reverse_glows", "light_tail", (0.85, 0.85, 0.85)),
+            ("lights_brakes_glows", "light_tail", (0.75, 0.08, 0.05)),
+            ("lights_position_back_glows", "light_tail", (0.75, 0.08, 0.05)),
+            ("lights_position_front_and_back_glows", "light_front",
+             (0.85, 0.85, 0.85)),
+            ("licenseplate", "exterior_plate", None),
+            ("_bottom", "exterior_chassis", (0.08, 0.08, 0.09)),
+            ("carpaint", "carpaint_body", "white"),
+            ("_tyre", "tire", (0.045, 0.045, 0.045)),
+            ("glasses_glass", "glass_windows", (0.10, 0.11, 0.13)),
+            ("_details", "exterior_detail", (0.20, 0.20, 0.21)),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "tire", "brake_disc",
+            "exterior_chassis", "exterior_detail", "exterior_plate",
+            "light_front", "light_tail", "glass_windows",
+        ],
+        "mat_map": {},
+        "decimate_mat_rules": [
+            ("carpaint_body", 0.80), ("exterior_detail", 0.70),
+        ],
+    },
+    # Porsche 911 Carrera (964) (s0h1o9b, uid 824b3ea083314d5ea3b556e7a322b426,
+    # CC-BY): 25 mallas / 6488 tris, materiales semanticos (body, windows,
+    # lights, tyres, rims). Ruedas por EJE fusionadas izq+der en un objeto
+    # (Cylinder.002 delante y=+1.16, Cylinder.003 detras y=-1.25): el motor
+    # parte por clusteres conectados -> 4 ruedas. Morro en -Y (FenderFL
+    # y=-2.07, escape y=+2.04, BumperR y=+2.22) -> yaw 180. Luces fusionadas
+    # en una malla (ext.001_lights, d_y=4.19) -> light_front. Sin decimado:
+    # 6.5k << 40k.
+    "p964": {
+        "yaw_deg": 180.0,
+        "target_len": 4.29,
+        "wheel_split": None,
+        # Ruedas por EJE fusionadas izq+der (Cylinder.003 delante y=-1.25,
+        # Cylinder.002 detras y=+1.16): 2 cortes por eje en coords locales
+        # del mesh (centro del bbox del mesh; eje de rueda en X, radio en
+        # plano Y-Z). Neumaticos r=0.34, llantas r=0.26.
+        "wheel_split_extra": [
+            {"mesh": "Cylinder.003_tyres_0", "prefix": "wtire_f",
+             "rest_mat": "exterior_chassis",
+             "cuts": [(1, 1, 0.99, 0.0, 0.0), (-1, -1, -0.99, 0.0, 0.0)],
+             "r_cut": 0.40, "half_w": 0.30},
+            {"mesh": "Cylinder.002_tyres_0", "prefix": "wtire_r",
+             "rest_mat": "exterior_chassis",
+             "cuts": [(1, 1, 0.94, 0.0, 0.0), (-1, -1, -0.94, 0.0, 0.0)],
+             "r_cut": 0.40, "half_w": 0.30},
+            {"mesh": "Cylinder.003_rims_0", "prefix": "wrim_f",
+             "rest_mat": "exterior_chassis",
+             "cuts": [(1, 1, 0.98, 0.0, 0.0), (-1, -1, -0.98, 0.0, 0.0)],
+             "r_cut": 0.32, "half_w": 0.30},
+            {"mesh": "Cylinder.002_rims_0", "prefix": "wrim_r",
+             "rest_mat": "exterior_chassis",
+             "cuts": [(1, 1, 0.94, 0.0, 0.0), (-1, -1, -0.94, 0.0, 0.0)],
+             "r_cut": 0.32, "half_w": 0.30},
+        ],
+        "rules_on": "mesh",
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("_tyres", "tire", (0.045, 0.045, 0.045)),
+            ("_rims", "wheel_rim", (0.30, 0.31, 0.33)),
+            ("_lights", "light_front", (0.90, 0.85, 0.75)),
+            ("_windows", "glass_windows", (0.10, 0.11, 0.13)),
+            ("_body", "carpaint_body", "white"),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "tire", "light_front",
+            "glass_windows",
+        ],
+        "mat_map": {},
+    },
+    # Lamborghini Veneno (adamharmstrong, uid 2b64e0d15c9145f0a6d17cbba4a37ba8,
+    # CC-BY): 17 mallas / 7483 tris, mm-scale (largo 0.115) -> target_len 4.79.
+    # Materiales: Car_Body_blinn (cuerpo+capo+puertas+aleron+hubs), Tire_lambert
+    # x4 por esquina, Glass_blinn. Morro en +Y (capo y=+0.041, parabrisas
+    # y=+0.023; aleron y=-0.05) -> yaw 0. Hubs comparten material del cuerpo:
+    # reglas exactas de hubcap antes que la generica. Sin mallas de luces
+    # (incorporadas al cuerpo; fallo menor ya perdonado por el admin). Sin
+    # decimado: 7.5k << 40k.
+    "veneno": {
+        "yaw_deg": 0.0,
+        "target_len": 4.79,
+        "wheel_split": None,
+        "wheel_split_extra": [],
+        "rules_on": "mesh",
+        "ao_bake": ["carpaint_body"],
+        "keep_tex": [],
+        "strip_pbr": True,
+        "force_opaque": [],
+        "rules": [
+            ("hubcap", "wheel_rim", (0.20, 0.20, 0.22)),
+            ("tire_", "tire", (0.045, 0.045, 0.045)),
+            ("windshield", "glass_windows", (0.10, 0.11, 0.13)),
+            ("spoiler", "carpaint_body", "white"),
+            ("_car_body", "carpaint_body", "white"),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "wheel_rim", "tire", "glass_windows",
+        ],
+        "mat_map": {},
+    },
 }
 
 # ------------------------------------------------------------- utilidades
