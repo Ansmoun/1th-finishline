@@ -96,21 +96,27 @@ instanciadas en al menos una zona urbana de una trazada.
   con >= 6 objetos distintos por sonda de color y POCOS tris (presupuesto
   documentado); casas visibles en la zona urbana (A/B).
 
-## Reglas sagradas (territorio)
+## Reglas sagradas (territorio) — ACTUALIZADO [C]
 
 - TUYOS: `japon.c`, `track*.c`, `decor.c`, `pois.c`, `route.c`,
-  `car.c`, `model.c`, `model_vd.c`, `tuning.c`, `parts.c`,
-  `rival*.c`, `camera.c`, B-/M-series.
+  `model.c`, `model_vd.c`, `tuning.c`, `parts.c`, B-/M-series.
+  CAMBIO [C]: `car.c`, `camera.c` y `rival*.c` pasaron a ALFA (orden de
+  game feel del admin). Si tu trabajo de assets necesita un gancho ahí,
+  propón la interface en `include/*.h` o entrega patch sugerido en la
+  ENTREGA; no los edites directo.
 - DE ALFA (PROHIBIDO editar): `hud.c`, `menu.c`, `garage.c`, `vinyl.c`,
   `save.c`, `economy.c`, `anim_vrm.c`, `dialog.c`, `capitulos.c`,
-  `audio_sys.c`. `main.c` es de ALFA: si necesitas conectar algo ahí,
-  entrega patch sugerido en la ENTREGA, nunca lo editas directo.
+  `audio_sys.c`, `options.c`, `eventos.c`, `qrsetup.c`, `select.c`,
+  `car.c`, `camera.c`, `rival*.c`, `duelo.c`. `main.c` es de ALFA: si
+  necesitas conectar algo ahí, entrega patch sugerido en la ENTREGA,
+  nunca lo editas directo.
 - Interfaces por `include/*.h`. La estética de menús/HUD es de ALFA:
   tus assets 2D/branding van a `assets/` con nombres claros y la
   coordinadora los pasa a ALFA.
-- NOTA de coordinación: ALFA trabaja HOY en `menu.c`/`hud.c`/
-  `eventos.c`/`capitulos.c` (carrera rápida + eventos + HUD). Cero
-  solape si respetas el territorio de arriba.
+- NOTA de coordinación [C]: ALFA trabaja HOY en su orden [C] (pausa,
+  físicas/cámaras, ghost, modos, IA rival, investigación de atmósfera
+  — para `japon.c`/`track*.c` ALFA solo entrega investigación y parches
+  sugeridos, no edits). Cero solape si respetas el territorio de arriba.
 
 ## Cierre
 
