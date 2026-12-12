@@ -33,6 +33,11 @@ del admin — laminas en ia-read/lamina_hito5b..f):
 - Lotus Elise S2: ImperialBlue3D, CC-BY, 4968 tris (assets/cars/elise_toon.glb).
 - Integra DC2: supercarmodels, CC-BY, 16198 tris (assets/cars/dc2_toon.glb).
 - Acura RSX: SidewalkNZ, CC-BY, 23309 tris (assets/cars/rsx_toon.glb).
+- Mitsubishi FTO GPX: niev, CC-BY, 38744 tris (assets/cars/fto_toon.glb).
+- Nissan Silvia S13 K's: supercarmodels, CC-BY, 21906 tris
+  (assets/cars/s13_toon.glb).
+- Nissan Silvia S15 Spec-R: supercarmodels, CC-BY, 29177 tris, 1.74 MB
+  (assets/cars/s15_toon.glb, lamina ia-read/lamina_hito5i_s15.png).
 
 NOTA VINILOS: el recolor selectivo blanco (pipeline TOON-PIPELINE.md §5)
 elimina cualquier vinilo que sea PINTURA en la textura base (naranja→blanco
