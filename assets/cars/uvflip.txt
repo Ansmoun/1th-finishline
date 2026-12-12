@@ -28,3 +28,4 @@ gt86=0
 rx8_toon=0
 elise_toon=0
 dc2_toon=0
+rsx_toon=0

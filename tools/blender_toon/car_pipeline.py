@@ -263,6 +263,50 @@ PRESETS = {
         },
         "expect_tris": {"Object_6": 9436},
     },
+    # Acura RSX — SidewalkNZ, uid 58d53d51116347bd8f687204d808e92c, CC-BY.
+    # 23.3k tris, 126 mallas y 41 materiales con nombres semanticos de
+    # fabrica (Paint_Vivid_Blue_Pearl*, WINDSHIELD*, HEADLIGHT*,
+    # BRAKELIGHT*, MAGSILVER rines, RUBBER neumaticos, ruedas ya separadas
+    # por esquina). Morro en -Y por sonda de grupos: HEADLIGHT ctr_y=-1.52,
+    # BRAKELIGHTGLASS ctr_y=+2.01 -> yaw 180. Paints con metallic 0.6 y
+    # texturas de paleta diminutas (32x32) -> modo "white" + textura blanca
+    # plana (ao_bake por nombre de material). DOORLINE/DECAL traen alfa
+    # parcial (15.7k px): binarizar post-export con glb_alpha_binarize.
+    "rsx": {
+        "yaw_deg": 180.0,
+        "target_len": 4.42,
+        "wheel_split": None,
+        "decimate": None,      # 23.3k tris, bajo presupuesto de 40k
+        "ao_bake": ["carpaint_body"],
+        "strip_pbr": True,
+        "rules": [
+            ("brakelightglass", "light_tail_glass", None),
+            ("brakelight", "light_tail", None),
+            ("headlight", "light_front", None),
+            ("windshield", "glass_windows", None),
+            ("windowmask", "glass_windows", None),
+            ("paint_vivid_blue_pearl", "carpaint_body", "white"),
+            ("interior", "interior_shell", None),
+            ("magsilver", "wheel_rim", None),
+            ("rubber", "tire", None),
+            ("brakedisc", "brake_disc", None),
+            ("caliper", "brake_caliper", None),
+            ("engine", "interior_dash", None),
+            ("doorline", "exterior_detail", None),
+            ("decal", "exterior_detail", None),
+            ("dullplastic", "exterior_detail", None),
+            ("chassis", "exterior_chassis", None),
+            ("plainnothing", "exterior_detail", None),
+            ("chrome", "exterior_chrome", None),
+        ],
+        "force_opaque_targets": [
+            "carpaint_body", "light_tail", "light_front", "wheel_rim",
+            "tire", "brake_disc", "brake_caliper", "interior_shell",
+            "interior_dash", "exterior_detail", "exterior_chassis",
+            "exterior_chrome",
+        ],
+        "mat_map": {},
+    },
 }
 
 # ------------------------------------------------------------- utilidades
@@ -435,7 +479,23 @@ def make_mat(name, rgba=None):
     return m
 
 
-def apply_mat_map(meshes, mat_map, force_opaque=()):
+def build_mat_map(meshes, rules):
+    """Reglas (substr, nuevo_nombre, modo) sobre el nombre del material de
+    cada malla, primera coincidencia gana (case-insensitive). Devuelve un
+    mat_map {malla: (nuevo, modo)} equivalente para apply_mat_map."""
+    out = {}
+    for ob in meshes:
+        src = ob.data.materials[0] if ob.data.materials else None
+        if src is None:
+            continue
+        for sub, newname, mode in rules:
+            if sub.lower() in src.name.lower():
+                out[ob.name] = (newname, mode)
+                break
+    return out
+
+
+def apply_mat_map(meshes, mat_map, force_opaque=(), force_opaque_targets=()):
     """Clasificacion por nombre (contrato de model.c). Rename-only conserva
     color, textura y alpha del material original (in-place). Modos:
       white        -> material nuevo blanco (carroceria monocolor)
@@ -516,6 +576,16 @@ def apply_mat_map(meshes, mat_map, force_opaque=()):
     for ob in meshes:
         if ob.name.startswith("wheel_cut_"):
             assign_wheel_materials(ob)
+    for ob in meshes:
+        if not ob.data.materials or ob.data.materials[0] is None:
+            continue
+        m = ob.data.materials[0]
+        if ob.name in force_opaque or m.name in force_opaque_targets:
+            m.blend_method = "OPAQUE"
+            try:
+                m.surface_render_method = "DITHERED"
+            except AttributeError:
+                pass
 
 
 def recolor_white_keep_v(img, lift=1.0):
@@ -574,9 +644,11 @@ def flat_white_textures(meshes, names, res=256):
     img.pixels[:] = px.ravel()
     img.pack()
     for ob in meshes:
-        if ob.name not in names or not ob.data.materials:
+        if not ob.data.materials or ob.data.materials[0] is None:
             continue
         m = ob.data.materials[0]
+        if ob.name not in names and m.name not in names:
+            continue
         ntree = m.node_tree
         bsdf = next(n for n in ntree.nodes if n.type == "BSDF_PRINCIPLED")
         tex = ntree.nodes.new("ShaderNodeTexImage")
@@ -709,13 +781,18 @@ def main():
         meshes = meshes + wheels
         meshes = [ob for ob in meshes if len(ob.data.vertices) > 0]
     oriented_frame(meshes, P["yaw_deg"], P["target_len"])
-    apply_mat_map(meshes, P["mat_map"], P.get("force_opaque", ()))
+    mm = P["mat_map"]
+    if P.get("rules"):
+        mm = build_mat_map(meshes, P["rules"])
+    targets = P.get("force_opaque_targets", ())
+    apply_mat_map(meshes, mm, P.get("force_opaque", ()), targets)
     if P.get("strip_pbr"):
         strip_pbr(meshes)
     flat_white_textures(meshes, P.get("ao_bake", []))
     decimate(meshes, P.get("decimate"))
     tris = verify(meshes)
-    export(meshes, out, P.get("force_opaque", ()))
+    op_names = set(P.get("force_opaque", ())) | set(targets)
+    export(meshes, out, op_names)
     report = {
         "preset": preset, "src": os.path.basename(src),
         "out": os.path.basename(out), "tris": tris,
