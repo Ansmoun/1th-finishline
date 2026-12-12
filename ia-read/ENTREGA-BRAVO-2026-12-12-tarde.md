@@ -185,7 +185,10 @@ arranque_flota_test, rin_glb_probe 155 sets 0 fallos, garage_rines_qa).
 - wheeltest 32/32 OK (RESUMEN: ok=32 problemas=0 sinRuedas=0).
 - stats_h7_test OK, garage_test 0 fallos, arranque_flota_test OK (0 fallos),
   rin_glb_probe 155 sets 0 fallos, garage_rines_qa OK (0 px fuera de franja).
-- gen_creditos OK (27 VRM, 32 filas coches/audio/música, +3 Escapes +3 Capos).
+- gen_creditos OK (27 VRM, 32 filas coches/audio/música, +3 Escapes
+  +3 Capos +7 Decor +20 Calle +3 Vias +8 Rocas).
+- glbprobe (tools/cars/glbprobe.c, LoadModel raylib de TODAS las piezas
+  nuevas de tuning+decor): ok=50 fallos=0 de 50 piezas.
 
 ## Commits (main)
 
