@@ -228,6 +228,11 @@ DESCARTADO: neon_city.
   túneles), no solo texturas.
 - Decorativos varios: postes eléctricos, señales JP, guardaganados (?), muros,
   buzones, aires acondicionados, cables.
+  PARCIAL 2026-12-12 tarde (BRAVO): assets/decor/calle/ trae poste
+  eléctrico PBR (9.09 m), semáforo JP, buzón JP y el kit "Japanese Street
+  Props" (alienkatgames) separado en 17 props (marcas viales planas,
+  poste 11.4 m, farolas, semáforo peatonal/vehicular, store-sign,
+  transformador, fusebox, cables). Sin integrar en decor.c/japon.c.
 
 ## 4. PERSONAJES ANIME — NUEVO FRENTE, con advertencia
 
@@ -248,6 +253,9 @@ Faltantes: taller (garage interior con lift, llantas, compresor), habitación
 del protagonista, adornos de interior, objetos random de relleno (clutter:
 cajas, bidones, neumáticos apilados, estanterías, karting posters).
 Búsqueda pendiente; misma metodología (CC-BY/CC0 + sonda + captura).
+PARCIAL 2026-12-12 tarde (BRAVO): assets/decor/clutter/ trae pila de
+llantas, bidón rustido, caja de herramientas y 3 pilas de basura (7 GLB);
+sin lift ni estanterías ni habitación (búsqueda pendiente).
 
 ## 6. MÚSICA — verificación de portales JP (hecho hoy)
 
