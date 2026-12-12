@@ -656,6 +656,14 @@ static void ResetRace(Car *car, ChaseCam *cc, ModelSlot *slots, int curSlot) {
         CarDamageBind(&slots[curSlot]);
     car->position = TrackStartPos();
     car->yaw = TrackStartYaw();
+    /* E2E: 1TH_HORA=<horas> fija la hora del mundo japon (0-24) para
+       verificar de noche en juego (pool de faros, flares, overlay).
+       Inerte sin la variable. */
+    {
+        const char *horaEnv = getenv("1TH_HORA");
+        if (horaEnv && horaEnv[0])
+            JaponSetTimeOfDay((float)atof(horaEnv));
+    }
     /* Hito 10 (E2E): 1TH_CINE=<id> reproduce esa cinematica al arrancar
        la primera carrera (sonda CINE_PROBE por keyframe). */
     static int s_cinePlayed = 0;
