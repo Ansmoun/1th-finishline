@@ -22,3 +22,5 @@ sr_FM=0
 sr_N1=0
 sr_S1=0
 sr_TC6=0
+r34_toon=0
+ae86_toon=0

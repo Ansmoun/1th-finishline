@@ -68,6 +68,10 @@ def car_credits():
     if m_vd:
         for r in md_rows(m_vd.group(1)):
             lines.append('Coche %s (%s) \u00a9 %s \u2014 VDrift (GPL v3)' % (r[0], r[2], r[3]))
+    m_sk = re.search(r"## Sketchfab.*?\n(.*?)\n$", text, re.S)
+    if m_sk:
+        for r in md_rows(m_sk.group(1)):
+            lines.append('Coche %s \u00a9 %s \u2014 Sketchfab (%s)' % (r[0], r[2], r[3]))
     m_au = re.search(r"### Audio\n\n(.*?)\n\n", text, re.S)
     if m_au:
         for r in md_rows(m_au.group(1)):

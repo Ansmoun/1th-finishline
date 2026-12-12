@@ -61,3 +61,15 @@ sintético (tools/gen_engine_wav.py queda como utilidad histórica).
 - Cada coche mantiene su material de carrocería separado del resto, requisito
   para el futuro sistema de vinilos con PNGs del jugador.
 - Si se añade un coche nuevo aquí, actualizar esta tabla.
+
+## Sketchfab (CC-BY, toon pipeline propio)
+
+| Archivo       | Modelo                   | Autor     | Licencia  | Origen                                          |
+|---------------|--------------------------|-----------|-----------|-------------------------------------------------|
+| r34_toon.glb  | Nissan Skyline R34 GT-R  | Lexyc16   | CC-BY 4.0 | sketchfab.com/3d-models/ff8fb2251dfa4bb9979e7022c5a6666c |
+| ae86_toon.glb | Toyota Corolla AE86 Trueno | Lexyc16 | CC-BY 4.0 | sketchfab.com/3d-models/fe02fba6302e450ea8424591493341ea |
+
+Toon pipeline del proyecto (tools/blender_toon/car_pipeline.py): orientacion,
+corte de ruedas fusionadas, recolor blanco selectivo, decimado. El AE86 trae
+su vinilo "tofu shop" limpiado por recolor blanco (decision de vinilos del
+admin). Ruedas de tuning Kenney CC0 se montan encima (creditos arriba).
