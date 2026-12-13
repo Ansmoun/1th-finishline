@@ -1,0 +1,169 @@
+{
+ "id": "focusrs_toon",
+ "dimensiones": {
+  "len": 4.38,
+  "wid": 1.441,
+  "hgt": 1.214
+ },
+ "convencion": "morro +Y, arriba +Z, derecha +X; origen centro X/Y, suelo z=0; frac = [x/wid, y/len, z_suelo/len]",
+ "zonas": {
+  "rueda_FL": {
+   "centroide": null,
+   "normal": [
+    -1,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "sin_corte": true
+  },
+  "rueda_FR": {
+   "centroide": null,
+   "normal": [
+    1,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "sin_corte": true
+  },
+  "rueda_RL": {
+   "centroide": null,
+   "normal": [
+    -1,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "sin_corte": true
+  },
+  "rueda_RR": {
+   "centroide": null,
+   "normal": [
+    1,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "sin_corte": true
+  },
+  "capo": {
+   "centroide": [
+    -0.0137,
+    1.3995,
+    0.3892
+   ],
+   "normal": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "caras": 457,
+   "frac": [
+    -0.0095,
+    0.3195,
+    0.2137
+   ]
+  },
+  "bumper_front": {
+   "centroide": [
+    0.016,
+    2.0809,
+    -0.1322
+   ],
+   "normal": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "caras": 213,
+   "frac": [
+    0.0111,
+    0.4751,
+    0.0947
+   ],
+   "anclajes_extra": [
+    {
+     "rol": "esquina_izq",
+     "centroide": [
+      -0.5028,
+      2.0809,
+      -0.1322
+     ],
+     "frac": [
+      -0.3489,
+      0.4751,
+      0.0947
+     ]
+    },
+    {
+     "rol": "esquina_der",
+     "centroide": [
+      0.5348,
+      2.0809,
+      -0.1322
+     ],
+     "frac": [
+      0.3711,
+      0.4751,
+      0.0947
+     ]
+    },
+    {
+     "rol": "centro",
+     "centroide": [
+      0.016,
+      2.0809,
+      -0.1322
+     ],
+     "frac": [
+      0.0111,
+      0.4751,
+      0.0947
+     ]
+    }
+   ]
+  },
+  "aleron": {
+   "centroide": [
+    -0.0028,
+    1.9808,
+    0.9175
+   ],
+   "normal": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "frac": [
+    -0.002,
+    0.4522,
+    0.2095
+   ],
+   "bbox": [
+    -0.4918,
+    1.819,
+    0.2229,
+    0.4861,
+    2.1425,
+    0.5185
+   ]
+  }
+ }
+}
