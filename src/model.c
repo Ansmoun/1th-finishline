@@ -701,6 +701,12 @@ void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint)
      * depth test del cristal lo tapaba. */
     BajoDrawPlate(slot);
     InteriorDrawMissing(slot);
+    /* QUEJAS 2026-12-12 "interior vacio, se ve el piso a traves del coche":
+       rlglInit activa backface culling (rlgl.h rlglInit) y raylib no expone
+       doubleSided del glTF; en carrocero de pared simple la cara interna se
+       descarta y el piso del mundo atraviesa el coche. Sin culling la misma
+       pared muestra su cara interna. */
+    rlDisableBackfaceCulling();
     for (int i = 0; i < m->meshCount; i++) {
         if (slot->wheelMask != NULL && i < slot->wheelMaskCount
             && slot->wheelMask[i]) continue;
@@ -740,6 +746,7 @@ void ModelDrawBody(const ModelSlot *slot, Vector3 offset, Color tint)
         DrawMesh(m->meshes[i], mat, m->transform);
         mat.maps[MATERIAL_MAP_DIFFUSE].color = colDiffuse;
     }
+    rlEnableBackfaceCulling();
     rlPopMatrix();
 }
 
