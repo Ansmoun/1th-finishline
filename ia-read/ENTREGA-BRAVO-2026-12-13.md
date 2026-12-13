@@ -176,3 +176,114 @@ supra97, z32 (criterio: ruedas sin separar / anclajes <6 / peso).
 - Nombres reales en los slots legacy 0-59 de g_modelNames (predatos a la
   regla de nombres ficticios); renombrar si el admin lo confirma.
 - r34_toon / coches con fallback geométrico: verificación in-game de anclas.
+
+---
+
+# ADENDA SESIÓN (post-handoff, ~04:00-05:00 UTC): morro/cola + flota 125 + vinilos/llantas verificados
+
+## A1. Morro/cola invertidos: diagnóstico y fix (prioridad 4 de la orden)
+
+**Diagnóstico cerrado.** El flag `--yaw` del pipeline funciona bien (verificado
+con tozzo98: yaw0 → faros z=-1.91; yaw180 → +1.91; tiara83 igual). La
+confusión previa del handoff fue un error de medición. La auditoría numérica
+de la flota por nombres de mallas (Hood/Bumper_Front/Headlights/Trunk/
+Numberplate_Front vs Brakelights/Trunk/Bumper_rear) sobre los 108 GLB dio:
+
+- 16 coches con nombres fiables: 6 OK, **10 INVERTIDOS** (morro en +Z):
+  altezzalp, casini75, crowns170, i20, impreza06, kiri86, kiri94, s15aero,
+  sialiasw, tiara83.
+- 92 coches sin nombres útiles (mallas fusionadas genéricas): NO tocados a
+  ciegas. La sonda de color por extremos (rojo=cola/blanco=faros) se probó y
+  se DESCARTÓ: solo 2/16 de aciertos contra el control nombrado.
+
+**Fix:** nueva herramienta `tools/cars/yaw180_glb.py` — rota el GLB final
+180° en yaw componiendo Rz(180) en los nodos raíz (lossless: doble rotación
+devuelve md5 idéntico; probado). Los 10 invertidos rotados + anclajes
+regenerados y verificados (capo y bumper_front hacia +Y, 4 ruedas en los 10).
+Verificación en el MOTOR (wheel_dump, ModelSplitWheels): ruedas delanteras
+pasaron a z<0 en los 10. Commit `84fe7f7`.
+
+- casini75 requería criterio propio: nombres del autor contradictorios
+  (faros en ambos extremos); Hood/Trunk decidieron (morro estaba en +Z).
+- s15aero explica el misterio del handoff: su sonda del batch 6 se equivocó
+  (brillantes eran pilotos), no había bug del pipeline.
+
+## A2. Batch 7 + 8: flota 108 → 125 (techo del objetivo)
+
+| slot | id | modelo fuente | tris | peso | anclajes | ruedas motor |
+|---|---|---|---|---|---|---|
+| 108 | capuc91 | Suzuki Cappuccino GT (039e011e…) | 9k | 1.61 MB | 7 zonas | 24 |
+| 109 | sera90 | Toyota Sera (778638b0…) | 9k | 0.39 MB | 4 ruedas | 4 |
+| 110 | n18089 | Nissan 180SX 1989 (562b13e0…) | 9k | 0.52 MB | 7 | 5 |
+| 111 | onevia92 | Nissan Onevia (2fdfe3d9…) | 9k | 0.55 MB | 7 | 5 |
+| 112 | r33gtr95 | Skyline GT-R R33 (9107448c…) | 9k | 0.91 MB | 7 | 12 |
+| 113 | stagea00 | Stagea 260RS (a347d598…) | 9k | 0.93 MB | 7 | 0 (estáticas) |
+| 114 | soarer81 | Soarer MZ11 (9b099294…) | 9k | 1.25 MB | 7 (alerón) | 2 |
+| 115 | prelude00 | Prelude Type-S (656cac2d…) | 9k | 0.67 MB | 7 | 4 |
+| 116 | prelude85 | Prelude II gen (f7f99bf2…) | 9k | 0.60 MB | 7 | 18 |
+| 117 | starion87 | Starion GSR-VR (56c780a9…) | 9k | 1.82 MB | 7 | 17 |
+| 118 | mark290 | Mark II JZX90 (0bdde397…) | 9k | 1.12 MB | 7 | 4 |
+| 119 | mark200 | Mark II JZX100 (8d18fd44…) | 9k | 0.92 MB | 4 ruedas | 3 |
+| 120 | sile80 | SilEighty (4d098713…) | 9k | 0.55 MB | 7 | 5 |
+| 121 | r33lm95 | Skyline R33 LM (4d048ecf…) | 9k | 0.99 MB | 7 | 22 |
+| 122 | soarerz30 | Soarer Z30 D1GP (bb16303b…) | 9k | 1.93 MB | 7 | 0 (estáticas) |
+| 123 | prelude97 | Prelude 1997 (d539a255…) | 9k | 0.58 MB | 7 | 0 (estáticas) |
+| 124 | evox08 | Lancer Evo X MR CZ4A (83c0a806…) | 9k | 0.99 MB | 7 | 16 |
+
+Todos <3 MB, nombres ficticios nuevos (familias existentes: Tsurugi, Hoshino,
+Kurogane, Raijin, Hana). MODEL_COUNT 108→125 (solo slots al final).
+Orientación de los 17 nuevos: por sonda del pipeline (8 con decisión, 4
+empate en batch 7; batch 8 con decisión), **pendiente de verificación visual**
+(analyze_image 403 toda la sesión).
+
+## A3. Ruedas del motor: dos filtros ajustados con auditoría de flota
+
+- `ey > 1.30*half.y` → **1.45** (macro WHEEL_EY_FACTOR en model.c): recupera
+  las 4 ruedas en sera90 y mark290; comparación completa de flota 125 antes
+  de decidir: solo esos 2 coches cambian, 0 regresiones.
+- `cy > 0.10*half.y` se PROBÓ a 0.25 (soarerz30) y se REVERTIÓ: cambiaba 23
+  coches sin poder validar visualmente el mask. Riesgo > beneficio.
+- `tools/cars/split_dualwheels.py`: parte mallas de rueda que traen eje
+  delantero+trasero en una malla (caso R33: Wheels_0_L con ez=3.32 m). El
+  motor pasa de 0 a 12 mallas de rueda en r33gtr95. Fix de count (len→size)
+  y alineación a 4 del buffer.
+- Ruedas estáticas (motor no separa): stagea00, soarerz30, prelude97 (cortes
+  débiles tras decimar: ~33 vértices por clúster). Se ven, no animan ni
+  cambian rines. Pendiente: corte previo a la decimación en batch_pipeline.
+
+## A4. Vinilos y llantas (prioridad 3): verificados OK, arreglado el harness
+
+- `vinyl_fleet_test` mono-proceso daba 111/120 FAILS **falsos**: RLSW agota
+  su heap de texturas con 120 GLB cargados y el readback devuelve basura
+  (demostrado: el mismo coche pasa 100% en proceso propio). Harness arreglado
+  con fork/exec por coche → **120/120 OK** (horneado, subida real de textura,
+  multi-capa, restauración exacta). Commit `a880144`.
+- `rimswap_test` (llantas): **354/355 OK**, 1 skip (stagea00 sin ruedas del
+  motor). El sistema de llantas funciona.
+- Conclusión para la queja del admin: los sistemas de vinilos y llantas NO
+  están rotos a nivel de motor en el estado actual del repo; el falso roto
+  venía del harness. Si el admin sigue viendo rotura in-game, el fallo está
+  en el flujo del garaje (territorio UI), no en vinyl.c/tuning.c.
+
+## A5. Anclajes: generador tolerante
+
+`anclajes_from_glb.py` ya no crashea cuando todo el cuerpo cae bajo
+materiales excluidos (caso sera90, todo el cuerpo en material "glass"):
+genera el JSON con las zonas de rueda y deja capo/bumpers fuera.
+
+## A6. Verificación de la sesión (adenda)
+
+- build.sh PLATFORM_MEMORY: 0 warnings en cada commit; smoke 25 s rc=124 en
+  cada commit.
+- vinyl_fleet_test 120/120 (por-coche), rimswap_test 354/355,
+  wheel_dump OK en los 10 rotados y los 17 nuevos.
+- Commits de la adenda: `84fe7f7` (orientación), `40f614a` (batch 7),
+  `cdb9bc2` (filtro ey), `8aa3147` (r33 splitter), `a880144` (vinyl harness),
+  `284b9bf` (batch 8, flota 125).
+
+## A7. Fronteras para ALFA (issue coord- actualizado)
+
+Slots 108-124 añadidos al FINAL de g_modelPaths/g_modelNames; ningún índice
+previo cambió. MODEL_COUNT=125. Default sin respuesta de ALFA (protocolo §9):
+asumir que los slots no chocan con el trabajo de ALFA y anotarlo en
+docs/DECISIONES.md en el merge.
