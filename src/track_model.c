@@ -23,7 +23,7 @@ static void TmCrackRibbonDraw(void);
 static bool TmTrafficHit(float x, float z, float radius, Vector2 *normal,
                          float *pen);
 
-#define TM_COUNT 4
+#define TM_COUNT 5
 
 typedef struct {
     const char *rel;
@@ -38,6 +38,7 @@ static const TrackModelDef kDefs[TM_COUNT] = {
     { "assets/tracks/alpine-2.glb", "assets/tracks/alpine-2.road", "assets/tracks/alpine-2.rail", {  451.6f, 0.0f,  -15.0f },  90.0f },
     { "assets/tracks/aalborg.glb", "assets/tracks/aalborg.road", "assets/tracks/aalborg.rail", {  385.7f, 0.0f, -484.5f },  90.0f },
     { "assets/tracks/ole-road-1.glb", "assets/tracks/ole-road-1.road", "assets/tracks/ole-road-1.rail", {  785.7f, 0.0f,  -10.0f },  90.0f },
+    { "assets/tracks/ruudskogen.glb", "assets/tracks/ruudskogen.road", "assets/tracks/ruudskogen.rail", {  334.9f, 0.0f, -412.3f },  90.2f },
 };
 
 static Model s_model;

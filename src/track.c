@@ -42,6 +42,7 @@ static const TrackDef kTracks[] = {
      * como patch sugerido (select.c es de ALFA). */
     { "Aalborg (TORCS)", 3, -1.0f },
     { "Ole Road (TORCS)", 4, -1.0f },
+    { "Ruudskogen (TORCS)", 5, -1.0f },
 };
 #define TRACK_N ((int)(sizeof(kTracks) / sizeof(kTracks[0])))
 

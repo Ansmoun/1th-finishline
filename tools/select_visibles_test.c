@@ -30,20 +30,22 @@ static int SameList(const int *a, const int *b, int n)
 int main(void)
 {
     SetTraceLogLevel(LOG_NONE);
-    int vis[16];
-    const int esperadoOculto[6] = { 0, 1, 2, 3, 10, 11 };
-    const int esperadoTodo[12] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
+    int vis[24];
+    /* secciones japon ocultas (4..9) + Torcs al final (12 = ruudskogen) */
+    const int esperadoOculto[7] = { 0, 1, 2, 3, 10, 11, 12 };
+    const int esperadoTodo[13] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };
+    const int TOTAL = SelectTrackCardCount();
 
     unsetenv("SHAKOTAN_SECCIONES");
     int n = SelectVisibleCards(vis, 16);
     printf("visibles por defecto=%d:", n);
     for (int i = 0; i < n; i++) printf(" %d", vis[i]);
     printf("\n");
-    Check("por defecto hay 6 tarjetas visibles", n == 6);
+    Check("por defecto hay TOTAL-6 tarjetas visibles", n == TOTAL - 6);
     Check("por defecto se ocultan solo las secciones 4..9",
-          n == 6 && SameList(vis, esperadoOculto, 6));
+          n == TOTAL - 6 && SameList(vis, esperadoOculto, TOTAL - 6));
     Check("el recuento total de tarjetas no cambia (mapeo por posicion)",
-          SelectTrackCardCount() == 12);
+          TOTAL == 13);
     Check("los nombres de las secciones ocultas siguen accesibles por indice",
           SelectTrackCardName(4) != NULL && SelectTrackCardName(9) != NULL
           && SelectTrackCardName(4)[0] != '\0');
@@ -51,15 +53,16 @@ int main(void)
     setenv("SHAKOTAN_SECCIONES", "1", 1);
     n = SelectVisibleCards(vis, 16);
     printf("con SHAKOTAN_SECCIONES=1: visibles=%d\n", n);
-    Check("con la variable hay 12 tarjetas visibles",
-          n == 12 && SameList(vis, esperadoTodo, 12));
+    Check("con la variable hay TOTAL tarjetas visibles",
+          n == TOTAL && SameList(vis, esperadoTodo, TOTAL));
     unsetenv("SHAKOTAN_SECCIONES");
 
     /* Wrap del carrusel: desde el ultimo puesto visible, avanzar vuelve al
      * primero (lista oculta: rank 5 -> 0; completa: rank 11 -> 0). */
-    int nVisOculta = 6, nVisTodo = 12;
-    Check("wrap: rank 5 + 1 == 0 (oculto)", (nVisOculta - 1 + 1) % nVisOculta == 0);
-    Check("wrap: rank 11 + 1 == 0 (completo)", (nVisTodo - 1 + 1) % nVisTodo == 0);
+    int nVisOculta = TOTAL - 6, nVisTodo = TOTAL;
+    Check("wrap: ultimo visible + 1 == 0 (oculto)",
+          (nVisOculta - 1 + 1) % nVisOculta == 0);
+    Check("wrap: ultimo + 1 == 0 (completo)", (nVisTodo - 1 + 1) % nVisTodo == 0);
     Check("wrap: rank 0 - 1 == ultimo (oculto)",
           (0 - 1 + nVisOculta) % nVisOculta == nVisOculta - 1);
 

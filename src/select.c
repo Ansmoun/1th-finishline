@@ -26,7 +26,7 @@
 #define PATH_MAX 4096
 #endif
 
-#define SELECT_TRACK_N 12
+#define SELECT_TRACK_N 13
 #define SELECT_THUMB_W 400.0f
 #define SELECT_THUMB_H 220.0f
 
@@ -115,6 +115,12 @@ static const TrackCard kCards[SELECT_TRACK_N] = {
         "14 mallas fundidas  -  15.849 triangulos",
         "Vallas con colision: 8 mallas",
         "Costera de montana  -  asfalto seco" } },
+    { "RUUDSKOGEN (TORCS)", "assets/tracks/ruudskogen_thumb.png", "Dificultad: MEDIA",
+      { "Origen: pista ruudskogen de TORCS",
+        "Vuelta jugable: 3.27 km",
+        "23 mallas fundidas  -  63.768 triangulos",
+        "Sin vallas: borders de gravilla",
+        "Colinas boscosas  -  asfalto seco" } },
 };
 
 static Color DiffColor(const char *diff)

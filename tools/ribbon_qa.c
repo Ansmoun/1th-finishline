@@ -24,11 +24,12 @@ typedef struct {
     int maxSky;
 } RibbonCase;
 
-static const RibbonCase kCases[4] = {
+static const RibbonCase kCases[5] = {
     { 0, "alpine-1", 500 },
     { 1, "alpine-2", 500 },
     { 10, "aalborg", 12000 },
     { 11, "ole-road-1", 25000 },
+    { 12, "ruudskogen", 8000 },
 };
 
 static int SkyRow(Color *px, int y)
@@ -47,7 +48,7 @@ int main(void)
     SetTraceLogLevel(LOG_ERROR);
     InitWindow(RES, RES, "ribbon_qa");
     int fails = 0;
-    for (int t = 0; t < 4; t++) {
+    for (int t = 0; t < 5; t++) {
         TrackSelect(kCases[t].kIdx);
         int n = RouteCount();
         int tiles = n / 40;

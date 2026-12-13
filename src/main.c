@@ -17,6 +17,7 @@
 #include "camera.h"
 #include "model.h"
 #include "track.h"
+#include "route.h"
 #include "ghost_fx.h"
 #include "drift_fx.h"
 #include "car_damage.h"
@@ -1023,6 +1024,74 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                         ok = true;
                     }
                 }
+            } else if (RouteActive()) {
+                /* Pistas modelo (Torcs): bucle CERRADO, ventana con wrap
+                   (ruudskogen/aalborg/ole: route_extract cada 5 m). */
+                int n = RouteCount();
+                if (n > 4) {
+                    float jx = s_lastX - car->position.x;
+                    float jz = s_lastZ - car->position.z;
+                    if (s_rIdx >= 0 && jx * jx + jz * jz > 50.0f * 50.0f)
+                        s_rIdx = -1;
+                    s_lastX = car->position.x;
+                    s_lastZ = car->position.z;
+                    int bestI = s_rIdx;
+                    if (s_rIdx < 0) {
+                        float bestD2 = 1e30f;
+                        for (int i = 0; i < n; i++) {
+                            Vector3 rp = RoutePointAt(i);
+                            float dx = rp.x - car->position.x;
+                            float dz = rp.z - car->position.z;
+                            float d2 = dx * dx + dz * dz;
+                            if (d2 < bestD2) {
+                                bestD2 = d2;
+                                bestI = i;
+                            }
+                        }
+                    } else {
+                        int lo = s_rIdx - 90, hi = s_rIdx + 90;
+                        float bestD2 = 1e30f;
+                        for (int k = lo; k <= hi; k++) {
+                            int kk = (k % n + n) % n;
+                            Vector3 rp = RoutePointAt(kk);
+                            float dx = rp.x - car->position.x;
+                            float dz = rp.z - car->position.z;
+                            float d2 = dx * dx + dz * dz;
+                            if (d2 < bestD2) {
+                                bestD2 = d2;
+                                bestI = kk;
+                            }
+                        }
+                    }
+                    if (bestI >= 0) {
+                        s_rIdx = bestI;
+                        /* look-ahead en METROS (route_extract Torcs: 5 m
+                           por punto; las constantes de japon, con espaciado
+                           fino, cortaban las horquillas por el campo) */
+                        float sp = RouteLength() / (float)n;
+                        if (sp < 0.5f) sp = 0.5f;
+                        float lm = 14.0f + car->absVel * 1.8f;
+                        if (fabsf(s_lookCurve) > 2.2f) lm = 8.0f;
+                        else if (fabsf(s_lookCurve) > 1.2f) lm = 16.0f;
+                        int look = (int)(lm / sp);
+                        if (look < 3) look = 3;
+                        if (look > 90) look = 90;
+                        int ti = (bestI + look) % n;
+                        int in8 = (bestI + 8) % n;
+                        tgt = RoutePointAt(ti);
+                        tgtN = RoutePointAt(in8);
+                        int ia = (bestI + 2) % n;
+                        int ib = (bestI + look + 2) % n;
+                        Vector3 pa = RoutePointAt(ia);
+                        Vector3 pb = RoutePointAt(ib);
+                        Vector3 pc = RoutePointAt(bestI);
+                        float y1 = atan2f(pa.x - pc.x, pa.z - pc.z);
+                        float y2 = atan2f(pb.x - tgt.x, pb.z - tgt.z);
+                        dYawCurve = atan2f(sinf(y2 - y1), cosf(y2 - y1));
+                        uEst = (float)bestI / (float)n;
+                        ok = true;
+                    }
+                }
             }
             InputVirtualSetEnabled(ok);
             if (ok) {
@@ -1079,8 +1148,13 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                     s_offT = 0.0f;
                 else s_offT += dt;
                 if (s_offT > 1.5f && s_rIdx >= 0 && s_rIdx < 4096) {
-                    Vector3 rp = japon ? JaponRoutePoint(s_rIdx)
-                                       : WorldRoutePoint(s_rIdx);
+                    Vector3 rp;
+                    if (japon) rp = JaponRoutePoint(s_rIdx);
+                    else if (RouteActive()) {
+                        int rn = RouteCount();
+                        rp = rn > 0 ? RoutePointAt(s_rIdx % rn)
+                                    : (Vector3){0.0f, 0.0f, 0.0f};
+                    } else rp = WorldRoutePoint(s_rIdx);
                     tgt = rp;
                     tgtN = rp;
                 }
@@ -1841,7 +1915,15 @@ int main(void) {
                                       : " [tipo sin armado: se evalua por vuelta/rival/puntos]"));
                     fflush(stdout);
                 } else {
-                    TrackSelect(3);
+                    /* E2E: SHAKOTAN_START_TRACK pisa el japon por defecto
+                       (permite reproducir la carrera en cualquier pista). */
+                    const char *stEnv = getenv("SHAKOTAN_START_TRACK");
+                    int defTrack = 3;
+                    if (stEnv) {
+                        int v = atoi(stEnv);
+                        if (v > 0 && v < TrackCount()) defTrack = v;
+                    }
+                    TrackSelect(defTrack);
                 }
                 state = GAME_STATE_CAR_SELECT;
             } else if (state == GAME_STATE_CAR_SELECT && autoT > 6.0f && autoT < s_autoCycEnd()) {

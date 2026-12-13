@@ -120,10 +120,12 @@ int main(void)
 {
     SetTraceLogLevel(LOG_ERROR);
     InitWindow(64, 64, "track_mesh_qa");
-    /* kTracks: alpine-1(0), alpine-2(1), aalborg(10), ole-road-1(11) */
-    const int kIdx[4] = { 0, 1, 10, 11 };
-    const char *names[4] = { "alpine-1", "alpine-2", "aalborg", "ole-road-1" };
-    for (int t = 0; t < 4; t++) {
+    /* kTracks: alpine-1(0), alpine-2(1), aalborg(10), ole-road-1(11),
+     * ruudskogen(12) */
+    const int kIdx[5] = { 0, 1, 10, 11, 12 };
+    const char *names[5] = { "alpine-1", "alpine-2", "aalborg", "ole-road-1",
+                             "ruudskogen" };
+    for (int t = 0; t < 5; t++) {
         TrackSelect(kIdx[t]);
         AuditTrack(names[t]);
         TrackModelUnload();
