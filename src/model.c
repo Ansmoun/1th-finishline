@@ -763,8 +763,13 @@ bool ModelSplitWheels(ModelSlot *slot)
         float cz = 0.5f * (wb.min.z + wb.max.z);
         if (ex > 0.65f * half.x || ez > 0.75f * half.z) continue;
         /* 1.30: el is200t trae ruedas de 0.90 m (62% de la altura);
-           el filtro de centro bajo (cy) evita falsos positivos */
-        if (ey > 1.30f * half.y) continue;
+           el filtro de centro bajo (cy) evita falsos positivos.
+           1.45: el mark II JZX90 trae cortes de rueda de 0.67 m sobre
+           una carroceria de 1.01 m; 1.30 dejaba las delanteras fuera */
+#ifndef WHEEL_EY_FACTOR
+#define WHEEL_EY_FACTOR 1.45f
+#endif
+        if (ey > WHEEL_EY_FACTOR * half.y) continue;
         if (fabsf(cx) < 0.35f * half.x) continue;
         if (cy > 0.10f * half.y) continue;
         /* equilibrio por cuadrante: el nsx86g trae 24 mallas de rueda
