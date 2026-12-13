@@ -987,12 +987,18 @@ void DrawMinimap(const Vector3 *player, float playerYaw)
     }
 
     float px = MMX(player->x), py = MMY(player->z);
-    float ax = cosf(playerYaw), az = sinf(playerYaw);
+    /* La flecha usa el forward REAL del coche (CarForward: -sin,-cos);
+       antes dibujaba (cos,sin) y apuntaba ~90 deg fuera de la marcha
+       (queja admin 2026-12-12: minimapa inexacto en pistas Torcs).
+       Ademas los 2o/3o vertices van en orden CCW (documentado en
+       DrawTriangle): en el orden anterior el raster software (RLSW)
+       cullea el triangulo y la flecha NO se dibuja nunca. */
+    float ax = -sinf(playerYaw), az = -cosf(playerYaw);
     DrawTriangle((Vector2){ px + ax * 6 * s, py + az * 6 * s },
-                 (Vector2){ px - ax * 4 * s - az * 3.5f * s,
-                            py - az * 4 * s + ax * 3.5f * s },
                  (Vector2){ px - ax * 4 * s + az * 3.5f * s,
                             py - az * 4 * s - ax * 3.5f * s },
+                 (Vector2){ px - ax * 4 * s - az * 3.5f * s,
+                            py - az * 4 * s + ax * 3.5f * s },
                  (Color){ 255, 60, 60, 255 });
 }
 
