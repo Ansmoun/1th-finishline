@@ -127,7 +127,7 @@ class Builder:
             })
         gltf = {
             "asset": {"version": "2.0",
-                      "generator": "build_shophouses.py (1th-finishline)"},
+                      "generator": "build_shophouses.py (ShakoTan)"},
             "scene": 0, "scenes": [{"nodes": [0]}],
             "nodes": [{"mesh": 0, "name": name}],
             "meshes": [{"primitives": prims}],

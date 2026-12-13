@@ -1,4 +1,4 @@
-# 1th-finishline
+# ShakoTan
 
 Juego de carreras arcade en C con raylib, para Void Linux (y cualquier Linux con raylib).
 Fisica "simcade" estilo NFS Carbon (canon): neumaticos Pacejka por eje y tren
@@ -98,7 +98,7 @@ Requiere raylib 5.x (o 6.x-dev). Por defecto busca raylib en
 ```sh
 cd /home/ansmoun/proyectos/1th-finishline
 git fetch origin && git checkout main && git pull origin main
-./build.sh && ./build/1th-finishline
+./build.sh && ./build/ShakoTan
 ```
 
 ### Instalar el juego (release)
@@ -205,7 +205,7 @@ contenga imagenes, en este orden:
 1. `VINYL_DIR` (variable de entorno)
 2. `vinilos/` junto al ejecutable
 3. `vinilos/` en el directorio actual
-4. `~/.local/share/1th-finishline/vinilos/`
+4. `~/.local/share/ShakoTan/vinilos/` (migrado automaticamente desde `~/.local/share/1th-finishline/vinilos/`)
 
 El decal se persiste por coche en `save.ini` y reaparece al recargar.
 

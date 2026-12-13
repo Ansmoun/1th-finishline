@@ -39,8 +39,8 @@ gcc -Wall -Wextra -std=c99 -O2 \
     ${RAYLIB_EXTRA_CFLAGS:-} \
     $SOURCES \
     "$RAYLIB_LIB" \
-    -o build/1th-finishline \
+    -o build/ShakoTan \
     $SYS_LIBS \
     ${RAYLIB_EXTRA_LIBS:-}
 
-echo "Binario generado: $PWD/build/1th-finishline"
+echo "Binario generado: $PWD/build/ShakoTan"

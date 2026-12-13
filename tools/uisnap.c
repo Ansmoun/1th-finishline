@@ -11,12 +11,12 @@ int main(int argc, char **argv)
     InitWindow(1180, 560, "uisnap");
     BeginDrawing();
     ClearBackground((Color){ 12, 8, 30, 255 });
-    UIText("1th-finishline", 40, 30, 48, GOLD);
+    UIText("ShakoTan", 40, 30, 48, GOLD);
     UIText("Bienvenido: pulsa ENTER", 40, 100, 28, RAYWHITE);
     UIText("VUELTA 3   MEJOR 01:23.45   ULTIMA 01:25.10", 40, 150, 22, LIGHTGRAY);
     UIText("¿Cuál pista? ¡Vamos! ÁÉÍÑÓÚ áéíñóúü", 40, 190, 22, SKYBLUE);
     char buf[64];
-    snprintf(buf, sizeof(buf), "ancho medido = %d px", UIMeasureText("1th-finishline", 48));
+    snprintf(buf, sizeof(buf), "ancho medido = %d px", UIMeasureText("ShakoTan", 48));
     UIText(buf, 40, 230, 22, GREEN);
     UIText("Texto pequento 13px", 40, 270, 13, WHITE);
     Texture2D speedo = LoadTexture("assets/hud/speedometer.png");

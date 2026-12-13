@@ -10,6 +10,9 @@
 #include <string.h>
 #include <unistd.h>
 #include <limits.h>
+#include <errno.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 
 #ifndef PATH_MAX
 #define PATH_MAX 4096
@@ -32,6 +35,23 @@ static bool HasImgExt(const char *name)
 static bool s_shop[VINYL_MAX_FILES];   /* del catalogo integrado (tienda) */
 static int s_count = 0;
 static char s_dir[PATH_MAX] = "";
+
+/* Renombrado ShakoTan: migra ~/.local/share/1th-finishline/vinilos a
+   ~/.local/share/ShakoTan/vinilos sin perder datos del jugador. Si el
+   destino ya existe o el origen no existe, no hace nada; si rename
+   falla, el dir viejo sigue usable como candidato. */
+static void VinylMigrarDir(const char *home)
+{
+    char nuevo[PATH_MAX], viejo[PATH_MAX], padre[PATH_MAX];
+    struct stat st;
+    snprintf(nuevo, sizeof(nuevo), "%s/.local/share/ShakoTan/vinilos", home);
+    snprintf(viejo, sizeof(viejo), "%s/.local/share/1th-finishline/vinilos", home);
+    if (stat(nuevo, &st) == 0) return;
+    if (stat(viejo, &st) != 0) return;
+    snprintf(padre, sizeof(padre), "%s/.local/share/ShakoTan", home);
+    if (mkdir(padre, 0755) != 0 && errno != EEXIST) return;
+    (void)rename(viejo, nuevo);
+}
 
 /* A4 (#31): precio por categoria del catalogo integrado. */
 static int ShopPrecio(const char *name)
@@ -90,9 +110,11 @@ bool VinylScan(void)
     }
     snprintf(cand[ncand++], PATH_MAX, "vinilos");
     const char *home = getenv("HOME");
-    if (home && home[0])
+    if (home && home[0]) {
+        VinylMigrarDir(home);
         snprintf(cand[ncand++], PATH_MAX,
-                 "%s/.local/share/1th-finishline/vinilos", home);
+                 "%s/.local/share/ShakoTan/vinilos", home);
+    }
 
     /* PNGs propios del jugador primero (gratis, como siempre). */
     for (int c = 0; c < ncand && s_count == 0; c++) {

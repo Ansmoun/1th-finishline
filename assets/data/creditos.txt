@@ -1,4 +1,4 @@
-CREDITOS DE ASSETS — 1th-finishline
+CREDITOS DE ASSETS — ShakoTan
 (generado por tools/gen_creditos.py; editar las fuentes, no este archivo)
 
 == PERSONAJES VRM (crédito obligatorio, VRoid Hub)

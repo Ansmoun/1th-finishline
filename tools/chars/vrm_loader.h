@@ -383,7 +383,7 @@ static Model VrmLoadModel(const char *path)
         return m;
     }
     char tmpl[1024];
-    snprintf(tmpl, sizeof(tmpl), "/tmp/1th_vrm_%d_%s.glb", (int)getpid(),
+    snprintf(tmpl, sizeof(tmpl), "/tmp/shakotan_vrm_%d_%s.glb", (int)getpid(),
              GetFileName(path));
     FILE *f = fopen(tmpl, "wb");
     if (f == 0) {

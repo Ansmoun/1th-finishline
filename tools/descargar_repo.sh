@@ -5,7 +5,7 @@
 # ejecutar este mismo script: continua exactamente donde quedo.
 #
 # Uso:   bash descargar_repo.sh [carpeta-destino]
-# Luego: cd 1th-finishline && ./build.sh && ./build/1th-finishline
+# Luego: cd 1th-finishline && ./build.sh && ./build/ShakoTan
 
 set -u
 DEST="${1:-1th-finishline}"
@@ -233,7 +233,7 @@ done
 echo
 if [ $fallos -eq 0 ]; then
   echo "Descarga completa: $total archivos en $DEST/"
-  echo "Siguiente paso: cd $DEST && ./build.sh && ./build/1th-finishline"
+  echo "Siguiente paso: cd $DEST && ./build.sh && ./build/ShakoTan"
   echo "(Re-ejecutar el script no re-descarga nada ya completo.)"
 else
   echo "$fallos archivos fallaron. Re-ejecuta este script: continuara donde quedo."

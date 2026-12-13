@@ -796,7 +796,7 @@ void SaveResetForTest(void) {
 void SaveInit(void) {
     if (s_loaded) return;
     MetaRead();
-    const char *forceFirstRun = getenv("1TH_SAVE_NO_MIGRATE");
+    const char *forceFirstRun = getenv("SHAKOTAN_SAVE_NO_MIGRATE");
     LoadIni(SlotIniPath(s_slot));
     if (forceFirstRun == NULL) {
         bool haveVerdicts = s_verdictCount > 0;

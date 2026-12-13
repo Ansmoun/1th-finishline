@@ -482,7 +482,7 @@ def main():
     g.nodes.append({"mesh": mesh_glass, "name": "glass"})
 
     gltf = {
-        "asset": {"version": "2.0", "generator": "1th-finishline joe2glb (vdconv oficial)"},
+        "asset": {"version": "2.0", "generator": "ShakoTan joe2glb (vdconv oficial)"},
         "scene": 0,
         "scenes": [{"nodes": list(range(len(g.nodes)))}],
         "nodes": g.nodes,

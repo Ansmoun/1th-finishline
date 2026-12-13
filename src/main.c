@@ -666,35 +666,35 @@ static void ResetRace(Car *car, ChaseCam *cc, ModelSlot *slots, int curSlot) {
         CarDamageBind(&slots[curSlot]);
     car->position = TrackStartPos();
     car->yaw = TrackStartYaw();
-    /* E2E: 1TH_HORA=<horas> fija la hora del mundo japon (0-24) para
+    /* E2E: SHAKOTAN_HORA=<horas> fija la hora del mundo japon (0-24) para
        verificar de noche en juego (pool de faros, flares, overlay).
        Inerte sin la variable. */
     {
-        const char *horaEnv = getenv("1TH_HORA");
+        const char *horaEnv = getenv("SHAKOTAN_HORA");
         if (horaEnv && horaEnv[0])
             JaponSetTimeOfDay((float)atof(horaEnv));
     }
-    /* Hito 10 (E2E): 1TH_CINE=<id> reproduce esa cinematica al arrancar
+    /* Hito 10 (E2E): SHAKOTAN_CINE=<id> reproduce esa cinematica al arrancar
        la primera carrera (sonda CINE_PROBE por keyframe). */
     static int s_cinePlayed = 0;
-    const char *cineEnv = getenv("1TH_CINE");
+    const char *cineEnv = getenv("SHAKOTAN_CINE");
     if (!s_cinePlayed) {
         s_cinePlayed = 1;
         if (cineEnv && cineEnv[0]) {
-            /* camino E2E de la sonda: 1TH_CINE=<id> */
+            /* camino E2E de la sonda: SHAKOTAN_CINE=<id> */
             CinePlay(cineEnv, car->position, car->yaw);
-        } else if (getenv("1TH_AUTOPLAY") == NULL) {
+        } else if (getenv("SHAKOTAN_AUTOPLAY") == NULL) {
             /* Hito 10 (jugador): intro de presentacion en la 1a carrera
                (skip con ESC/ENTER/ESPACIO) */
             CinePlay("intro", car->position, car->yaw);
         }
     }
-    /* F3 (E2E): 1TH_AUTOPLAY_SPAWN_U=<u> nace sobre la ruta en ese
+    /* F3 (E2E): SHAKOTAN_AUTOPLAY_SPAWN_U=<u> nace sobre la ruta en ese
        progreso (0..1) mirando en sentido de carrera: valida el cierre
        de un objetivo (meta en u dado) sin una vuelta completa. Inerte
        sin la variable. */
     {
-        const char *su = getenv("1TH_AUTOPLAY_SPAWN_U");
+        const char *su = getenv("SHAKOTAN_AUTOPLAY_SPAWN_U");
         if (su != NULL && su[0] != '\0') {
             float uSpawn = (float)atof(su);
             Vector3 rp = { 0.0f, 0.0f, 0.0f };
@@ -756,7 +756,7 @@ static void ResetRace(Car *car, ChaseCam *cc, ModelSlot *slots, int curSlot) {
         }
     }
     RivalCarStart(rvBase);
-    if (getenv("1TH_AUTOPLAY") != NULL) {
+    if (getenv("SHAKOTAN_AUTOPLAY") != NULL) {
         printf("RIVAL_PROBE sel=%d coche=%s\n", rivalSel,
                rvBase ? rvBase->coche : "(sin rival)");
         fflush(stdout);
@@ -797,7 +797,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                   atan2f(hF - hR, car->wheelBase), atan2f(hRt - hLt, 2.0f * hTrack),
                   TrackOnRoad(car->position.x, car->position.z));
 
-    /* Driver virtual E2E (1TH_AUTOPLAY_DRIVE): sigue la ruta de la pista en
+    /* Driver virtual E2E (SHAKOTAN_AUTOPLAY_DRIVE): sigue la ruta de la pista en
        sentido de CARRERA (u creciente, verificado con JaponProgressAt: los
        objetivos sprint/velocidad exigen u >= meta). Japon: ruta +idx (el
        yaw de RespawnNearest apunta EN CONTRA del sentido de carrera, no se
@@ -810,8 +810,8 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         static int s_driveDiag = 0;
         if (!s_driveInit) {
             s_driveInit = true;
-            s_driveOn = getenv("1TH_AUTOPLAY_DRIVE") != NULL;
-            s_driveDrift = getenv("1TH_AUTOPLAY_DRIFT") != NULL;
+            s_driveOn = getenv("SHAKOTAN_AUTOPLAY_DRIVE") != NULL;
+            s_driveDrift = getenv("SHAKOTAN_AUTOPLAY_DRIFT") != NULL;
             if (s_driveOn) {
                 printf("AUTOPLAY_DRIVE: conductor virtual activo%s\n",
                        s_driveDrift ? " (modo drift)" : "");
@@ -1092,7 +1092,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                 /* a baja velocidad gas casi siempre: sin gas no gira, y en
                    el spawn (frente 143 deg contra carrera) hay que hacer un
                    cambio de sentido controlado */
-                /* F3: modo drift (1TH_AUTOPLAY_DRIFT): handbrake en curvas
+                /* F3: modo drift (SHAKOTAN_AUTOPLAY_DRIFT): handbrake en curvas
                    con histéresis (engancha con |ang|<0.6, suelta en >0.9
                    para que el agarre trasero frene el giro antes del
                    trompo), gas sostenido y el persecutor de ruta apuntando
@@ -1475,7 +1475,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
             static bool s_cineProbeQ = false;
             static bool s_cineProbeInit = false;
             if (!s_cineProbeInit) {
-                s_cineProbeQ = getenv("1TH_CINE_PROBE") != NULL;
+                s_cineProbeQ = getenv("SHAKOTAN_CINE_PROBE") != NULL;
                 s_cineProbeInit = true;
             }
             if (s_cineProbeQ) printf("CINE_PROBE skip\n");
@@ -1485,7 +1485,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         static bool s_cineProbeQ2 = false;
         static bool s_cineProbeInit2 = false;
         if (!s_cineProbeInit2) {
-            s_cineProbeQ2 = getenv("1TH_CINE_PROBE") != NULL;
+            s_cineProbeQ2 = getenv("SHAKOTAN_CINE_PROBE") != NULL;
             s_cineProbeInit2 = true;
         }
         if (s_cineProbeQ2) {
@@ -1548,7 +1548,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
     }
     if (IsGameplayExitPressed()) *state = GAME_STATE_PAUSE;
 
-    /* Hito 4: sonda E2E de modos (1TH_EVENTO_PROBE): cada 2 s imprime el
+    /* Hito 4: sonda E2E de modos (SHAKOTAN_EVENTO_PROBE): cada 2 s imprime el
        estado del evento armado y del progreso de carrera; RESULTADO_PROBE
        al mostrarse el panel (veredicto + recompensa + dinero). */
     {
@@ -1557,7 +1557,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         static float s_evProbeT = 0.0f;
         static bool s_evResPrinted = false;
         if (!s_evProbeInit) {
-            s_evProbe = getenv("1TH_EVENTO_PROBE") != NULL;
+            s_evProbe = getenv("SHAKOTAN_EVENTO_PROBE") != NULL;
             s_evProbeInit = true;
         }
         if (s_evProbe) {
@@ -1609,13 +1609,13 @@ static void AlfaWatchdogHandler(int sig, siginfo_t *si, void *uc)
 }
 #endif
 
-/* 1TH_AUTOPLAY_CYCLE=<seg>: segundos extra ciclando coches en el selector
+/* SHAKOTAN_AUTOPLAY_CYCLE=<seg>: segundos extra ciclando coches en el selector
    antes de saltar a GAMEPLAY (default 3 s = 9.0-6.0). E2E del crash del
    selector: el admin cicla muchos mas coches de lo que 3 s cubren. */
 static float s_autoCycEnd(void)
 {
     float extra = 3.0f;
-    const char *c = getenv("1TH_AUTOPLAY_CYCLE");
+    const char *c = getenv("SHAKOTAN_AUTOPLAY_CYCLE");
     if (c) {
         float v = (float)atof(c);
         if (v > 0.0f && v < 3600.0f) extra = v;
@@ -1627,7 +1627,7 @@ static float s_autoCycEnd(void)
 static float s_autoPauseAt(void)
 {
     float v = 0.0f;
-    const char *c = getenv("1TH_AUTOPLAY_PAUSE");
+    const char *c = getenv("SHAKOTAN_AUTOPLAY_PAUSE");
     if (c) {
         v = (float)atof(c);
         if (v < 0.0f || v > 3600.0f) v = 0.0f;
@@ -1649,7 +1649,7 @@ int main(void) {
     const int W = 960, H = 540;
 
     SetConfigFlags(FLAG_MSAA_4X_HINT);
-    InitWindow(W, H, "1th-finishline");
+    InitWindow(W, H, "ShakoTan");
     SetExitKey(KEY_NULL);
     SetTargetFPS(60);
     InitInputSystem();
@@ -1693,7 +1693,7 @@ int main(void) {
     ChaseCam cc; ChaseCamInit(&cc); ChaseCamSnap(&cc, &car);
     /* Hito 2: preset forzado para verificacion E2E headless */
     {
-        const char *camEnv = getenv("1TH_CAMERA_PRESET");
+        const char *camEnv = getenv("SHAKOTAN_CAMERA_PRESET");
         if (camEnv) {
             int p = atoi(camEnv);
             if (p >= 0 && p < CAM_PRESET_N) {
@@ -1711,7 +1711,7 @@ int main(void) {
     /* Hito 8 (a): la copia CPU para deformar se hace POR CARRERA en
        ResetRace (solo el coche actual: memoria acotada; ver ResetRace). */
 
-    const char *startEnv = getenv("1TH_START_TRACK");
+    const char *startEnv = getenv("SHAKOTAN_START_TRACK");
     if (startEnv) {
         int startIdx = atoi(startEnv);
         if (startIdx > 0 && startIdx < TrackCount()) TrackSelect(startIdx);
@@ -1747,10 +1747,10 @@ int main(void) {
 
         GameState prevState = state;
 
-        /* 1TH_AUTOPLAY: reproue sin input la transicion menu->mundo abierto
+        /* SHAKOTAN_AUTOPLAY: reproue sin input la transicion menu->mundo abierto
            (LOGO->MENU->pistas->coche con ciclos->GAMEPLAY). Para harnesses
            headless; no afecta el juego normal. */
-        if (getenv("1TH_AUTOPLAY")) {
+        if (getenv("SHAKOTAN_AUTOPLAY")) {
             static float autoT = 0.0f;
             autoT += dt;
             if (state == GAME_STATE_LOGO && autoT > 3.5f) {
@@ -1758,17 +1758,17 @@ int main(void) {
             } else if (state == GAME_STATE_MENU && autoT > 4.5f) {
                 state = GAME_STATE_TRACK_SELECT;
             } else if (state == GAME_STATE_TRACK_SELECT && autoT > 5.5f) {
-                /* Con 1TH_AUTOPLAY_SPRINT arma un sprint (valida el bucle
+                /* Con SHAKOTAN_AUTOPLAY_SPRINT arma un sprint (valida el bucle
                    del evento: recordatorio en seleccion, HUD de objetivo en
                    carrera y panel de resultados con recompensa).
-                   1TH_AUTOPLAY_EVENTO=<id> arma CUALQUIER evento del
+                   SHAKOTAN_AUTOPLAY_EVENTO=<id> arma CUALQUIER evento del
                    catalogo y salta a su pista (H6: evidencia de arranque
                    de cada modo sin crash). */
-                if (getenv("1TH_AUTOPLAY_SPRINT")) {
+                if (getenv("SHAKOTAN_AUTOPLAY_SPRINT")) {
                     TrackSelect(0);
                     EventosArm("sprint_alpina1_mitad");
-                } else if (getenv("1TH_AUTOPLAY_EVENTO")) {
-                    const char *evId = getenv("1TH_AUTOPLAY_EVENTO");
+                } else if (getenv("SHAKOTAN_AUTOPLAY_EVENTO")) {
+                    const char *evId = getenv("SHAKOTAN_AUTOPLAY_EVENTO");
                     int trackIdx = 0;
                     const EventoDef *evFound = NULL;
                     for (int ti = 0; ti < TrackCount(); ti++) {
@@ -1810,7 +1810,7 @@ int main(void) {
             } else if (state == GAME_STATE_GAMEPLAY && autoT > s_autoCycEnd()
                        && s_autoPauseAt() > 0.0f
                        && autoT > s_autoCycEnd() + s_autoPauseAt()) {
-                /* Tanda 0.1: sonda E2E de pausa (1TH_AUTOPLAY_PAUSE=<seg>):
+                /* Tanda 0.1: sonda E2E de pausa (SHAKOTAN_AUTOPLAY_PAUSE=<seg>):
                    tras <seg> de carrera entra en GAME_STATE_PAUSE para
                    verificar con PAUSE_PROBE que el mundo queda congelado. */
                 state = GAME_STATE_PAUSE;
@@ -1868,9 +1868,9 @@ int main(void) {
                 fflush(stdout);
             }
         }
-        /* Hito 2: sonda de camara (1TH_CAM_PROBE): preset/pos/fov de la
+        /* Hito 2: sonda de camara (SHAKOTAN_CAM_PROBE): preset/pos/fov de la
            camara cada 2 s para verificacion E2E de presets y editor. */
-        if (getenv("1TH_CAM_PROBE") != NULL) {
+        if (getenv("SHAKOTAN_CAM_PROBE") != NULL) {
             static float s_camProbeT = 0.0f;
             s_camProbeT += dt;
             if (s_camProbeT >= 2.0f) {

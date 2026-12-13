@@ -59,10 +59,10 @@ fi
 
 RAYLIB_BASE="$RAYLIB_BASE" ./build.sh
 
-if [ ! -x build/1th-finishline ]; then
+if [ ! -x build/ShakoTan ]; then
     echo "Error: la compilacion no genero el binario" >&2
     exit 1
 fi
 
 echo "Abriendo el juego ..."
-exec ./build/1th-finishline
+exec ./build/ShakoTan

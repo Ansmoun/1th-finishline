@@ -349,7 +349,7 @@ def build_glb(parts, node_defs, name):
             node['translation'] = list(nd['t'])
         g.nodes.append(node)
     gltf = {
-        'asset': {'version': '2.0', 'generator': '1th-finishline conv'},
+        'asset': {'version': '2.0', 'generator': 'ShakoTan conv'},
         'scene': 0,
         'scenes': [{'nodes': list(range(len(g.nodes)))}],
         'nodes': g.nodes,

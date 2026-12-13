@@ -12,7 +12,7 @@ import urllib.request
 
 BASE = "https://svn.code.sf.net/p/vdrift/code/vdrift-data/cars/"
 CARS = ["TL2", "XS", "M3", "NS", "M7"]
-UA = {"User-Agent": "1th-finishline/1.0"}
+UA = {"User-Agent": "ShakoTan/1.0"}
 
 
 def get(url, timeout=60):

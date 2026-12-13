@@ -434,7 +434,7 @@ int main(int argc, char **argv) {
     const char *base = argc > 1 ? argv[1] : "assets/cars";
     SetTraceLogLevel(LOG_ERROR);
     SetConfigFlags(FLAG_MSAA_4X_HINT);
-    InitWindow(1280, 720, "1th-finishline - visor de packs de coches");
+    InitWindow(1280, 720, "ShakoTan - visor de packs de coches");
     SetTargetFPS(60);
 
     Escanear(base);

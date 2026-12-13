@@ -123,7 +123,7 @@ def main():
         print("ERROR: creditos de coches incompletos (%d)" % len(cars), file=sys.stderr)
         return 1
     out = []
-    out.append("CREDITOS DE ASSETS \u2014 1th-finishline")
+    out.append("CREDITOS DE ASSETS \u2014 ShakoTan")
     out.append("(generado por tools/gen_creditos.py; editar las fuentes, no este archivo)")
     out.append("")
     out.append("== PERSONAJES VRM (crédito obligatorio, VRoid Hub)")

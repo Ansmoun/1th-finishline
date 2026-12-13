@@ -35,7 +35,7 @@ def http_post(url, body, tries=3, timeout=90):
     for i in range(tries):
         try:
             req = urllib.request.Request(url, data=body.encode("utf-8"),
-                                         headers={"User-Agent": "1th-finishline/1.0"})
+                                         headers={"User-Agent": "ShakoTan/1.0"})
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
         except Exception as e:

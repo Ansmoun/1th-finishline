@@ -27,10 +27,10 @@ static void DrawIcon(int size)
                               fw / cells, fh / 3, (Color){ 235, 235, 240, 255 });
     DrawRectangleLinesEx((Rectangle){ (float)fx, (float)fy, (float)fw, (float)fh },
                          2.0f, (Color){ 20, 20, 24, 255 });
-    /* "1TH" */
-    DrawText("1TH", cx - MeasureText("1TH", size / 6) / 2,
+    /* "ST" */
+    DrawText("ST", cx - MeasureText("ST", size / 6) / 2,
              (int)(size * 0.66f), size / 6, (Color){ 240, 240, 245, 255 });
-    DrawText("FINISHLINE", cx - MeasureText("FINISHLINE", size / 16) / 2,
+    DrawText("SHAKOTAN", cx - MeasureText("SHAKOTAN", size / 16) / 2,
              (int)(size * 0.76f), size / 16, (Color){ 230, 130, 60, 255 });
 }
 
@@ -56,7 +56,7 @@ int main(int argc, char **argv)
     ClearBackground((Color){ 14, 10, 26, 255 });
     DrawRectangle(0, 0, 512, 8, (Color){ 220, 40, 40, 255 });
     DrawRectangle(0, 152, 512, 8, (Color){ 220, 40, 40, 255 });
-    DrawText("1TH-FINISHLINE", 20, 30, 52, (Color){ 235, 90, 60, 255 });
+    DrawText("SHAKOTAN", 20, 30, 52, (Color){ 235, 90, 60, 255 });
     DrawText("ARCADE RACING  -  TOUGE NOCTURNO", 22, 96, 22, (Color){ 230, 180, 90, 255 });
     EndDrawing();
     TakeScreenshot("/tmp/b_banner.png");

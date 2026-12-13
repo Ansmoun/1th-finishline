@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-          package="com.ansmoun.finishline"
+          package="com.ansmoun.shakotan"
           android:versionCode="1"
           android:versionName="1.0">
 
@@ -9,9 +9,9 @@
 
     <!-- Sin permisos: assets empaquetados en el APK y saves en el
          almacenamiento interno de la app (raylib redirige fopen).
-         Sin codigo Java: NativeActivity carga lib/arm64-v8a/libfinishline.so. -->
+         Sin codigo Java: NativeActivity carga lib/arm64-v8a/libshakotan.so. -->
     <application
-        android:label="1th-finishline"
+        android:label="ShakoTan"
         android:hasCode="false"
         android:extractNativeLibs="true"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
@@ -19,13 +19,13 @@
 
         <activity
             android:name="android.app.NativeActivity"
-            android:label="1th-finishline"
+            android:label="ShakoTan"
             android:screenOrientation="sensorLandscape"
             android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|density|uiMode">
 
             <meta-data android:name="android.app.lib_name"
-                       android:value="finishline"/>
+                       android:value="shakotan"/>
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

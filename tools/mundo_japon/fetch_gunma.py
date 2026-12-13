@@ -33,7 +33,7 @@ def http_get(url, tries=4, timeout=60):
     last = None
     for i in range(tries):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "1th-finishline/1.0"})
+            req = urllib.request.Request(url, headers={"User-Agent": "ShakoTan/1.0"})
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
         except Exception as e:  # noqa: BLE001
@@ -93,7 +93,7 @@ def overpass(query, out_name):
         try:
             print("Overpass intento %d via %s ..." % (attempt + 1, base), flush=True)
             req = urllib.request.Request(base, data=body,
-                                         headers={"User-Agent": "1th-finishline/1.0"})
+                                         headers={"User-Agent": "ShakoTan/1.0"})
             with urllib.request.urlopen(req, timeout=240) as r:
                 data = r.read()
             if len(data) < 1000:

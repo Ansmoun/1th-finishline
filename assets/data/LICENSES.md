@@ -14,7 +14,7 @@ Todo el contenido de este directorio es **trabajo propio del proyecto**
 | rivales.txt    | Trabajo propio (ALFA, P6/J6)    | CC0 1.0  |
 
 Los textos, nombres propios y diálogos son de creación original para
-1th-finishline; los nombres de personajes PROPUESTA aún sin veredicto del
+ShakoTan; los nombres de personajes PROPUESTA aún sin veredicto del
 admin (ver `docs/PROPUESTA-P4-ELESCO.md` y `docs/PROPUESTA-H3-GUION.md`).
 
 Nota: los retratos/monologos citan lugares reales (Akagi, Usui, Alpina…) solo

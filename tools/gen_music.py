@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A1: musica procedural para 1th-finishline (CC0, generada).
+"""A1: musica procedural para ShakoTan (CC0, generada).
 
 Genera dos loops WAV mono 22050 Hz 16-bit:
   assets/audio/menu_loop.wav  - synthwave lenta para menus (~19 s)

@@ -54,7 +54,7 @@ static int Captura(int w, int h, const char *path)
     UI_SetScale(uiS);
     SaveInit();
     AudioSysInit();
-    setenv("1TH_GARAGE_TAB", "3", 1);
+    setenv("SHAKOTAN_GARAGE_TAB", "3", 1);
     GarageApplyDebugEnv();
 
     ModelSlot slots[MODEL_COUNT] = { 0 };

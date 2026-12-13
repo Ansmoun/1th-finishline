@@ -21,7 +21,7 @@ int main(int argc, char **argv)
     }
     int w = atoi(argv[1]), h = atoi(argv[2]);
     const char *prefix = argv[3];
-    if (argc > 4) setenv("1TH_GARAGE_TAB", argv[4], 1);
+    if (argc > 4) setenv("SHAKOTAN_GARAGE_TAB", argv[4], 1);
     SetTraceLogLevel(LOG_NONE);
     InitWindow(w, h, "uisnap_garage");
     {

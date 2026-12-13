@@ -15,7 +15,7 @@
 #                        ANDROID_NDK=... ANDROID_ARCH=arm64 ANDROID_API_VERSION=24
 #
 # Uso:  sh android/build_apk.sh
-# Sale: build/finishline-android.apk
+# Sale: build/shakotan-android.apk
 
 set -e
 
@@ -33,7 +33,7 @@ RAYLIB_SRC="$(cd "$RAYLIB_SRC" && pwd)"
 cd "$(dirname "$0")/.."
 mkdir -p build/android
 
-echo "== 1/5 libfinishline.so =="
+echo "== 1/5 libshakotan.so =="
 OBJS=""
 for f in src/*.c; do
     o="build/android/$(basename "${f%.c}").o"
@@ -45,7 +45,7 @@ for f in src/*.c; do
 done
 
 $CC -shared -Wl,--wrap=fopen -Wl,-u,ANativeActivity_onCreate \
-    -o build/android/libfinishline.so $OBJS \
+    -o build/android/libshakotan.so $OBJS \
     "$ANDROID_RAYLIB_A" \
     -landroid -lEGL -lGLESv2 -lOpenSLES -llog -lm -latomic
 
@@ -55,7 +55,7 @@ mkdir -p build/apk_assets
 cp -r assets build/apk_assets/assets
 
 echo "== 3/5 APK base con aapt2 =="
-"$ANDROID_BT/aapt2" link -o build/finishline-unsigned.apk \
+"$ANDROID_BT/aapt2" link -o build/shakotan-unsigned.apk \
     -I "$ANDROID_JAR" \
     --manifest android/AndroidManifest.xml \
     --min-sdk-version $API --target-sdk-version 34 \
@@ -64,22 +64,22 @@ echo "== 3/5 APK base con aapt2 =="
 
 echo "== 4/5 libreria nativa dentro del APK =="
 mkdir -p build/apk_zip
-cp build/finishline-unsigned.apk build/apk_zip/finishline.zip
+cp build/shakotan-unsigned.apk build/apk_zip/shakotan.zip
 mkdir -p build/apk_zip/lib/arm64-v8a
-cp build/android/libfinishline.so build/apk_zip/lib/arm64-v8a/
-(cd build/apk_zip && zip -qr ../finishline-unsigned.apk lib)
+cp build/android/libshakotan.so build/apk_zip/lib/arm64-v8a/
+(cd build/apk_zip && zip -qr ../shakotan-unsigned.apk lib)
 
 echo "== 5/5 alineado y firma (keystore debug) =="
-KEYSTORE="${FINISHLINE_KEYSTORE:-build/finishline-debug.keystore}"
+KEYSTORE="${SHAKOTAN_KEYSTORE:-build/shakotan-debug.keystore}"
 if [ ! -f "$KEYSTORE" ]; then
-    keytool -genkeypair -keystore "$KEYSTORE" -alias finishline -keyalg RSA \
-        -keysize 2048 -validity 10000 -storepass finishline123 \
-        -keypass finishline123 \
-        -dname "CN=1th-finishline Debug, O=1th, C=ES" >/dev/null
+    keytool -genkeypair -keystore "$KEYSTORE" -alias shakotan -keyalg RSA \
+        -keysize 2048 -validity 10000 -storepass shakotan123 \
+        -keypass shakotan123 \
+        -dname "CN=ShakoTan Debug, O=ShakoTan, C=ES" >/dev/null
 fi
-"$ANDROID_BT/zipalign" -f 4 build/finishline-unsigned.apk build/finishline-aligned.apk
-"$ANDROID_BT/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:finishline123 \
-    --key-pass pass:finishline123 \
-    --out build/finishline-android.apk build/finishline-aligned.apk
-"$ANDROID_BT/apksigner" verify build/finishline-android.apk \
-    && echo "APK verificado: build/finishline-android.apk"
+"$ANDROID_BT/zipalign" -f 4 build/shakotan-unsigned.apk build/shakotan-aligned.apk
+"$ANDROID_BT/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:shakotan123 \
+    --key-pass pass:shakotan123 \
+    --out build/shakotan-android.apk build/shakotan-aligned.apk
+"$ANDROID_BT/apksigner" verify build/shakotan-android.apk \
+    && echo "APK verificado: build/shakotan-android.apk"

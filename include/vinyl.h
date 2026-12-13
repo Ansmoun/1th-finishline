@@ -8,7 +8,8 @@
    (plan de vinilos de docs/CARS_PIEZAS.md): transform offset/escala/rotacion
    en pasos de 90/reflexion horizontal. Los PNG se cargan de una carpeta del
    usuario (env VINYL_DIR, <exe>/vinilos, ./vinilos o
-   ~/.local/share/1th-finishline/vinilos).
+   ~/.local/share/ShakoTan/vinilos; migrado desde 1th-finishline sin perder
+   datos).
 
    Multi-capa (peticion del admin): hasta VINYL_MAX_LAYERS pegatinas
    compuestas en orden sobre el mismo canvas; la capa activa es la que se

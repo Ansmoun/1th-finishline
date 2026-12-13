@@ -487,14 +487,14 @@ static void TryInstallPerf(int carIndex, int cat)
 }
 
 /* Gancho de verificacion headless (uisnap_garage): pestana/item
-   via 1TH_GARAGE_TAB (0..3) y 1TH_GARAGE_ITEM; re-aplica si el env cambia para
+   via SHAKOTAN_GARAGE_TAB (0..3) y SHAKOTAN_GARAGE_ITEM; re-aplica si el env cambia para
    poder ciclar estados entre pasos de un mismo proceso. */
 void GarageApplyDebugEnv(void)
 {
-    const char *tabEnv = getenv("1TH_GARAGE_TAB");
+    const char *tabEnv = getenv("SHAKOTAN_GARAGE_TAB");
     if (!tabEnv || tabEnv[0] < '0' || tabEnv[0] >= '0' + GAR_TAB_COUNT) return;
     static int lastTab = -1, lastItem = -1;
-    const char *itemEnv = getenv("1TH_GARAGE_ITEM");
+    const char *itemEnv = getenv("SHAKOTAN_GARAGE_ITEM");
     int item = (itemEnv && itemEnv[0]) ? atoi(itemEnv) : -1;
     int tab = tabEnv[0] - '0';
     if (tab == lastTab && item == lastItem) return;
@@ -1256,7 +1256,7 @@ void DrawGarageOverlay(int curSlot, const ModelSlot *slots)
     float s = UIGetScale();
     int sw = GetScreenWidth(), sh = GetScreenHeight();
 
-    /* Soporte de verificacion (como 1TH_AUTOPLAY en main.c): pestana/item
+    /* Soporte de verificacion (como SHAKOTAN_AUTOPLAY en main.c): pestana/item
        para herramientas uisnap headless. */
     GarageApplyDebugEnv();
 

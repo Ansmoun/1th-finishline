@@ -8,7 +8,7 @@ Depends contra el indice Packages. Uso:
   python3 tools/xvfb_setup.py
   /tmp/xlibs/usr/bin/Xvfb :99 -screen 0 960x540x24 -nolisten tcp \\
       -fp /tmp/xlibs/usr/share/fonts/X11/misc
-  DISPLAY=:99 ./build/1th-finishline
+  DISPLAY=:99 ./build/ShakoTan
 
 Se omite libc6/libgcc-s1/libstdc++6 (jamás mezclar glibc del huesped).
 """
@@ -96,7 +96,7 @@ def main():
     print("  /tmp/xlibs/usr/bin/Xvfb :99 -screen 0 960x540x24 -nolisten tcp "
           "-fp /tmp/xlibs/usr/share/fonts/X11/misc")
     print("  DISPLAY=:99 LD_LIBRARY_PATH=/tmp/xlibs/usr/lib/x86_64-linux-gnu:"
-          "/tmp/xlibs/usr/lib:/tmp/gllib ./build/1th-finishline")
+          "/tmp/xlibs/usr/lib:/tmp/gllib ./build/ShakoTan")
 
 
 if __name__ == "__main__":

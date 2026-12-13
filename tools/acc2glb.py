@@ -330,7 +330,7 @@ def write_glb(path, meshes):
         nodes.append({'mesh': len(meshes_j) - 1, 'name': name})
 
     gltf = {
-        'asset': {'version': '2.0', 'generator': 'acc2glb 1th-finishline'},
+        'asset': {'version': '2.0', 'generator': 'acc2glb ShakoTan'},
         'scene': 0,
         'scenes': [{'nodes': list(range(len(nodes)))}],
         'nodes': nodes,

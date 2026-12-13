@@ -78,7 +78,7 @@ def fetch_z15(bbox_lonlat):
             if not os.path.exists(p):
                 url = ("https://s3.amazonaws.com/elevation-tiles-prod/"
                        "terrarium/15/%d/%d.png" % (tx, ty))
-                req = urllib.request.Request(url, headers={"User-Agent": "1th-finishline"})
+                req = urllib.request.Request(url, headers={"User-Agent": "ShakoTan"})
                 with urllib.request.urlopen(req, timeout=30) as r:
                     data = r.read()
                 with open(p, "wb") as f:

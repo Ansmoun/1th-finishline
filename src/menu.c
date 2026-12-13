@@ -194,7 +194,7 @@ static void LoadFrases(void) {
     fraseLoaded = true;
     char *text = LoadFileText("assets/data/frases.txt");
     if (text == NULL) {
-        TextCopy(frases[0], "Bienvenido a 1th-finishline");
+        TextCopy(frases[0], "Bienvenido a ShakoTan");
         fraseCount = 1;
         return;
     }
@@ -210,7 +210,7 @@ static void LoadFrases(void) {
     }
     UnloadFileText(text);
     if (fraseCount == 0) {
-        TextCopy(frases[0], "Bienvenido a 1th-finishline");
+        TextCopy(frases[0], "Bienvenido a ShakoTan");
         fraseCount = 1;
     }
     fraseIdx = GetRandomValue(0, fraseCount - 1);
@@ -230,7 +230,7 @@ void DrawLogoState(void) {
     int sw = GetScreenWidth();
     float pulse = UIGetPulse();
     (void)pulse;
-    UIDrawLogo("1TH-FINISHLINE", "JUEGO DE CARRERAS ARCADE", sw/2, (int)(210*s), 64*s, 20*s);
+    UIDrawLogo("SHAKOTAN", "JUEGO DE CARRERAS ARCADE", sw/2, (int)(210*s), 64*s, 20*s);
     UIDrawFooter("[ENTER] Continuar");
 }
 
@@ -287,7 +287,7 @@ void DrawMenuState(void) {
     DrawRectangle(0, 0, (int)(3*s), sh, Fade(UI_ACCENT, 0.55f));
 
     /* Logo compacto arriba-izquierda (la caratula viva es el coche). */
-    UIDrawLogo("1TH-FINISHLINE", "ARCADE RACING", (int)(178*s), (int)(26*s), 30*s, 10*s);
+    UIDrawLogo("SHAKOTAN", "ARCADE RACING", (int)(178*s), (int)(26*s), 30*s, 10*s);
 
     /* Frase rotatoria (frases.txt) bajo el logo, discreta. */
     char frase[FRASE_LEN + 4];
@@ -1106,7 +1106,7 @@ void DrawStoryState(void)
     int sw = GetScreenWidth(), sh = GetScreenHeight();
     UIDrawMenuBackground();
 
-    UIText("1TH-FINISHLINE", sw/2 - UIMeasureText("1TH-FINISHLINE", (int)(15*s))/2,
+    UIText("SHAKOTAN", sw/2 - UIMeasureText("SHAKOTAN", (int)(15*s))/2,
            (int)(26*s), (int)(15*s), LIGHTGRAY);
     UIText("MODO HISTORIA", sw/2 - UIMeasureText("MODO HISTORIA", (int)(40*s))/2,
            (int)(48*s), (int)(40*s), UI_ACCENT);

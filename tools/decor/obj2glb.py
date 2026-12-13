@@ -187,7 +187,7 @@ def main():
             m["pbrMetallicRoughness"]["baseColorFactor"] = [1.0, 1.0, 1.0, 1.0]
 
     gltf = {
-        "asset": {"version": "2.0", "generator": "obj2glb.py (1th-finishline)"},
+        "asset": {"version": "2.0", "generator": "obj2glb.py (ShakoTan)"},
         "scene": 0,
         "scenes": [{"nodes": [0]}],
         "nodes": [{"mesh": 0, "name": os.path.splitext(os.path.basename(src))[0]}],
