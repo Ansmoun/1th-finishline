@@ -506,7 +506,8 @@ def main():
     src = argv[0]
     out = argv[1]
     cid = argv[2]
-    args = {"len": 4.4, "tris": 9000, "yaw": "auto", "informe": ""}
+    args = {"len": 4.4, "tris": 9000, "yaw": "auto", "informe": "",
+            "texmax": 1024}
     i = 3
     while i < len(argv):
         if argv[i] == "--len":
@@ -517,6 +518,8 @@ def main():
             args["yaw"] = argv[i + 1]; i += 2
         elif argv[i] == "--informe":
             args["informe"] = argv[i + 1]; i += 2
+        elif argv[i] == "--texmax":
+            args["texmax"] = int(argv[i + 1]); i += 2
         else:
             i += 1
 
@@ -605,6 +608,12 @@ def main():
     tris_despues = 0
     for ob in meshes:
         tris_despues += sum(len(p.vertices) - 2 for p in ob.data.polygons)
+
+    # --- texturas: limite de dimension antes de exportar (regla de peso:
+    # coherencia peso/calidad, hardware objetivo Celeron 847)
+    tex_saved = resize_textures(meshes, max_dim=args["texmax"])
+    if tex_saved:
+        log("texturas reducidas: %d (max_dim=%d)" % (tex_saved, args["texmax"]))
 
     # --- export
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
