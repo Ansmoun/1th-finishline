@@ -439,6 +439,22 @@ static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/cars/kiri94_toon.glb",
     "assets/cars/tiara83_toon.glb",
     "assets/cars/tozzo98_toon.glb",
+    "assets/cars/accordch9_toon.glb",
+    "assets/cars/db8_toon.glb",
+    "assets/cars/hatch80s_toon.glb",
+    "assets/cars/hatchcon_toon.glb",
+    "assets/cars/hatchmg_toon.glb",
+    "assets/cars/mr2sw20b_toon.glb",
+    "assets/cars/nsx86g_toon.glb",
+    "assets/cars/r32lx_toon.glb",
+    "assets/cars/r34vs2_toon.glb",
+    "assets/cars/rx7fd3s_toon.glb",
+    "assets/cars/rx7veil_toon.glb",
+    "assets/cars/s13dx_toon.glb",
+    "assets/cars/kiri86_toon.glb",
+    "assets/cars/kiri94r_toon.glb",
+    "assets/cars/sialiasw_toon.glb",
+    "assets/cars/tozzo98t_toon.glb",
 };
 
 static const char *g_modelNames[MODEL_COUNT] = {
@@ -520,6 +536,22 @@ static const char *g_modelNames[MODEL_COUNT] = {
     "Kaze Kiri 94 (toon)",
     "Tsubasa Tiara 83 (toon)",
     "Kurogane Tozzo 98 (toon)",
+    "Kurogane CH-9 Sedan (toon)",
+    "Kaze DB-8 Four (toon)",
+    "Hoshino 80 Hatch (toon)",
+    "Horizon Concept HB (toon)",
+    "Kaze MG Hatch (toon)",
+    "Hoshino M-2 Sport (toon)",
+    "Kurogane NS-X 90 (toon)",
+    "Tsurugi R-32 GT (toon)",
+    "Tsurugi 34 V-Spec (toon)",
+    "Tsubasa FD3-S (toon)",
+    "Tsubasa Veil Wide (toon)",
+    "Tsurugi 13 DX (toon)",
+    "Kaze Kiri 86 (toon)",
+    "Kaze Kiri 94 Race (toon)",
+    "Horizon Sialia SW 68 (toon)",
+    "Horizon Tozzo 98 GT (toon)",
 };
 
 #define PREF_COUNT 2
@@ -667,6 +699,7 @@ bool ModelSplitWheels(ModelSlot *slot)
     slot->wheelMask = (bool *)MemAlloc(m->meshCount * sizeof(bool));
     slot->wheelMaskCount = m->meshCount;
     for (int i = 0; i < m->meshCount; i++) slot->wheelMask[i] = false;
+    int quadCount[4] = { 0, 0, 0, 0 };
 
     for (int i = 0; i < m->meshCount; i++) {
         if (slot->wheelCount >= CAR_MAX_WHEEL_MESHES) break;
@@ -682,6 +715,14 @@ bool ModelSplitWheels(ModelSlot *slot)
         if (ey > 1.30f * half.y) continue;
         if (fabsf(cx) < 0.35f * half.x) continue;
         if (cy > 0.10f * half.y) continue;
+        /* equilibrio por cuadrante: el nsx86g trae 24 mallas de rueda
+           (rin+disco+logo+tuerca+neumatico+caliper por esquina) y las
+           izquierdas listadas primero agotaban el cupo de 12 */
+        {
+            int q = (cz < 0.0f ? 0 : 2) + (cx < 0.0f ? 0 : 1);
+            if (quadCount[q] >= CAR_MAX_WHEEL_MESHES / 4) continue;
+            quadCount[q]++;
+        }
 
         int k = slot->wheelCount++;
         Model *w = &slot->wheelM[k];

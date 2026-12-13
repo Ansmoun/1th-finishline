@@ -476,11 +476,45 @@ def build_anclajes(meshes, ext, ymin, wheels_info, wing_ob):
                 "frac": norm((cx, cy, cz)),
             }
     else:
+        # ruedas ya separadas: centroide y radio reales desde las mallas
+        # de rueda (antes quedaba centroide None y el motor caia al
+        # fallback bbox: rines invisibles en nsx86g)
+        grupos = {}
+        for ob in meshes:
+            low = (ob.name or "").lower()
+            if not any(k in low for k in ("wheel", "tyre", "tire", "rin",
+                                          "llanta")):
+                continue
+            v = cp.world_verts(ob)
+            if len(v) == 0:
+                continue
+            c = v.mean(0)
+            key = (0 if abs(c[0]) < 0.05 * W else (1 if c[0] > 0 else -1),
+                   1 if c[1] > 0 else -1)
+            grupos.setdefault(key, []).append(v)
+        nombres = {(-1, 1): "rueda_FL", (1, 1): "rueda_FR",
+                   (-1, -1): "rueda_RL", (1, -1): "rueda_RR"}
         for nom, sx in (("rueda_FL", -1), ("rueda_FR", 1),
                         ("rueda_RL", -1), ("rueda_RR", 1)):
+            vs = grupos.get((sx, 1 if nom[6] == "F" else -1))
+            if not vs:
+                z = zonas[nom] = {
+                    "centroide": None, "normal": [sx, 0.0, 0.0],
+                    "eje_giro": [0.0, 1.0, 0.0], "sin_corte": True,
+                }
+                continue
+            v = np.vstack(vs)
+            c = v.mean(0)
+            r = float(np.sqrt((v[:, 1] - c[1]) ** 2
+                              + (v[:, 2] - c[2]) ** 2).max())
             z = zonas[nom] = {
-                "centroide": None, "normal": [sx, 0.0, 0.0],
-                "eje_giro": [0.0, 1.0, 0.0], "sin_corte": True,
+                "centroide": [round(float(c[0]), 4), round(float(c[1]), 4),
+                              round(float(c[2] - zmin), 4)],
+                "normal": [1.0 * sx, 0.0, 0.0],
+                "eje_giro": [0.0, 1.0, 0.0],
+                "radio": round(r, 4),
+                "frac": norm((c[0], c[1], c[2])),
+                "sin_corte": True,
             }
 
     capo = zone_from_faces(

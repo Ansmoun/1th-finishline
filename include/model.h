@@ -4,12 +4,12 @@
 #include "raylib.h"
 #include "vinyl.h"
 
-#define MODEL_COUNT 78
+#define MODEL_COUNT 94
 
 #define MODEL_TINT_MAX_NAME 24
 
 #define CAR_WHEEL_CORNERS 4
-#define CAR_MAX_WHEEL_MESHES 12
+#define CAR_MAX_WHEEL_MESHES 24
 
 /* B6/#24/#25/#26: regiones de pintura por mascara de material/mesh.
  * Contrato fijo §2 de ia-read/ORDEN-BRAVO-2026-12-07.md: ALFA compila su UI

@@ -1,0 +1,203 @@
+{
+ "id": "tozzo98t",
+ "dimensiones": {
+  "len": 4.2,
+  "wid": 1.777,
+  "hgt": 1.292
+ },
+ "convencion": "morro +Y, arriba +Z, derecha +X; origen centro X/Y, suelo z=0; frac = [x/wid, y/len, z_suelo/len]",
+ "zonas": {
+  "rueda_FL": {
+   "centroide": null,
+   "normal": [
+    -1,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "sin_corte": true
+  },
+  "rueda_FR": {
+   "centroide": null,
+   "normal": [
+    1,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "sin_corte": true
+  },
+  "rueda_RL": {
+   "centroide": null,
+   "normal": [
+    -1,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "sin_corte": true
+  },
+  "rueda_RR": {
+   "centroide": null,
+   "normal": [
+    1,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "sin_corte": true
+  },
+  "capo": {
+   "centroide": [
+    -0.0209,
+    0.8478,
+    0.286
+   ],
+   "normal": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "caras": 266,
+   "frac": [
+    -0.0118,
+    0.2019,
+    0.2065
+   ]
+  },
+  "bumper_front": {
+   "centroide": [
+    -0.0093,
+    1.9341,
+    -0.152
+   ],
+   "normal": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "caras": 391,
+   "frac": [
+    -0.0052,
+    0.4605,
+    0.1022
+   ],
+   "anclajes_extra": [
+    {
+     "rol": "esquina_izq",
+     "centroide": [
+      -0.6489,
+      1.9341,
+      -0.152
+     ],
+     "frac": [
+      -0.3652,
+      0.4605,
+      0.1022
+     ]
+    },
+    {
+     "rol": "esquina_der",
+     "centroide": [
+      0.6303,
+      1.9341,
+      -0.152
+     ],
+     "frac": [
+      0.3548,
+      0.4605,
+      0.1022
+     ]
+    },
+    {
+     "rol": "centro",
+     "centroide": [
+      -0.0093,
+      1.9341,
+      -0.152
+     ],
+     "frac": [
+      -0.0052,
+      0.4605,
+      0.1022
+     ]
+    }
+   ]
+  },
+  "bumper_rear": {
+   "centroide": [
+    -0.0085,
+    -1.9735,
+    -0.0994
+   ],
+   "normal": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "caras": 282,
+   "frac": [
+    -0.0048,
+    -0.4699,
+    0.1148
+   ],
+   "anclajes_extra": [
+    {
+     "rol": "esquina_izq",
+     "centroide": [
+      -0.6481,
+      -1.9735,
+      -0.0994
+     ],
+     "frac": [
+      -0.3648,
+      -0.4699,
+      0.1148
+     ]
+    },
+    {
+     "rol": "esquina_der",
+     "centroide": [
+      0.6311,
+      -1.9735,
+      -0.0994
+     ],
+     "frac": [
+      0.3552,
+      -0.4699,
+      0.1148
+     ]
+    },
+    {
+     "rol": "centro",
+     "centroide": [
+      -0.0085,
+      -1.9735,
+      -0.0994
+     ],
+     "frac": [
+      -0.0048,
+      -0.4699,
+      0.1148
+     ]
+    }
+   ]
+  }
+ }
+}

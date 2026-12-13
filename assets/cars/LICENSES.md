@@ -113,6 +113,22 @@ los coches; audio_sys.c usa la sintesis por defecto.
 | kiri94_toon.glb | Kiri '94 - Low Poly model | DanielZhabotinsky | CC-BY 4.0 | sketchfab.com/3d-models/b92072c8cd9d4ee6b3c0be45de48223c |
 | tiara83_toon.glb | Tiara GT '83 - Low Poly model | DanielZhabotinsky | CC-BY 4.0 | sketchfab.com/3d-models/8918b07a427443cd8d1b334d9ad213a5 |
 | tozzo98_toon.glb | Tozzo '98 - Low Poly model | DanielZhabotinsky | CC-BY 4.0 | sketchfab.com/3d-models/d43bb748da364af2b3f0a9348365f0fb |
+| accordch9_toon.glb | Honda Accord Si R CH9 JDM | raunicilo18 | CC-BY 4.0 | sketchfab.com/3d-models/8419dd9165c048148cbec69dae8c8ba7 |
+| db8_toon.glb | Honda Integra Type-R DB8 [Updated] | Lexyc16 | CC-BY-NC 4.0 | sketchfab.com/3d-models/c592bf582a1b430daaef753418fab22f |
+| hatch80s_toon.glb | 1980s hatchback | MaG80 | CC-BY 4.0 | sketchfab.com/3d-models/fbe2f56fd06f40eaa88388a9c76b6a7c |
+| hatchcon_toon.glb | Hatchback Concept car | MaG80 | CC-BY 4.0 | sketchfab.com/3d-models/1bae82da97c643efae230cd130f40bfb |
+| hatchmg_toon.glb | Hatchback | MaG80 | CC-BY 4.0 | sketchfab.com/3d-models/d7ac4672e23c4705b6bb3050fa3a6bbe |
+| mr2sw20b_toon.glb | Toyota MR2 (SW20) | Car2022 | CC-BY 4.0 | sketchfab.com/3d-models/73a4c85550084230a655554e1c9b9595 |
+| nsx86g_toon.glb | Honda NSX | the_86_guy | CC-BY 4.0 | sketchfab.com/3d-models/855719e4e0424fb3a72fc43b4fc9ba15 |
+| r32lx_toon.glb | Nissan Skyline (R32) GT-R | Lexyc16 | CC-BY-NC 4.0 | sketchfab.com/3d-models/8810e677eca543a6b840cf67dd064aa4 |
+| r34vs2_toon.glb | FREE | Nissan Skyline R34 GTR V-Spec II | LZBlocks | CC-BY 4.0 | sketchfab.com/3d-models/c5150de5f582474baeb079ac18f673be |
+| rx7fd3s_toon.glb | Mazda rx7 fd3s | ZENTA-_- | CC-BY 4.0 | sketchfab.com/3d-models/0ae5ce856a86426d83161ece8a0fd24e |
+| rx7veil_toon.glb | Mazda RX7 Veilside Stylized Toon | ponter | CC-BY 4.0 | sketchfab.com/3d-models/f5a932f9737d418f865cf5b64c252185 |
+| s13dx_toon.glb | Nissan Silvia S13 | dxmhl | CC-BY 4.0 | sketchfab.com/3d-models/7776c73c55f246849e291e3fd47f0305 |
+| kiri86_toon.glb | Kiri '86 - Low poly model | DanielZhabotinsky | CC-BY 4.0 | sketchfab.com/3d-models/5c17c582ef9549798f694b660feea42a |
+| kiri94r_toon.glb | Kiri '94 Racemod - Low Poly model | DanielZhabotinsky | CC-BY 4.0 | sketchfab.com/3d-models/64d5d6f074a84717ac6d764f35c95285 |
+| sialiasw_toon.glb | Sialia SW '68 - Low poly model | DanielZhabotinsky | CC-BY 4.0 | sketchfab.com/3d-models/eea2291a90f04a4b860c9e74be14f2d6 |
+| tozzo98t_toon.glb | Tozzo '98 Tuned - Low Poly model | DanielZhabotinsky | CC-BY 4.0 | sketchfab.com/3d-models/766fd3dd48a949a4817a918bed05604d |
 
 Toon pipeline del proyecto (tools/blender_toon/car_pipeline.py): orientacion,
 corte de ruedas fusionadas, recolor blanco selectivo, decimado. El AE86 trae
