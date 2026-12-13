@@ -13,6 +13,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+#include <sys/wait.h>
 
 static int CountDiff(const Image *a, const Image *b)
 {
@@ -45,6 +47,38 @@ static int CountDiff(const Image *a, const Image *b)
 int main(int argc, char **argv)
 {
     SetTraceLogLevel(LOG_ERROR);
+    /* RLSW (render por software) agota su heap de texturas si se cargan
+       todos los GLB en un mismo proceso y el readback devuelve basura
+       (fallos falsos de subida/restauracion verificados: el mismo coche
+       pasa siempre en proceso propio). Modo sin args: un hijo por bloque
+       de BLOQUE coches; el codigo de salida de cada hijo son sus fallos. */
+    if (argc == 1) {
+        const int BLOQUE = 1;
+        int total = 0;
+        for (int c0 = 0; c0 < MODEL_COUNT; c0 += BLOQUE) {
+            pid_t p = fork();
+            if (p == 0) {
+                char *hijos[BLOQUE + 2];
+                hijos[0] = (char *)"vinyl_fleet_test";
+                int n = 1;
+                for (int k = c0; k < c0 + BLOQUE && k < MODEL_COUNT; k++) {
+                    char *s = malloc(8);
+                    snprintf(s, 8, "%d", k);
+                    hijos[n++] = s;
+                }
+                hijos[n] = NULL;
+                execv("/proc/self/exe", hijos);
+                _exit(127);
+            }
+            int st = 0;
+            waitpid(p, &st, 0);
+            if (WIFEXITED(st)) total += WEXITSTATUS(st);
+            else total++;
+        }
+        printf("RESUMEN: ok=%d fallos=%d coches=%d\n",
+               MODEL_COUNT - total, total, MODEL_COUNT);
+        return total != 0;
+    }
     InitWindow(320, 240, "vinyl_fleet_test");
     if (!VinylScan()) {
         printf("RESUMEN: ok=0 fallos=1 coches=0 (sin catalogo de vinilos)\n");
@@ -128,6 +162,9 @@ int main(int argc, char **argv)
         if (d1 > 0 && d2 > 0 && d3 > 0 && d4 == 0) ok++;
         VinylUnload(v);
         UnloadImage(baseRef);
+        /* liberar el modelo: con 120 GLB cargados a la vez RLSW agota las
+           texturas y el readback devuelve basura (fallos falsos) */
+        ModelUnloadSlot(slots, i);
         printf("%s: capas diff 1=%d tex=%d 2=%d restore=%d\n",
                ModelPathOf(i), d1, d2, d3, d4);
     }
