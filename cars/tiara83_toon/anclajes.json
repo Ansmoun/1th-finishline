@@ -8,9 +8,13 @@
  "convencion": "morro +Y, arriba +Z, derecha +X; origen centro X/Y, suelo z=0; frac = [x/wid, y/len, z_suelo/len]",
  "zonas": {
   "rueda_FL": {
-   "centroide": null,
+   "centroide": [
+    -0.716,
+    1.1691,
+    0.2997
+   ],
    "normal": [
-    -1,
+    -1.0,
     0.0,
     0.0
    ],
@@ -18,13 +22,23 @@
     0.0,
     1.0,
     0.0
+   ],
+   "radio": 0.2988,
+   "frac": [
+    -0.3915,
+    0.2656,
+    0.0681
    ],
    "sin_corte": true
   },
   "rueda_FR": {
-   "centroide": null,
+   "centroide": [
+    0.716,
+    1.1696,
+    0.292
+   ],
    "normal": [
-    1,
+    1.0,
     0.0,
     0.0
    ],
@@ -32,13 +46,23 @@
     0.0,
     1.0,
     0.0
+   ],
+   "radio": 0.2984,
+   "frac": [
+    0.3915,
+    0.2657,
+    0.0663
    ],
    "sin_corte": true
   },
   "rueda_RL": {
-   "centroide": null,
+   "centroide": [
+    -0.7158,
+    -1.3523,
+    0.3005
+   ],
    "normal": [
-    -1,
+    -1.0,
     0.0,
     0.0
    ],
@@ -46,13 +70,23 @@
     0.0,
     1.0,
     0.0
+   ],
+   "radio": 0.2996,
+   "frac": [
+    -0.3914,
+    -0.3072,
+    0.0683
    ],
    "sin_corte": true
   },
   "rueda_RR": {
-   "centroide": null,
+   "centroide": [
+    0.623,
+    -1.1197,
+    0.4109
+   ],
    "normal": [
-    1,
+    1.0,
     0.0,
     0.0
    ],
@@ -60,6 +94,12 @@
     0.0,
     1.0,
     0.0
+   ],
+   "radio": 0.7558,
+   "frac": [
+    0.3406,
+    -0.2544,
+    0.0934
    ],
    "sin_corte": true
   },
