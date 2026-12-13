@@ -50,7 +50,7 @@ int main(void)
     slot.loaded = false;
     /* cargar un coche del catalogo en el slot 0 */
     {
-        Model m = LoadModel("assets/cars/sr_y7.glb");
+        Model m = LoadModel("assets/cars/s15_toon.glb");
         if (m.meshCount == 0) { printf("FAIL: modelo no cargo\n"); return 1; }
         slot.model = m;
         slot.loaded = true;
@@ -84,7 +84,10 @@ int main(void)
     BeginDrawing();
     ClearBackground((Color){ 40, 90, 140, 255 });
     BeginMode3D(cam);
-    DrawMesh(slot.model.meshes[0], LoadMaterialDefault(), MatrixIdentity());
+    /* la deformacion puede caer en cualquier malla (el morro de un coche
+     * toon no siempre es meshes[0]): se dibujan todas */
+    for (int mi = 0; mi < slot.model.meshCount; mi++)
+        DrawMesh(slot.model.meshes[mi], LoadMaterialDefault(), MatrixIdentity());
     EndMode3D();
     EndDrawing();
     unsigned int before = ScreenChecksum();
@@ -93,7 +96,10 @@ int main(void)
     BeginDrawing();
     ClearBackground((Color){ 40, 90, 140, 255 });
     BeginMode3D(cam);
-    DrawMesh(slot.model.meshes[0], LoadMaterialDefault(), MatrixIdentity());
+    /* la deformacion puede caer en cualquier malla (el morro de un coche
+     * toon no siempre es meshes[0]): se dibujan todas */
+    for (int mi = 0; mi < slot.model.meshCount; mi++)
+        DrawMesh(slot.model.meshes[mi], LoadMaterialDefault(), MatrixIdentity());
     EndMode3D();
     EndDrawing();
     unsigned int after = ScreenChecksum();

@@ -20,7 +20,7 @@ int main(int argc, char **argv)
 {
     int n = (argc > 1) ? atoi(argv[1]) : 60;
     InitWindow(320, 180, "vinyl_perf_test");
-    const char *path = (argc > 2) ? argv[2] : "assets/cars/sr_y7.glb";
+    const char *path = (argc > 2) ? argv[2] : "assets/cars/s15_toon.glb";
     Model model = LoadModel(path);
     if (model.meshCount == 0) { printf("FAIL: modelo no cargo\n"); return 1; }
 

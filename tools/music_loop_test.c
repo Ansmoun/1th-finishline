@@ -9,7 +9,10 @@
  *  - continuidad de RMS: RMS de los primeros/ultimos 4096 samples
  *    (ratio entre 0.5 y 2.0).
  * Salida: "RESUMEN: ok=N fallos=M de K piezas", exit 1 si M>0. */
-#include "external/stb_vorbis.c"
+/* stb_vorbis ya vive en raudio.o (libraylib): solo el prototipo, no la
+ * implementacion (definiciones duplicadas si se incluye el .c) */
+extern int stb_vorbis_decode_filename(const char *filename, int *channels,
+                                      int *sample_rate, short **output);
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>

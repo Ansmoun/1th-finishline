@@ -41,7 +41,7 @@ static RivalDef MkRival(float ritmo)
     RivalDef rv;
     memset(&rv, 0, sizeof(rv));
     snprintf(rv.nombre, sizeof(rv.nombre), "H5TEST");
-    snprintf(rv.coche, sizeof(rv.coche), "assets/cars/sr_y7.glb");
+    snprintf(rv.coche, sizeof(rv.coche), "assets/cars/s15_toon.glb");
     rv.ritmo = ritmo;
     return rv;
 }
