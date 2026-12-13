@@ -107,3 +107,47 @@ sigue hasta nueva orden. Triage técnico en `ia-read/BACKLOG-CALIDAD-DE-JUEGO.md
 
 "Una versión con carreras rápidas en la que me emocione: modificar mi coche,
 elegir una pista y correr, con visuales hermosos mientras escucho mi música."
+
+## 2026-12-13 — sesión BRAVO (jornada larga)
+
+### Coordinación con ALFA (default aplicado)
+- Issue #28 (coord- para-ALFA: flota 125, 10 coches rotados yaw180) sin
+  respuesta al cierre. DEFAULT ANOTADO: se asume que ALFA no toca los slots
+  108-124 (g_modelPaths/g_modelNames al final) ni los assets de los 10
+  rotados (altezzalp, casini75, crowns170, i20, impreza06, kiri86, kiri94,
+  s15aero, sialiasw, tiara83). Si ALFA los tocó, resolver en merge.
+
+### Pipeline de coches (batch_pipeline.py)
+- Las piezas de rueda recién cortadas (cluster) quedan protegidas del
+  decimado (antes `sep` se calculaba antes del corte y las piezas se
+  decimaban a fragmentos: caso soarerz30).
+- Umbral de cluster de rueda 40 → 24 caras (stagea00: ruedas low-poly reales
+  de ~33 caras por cluster).
+- split_lr_wheels: detección geométrica adicional para pares izq+der
+  fusionados sin nombre de rueda (ancho >80%, corto en longitud, alto de
+  rueda 20-60%).
+- split_dual_axles: pares del+tras de UN lado fusionados (prelude97,
+  Cylinder_* sin nombre de rueda) se parten por el plano y=mitad y se
+  nombran wheel_dual_* (mismo caso que r33gtr95/split_dualwheels).
+
+### Flota (125)
+- stagea00 y prelude97 recuperan 4 ruedas de motor (wheel_dump: batalla
+  2.65/2.52 m, via ~1.45 m). wheeltest: 124/125 (solo soarerz30 sin ruedas
+  de motor: sus ruedas van fusionadas en mallas de carroceria con nombres
+  genericos y el corte por cluster produce fragmentos que no pasan el filtro
+  geometrico del motor; el coche se ve bien, se acepta).
+- soarerz30 regenerado con anclaje de capo (antes sin zona capo).
+
+### VRM
+- shake.anim invertia al personaje (quat de hips = Rx(-90) residual:
+  cabeza bajo cadera, pies arriba). Fix: Rx(+90) por la izquierda en hips
+  (tools/chars/fix_shake_variants.py, variante v1). vrm_anim_test: 8/8 clips
+  OK (idle run jump joy talking thinking stretch shake).
+
+### Orientación morro/cola (abierta)
+- tools/cars/audit_lights.py: auditoría por posición z de materiales
+  light_front/light_tail. Señal fiable solo en 7 coches con ambos tipos
+  (todos OK salvo ambigüedad de etiquetas en az1/rx7h/rx7veil/rx7fd3s/
+  rx7toon/evo5toon/chaserwb/casini75: las etiquetas del fuente no son
+  de fiar; casini75 ya verificada por ruedas contradice la etiqueta).
+  Verificación visual pendiente (analyze_image 403 toda la sesión).
