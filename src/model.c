@@ -424,6 +424,21 @@ static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/cars/supraa80_toon.glb",
     "assets/cars/mr2b_toon.glb",
     "assets/cars/civictc1_toon.glb",
+    "assets/cars/casini75_toon.glb",
+    "assets/cars/fairlady_toon.glb",
+    "assets/cars/hb2k_toon.glb",
+    "assets/cars/hbpsx_toon.glb",
+    "assets/cars/hcr2_toon.glb",
+    "assets/cars/imprdh_toon.glb",
+    "assets/cars/imprgrb_toon.glb",
+    "assets/cars/kpgc10_toon.glb",
+    "assets/cars/p206r_toon.glb",
+    "assets/cars/rsc01_toon.glb",
+    "assets/cars/rx7sr_toon.glb",
+    "assets/cars/evorally_toon.glb",
+    "assets/cars/kiri94_toon.glb",
+    "assets/cars/tiara83_toon.glb",
+    "assets/cars/tozzo98_toon.glb",
 };
 
 static const char *g_modelNames[MODEL_COUNT] = {
@@ -490,6 +505,21 @@ static const char *g_modelNames[MODEL_COUNT] = {
     "Raijin A-80 Turbo (toon)",
     "Hoshino M-2 Classic (toon)",
     "Kaze CT-R Racing (toon)",
+    "Horizon C-75 Coupe (toon)",
+    "Hoshino FL Roadster (toon)",
+    "Kaze HB-2000 (toon)",
+    "Kaze HB-SX (toon)",
+    "Kaze CR-2 Targa (toon)",
+    "Raijin DH Hatch (toon)",
+    "Raijin GR Rally (toon)",
+    "Tsurugi 10 Hako (toon)",
+    "Fujin P-206 Rally (toon)",
+    "Kurogane RS-01 (toon)",
+    "Tsubasa VII Spirit (toon)",
+    "Raijin VI Rally (toon)",
+    "Kaze Kiri 94 (toon)",
+    "Tsubasa Tiara 83 (toon)",
+    "Kurogane Tozzo 98 (toon)",
 };
 
 #define PREF_COUNT 2

@@ -116,6 +116,12 @@ int main(void)
             totalFail++;
         }
         TuningResetWheels(sl);
+        /* liberar por iteracion: con 100+ coches el conjunto cargado
+           simultaneamente supera la memoria del sandbox (cgroup 4 GB) y
+           el test muere de OOM a mitad de flota. wheelM/wheelOrig comparten
+           mallas y materiales con sl->model: solo se suelta el modelo. */
+        UnloadModel(sl->model);
+        sl->loaded = false;
     }
     printf("RESUMEN: ok=%d problemas=%d sinRuedas=%d de %d coches\n", totalOk, totalFail, totalNoWheels, MODEL_COUNT);
     TuningResetWheels(slots);

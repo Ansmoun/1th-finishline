@@ -98,6 +98,21 @@ los coches; audio_sys.c usa la sintesis por defecto.
 | supraa80_toon.glb | Toyota Supra (A80) 1993 | Lexyc16 | CC-BY-NC 4.0 | sketchfab.com/3d-models/dd897d78 |
 | mr2b_toon.glb | MR2 | IamBiscoito | CC-BY 4.0 | sketchfab.com/3d-models/dd170d6c |
 | civictc1_toon.glb | Honda Civic Type-R TC1 | heynic (www.vecarz.com) | CC-BY 4.0 | sketchfab.com/3d-models/62d7f8d3 |
+| casini75_toon.glb | Casini '75 - Retro Styled Model | DanielZhabotinsky | CC-BY 4.0 | sketchfab.com/3d-models/52d1fddd66ce4edfb360b09aa0a1b039 |
+| fairlady_toon.glb | 1969 Nissan Fairlady Z 432 | outpiston | CC-BY-NC-SA 4.0 | sketchfab.com/3d-models/cfffafee79f54062b0dd066b6e410d63 |
+| hb2k_toon.glb | Retro inspired 2000s hatchback | MaG80 | CC-BY 4.0 | sketchfab.com/3d-models/8492aa13bc1246f6b589dca2887edb8d |
+| hbpsx_toon.glb | 2020 Small City Hatchback PSX Style | Han66st | CC-BY 4.0 | sketchfab.com/3d-models/1c2fdb3a653e4cd2b6cd0fa1a5c7c1e9 |
+| hcr2_toon.glb | HCR2 rally car | appo_1792 | CC-BY 4.0 | sketchfab.com/3d-models/278e27845d634944a326c6e4878e0325 |
+| imprdh_toon.glb | Subaru Impreza | David_Holiday | CC-BY 4.0 | sketchfab.com/3d-models/59713723e55f4e2c809c46db27bf825d |
+| imprgrb_toon.glb | Subaru Impreza WRX STi Hatchback (GRF-B) | Car2022 | CC-BY 4.0 | sketchfab.com/3d-models/f77bb455ad644776ac67dd4cf523c049 |
+| kpgc10_toon.glb | 1971 Nissan Skyline 2000 GT-R (KPGC10) | outpiston | CC-BY-NC-SA 4.0 | sketchfab.com/3d-models/d922ecb410764164a5310f6552f80563 |
+| p206r_toon.glb | Peugeot 206 rally | amogusstrikesback2 | CC-BY 4.0 | sketchfab.com/3d-models/1a64d2e7ef1f4562868ee6e4cc22dbcd |
+| rsc01_toon.glb | 2001 Toyota RSC | outpiston | CC-BY-NC-SA 4.0 | sketchfab.com/3d-models/dd49e64920064c6bbfbb494a599ebbb3 |
+| rx7sr_toon.glb | 2002 Mazda RX-7 Spirit-R | outpiston | CC-BY-NC-SA 4.0 | sketchfab.com/3d-models/277e2569280d4c9fa3bc3a85bbc627f1 |
+| evorally_toon.glb | Evo Rally Car | jeandiz | CC-BY-NC 4.0 | sketchfab.com/3d-models/9599f1489f71468ba1c057724b0a167b |
+| kiri94_toon.glb | Kiri '94 - Low Poly model | DanielZhabotinsky | CC-BY 4.0 | sketchfab.com/3d-models/b92072c8cd9d4ee6b3c0be45de48223c |
+| tiara83_toon.glb | Tiara GT '83 - Low Poly model | DanielZhabotinsky | CC-BY 4.0 | sketchfab.com/3d-models/8918b07a427443cd8d1b334d9ad213a5 |
+| tozzo98_toon.glb | Tozzo '98 - Low Poly model | DanielZhabotinsky | CC-BY 4.0 | sketchfab.com/3d-models/d43bb748da364af2b3f0a9348365f0fb |
 
 Toon pipeline del proyecto (tools/blender_toon/car_pipeline.py): orientacion,
 corte de ruedas fusionadas, recolor blanco selectivo, decimado. El AE86 trae

@@ -547,13 +547,15 @@ def build_anclajes(meshes, ext, ymin, wheels_info, wing_ob):
     return zonas
 
 
-def _alpha_min(img):
+def _alpha_opaque_frac(img):
+    """Fraccion de pixeles opacos: los PNG del autor traen alfa con ruido
+    (un solo pixel 249 hacia ariba tiraba la conversion entera)."""
     if img.channels < 4:
-        return 255.0
+        return 1.0
     px = np.empty(len(img.pixels), dtype=np.float32)
     img.pixels.foreach_get(px)
     px = px.reshape(-1, img.channels)
-    return float(px[:, 3].min()) * 255.0
+    return float((px[:, 3] > 0.98).mean())
 
 
 def resize_textures(meshes, max_dim=1024):
@@ -595,13 +597,15 @@ def jpegize_opaque(meshes, max_kb=400):
                 w, h = img.size
                 if w == 0 or h == 0 or len(img.pixels) == 0:
                     continue
-                if _alpha_min(img) < 250.0:
+                if _alpha_opaque_frac(img) < 0.999:
                     continue
-                rgb = bpy.data.images.new(img.name + "_jpg", w, h, alpha=False)
+                rgb = bpy.data.images.new(img.name + "_jpg", w, h, alpha=True)
                 px = np.empty(len(img.pixels), dtype=np.float32)
                 img.pixels.foreach_get(px)
                 px = px.reshape(-1, img.channels)[:, :3]
-                rgb.pixels.foreach_set(px.reshape(-1))
+                out = np.ones((w * h, 4), dtype=np.float32)
+                out[:, :3] = px
+                rgb.pixels.foreach_set(out.reshape(-1))
                 rgb.colorspace_settings.name = img.colorspace_settings.name
                 rgb.file_format = "JPEG"
                 rgb.pack()
@@ -610,6 +614,41 @@ def jpegize_opaque(meshes, max_kb=400):
                     bpy.data.images.remove(img)
                 converted += 1
     return converted
+
+
+def drop_junk_outliers(meshes):
+    """Primitivos de plantilla del autor (Cube/Icosphere 2x2x2 con <=150
+    tris) que agrandan la caja union y corrompen el origen de oriented_frame
+    (evorally: altura 3.3 m con plano, suelo mal centrado, ruedas fuera del
+    umbral cy del motor). Solo nombres de primitivos 3D; los Plane* pueden
+    ser cristales y se conservan."""
+    junk = ("cube", "icosphere", "sphere", "box", "cubo", "esfera")
+    dropped = []
+    changed = True
+    while changed:
+        changed = False
+        allv = np.vstack([cp.world_verts(ob) for ob in meshes])
+        ext = allv.max(0) - allv.min(0)
+        for ob in list(meshes):
+            low = "".join(ch for ch in (ob.name or "").lower()
+                          if ch.isalpha())
+            if not any(j in low for j in junk):
+                continue
+            if len(ob.data.polygons) > 150:
+                continue
+            v = cp.world_verts(ob)
+            e = v.max(0) - v.min(0)
+            shrink = [(ext[i] - e[i]) / max(float(ext[i]), 1e-6)
+                      for i in range(3)]
+            if max(shrink) < 0.25:
+                continue
+            meshes.remove(ob)
+            dropped.append(ob.name)
+            changed = True
+            break
+    if dropped:
+        log("basura descartada: %s" % dropped)
+    return meshes
 
 
 def main():
@@ -639,6 +678,7 @@ def main():
     for ob in meshes:
         tris_antes += sum(len(p.vertices) - 2 for p in ob.data.polygons)
     cp.bake_world_transform(meshes)
+    meshes = drop_junk_outliers(meshes)
 
     allv = np.vstack([cp.world_verts(ob) for ob in meshes])
     ext = allv.max(0) - allv.min(0)
