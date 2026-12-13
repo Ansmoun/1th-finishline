@@ -1,0 +1,7 @@
+# T5 salida B: "grua ascendente" - sube desde el morro revelando la parrilla
+# y la salida; shake minimo de operador 1.5 cm a 1.8 Hz.
+#shake 0.015 1.8
+0.0   0.0  0.6   5.5   0.0  0.6  0.0   46
+2.0   0.0  2.5   7.0   0.0  0.8  0.0   50
+4.0   0.0  5.0   5.0   0.0  0.0  0.0   54
+6.0   0.0  7.0  -0.5   0.0  0.2  0.0   58

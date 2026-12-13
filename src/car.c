@@ -820,6 +820,23 @@ void CarApplyLaunch(Car *c, int verdict)
     }
 }
 
+/* T5: coche clavado en parrilla durante la cinematica de salida: sin
+   velocidad, sin yawRate, rpm en ralentí. No toca position/yaw. */
+void CarFreeze(Car *c) {
+    if (c == NULL) return;
+    c->velocity.x = 0.0f;
+    c->velocity.y = 0.0f;
+    c->velocity.z = 0.0f;
+    c->yawRate = 0.0f;
+    c->absVel = 0.0f;
+    c->revving = false;
+    c->steer = 0.0f;
+    c->throttleInput = 0.0f;
+    c->brakeInput = 0.0f;
+    c->ebrakeInput = 0.0f;
+    c->nitroInput = 0.0f;
+}
+
 void CarUpdate(Car *c, float dt) {
     float steerInput = 0.0f;
     if (IsActionDown(INPUT_RIGHT)) steerInput += 1.0f;

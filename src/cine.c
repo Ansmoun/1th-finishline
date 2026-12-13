@@ -18,6 +18,8 @@ static float   s_dur = 0.0f;
 static Vector3 s_anchor = { 0 };
 static float   s_anchorYaw = 0.0f;
 static int     s_lastKey = -1;
+static float   s_shakeAmp = 0.0f;   /* T5: toma en mano (m) */
+static float   s_shakeFreq = 0.0f;  /* T5: Hz de la micro-vibracion */
 
 bool CineLoad(const char *id)
 {
@@ -30,9 +32,21 @@ bool CineLoad(const char *id)
     FILE *f = fopen(path, "r");
     if (f == NULL) return false;
     char line[CINE_LINE_MAX];
+    s_shakeAmp = 0.0f;
+    s_shakeFreq = 0.0f;
     while (fgets(line, sizeof(line), f) != NULL
            && s_keyCount < CINE_KEYS_MAX) {
-        if (line[0] == '#' || line[0] == '\n' || line[0] == '\r') continue;
+        if (line[0] == '#') {
+            /* T5: header opcional "#shake <amp> <freq>" (toma en mano). */
+            float amp = 0.0f, freq = 0.0f;
+            if (sscanf(line, "#shake %f %f", &amp, &freq) == 2
+                && amp > 0.0f && freq > 0.0f) {
+                s_shakeAmp = amp;
+                s_shakeFreq = freq;
+            }
+            continue;
+        }
+        if (line[0] == '\n' || line[0] == '\r') continue;
         CineKey k;
         if (sscanf(line, "%f %f %f %f %f %f %f %f",
                    &k.t, &k.pos.x, &k.pos.y, &k.pos.z,
@@ -113,11 +127,23 @@ const char *CineCurrentId(void) { return s_id; }
 Camera3D CinePose(void)
 {
     CineKey k = InterpKey(s_active ? s_clock : s_dur);
-    Vector3 wp = (Vector3){ s_anchor.x + RotY(k.pos, s_anchorYaw).x,
-                            s_anchor.y + k.pos.y,
-                            s_anchor.z + RotY(k.pos, s_anchorYaw).z };
-    Vector3 wt = (Vector3){ s_anchor.x + RotY(k.target, s_anchorYaw).x,
-                            s_anchor.y + k.target.y,
+    /* T5: micro-vibracion handheld determinista (2 senos desafinados por
+       eje, sin Math.random para que las sondas E2E sean reproducibles). */
+    Vector3 sh = { 0, 0, 0 };
+    Vector3 shT = { 0, 0, 0 };
+    if (s_active && s_shakeAmp > 0.0f && s_shakeFreq > 0.0f) {
+        float ph = s_clock * s_shakeFreq * 2.0f * 3.14159265f;
+        sh.x = s_shakeAmp * 0.60f * sinf(ph);
+        sh.y = s_shakeAmp * 0.40f * sinf(ph * 1.73f + 1.1f);
+        sh.z = s_shakeAmp * 0.25f * sinf(ph * 0.61f + 2.3f);
+        shT.x = s_shakeAmp * 0.50f * sinf(ph * 0.83f + 0.4f);
+        shT.y = s_shakeAmp * 0.30f * sinf(ph * 1.31f + 2.9f);
+    }
+    Vector3 wp = (Vector3){ s_anchor.x + RotY(k.pos, s_anchorYaw).x + sh.x,
+                            s_anchor.y + k.pos.y + sh.y,
+                            s_anchor.z + RotY(k.pos, s_anchorYaw).z + sh.z };
+    Vector3 wt = (Vector3){ s_anchor.x + RotY(k.target, s_anchorYaw).x + shT.x,
+                            s_anchor.y + k.target.y + shT.y,
                             s_anchor.z + RotY(k.target, s_anchorYaw).z };
     Camera3D cam = { 0 };
     cam.position = wp;
@@ -132,3 +158,26 @@ float CineDuration(void) { return s_dur; }
 float CineClock(void) { return s_clock; }
 int   CineKeyCount(void) { return s_keyCount; }
 int   CineLastKeyIdx(void) { return s_lastKey; }
+float CineShakeAmp(void) { return s_shakeAmp; }
+
+const char *CineSalidaPick(void)
+{
+    /* T5: salidas de carrera (una distinta cada carrera). La lista es
+       fija; solo cuentan las que tienen datos en assets/data. */
+    static const char *kSalidas[] = {
+        "salida_a", "salida_b", "salida_c", "salida_d", "salida_e",
+    };
+    const char *disponibles[5];
+    int n = 0;
+    for (int i = 0; i < (int)(sizeof(kSalidas) / sizeof(kSalidas[0])); i++) {
+        char path[128];
+        snprintf(path, sizeof(path), "assets/data/cine_%s.txt", kSalidas[i]);
+        FILE *f = fopen(path, "r");
+        if (f == NULL) continue;
+        fclose(f);
+        disponibles[n++] = kSalidas[i];
+    }
+    if (n == 0) return "intro";
+    int pick = GetRandomValue(0, n - 1);
+    return disponibles[pick];
+}

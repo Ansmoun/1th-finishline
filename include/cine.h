@@ -38,5 +38,12 @@ float CineClock(void);
 int   CineKeyCount(void);
 /* Indice del keyframe cruzado en el ultimo CineUpdate (-1 si ninguno). */
 int   CineLastKeyIdx(void);
+/* T5 (2026-12-13): micro-vibracion "toma en mano" del cine actual.
+ * Header opcional en el .txt: "#shake <amplitud_m> <frecuencia_hz>".
+ * Devuelve la amplitud configurada (0 si no hay shake). */
+float CineShakeAmp(void);
+/* T5: elige un id de cinematica de SALIDA al azar entre las disponibles
+ * (assets/data/cine_salida_*.txt); fallback "intro" si no hay ninguna. */
+const char *CineSalidaPick(void);
 
 #endif

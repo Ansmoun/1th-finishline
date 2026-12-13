@@ -1,0 +1,7 @@
+# T5 salida D: "cenital descendente" - plano aereo que baja en espiral hacia
+# el techo del coche; estabilizada (sin shake) para contraste con A y C.
+0.0   1.0  9.0   1.0   0.0  0.0  0.0   50
+2.0   4.0  6.5   4.0   0.0  0.4  0.0   52
+4.0   5.5  4.0   1.0   0.0  0.6  0.0   54
+5.8   4.5  2.2  -2.5   0.0  0.8  0.0   56
+7.0   0.0  1.8  -5.5   0.0  0.9  0.0   58

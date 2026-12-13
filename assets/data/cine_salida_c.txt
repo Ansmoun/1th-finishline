@@ -1,0 +1,9 @@
+# T5 salida C: "cambio de enfoque frontal" - arranque pegado al capot mirando
+# los faros y pull-back con shift de target a la ruta; handheld nervioso
+# 5 cm a 3.2 Hz (tension de largada).
+#shake 0.05 3.2
+0.0   0.0  0.7   2.2   0.0  0.6  0.0   40
+1.2   0.6  0.8   3.0   0.3  0.7  0.0   44
+2.6   1.8  1.4   5.0   0.0  0.9  0.0   50
+4.2   2.5  2.6   8.0   0.0  0.6  2.0   56
+5.6   3.0  3.4  10.5   0.0  0.5  4.5   60

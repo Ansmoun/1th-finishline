@@ -670,7 +670,11 @@ static void ResetRace(Car *car, ChaseCam *cc, ModelSlot *slots, int curSlot) {
             JaponSetTimeOfDay((float)atof(horaEnv));
     }
     /* Hito 10 (E2E): SHAKOTAN_CINE=<id> reproduce esa cinematica al arrancar
-       la primera carrera (sonda CINE_PROBE por keyframe). */
+       la primera carrera (sonda CINE_PROBE por keyframe).
+       T5 (2026-12-13): en el camino jugador, CADA carrera abre con una
+       cinematica de salida ALEATORIA (CineSalidaPick, assets/data/
+       cine_salida_*.txt); el coche queda clavado en su parrilla (la camara
+       orbita, la fisica no arranca hasta terminar la cinematica). */
     static int s_cinePlayed = 0;
     const char *cineEnv = getenv("SHAKOTAN_CINE");
     if (!s_cinePlayed) {
@@ -679,10 +683,12 @@ static void ResetRace(Car *car, ChaseCam *cc, ModelSlot *slots, int curSlot) {
             /* camino E2E de la sonda: SHAKOTAN_CINE=<id> */
             CinePlay(cineEnv, car->position, car->yaw);
         } else if (getenv("SHAKOTAN_AUTOPLAY") == NULL) {
-            /* Hito 10 (jugador): intro de presentacion en la 1a carrera
-               (skip con ESC/ENTER/ESPACIO) */
-            CinePlay("intro", car->position, car->yaw);
+            CinePlay(CineSalidaPick(), car->position, car->yaw);
         }
+    } else if (cineEnv == NULL && getenv("SHAKOTAN_AUTOPLAY") == NULL
+               && !CineActive()) {
+        /* T5: carrera 2 en adelante (o reinicio R): otra salida, al azar. */
+        CinePlay(CineSalidaPick(), car->position, car->yaw);
     }
     /* F3 (E2E): SHAKOTAN_AUTOPLAY_SPAWN_U=<u> nace sobre la ruta en ese
        progreso (0..1) mirando en sentido de carrera: valida el cierre
@@ -777,20 +783,51 @@ static void ResetRace(Car *car, ChaseCam *cc, ModelSlot *slots, int curSlot) {
 static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *curSlot,
                                 bool *showHud, GameState *state, float dt) {
     float sX = 0.0f, sZ = 0.0f;
-    TrackSlopeAt(car->position.x, car->position.z, &sX, &sZ);
+    /* H1-3 (queja 2026-12-13): terreno por cercania a la capa del coche
+     * (ver track.h TrackHeightNear); evita el salto de capa bajo
+     * pórticos/puentes y en dobles capas solapadas de la malla. */
+    TrackSlopeNear(car->position.x, car->position.z, car->position.y, &sX, &sZ);
     Vector3 cf = CarForward(car);
     Vector3 cr = CarRight(car);
     float hAxle = car->wheelBase * 0.5f;
     float hTrack = 0.9f;
-    float hF = TrackHeightAt(car->position.x + cf.x * hAxle, car->position.z + cf.z * hAxle);
-    float hR = TrackHeightAt(car->position.x - cf.x * hAxle, car->position.z - cf.z * hAxle);
-    float hRt = TrackHeightAt(car->position.x + cr.x * hTrack, car->position.z + cr.z * hTrack);
-    float hLt = TrackHeightAt(car->position.x - cr.x * hTrack, car->position.z - cr.z * hTrack);
-    float gY = TrackHeightAt(car->position.x, car->position.z);
+    float hF = TrackHeightNear(car->position.x + cf.x * hAxle,
+                               car->position.z + cf.z * hAxle, car->position.y);
+    float hR = TrackHeightNear(car->position.x - cf.x * hAxle,
+                               car->position.z - cf.z * hAxle, car->position.y);
+    float hRt = TrackHeightNear(car->position.x + cr.x * hTrack,
+                                car->position.z + cr.z * hTrack, car->position.y);
+    float hLt = TrackHeightNear(car->position.x - cr.x * hTrack,
+                                car->position.z - cr.z * hTrack, car->position.y);
+    float gY = TrackHeightNear(car->position.x, car->position.z, car->position.y);
     if (gY < -999.0f) gY = car->position.y - 0.5f;
-    CarSetTerrain(car, gY, sX * cf.x + sZ * cf.z, sX * cr.x + sZ * cr.z,
-                  atan2f(hF - hR, car->wheelBase), atan2f(hRt - hLt, 2.0f * hTrack),
-                  TrackOnRoad(car->position.x, car->position.z));
+    /* H1-3 (queja 2026-12-13): temblor en subidas/bajadas. La malla tiene
+     * grietas de 10-13 cm entre tiras (T-junctions de la conversion TORCS):
+     * el pitch/roll del terreno saltaba 2-4 deg de golpe en cada cruce y
+     * el cuerpo vibraba. EMA de ~100 ms sobre la entrada VISUAL (la fisica
+     * sigue usando el provider sin filtrar); los cambios de pendiente
+     * reales son lentos, el lag es inofensivo. Snap si hay teleport. */
+    {
+        static float tpS = 0.0f, trS = 0.0f, sfS = 0.0f, srS = 0.0f;
+        static bool smInit = false;
+        float bl = 1.0f - expf(-dt / 0.10f);
+        float tpRaw = atan2f(hF - hR, car->wheelBase);
+        float trRaw = atan2f(hRt - hLt, 2.0f * hTrack);
+        if (!smInit || fabsf(tpRaw - tpS) > 0.35f) tpS = tpRaw;
+        else tpS += (tpRaw - tpS) * bl;
+        if (!smInit || fabsf(trRaw - trS) > 0.35f) trS = trRaw;
+        else trS += (trRaw - trS) * bl;
+        if (!smInit || fabsf(sX - sfS) > 0.60f) sfS = sX;
+        else sfS += (sX - sfS) * bl;
+        if (!smInit || fabsf(sZ - srS) > 0.60f) srS = sZ;
+        else srS += (sZ - srS) * bl;
+        smInit = true;
+        sX = sfS;
+        sZ = srS;
+        CarSetTerrain(car, gY, sX * cf.x + sZ * cf.z, sX * cr.x + sZ * cr.z,
+                      tpS, trS,
+                      TrackOnRoad(car->position.x, car->position.z));
+    }
 
     /* Driver virtual E2E (SHAKOTAN_AUTOPLAY_DRIVE): sigue la ruta de la pista en
        sentido de CARRERA (u creciente, verificado con JaponProgressAt: los
@@ -1227,15 +1264,20 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
             }
         }
     }
-    CarUpdate(car, dt);
+    /* T5 (queja): durante la cinematica de salida el coche queda CLAVADO en
+       su parrilla: sin input, sin integracion de fisica. La camara scripted
+       (mas abajo) y el resto del frame siguen vivos. */
+    if (CineActive()) CarFreeze(car);
+    else CarUpdate(car, dt);
     /* Hito 3: en parrilla el coche esta RETENIDO (la cuenta atras corre) y
        las rpm siguen al acelerador; al caer el verde se aplica el veredicto
        (perfecta = boost, quemada = rueda patinando). */
     car->revving = ArranqueHeld();
     static int s_arrPrevPhase = ARRANQUE_OFF;
     int arrPhase = ArranquePhase();
-    ArranqueUpdate(car->rpm / car->spec.redline,
-                   IsActionDown(INPUT_ACCELERATE) ? 1.0f : 0.0f, dt);
+    if (!CineActive())
+        ArranqueUpdate(car->rpm / car->spec.redline,
+                       IsActionDown(INPUT_ACCELERATE) ? 1.0f : 0.0f, dt);
     if (arrPhase != ARRANQUE_OFF && ArranquePhase() == ARRANQUE_GO
         && s_arrPrevPhase != ARRANQUE_GO) {
         CarApplyLaunch(car, ArranqueVerdict());
@@ -1247,7 +1289,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         car->velocity.z = 0.0f;
         car->yawRate = 0.0f;
     }
-    if (!ArranqueHeld()) RivalCarUpdate(&car->position, dt);
+    if (!ArranqueHeld() && !CineActive()) RivalCarUpdate(&car->position, dt);
     {
         const RivalCarState *rcs = RivalCarGet();
         AudioSysSetRival(&rcs->pos, rcs->speed, RivalCarActive());
@@ -1487,9 +1529,10 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
             if (CineLastKeyIdx() > prevKf) {
                 Camera3D cp = CinePose();
                 printf("CINE_PROBE id=%s t=%.2f kf=%d pos=(%.1f,%.1f,%.1f) "
-                       "fov=%.0f\n", CineCurrentId(), CineClock(),
+                       "fov=%.0f v=%.2f\n", CineCurrentId(), CineClock(),
                        CineLastKeyIdx(),
-                       cp.position.x, cp.position.y, cp.position.z, cp.fovy);
+                       cp.position.x, cp.position.y, cp.position.z, cp.fovy,
+                       car->absVel);
             }
             if (!CineActive()) printf("CINE_PROBE end\n");
         }
@@ -1524,7 +1567,7 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         }
     }
     if (IsKeyPressed(KEY_R)) ResetRace(car, cc, slots, *curSlot);
-    if (!ArranqueHeld()) LapUpdate(car, dt);
+    if (!ArranqueHeld() && !CineActive()) LapUpdate(car, dt);
     TutorialUpdate(car, dt);
     {
         const PoiDef *poi = PoisDrawOverlay(car->position.x, car->position.z);

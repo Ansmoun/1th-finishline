@@ -146,6 +146,8 @@ void    CarApplySpec(Car *c, const CarSpec *sp);
 Vector3 CarForward(const Car *c);
 Vector3 CarRight(const Car *c);
 void    CarUpdate(Car *c, float dt);
+/* T5: congela el coche en sitio (cinematica de salida: clavado en parrilla). */
+void    CarFreeze(Car *c);
 void    CarSetTerrain(Car *c, float groundY, float slopeFwd, float slopeRight,
                       float terrainPitch, float terrainRoll, bool onRoad);
 /* Hito 7 (b): colision con muros por sondas (morro/centro/cola) en vez

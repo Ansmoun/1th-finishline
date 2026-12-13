@@ -5,6 +5,7 @@
 #include "cine.h"
 #include <stdio.h>
 #include <math.h>
+#include <string.h>
 
 static int g_fails = 0;
 
@@ -95,6 +96,76 @@ int main(void)
 
     /* archivo inexistente no rompe */
     Check("datos inexistentes ok", !CineLoad("no_existe"), "carga falla");
+
+    /* T5 (2026-12-13): 4 salidas de carrera nuevas cargan, con duraciones
+       4-8 s (una distinta por carrera) y shake handheld declarado. */
+    {
+        const char *ids[] = { "salida_a", "salida_b", "salida_c", "salida_d" };
+        const int kfs[] = { 5, 4, 5, 5 };
+        const float amps[] = { 0.04f, 0.015f, 0.05f, 0.0f };
+        for (int i = 0; i < 4; i++) {
+            bool ok = CineLoad(ids[i]);
+            snprintf(buf, sizeof(buf), "%s kf=%d dur=%.1f shake=%.3f",
+                     ids[i], CineKeyCount(), CineDuration(), CineShakeAmp());
+            Check("datos: salida T5", ok && CineKeyCount() == kfs[i]
+                  && CineDuration() > 4.0f && CineDuration() < 8.0f
+                  && fabsf(CineShakeAmp() - amps[i]) < 1e-4f, buf);
+        }
+        /* la seleccion aleatoria solo devuelve ids disponibles (las 4
+           salidas o el fallback intro) y en 200 sorteos salen todas */
+        int vistos = 0;
+        for (int i = 0; i < 200; i++) {
+            const char *id = CineSalidaPick();
+            bool valida = false;
+            for (int j = 0; j < 4; j++) if (!strcmp(id, ids[j])) valida = true;
+            if (!strcmp(id, "intro")) valida = true;
+            if (!valida) { Check("CineSalidaPick ids validos", false, id); vistos = -999; break; }
+            if (!strcmp(id, "salida_a")) vistos |= 1;
+            if (!strcmp(id, "salida_b")) vistos |= 2;
+            if (!strcmp(id, "salida_c")) vistos |= 4;
+            if (!strcmp(id, "salida_d")) vistos |= 8;
+        }
+        if (vistos > 0)
+            Check("CineSalidaPick: las 4 salidas salen en 200 sorteos",
+                  vistos == 15, "cobertura aleatoria");
+        /* shake A/B: el movimiento de keyframes es suave (smoothstep), el
+           shake handheld es alta frecuencia -> se mide el JERK (segunda
+           diferencia de la pose por frame): con shake es netamente mayor
+           que sin shake y acotado por la amplitud declarada. */
+        CinePlay("salida_a", (Vector3){ 0, 0, 0 }, 0.0f);
+        float maxJerkA = 0.0f;
+        Vector3 pa = CinePose().position;
+        CineUpdate(0.033f);
+        Vector3 pb = CinePose().position;
+        for (int i = 0; i < 120; i++) {
+            CineUpdate(0.033f);
+            Vector3 pc = CinePose().position;
+            float j = sqrtf((pc.x - 2 * pb.x + pa.x) * (pc.x - 2 * pb.x + pa.x)
+                            + (pc.y - 2 * pb.y + pa.y) * (pc.y - 2 * pb.y + pa.y)
+                            + (pc.z - 2 * pb.z + pa.z) * (pc.z - 2 * pb.z + pa.z));
+            if (j > maxJerkA) maxJerkA = j;
+            pa = pb; pb = pc;
+        }
+        CinePlay("salida_d", (Vector3){ 0, 0, 0 }, 0.0f);
+        float maxJerkD = 0.0f;
+        pa = CinePose().position;
+        CineUpdate(0.033f);
+        pb = CinePose().position;
+        for (int i = 0; i < 120; i++) {
+            CineUpdate(0.033f);
+            Vector3 pc = CinePose().position;
+            float j = sqrtf((pc.x - 2 * pb.x + pa.x) * (pc.x - 2 * pb.x + pa.x)
+                            + (pc.y - 2 * pb.y + pa.y) * (pc.y - 2 * pb.y + pa.y)
+                            + (pc.z - 2 * pb.z + pa.z) * (pc.z - 2 * pb.z + pa.z));
+            if (j > maxJerkD) maxJerkD = j;
+            pa = pb; pb = pc;
+        }
+        snprintf(buf, sizeof(buf),
+                 "jerk con shake %.4f m vs sin shake %.4f m (amp 0.04)",
+                 maxJerkA, maxJerkD);
+        Check("shake A/B: handheld vibra y sin shake es liso",
+              maxJerkA > maxJerkD * 2.0f && maxJerkA <= 0.04f * 4.0f, buf);
+    }
 
     printf("%s\n", g_fails == 0 ? "CINE TODO OK" : "CINE FALLOS");
     CloseWindow();
