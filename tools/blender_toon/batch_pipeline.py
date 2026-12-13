@@ -293,14 +293,23 @@ def split_lr_wheels(meshes, ext):
     changed = False
     for ob in list(meshes):
         low = (ob.name or "").lower()
-        if not any(k in low for k in ("wheel", "tyre", "tire", "rin",
-                                      "llanta")):
-            out.append(ob)
-            continue
         v = cp.world_verts(ob)
-        if not (v[:, 0].min() < -0.05 * half_w
-                and v[:, 0].max() > 0.05 * half_w
-                and (v[:, 0].max() - v[:, 0].min()) > 0.5 * half_w):
+        vmin, vmax = v.min(0), v.max(0)
+        ex = vmax - vmin
+        candidato = any(k in low for k in ("wheel", "tyre", "tire", "rin",
+                                           "llanta"))
+        if not candidato:
+            # geometrico: par de ruedas izq+der fusionado en una malla por
+            # eje, sin nombre de rueda. Frame de escena: x ancho, y largo,
+            # z alto. Cubre casi todo el ancho, corto en longitud, alto de
+            # rueda.
+            if not (ex[0] > 0.8 * ext[0] and ex[1] < 0.30 * ext[1]
+                    and 0.20 * ext[2] <= ex[2] <= 0.6 * ext[2]):
+                out.append(ob)
+                continue
+        if not (vmin[0] < -0.05 * half_w
+                and vmax[0] > 0.05 * half_w
+                and ex[0] > 0.5 * half_w):
             out.append(ob)
             continue
         bm = bmesh.new()
@@ -330,8 +339,9 @@ def split_lr_wheels(meshes, ext):
                         uv2 = bm2.loops.layers.uv.new("UVMap")
                     for lo, nlo in zip(f.loops, nf.loops):
                         nlo[uv2].uv = lo[uv].uv
-            nm = bpy.data.meshes.new("%s_%s" % (ob.name, "L" if idx == 0
-                                                else "R"))
+            nm = bpy.data.meshes.new("%s_%s" % ("wheel_lr_" + ob.name
+                                                if not candidato else ob.name,
+                                                "L" if idx == 0 else "R"))
             bm2.to_mesh(nm)
             bm2.free()
             for m in ob.data.materials:
@@ -343,6 +353,69 @@ def split_lr_wheels(meshes, ext):
         changed = True
     if changed:
         log("ruedas L/R fusionadas separadas por el plano x=0")
+    return out
+
+
+def split_dual_axles(meshes, ext):
+    """Pares del+tras de UN lado fusionados en una malla (prelude97:
+    Cylinder_Material con ext y ~ 0.38*len, caso r33gtr95). Se parte por
+    el plano y=mitad en dos mallas nombradas wheel_dual_* para que entren
+    en la deteccion de ruedas separadas. Frame de escena: x ancho,
+    y longitud, z alto."""
+    import bmesh
+    out = []
+    changed = False
+    for ob in list(meshes):
+        v = cp.world_verts(ob)
+        vmin, vmax = v.min(0), v.max(0)
+        ex = vmax - vmin
+        if not (0.25 * ext[1] <= ex[1] <= 0.60 * ext[1]
+                and ex[0] <= 0.35 * ext[0]
+                and 0.20 * ext[2] <= ex[2] <= 0.65 * ext[2]):
+            out.append(ob)
+            continue
+        mid = 0.5 * (vmin[1] + vmax[1])
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        uv = bm.loops.layers.uv.active
+        sides = ([], [])
+        for f in bm.faces:
+            cy = sum(vert.co.y for vert in f.verts) / len(f.verts)
+            sides[0 if cy < mid else 1].append(f)
+        if not sides[0] or not sides[1]:
+            bm.free()
+            out.append(ob)
+            continue
+        for idx, faces in enumerate(sides):
+            bm2 = bmesh.new()
+            vmap = {}
+            uv2 = None
+            for f in faces:
+                try:
+                    nf = bm2.faces.new([vmap.setdefault(vtx, bm2.verts.new(vtx.co))
+                                        for vtx in f.verts])
+                except ValueError:
+                    continue
+                nf.material_index = f.material_index
+                if uv:
+                    if uv2 is None:
+                        uv2 = bm2.loops.layers.uv.new("UVMap")
+                    for lo, nlo in zip(f.loops, nf.loops):
+                        nlo[uv2].uv = lo[uv].uv
+            nm = bpy.data.meshes.new("wheel_dual_%s_%s"
+                                     % (ob.name[:20], "F" if idx == 0
+                                        else "R"))
+            bm2.to_mesh(nm)
+            bm2.free()
+            for m in ob.data.materials:
+                nm.materials.append(m)
+            nobj = bpy.data.objects.new(nm.name, nm)
+            bpy.context.scene.collection.objects.link(nobj)
+            out.append(nobj)
+        bm.free()
+        changed = True
+    if changed:
+        log("pares del+tras por lado separados por el plano y=mitad")
     return out
 
 
@@ -741,7 +814,9 @@ def main():
 
     # --- ruedas
     meshes = split_lr_wheels(meshes, ext)
+    meshes = split_dual_axles(meshes, ext)
     wheels_info = None
+    cut_wheel_obs = []
     sep = wheels_already_separate(meshes)
     if sep:
         log("ruedas ya separadas: %d mallas" % len(sep))
@@ -752,7 +827,9 @@ def main():
             if not cuts:
                 continue
             m, r_cut, half_w, counts = best_wheel_params(ob, cuts)
-            if m < 40:
+            if m < 24:
+                # stagea00: ruedas low-poly reales de ~33 caras por cluster;
+                # el umbral 40 las rechazaba y el coche perdia ruedas motor
                 log("cluster debil %s: sin corte" % (counts,))
                 continue
             nuevos = cp.split_wheels(ob, [(c[0], c[1], c[2], c[3], c[4])
@@ -760,6 +837,7 @@ def main():
                                      r_cut, half_w, "carpaint_body")
             cp.assign_wheel_materials(ob)
             wheels_info = (cuts, r_cut, half_w)
+            cut_wheel_obs = list(nuevos)
             meshes = [mm for mm in meshes if mm is not ob] + nuevos + [ob]
             log("corte de ruedas: %d piezas r=%.3f hw=%.3f" %
                 (len(nuevos), r_cut, half_w))
@@ -777,6 +855,8 @@ def main():
     # exactos para tuning). Si aun asi se pasa, tambien se deciman.
     budget = args["tris"]
     wheel_obs = set(sep) if sep else set()
+    if not sep and wheels_info is not None:
+        wheel_obs = set(cut_wheel_obs)
     total = sum(len(ob.data.polygons) for ob in meshes)
     total_body = sum(len(ob.data.polygons) for ob in meshes
                      if ob not in wheel_obs)
