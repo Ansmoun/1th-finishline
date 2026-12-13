@@ -279,7 +279,71 @@ def classify_provisional_by_color(meshes):
 def wheels_already_separate(meshes):
     return [ob for ob in meshes
             if any(k in (ob.name or "").lower()
-                   for k in ("wheel", "tyre", "tire", "rin"))]
+                   for k in ("wheel", "tyre", "tire", "rin", "llanta"))]
+
+
+def split_lr_wheels(meshes, ext):
+    """Ruedas nombradas que cubren los DOS lados en una sola malla por eje
+    (hcr2: rally_tire_f/r): el motor (ModelSplitWheels) exige |cx| >= 0.35
+    * half.x y las rechaza -> wheelCount=0. Cortar por el plano x=0 en dos
+    objetos con UVs y material, antes de la deteccion de ruedas."""
+    import bmesh
+    half_w = 0.5 * float(ext[0])
+    out = []
+    changed = False
+    for ob in list(meshes):
+        low = (ob.name or "").lower()
+        if not any(k in low for k in ("wheel", "tyre", "tire", "rin",
+                                      "llanta")):
+            out.append(ob)
+            continue
+        v = cp.world_verts(ob)
+        if not (v[:, 0].min() < -0.05 * half_w
+                and v[:, 0].max() > 0.05 * half_w
+                and (v[:, 0].max() - v[:, 0].min()) > 0.5 * half_w):
+            out.append(ob)
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        uv = bm.loops.layers.uv.active
+        sides = ([], [])
+        for f in bm.faces:
+            cx = sum(vert.co.x for vert in f.verts) / len(f.verts)
+            sides[0 if cx < 0.0 else 1].append(f)
+        if not sides[0] or not sides[1]:
+            bm.free()
+            out.append(ob)
+            continue
+        for idx, faces in enumerate(sides):
+            bm2 = bmesh.new()
+            vmap = {}
+            uv2 = None
+            for f in faces:
+                try:
+                    nf = bm2.faces.new([vmap.setdefault(vtx, bm2.verts.new(vtx.co))
+                                        for vtx in f.verts])
+                except ValueError:
+                    continue
+                nf.material_index = f.material_index
+                if uv:
+                    if uv2 is None:
+                        uv2 = bm2.loops.layers.uv.new("UVMap")
+                    for lo, nlo in zip(f.loops, nf.loops):
+                        nlo[uv2].uv = lo[uv].uv
+            nm = bpy.data.meshes.new("%s_%s" % (ob.name, "L" if idx == 0
+                                                else "R"))
+            bm2.to_mesh(nm)
+            bm2.free()
+            for m in ob.data.materials:
+                nm.materials.append(m)
+            nobj = bpy.data.objects.new(nm.name, nm)
+            bpy.context.scene.collection.objects.link(nobj)
+            out.append(nobj)
+        bm.free()
+        changed = True
+    if changed:
+        log("ruedas L/R fusionadas separadas por el plano x=0")
+    return out
 
 
 def cluster_wheels(ob, ext, ymin):
@@ -483,6 +547,15 @@ def build_anclajes(meshes, ext, ymin, wheels_info, wing_ob):
     return zonas
 
 
+def _alpha_min(img):
+    if img.channels < 4:
+        return 255.0
+    px = np.empty(len(img.pixels), dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(-1, img.channels)
+    return float(px[:, 3].min()) * 255.0
+
+
 def resize_textures(meshes, max_dim=1024):
     saved = 0
     seen = set()
@@ -499,6 +572,44 @@ def resize_textures(meshes, max_dim=1024):
                         img.scale(int(img.size[0] * k), int(img.size[1] * k))
                         saved += 1
     return saved
+
+
+def jpegize_opaque(meshes, max_kb=400):
+    """Las texturas fotograficas del autor reexportadas como PNG pesan ~1 MB
+    por 1024px (QUEJAS: peso de assets). Si el alfa no se usa (alfa minima
+    ~opaca), reempaquetar como JPEG: el exportador glTF respeta file_format."""
+    converted = 0
+    seen = set()
+    for ob in meshes:
+        for mat in ob.data.materials:
+            if mat is None or id(mat) in seen or not mat.use_nodes:
+                continue
+            seen.add(id(mat))
+            for n in mat.node_tree.nodes:
+                if n.type != "TEX_IMAGE" or n.image is None:
+                    continue
+                img = n.image
+                if id(img) in seen:
+                    continue
+                seen.add(id(img))
+                w, h = img.size
+                if w == 0 or h == 0 or len(img.pixels) == 0:
+                    continue
+                if _alpha_min(img) < 250.0:
+                    continue
+                rgb = bpy.data.images.new(img.name + "_jpg", w, h, alpha=False)
+                px = np.empty(len(img.pixels), dtype=np.float32)
+                img.pixels.foreach_get(px)
+                px = px.reshape(-1, img.channels)[:, :3]
+                rgb.pixels.foreach_set(px.reshape(-1))
+                rgb.colorspace_settings.name = img.colorspace_settings.name
+                rgb.file_format = "JPEG"
+                rgb.pack()
+                n.image = rgb
+                if img.users == 0:
+                    bpy.data.images.remove(img)
+                converted += 1
+    return converted
 
 
 def main():
@@ -555,6 +666,7 @@ def main():
     ymin = float(allv[:, 1].min())
 
     # --- ruedas
+    meshes = split_lr_wheels(meshes, ext)
     wheels_info = None
     sep = wheels_already_separate(meshes)
     if sep:
@@ -612,8 +724,11 @@ def main():
     # --- texturas: limite de dimension antes de exportar (regla de peso:
     # coherencia peso/calidad, hardware objetivo Celeron 847)
     tex_saved = resize_textures(meshes, max_dim=args["texmax"])
+    jpg_n = jpegize_opaque(meshes)
     if tex_saved:
         log("texturas reducidas: %d (max_dim=%d)" % (tex_saved, args["texmax"]))
+    if jpg_n:
+        log("texturas opacas a JPEG: %d" % jpg_n)
 
     # --- export
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
