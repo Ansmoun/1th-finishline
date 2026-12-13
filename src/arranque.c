@@ -55,3 +55,11 @@ bool  ArranqueHeld(void)
     return s_phase >= ARRANQUE_AMBAR_1 && s_phase <= ARRANQUE_AMBAR_3;
 }
 float ArranquePhaseTime(void) { return s_t; }
+
+float ArranqueTimeToGo(void)
+{
+    if (s_phase < ARRANQUE_AMBAR_1 || s_phase > ARRANQUE_AMBAR_3)
+        return 0.0f;
+    int restantes = ARRANQUE_AMBAR_3 - s_phase + 1;
+    return (float)restantes * ARRANQUE_AMBAR_T - s_t;
+}

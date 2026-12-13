@@ -168,6 +168,31 @@ void DrawLapHud(const LapHudInfo *info)
     }
 }
 
+/* ---- Queja 2026-12-12: feedback de arrancada en el velocimetro ----
+ * Mientras se retiene el coche, la ventana de largada perfecta se marca
+ * sobre el tacometro; tras el verde, la velocidad pulsa VERDE (perfecta)
+ * o ROJO (quemada) durante la ventana del veredicto (2.5 s). Color puro
+ * (sin estado): verificado por A/B de pixeles en uisnap_arranque. */
+static Color SpeedoLaunchTint(Color base)
+{
+    int phase = ArranquePhase();
+    if (phase != ARRANQUE_GO) return base;
+    int v = ArranqueVerdict();
+    if (v != ARRANQUE_V_PERFECTA && v != ARRANQUE_V_QUEMADA) return base;
+    float k = 0.5f + 0.5f * sinf((float)GetTime() * 12.0f);
+    if (v == ARRANQUE_V_PERFECTA)
+        return (Color){ (unsigned char)(60 + 60 * k), 240,
+                        (unsigned char)(90 + 60 * k), base.a };
+    return (Color){ 255, (unsigned char)(60 + 60 * k),
+                    (unsigned char)(60 + 60 * k), base.a };
+}
+
+static bool SpeedoHeld(void)
+{
+    int phase = ArranquePhase();
+    return phase >= ARRANQUE_AMBAR_1 && phase <= ARRANQUE_AMBAR_3;
+}
+
 /* Velocimetro circular dibujado por codigo (U3): dial con arco de progreso,
    marcha y RPM integrados. Reemplaza el PNG de baja resolucion cuando
    el PNG no esta disponible; el PNG se mantiene como opcion de arte. */
@@ -215,7 +240,7 @@ static void DrawSpeedoCode(const Car *car, int speedKmh, float cx, float cy,
     int fsSpeed = (int)(34 * s);
     const char *spd = TextFormat("%d", speedKmh);
     UIText(spd, (int)(cx + radius * 0.10f - UIMeasureText(spd, fsSpeed) * 0.5f),
-           (int)(cy - fsSpeed * 0.45f), fsSpeed, RAYWHITE);
+           (int)(cy - fsSpeed * 0.45f), fsSpeed, SpeedoLaunchTint(RAYWHITE));
 
     const char *kmh = "km/h";
     UIText(kmh, (int)(cx - UIMeasureText(kmh, (int)(13 * s)) * 0.5f),
@@ -225,7 +250,16 @@ static void DrawSpeedoCode(const Car *car, int speedKmh, float cx, float cy,
     float bw = radius * 1.1f, bh = 6.0f * s;
     float bx = cx - bw * 0.5f, by = cy + radius * 0.30f;
     DrawRectangle((int)bx, (int)by, (int)bw, (int)bh, (Color){ 40, 40, 48, 220 });
+    if (SpeedoHeld()) {
+        /* ventana de largada perfecta marcada EN la barra (55-82%) */
+        DrawRectangle((int)(bx + bw * ARRANQUE_RPM_LO), (int)by,
+                      (int)(bw * (ARRANQUE_RPM_HI - ARRANQUE_RPM_LO)),
+                      (int)bh, Fade(LIME, 0.50f));
+    }
     Color rc = rpmRatio > 0.85f ? RED : (rpmRatio > 0.65f ? UI_ACCENT : GREEN);
+    if (SpeedoHeld())
+        rc = (rpmRatio >= ARRANQUE_RPM_LO && rpmRatio <= ARRANQUE_RPM_HI)
+           ? LIME : (rpmRatio >= ARRANQUE_RPM_CUT ? RED : ORANGE);
     DrawRectangle((int)bx, (int)by, (int)(bw * rpmRatio), (int)bh, rc);
 }
 
@@ -256,14 +290,19 @@ static void DrawClusterLFAContent(const Car *car, int speedKmh, float w, float h
     /* tacometro circular: 24 segmentos, zona roja real del coche (>= 85%) */
     const int segs = 24;
     const float a0 = 145.0f, a1 = 395.0f;
+    bool arrHeld = SpeedoHeld();
     for (int k = 0; k < segs; k++) {
         float t0 = (float)k / segs, t1 = (float)(k + 1) / segs;
         float f0 = a0 + (a1 - a0) * t0, f1 = a0 + (a1 - a0) * t1 - 2.5f;
         bool redzone = t0 >= 0.85f;
         bool lit = rpmRatio > t0 + 0.5f / segs;
+        /* arranque: la ventana perfecta se marca en LIME sobre el dial */
+        bool win = arrHeld && t0 >= ARRANQUE_RPM_LO && t0 < ARRANQUE_RPM_HI;
         Color c = redzone ? (Color){ 235, 30, 20, lit ? 255 : 70 }
-                          : (lit ? (Color){ 255, 179, 0, 255 }
-                                 : (Color){ 60, 60, 70, 255 });
+                : win ? (lit ? (Color){ 60, 230, 80, 255 }
+                             : Fade(LIME, 0.30f))
+                      : (lit ? (Color){ 255, 179, 0, 255 }
+                             : (Color){ 60, 60, 70, 255 });
         DrawRing((Vector2){ cx, cy }, radius * 0.80f, radius * 0.94f, f0, f1, 6, c);
     }
 
@@ -311,7 +350,7 @@ static void DrawClusterLFAContent(const Car *car, int speedKmh, float w, float h
     int sx = (int)(cx + radius * 0.30f - UIMeasureDisplay(spd, fsSpeed) * 0.5f);
     int sy = (int)(cy - fsSpeed * 0.55f);
     UITextDisplay(spd, sx + 1, sy + 1, fsSpeed, Fade(BLACK, 0.85f));
-    UITextDisplay(spd, sx, sy, fsSpeed, RAYWHITE);
+    UITextDisplay(spd, sx, sy, fsSpeed, SpeedoLaunchTint(RAYWHITE));
     const char *kmh = "km/h";
     int fsKmh = (int)(12 * s);
     int kx = (int)(cx + radius * 0.30f - UIMeasureText(kmh, fsKmh) * 0.5f);
@@ -1090,10 +1129,25 @@ void DrawArranqueHud(void)
                    (int)(cy + r + 14.0f * s), (int)(24 * s), RED);
     }
     /* pista de la mecanica mientras se retiene el coche */
-    if (phase >= ARRANQUE_AMBAR_1 && phase <= ARRANQUE_AMBAR_3)
+    if (phase >= ARRANQUE_AMBAR_1 && phase <= ARRANQUE_AMBAR_3) {
         UIText("modula el acelerador - largada perfecta entre 55% y 82% de rpm",
                (int)(cx - gap - r), (int)(cy + r + 14.0f * s),
                (int)(13 * s), Fade(RAYWHITE, 0.75f));
+        /* Queja 2026-12-12: CONTADOR de cuando se va a arrancar */
+        char cd[32];
+        snprintf(cd, sizeof(cd), "GO EN %.1f s", ArranqueTimeToGo());
+        int fsCd = (int)(30 * s);
+        Color cdCol = ArranqueTimeToGo() < 0.8f ? LIME
+                    : (Color){ 255, 170, 30, 255 };
+        UIText(cd, (int)(cx - UIMeasureText(cd, fsCd) * 0.5f),
+               (int)(cy + r + 34.0f * s), fsCd, cdCol);
+    }
+    /* ¡YA! en el verde (feedback inmediato, 0.8 s) */
+    if (phase == ARRANQUE_GO && ArranquePhaseTime() < 0.8f) {
+        int fsYa = (int)(34 * s);
+        UIText("¡YA!", (int)(cx - UIMeasureText("¡YA!", fsYa) * 0.5f),
+               (int)(cy + r + 34.0f * s), fsYa, LIME);
+    }
 }
 
 /* ---- Hito 3 (HUD vivo): muelle del HUD ------------------------------- */

@@ -39,5 +39,8 @@ int   ArranquePhase(void);    /* ARRANQUE_* */
 int   ArranqueVerdict(void);  /* ARRANQUE_V_* (valido tras GO) */
 bool  ArranqueHeld(void);     /* coche retenido en parrilla (fases 1-3) */
 float ArranquePhaseTime(void);
+/* Queja 2026-12-12 (contador de salida): segundos hasta el VERDE durante
+ * las fases ambar (2.4 -> 0); 0 en GO/DONE/OFF. Verificado en arranque_test. */
+float ArranqueTimeToGo(void);
 
 #endif

@@ -101,6 +101,26 @@ int main(void)
     Check("H3: A/B largada — perfecta > normal > quemada",
           vPerfect > vNorm + 0.5f && vBurn < vNorm - 0.5f, buf);
 
+    /* ---- contador de salida (queja 2026-12-12, G-A) ---- */
+    ArranqueReset();
+    Check("G-A: TimeToGo al reset = 2.4 s", fabsf(ArranqueTimeToGo() - 2.4f) < 1e-4f, "");
+    ArranqueUpdate(0.0f, 0.0f, 0.50f);
+    snprintf(buf, sizeof(buf), "togo tras 0.5 s = %.3f (esp 1.9)",
+             (double)ArranqueTimeToGo());
+    Check("G-A: TimeToGo decrece lineal (0.5 s -> 1.9 s)",
+          fabsf(ArranqueTimeToGo() - 1.9f) < 1e-4f, buf);
+    ArranqueUpdate(0.0f, 0.0f, 0.30f);
+    float t13 = ArranqueTimeToGo();
+    ArranqueUpdate(0.0f, 0.0f, 0.10f);
+    Check("G-A: TimeToGo monotonamente decreciente", ArranqueTimeToGo() < t13, "");
+    /* consume los ambar restantes: cruza a GO exactamente en 0 */
+    for (int i = 0; i < 260; i++) ArranqueUpdate(0.6f, 1.0f, 0.01f);
+    Check("G-A: TimeToGo = 0 en el verde",
+          ArranquePhase() == ARRANQUE_GO && ArranqueTimeToGo() == 0.0f, "");
+    ArranqueUpdate(0.6f, 1.0f, 0.01f);
+    Check("G-A: TimeToGo sigue 0 tras el verde", ArranqueTimeToGo() == 0.0f, "");
+    ArranqueReset();
+
     printf("%s\n", g_fails == 0 ? "ARRANQUE_TEST OK" : "ARRANQUE_TEST FAIL");
     return g_fails;
 }
