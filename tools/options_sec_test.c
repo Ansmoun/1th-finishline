@@ -44,7 +44,7 @@ int main(void)
             if (line < OptionsSectionFirst(sec) || line >= next) covered = false;
         }
     }
-    Check("cobertura completa opcion->seccion", covered, "24/24 lineas");
+    Check("cobertura completa opcion->seccion", covered, "25/25 lineas");
 
     /* nombres no vacios */
     bool names = true;

@@ -2019,16 +2019,19 @@ int main(void) {
             }
             /* Bamboleo del HUD (peticion del admin). Muelle subamortiguado
              * en hud.c (HudBobStep): persigue G lateral/longitudinal + roll
-             * + vaiven lento + respiracion de nitro; Hito 3 HUD vivo. */
+             * + vaiven lento + respiracion de nitro; Hito 3 HUD vivo.
+             * G-B: intensidad configurable (opciones, JUEGO) y baches
+             * (heave vertical del coche). */
             {
                 static HudBob s_hudBob;
                 Vector2 off = { s_hudBob.px, s_hudBob.py };
+                HudBobSetIntensity(OptionsGetHudBob());
                 if (state == GAME_STATE_GAMEPLAY)
                     HudBobStep(&s_hudBob,
                                fabsf(car.t_vF) / 40.0f,
                                car.accelLocal.y / 9.81f,
                                car.accelLocal.x / 9.81f,
-                               car.roll, car.nitroActive,
+                               car.roll, car.sus_heaveV, car.nitroActive,
                                (float)GetTime(), dt, &off, NULL);
                 Camera2D hc = { 0 };
                 hc.target = (Vector2){ GetScreenWidth() * 0.5f,

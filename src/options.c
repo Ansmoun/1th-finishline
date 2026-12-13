@@ -44,6 +44,7 @@ typedef enum {
     OPT_MUSICA_CARRERA,
     OPT_VRM_SIM,
     OPT_SAVE_SLOT,
+    OPT_HUD_BOB,
     OPT_MAP_ACCEL,
     OPT_MAP_BRAKE,
     OPT_MAP_LEFT,
@@ -104,6 +105,12 @@ static int selectedVrmSimIdx = 2;
 #define CLUSTER_STYLE_N 3
 static const char *kClusterNames[] = { "LFA DIGITAL", "CLASICO", "MINIMAL" };
 static int selectedClusterIdx = 0;
+
+/* G-B: intensidad del bamboleo del HUD (0 = fijo, 100 = maximo sutil). */
+static const int kHudBobLevels[] = { 0, 25, 50, 75, 100 };
+static const char *kHudBobNames[] = { "FIJO", "25%", "50%", "75%", "100%" };
+#define HUD_BOB_OPT_N ((int)(sizeof(kHudBobLevels) / sizeof(kHudBobLevels[0])))
+static int selectedHudBobIdx = 4;
 
 static const float kVolumeLevels[] = { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f };
 static const char *kVolumeNames[] = { "0%", "25%", "50%", "75%", "100%" };
@@ -238,6 +245,8 @@ void OptionsApplyPersisted(void) {
     int vsim = SaveGetOptionInt("vrm_sim", 2);
     int clu = SaveGetOptionInt("cluster_style", 0);
     if (clu >= 0 && clu < CLUSTER_STYLE_N) selectedClusterIdx = clu;
+    int hbob = SaveGetOptionInt("hud_bob", 4);
+    if (hbob >= 0 && hbob < HUD_BOB_OPT_N) selectedHudBobIdx = hbob;
     if (vsim >= 0 && vsim < VRM_SIM_N) selectedVrmSimIdx = vsim;
     /* el presupuesto lo aplica main al entrar en carrera: en menus y
        dialogos los retratos van sin limite (las escenas los necesitan) */
@@ -486,6 +495,19 @@ void UpdateOptionsMenu(GameState *state) {
             }
             break;
 
+        case OPT_HUD_BOB:
+            if (IsMenuRightPressed()) {
+                selectedHudBobIdx = (selectedHudBobIdx + 1) % HUD_BOB_OPT_N;
+                SaveSetOptionInt("hud_bob", selectedHudBobIdx);
+                AudioSysUiNavigate();
+            }
+            if (IsMenuLeftPressed()) {
+                selectedHudBobIdx = (selectedHudBobIdx - 1 + HUD_BOB_OPT_N) % HUD_BOB_OPT_N;
+                SaveSetOptionInt("hud_bob", selectedHudBobIdx);
+                AudioSysUiNavigate();
+            }
+            break;
+
         case OPT_DRAW_DIST:
             if (IsMenuRightPressed()) {
                 selectedDrawDistIdx = (selectedDrawDistIdx + 1) % DRAW_DIST_N;
@@ -544,6 +566,7 @@ void DrawOptionsMenu(void) {
         "Musica de carrera:",
         "Personajes en carrera:",
         "Partida (slot):",
+        "Balanceo del HUD:",
         "Acelerar:",
         "Frenar / Reversa:",
         "Girar Izquierda:",
@@ -650,6 +673,10 @@ void DrawOptionsMenu(void) {
                 TextCopy(buffer, TextFormat("%s  < %d / %d >", labels[i],
                                             SaveGetSlot() + 1, SaveSlotCount()));
                 break;
+            case OPT_HUD_BOB:
+                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
+                                            kHudBobNames[selectedHudBobIdx]));
+                break;
             case OPT_MAP_ACCEL:
             case OPT_MAP_BRAKE:
             case OPT_MAP_LEFT:
@@ -673,7 +700,7 @@ void DrawOptionsMenu(void) {
         int col, row;
         if (i <= OPT_CLUSTER)              { col = 0; row = i; }
         else if (i <= OPT_MUSICA_CARRERA)  { col = 1; row = i - OPT_VOLUME; }
-        else if (i <= OPT_SAVE_SLOT)       { col = 2; row = i - OPT_VRM_SIM; }
+        else if (i <= OPT_HUD_BOB)         { col = 2; row = i - OPT_VRM_SIM; }
         else if (i < OPT_BACK)             { col = 2; row = 4 + (i - OPT_MAP_ACCEL); }
         else                               { col = 2; row = 11; }
         int lx = colX[col];
@@ -718,6 +745,16 @@ int OptionsGetVrmSim(void)
 int OptionsGetClusterStyle(void)
 {
     return selectedClusterIdx;
+}
+
+/* G-B: intensidad del bamboleo del HUD (0 = fijo, 1.0 = default). */
+float OptionsGetHudBob(void)
+{
+    int idx = selectedHudBobIdx;
+    if (idx < 0 || idx >= HUD_BOB_OPT_N)
+        idx = SaveGetOptionInt("hud_bob", 4);
+    if (idx < 0 || idx >= HUD_BOB_OPT_N) idx = 4;
+    return kHudBobLevels[idx] / 100.0f;
 }
 
 int OptionsGetMusicMenu(void)

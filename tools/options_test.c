@@ -154,6 +154,21 @@ int main(void) {
     OptionsApplyPersisted();
     Check("cluster_style 0 -> LFA DIGITAL", OptionsGetClusterStyle() == 0);
 
+    /* G-B: intensidad del bamboleo del HUD persistida (0 fijo .. 100) */
+    SaveSetOptionInt("hud_bob", 999);
+    OptionsApplyPersisted();
+    Check("hud_bob fuera de rango no corrompe (default 1.0)",
+          OptionsGetHudBob() > 0.99f && OptionsGetHudBob() < 1.01f);
+    SaveSetOptionInt("hud_bob", 0);
+    OptionsApplyPersisted();
+    Check("hud_bob 0 -> HUD fijo (0.0)", OptionsGetHudBob() == 0.0f);
+    SaveSetOptionInt("hud_bob", 2);
+    OptionsApplyPersisted();
+    Check("hud_bob 2 -> 50%", OptionsGetHudBob() > 0.49f && OptionsGetHudBob() < 0.51f);
+    SaveSetOptionInt("hud_bob", 4);
+    OptionsApplyPersisted();
+    Check("hud_bob 4 -> 100% (default)", OptionsGetHudBob() > 0.99f);
+
     CloseWindow();
     printf("options_test: %d fallos\n", g_fails);
     return g_fails == 0 ? 0 : 1;

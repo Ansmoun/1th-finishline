@@ -25,6 +25,8 @@ const char *OptionsMusicPieceName(int idx);   /* T2: pieza sonando (aviso HUD) *
 int  OptionsGetVrmSim(void);
 /* D3: estilo de cluster de carrera (0 LFA digital, 1 analogico clasico). */
 int  OptionsGetClusterStyle(void);
+/* G-B: intensidad del bamboleo del HUD (0.0 = fijo, 1.0 = default sutil). */
+float OptionsGetHudBob(void);
 
 /* Hito 13: matriz opcion->seccion (tests y documentacion). */
 int  OptionsSectionCount(void);

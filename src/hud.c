@@ -1157,23 +1157,38 @@ void HudBobReset(HudBob *b)
     b->px = b->vx = b->py = b->vy = b->pr = b->vr = 0.0f;
 }
 
+/* G-B: intensidad configurable del bamboleo (0 = fijo, 1 = default).
+ * Acotada por arriba: incluso al maximo el HUD sigue siendo legible. */
+static float s_hudBobK = 1.0f;
+#define HUD_BOB_K_MAX 1.5f
+void HudBobSetIntensity(float k)
+{
+    if (k < 0.0f) k = 0.0f;
+    if (k > HUD_BOB_K_MAX) k = HUD_BOB_K_MAX;
+    s_hudBobK = k;
+}
+float HudBobGetIntensity(void) { return s_hudBobK; }
+
 void HudBobStep(HudBob *b, float vNorm, float latG, float longG,
-                float roll, bool nitro, float t, float dt,
+                float roll, float heaveV, bool nitro, float t, float dt,
                 Vector2 *outOff, float *outRot)
 {
     float spdF = fmaxf(0.0f, fminf(vNorm, 1.0f));
     float lG = fmaxf(-2.0f, fminf(latG, 2.0f));
     float gG = fmaxf(-2.0f, fminf(longG, 2.0f));
+    float hV = fmaxf(-3.0f, fminf(heaveV, 3.0f));
     const float omega = 7.0f, zeta = 0.30f;
     float w2 = omega * omega, twoZW = 2.0f * zeta * omega;
     /* vaiven lento de crucero + respiracion de nitro (mas rapida y de
        mayor amplitud, solo con nitro activo): sutil, acotada abajo. */
     float bob = sinf(t * 1.4f) * 2.5f;
     if (nitro) bob += sinf(t * 9.0f) * 3.0f;
-    float tx = (-lG * 14.0f) * spdF;
-    float ty = ((gG * 8.0f + bob) * spdF);
+    float k = s_hudBobK * spdF;
+    float tx = (-lG * 14.0f) * k;
+    /* baches: el vaiven vertical del coche sacude el HUD en su eje Y */
+    float ty = ((gG * 8.0f + hV * 3.0f + bob) * k);
     float tr = fmaxf(-HUD_BOB_MAX_ROT,
-                     fminf(roll * 20.0f - lG * 2.4f, HUD_BOB_MAX_ROT)) * spdF;
+                     fminf(roll * 20.0f - lG * 2.4f, HUD_BOB_MAX_ROT)) * k;
     b->vx += (tx - b->px) * w2 * dt - b->vx * twoZW * dt;
     b->vy += (ty - b->py) * w2 * dt - b->vy * twoZW * dt;
     b->vr += (tr - b->pr) * w2 * dt - b->vr * twoZW * dt;
