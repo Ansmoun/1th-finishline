@@ -68,8 +68,9 @@ def compactar(js, bin_data):
             continue
         cursor += (-cursor) % 4
         off = bv.get("byteOffset", 0)
+        if off + ln > len(bin_data):
+            return bin_data, 0
         plan.append((bv, cursor, ln))
-        nuevo_datos = bin_data[off:off + ln]
         cursor += ln
     while cursor % 4:
         cursor += 1
