@@ -169,7 +169,10 @@ bool VrmPlayerBuildAnim(const VrmPlayer *p, Model *model, ModelAnimation *out)
         out->keyframePoses[f] = (ModelAnimPose)MemAlloc((int)(N * sizeof(Transform)));
     snprintf(out->name, sizeof(out->name), "%s", "vrmclip");
 
-    /* bind local: inv(bindWorld[parent]) * bindWorld[i] */
+    /* bind local: raymath es de vectores FILA (v*M): un punto local se
+       transforma local * parent * ... , asi que el local bind es
+       bindWorld[i] * inv(bindWorld[parent]) (NO inv(parent)*child, que
+       mezcla convenciones y deforma el modelo animado, queja 3). */
     Transform *bindLocal = (Transform *)MemAlloc((int)(N * sizeof(Transform)));
     Matrix *bindWorld = (Matrix *)MemAlloc((int)(N * sizeof(Matrix)));
     for (unsigned int i = 0; i < N; i++) {
@@ -183,8 +186,8 @@ bool VrmPlayerBuildAnim(const VrmPlayer *p, Model *model, ModelAnimation *out)
     for (unsigned int i = 0; i < N; i++) {
         int parent = model->skeleton.bones[i].parent;
         Matrix local = (parent >= 0 && (unsigned int)parent < N)
-                           ? MatrixMultiply(MatrixInvert(bindWorld[parent]),
-                                            bindWorld[i])
+                           ? MatrixMultiply(bindWorld[i],
+                                            MatrixInvert(bindWorld[parent]))
                            : bindWorld[i];
         MatrixDecompose(local, &bindLocal[i].translation, &bindLocal[i].rotation,
                         &bindLocal[i].scale);
@@ -239,7 +242,7 @@ bool VrmPlayerBuildAnim(const VrmPlayer *p, Model *model, ModelAnimation *out)
                                    MatrixTranslate(pp->translation.x,
                                                    pp->translation.y,
                                                    pp->translation.z)));
-                lm = MatrixMultiply(pm, lm);
+                lm = MatrixMultiply(lm, pm);
             }
             MatrixDecompose(lm, &pose[i].translation, &pose[i].rotation,
                             &pose[i].scale);
