@@ -38,6 +38,12 @@ Si algo ya está hecho y verificado, PROHIBIDO re-implementarlo. Antes de empeza
   obligatoria (toon + decimado + logos fuera).
 - **El admin NO interfiere** en ningún flujo de obtención de assets: los
   agentes los obtienen solos (sin Drive ni canales del admin).
+- **Assets en SESIONES ACTIVAS + AUTORIZACIÓN EXPLÍCITA (admin,
+  2026-12-13, INNEGOCIABLE)**: todo lo referente a assets se toma en sesiones
+  activas (nunca pasivas: no descargas en segundo plano ni lotes silenciosos);
+  cada coche o pack de coches requiere autorización explícita del admin ANTES
+  de sumarse al repo. Sin autorización: preparar, verificar y PROPONER en la
+  ENTREGA con evidencia (thumbs/sondas, peso, origen) — NO commitear a main.
 - **Volumen**: muchos coches; 100–125 es el límite aceptable. Pipeline:
   PRIMERO reducir poligonaje y texturas, DESPUÉS cortar mallas (ruedas y
   alerones separados). Color original SIEMPRE; faros protegidos en el toon.
