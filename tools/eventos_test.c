@@ -4,6 +4,7 @@
    paga con victoria y el sprint exitoso/fallido desarma. Logica pura:
    no abre ventana ni carga texturas (no persiste en disco). */
 #include "eventos.h"
+#include "qrsetup.h"
 #include "save.h"
 #include <stdio.h>
 #include <string.h>
@@ -23,6 +24,9 @@ static bool FindId(const char *id) {
 
 int main(void) {
     SaveInit();
+    /* Los retos del catalogo viven en runs de historia (queja admin
+       2026-12-12: en carrera rapida no hay eventos de ningun tipo). */
+    QrSetStoryRun(true);
     /* Estado limpio en memoria para los eventos que usamos (sin tocar
        el save en disco: nada de este test llama a SavePersist). */
     const char *ids[] = { "reto_alpina1", "entrega_ogo", "duelo_rin_mundo",
@@ -162,6 +166,22 @@ int main(void) {
     Check("velocidad encadenada desbloqueada se arma",
           EventosArmada() != NULL && strcmp(EventosArmada()->id, "velocidad_akagi_final") == 0);
     EventosDisarm();
+
+    /* Queja admin 2026-12-12: en carrera rapida (sin run de historia y
+       sin evento del catalogo armado) la vuelta NO completa eventos.
+       reto_akagi no se toca antes, asi que sirve para ambos contextos. */
+    QrSetStoryRun(false);
+    SaveSetMoney(0);
+    Check("carrera rapida: la vuelta no completa catalogo",
+          EventosNotifyLap("Japon (Akagi)", 50.0f, true) == NULL
+          && SaveGetMoney() == 0 && !EventosIsDone("reto_akagi"));
+    EventosArm("sprint_akagi_mitad");
+    Check("contexto evento: catalogo armado", EventosArmada() != NULL);
+    const EventoDef *wonCtx = EventosNotifyLap("Japon (Akagi)", 50.0f, true);
+    Check("carrera de eventos (catalogo armado) si completa",
+          wonCtx != NULL && EventosIsDone("reto_akagi"));
+    EventosDisarm();
+    QrSetStoryRun(true);
 
     printf("eventos_test: %d fallos\n", g_fails);
     return g_fails == 0 ? 0 : 1;

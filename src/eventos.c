@@ -1,4 +1,5 @@
 #include "eventos.h"
+#include "qrsetup.h"
 #include "ui_core.h"
 #include "save.h"
 #include "track.h"
@@ -139,9 +140,22 @@ static bool ReqOk(const EventoDef *e)
     return EventosReqCumplido(e);
 }
 
+/* Queja admin 2026-12-12: en carrera rapida NO debe haber eventos de
+ * ningun tipo. Los retos del catalogo (tiempo/entrega) solo progresan
+ * en un run de historia, o en una carrera lanzada desde la lista de
+ * eventos (ahi el evento armado es del catalogo, no el sintetico
+ * "!free" del selector de modos). Los sinteticos de carrera rapida
+ * (sprint/velocidad/drift) pasan por sus Notify propios, no por aqui. */
+static bool EventosContextoCatalogo(void)
+{
+    if (QrStoryRun()) return true;
+    return s_armed && !EventosFreeArmado();
+}
+
 const EventoDef *EventosNotifyLap(const char *trackName, float lapTime, bool clean)
 {
     EventosLoad();
+    if (!EventosContextoCatalogo()) return NULL;
     if (!trackName || lapTime <= 0.0f) return NULL;
     for (int i = 0; i < s_count; i++) {
         EventoDef *e = &s_evts[i];
