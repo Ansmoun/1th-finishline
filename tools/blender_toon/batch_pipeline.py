@@ -614,8 +614,11 @@ def main():
                       "suelo z=0; frac = [x/wid, y/len, z_suelo/len]",
         "zonas": zonas,
     }
+    # el id de juego = nombre del GLB de salida (sin extension): el motor
+    # busca cars/<basename>/anclajes.json a partir de la ruta del modelo
+    game_id = os.path.splitext(os.path.basename(out))[0]
     adir = os.path.join(os.path.dirname(os.path.dirname(
-        os.path.dirname(os.path.abspath(__file__)))), "cars", cid)
+        os.path.dirname(os.path.abspath(__file__)))), "cars", game_id)
     os.makedirs(adir, exist_ok=True)
     with open(os.path.join(adir, "anclajes.json"), "w") as f:
         json.dump(ancl, f, indent=1, ensure_ascii=False)

@@ -149,6 +149,88 @@ static void TuningEnsureDims(ModelSlot *slot)
 /* Anclaje de la pieza kind/idx sobre el coche del slot: base (posicion
    del origen de la pieza: base, centro x/z) y escala. Devuelve false si
    la pieza no cargo. */
+/* --- anclajes.json (esquema aprobado 2026-12-13) -------------------------
+   cars/<id>/anclajes.json, id = nombre del GLB del coche sin extension.
+   Convencion del JSON (Blender): morro +Y, arriba +Z, derecha +X; origen
+   centro X/Y, suelo z=0. El motor usa Z como largo (morro -Z), asi que
+   engine.z = -json.y, engine.y = suelo + json.z_suelo, engine.x = json.x. */
+
+typedef struct {
+    Vector3 centroide;
+    Vector3 normal;
+    float radio;
+    bool ok;
+} AnclaZona;
+
+typedef struct {
+    AnclaZona ruedaFR, ruedaFL, ruedaRR, ruedaRL;
+    AnclaZona aleron, capo, bfront, brear;
+    bool valid;
+} AnclajesCar;
+
+static void AnclaParseVec(const char *p, Vector3 *v)
+{
+    float x, y, z;
+    if (p != NULL && sscanf(p, "[ %f , %f , %f", &x, &y, &z) == 3) {
+        v->x = x; v->y = y; v->z = z;
+    }
+}
+
+/* Campo "campo": [a, b, c] dentro del bloque de la zona dada. */
+static const char *AnclaFind(const char *js, const char *zona, const char *campo)
+{
+    char key[64];
+    snprintf(key, sizeof(key), "\"%s\"", zona);
+    const char *z = strstr(js, key);
+    if (z == NULL) return NULL;
+    const char *end = strchr(z + 1, '"');
+    if (end == NULL) end = z + strlen(z);
+    snprintf(key, sizeof(key), "\"%s\"", campo);
+    const char *c = strstr(z, key);
+    if (c == NULL || c > end) return NULL;
+    c = strchr(c + strlen(key), '[');
+    if (c == NULL || c > end) return NULL;
+    return c;
+}
+
+static bool AnclajesLoad(const char *glbPath, AnclajesCar *a)
+{
+    memset(a, 0, sizeof(*a));
+    if (glbPath == NULL || glbPath[0] == '\0') return false;
+    const char *slash = strrchr(glbPath, '/');
+    const char *base = slash ? slash + 1 : glbPath;
+    const char *dot = strrchr(base, '.');
+    int idlen = dot ? (int)(dot - base) : (int)strlen(base);
+    if (idlen <= 0 || idlen > 90) return false;
+    char path[220];
+    snprintf(path, sizeof(path), "cars/%.*s/anclajes.json", idlen, base);
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) return false;
+    char js[8192];
+    size_t n = fread(js, 1, sizeof(js) - 1, f);
+    fclose(f);
+    js[n] = '\0';
+    const char *p;
+    if ((p = AnclaFind(js, "rueda_FR", "centroide")) != NULL)
+        { AnclaParseVec(p, &a->ruedaFR.centroide); a->ruedaFR.ok = true; }
+    if ((p = AnclaFind(js, "rueda_FL", "centroide")) != NULL)
+        { AnclaParseVec(p, &a->ruedaFL.centroide); a->ruedaFL.ok = true; }
+    if ((p = AnclaFind(js, "rueda_RR", "centroide")) != NULL)
+        { AnclaParseVec(p, &a->ruedaRR.centroide); a->ruedaRR.ok = true; }
+    if ((p = AnclaFind(js, "rueda_RL", "centroide")) != NULL)
+        { AnclaParseVec(p, &a->ruedaRL.centroide); a->ruedaRL.ok = true; }
+    if ((p = AnclaFind(js, "aleron", "centroide")) != NULL)
+        { AnclaParseVec(p, &a->aleron.centroide); a->aleron.ok = true; }
+    if ((p = AnclaFind(js, "capo", "centroide")) != NULL)
+        { AnclaParseVec(p, &a->capo.centroide); a->capo.ok = true; }
+    if ((p = AnclaFind(js, "bumper_front", "centroide")) != NULL)
+        { AnclaParseVec(p, &a->bfront.centroide); a->bfront.ok = true; }
+    if ((p = AnclaFind(js, "bumper_rear", "centroide")) != NULL)
+        { AnclaParseVec(p, &a->brear.centroide); a->brear.ok = true; }
+    a->valid = true;
+    return a->bfront.ok || a->brear.ok || a->capo.ok || a->aleron.ok;
+}
+
 static bool PartAnchor(const ModelSlot *slot, int kind, int idx,
                        Vector3 *base, float *outS, BoundingBox *outPb)
 {
@@ -163,14 +245,28 @@ static bool PartAnchor(const ModelSlot *slot, int kind, int idx,
     float s;
     Vector3 a;
 
+    AnclajesCar anc;
+    bool hasAnc = AnclajesLoad(slot->path, &anc);
+
     if (kind == TUNING_PART_BUMPERF || kind == TUNING_PART_BUMPERR) {
         s = (px > 1e-6f) ? 0.94f * t->wid / px : 1.0f;
         a.x = cx;
         a.y = t->bmin.y + 0.16f * t->hgt;
-        if (kind == TUNING_PART_BUMPERF)
-            a.z = t->bmin.z + 0.35f * pz * s;
-        else
-            a.z = t->bmax.z - 0.35f * pz * s;
+        if (kind == TUNING_PART_BUMPERF) {
+            if (hasAnc && anc.bfront.ok) {
+                a.x = cx + anc.bfront.centroide.x;
+                a.y = t->bmin.y + anc.bfront.centroide.z;
+                a.z = -anc.bfront.centroide.y + 0.35f * pz * s;
+            } else
+                a.z = t->bmin.z + 0.35f * pz * s;
+        } else {
+            if (hasAnc && anc.brear.ok) {
+                a.x = cx + anc.brear.centroide.x;
+                a.y = t->bmin.y + anc.brear.centroide.z;
+                a.z = -anc.brear.centroide.y - 0.35f * pz * s;
+            } else
+                a.z = t->bmax.z - 0.35f * pz * s;
+        }
     } else if (kind == TUNING_PART_ESCAPE) {
         if (pz > 2.0f) {
             /* sistema completo: escala por longitud del coche, acotada
@@ -195,8 +291,14 @@ static bool PartAnchor(const ModelSlot *slot, int kind, int idx,
         /* capo: sobre el capo delantero (hood ~68% de la altura total) */
         s = (px > 1e-6f) ? 0.32f * t->wid / px : 1.0f;
         a.x = cx;
-        a.y = t->bmax.y * 0.68f - 0.02f * t->hgt;
-        a.z = t->bmin.z + 0.20f * t->len;
+        if (hasAnc && anc.capo.ok) {
+            a.x = cx + anc.capo.centroide.x;
+            a.y = t->bmin.y + anc.capo.centroide.z;
+            a.z = -anc.capo.centroide.y;
+        } else {
+            a.y = t->bmax.y * 0.68f - 0.02f * t->hgt;
+            a.z = t->bmin.z + 0.20f * t->len;
+        }
     }
     *base = a;
     *outS = s;
@@ -382,6 +484,11 @@ static void TuningBuildMesh(ModelSlot *slot)
         float s = (pw > 1e-6f) ? wingW / pw : 1.0f;
         float mountY = deckY;
         float mountZ = tailZ - 0.055f * t->len;
+        AnclajesCar anc;
+        if (AnclajesLoad(slot->path, &anc) && anc.aleron.ok) {
+            mountY = t->bmin.y + anc.aleron.centroide.z;
+            mountZ = -anc.aleron.centroide.y;
+        }
         int vc = src.vertexCount;
         Mesh dst;
         memset(&dst, 0, sizeof(Mesh));

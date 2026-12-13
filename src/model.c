@@ -751,6 +751,7 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
     slot->attempted = true;
     slot->loaded = false;
     if (TryLoadModel(g_modelPaths[i], &slot->model)) {
+        snprintf(slot->path, sizeof(slot->path), "%s", g_modelPaths[i]);
         ModelApplyCarShader(&slot->model);
         slot->uvFlip = UvFlipLookup(g_modelPaths[i]);
         float dim = ModelMaxDim(&slot->model);

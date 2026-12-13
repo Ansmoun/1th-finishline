@@ -89,6 +89,7 @@ typedef struct {
     Model model;
     bool  loaded;
     bool  attempted;
+    char  path[96];       /* ruta del GLB cargado (para anclajes.json) */
     int   uvFlip;
     float scale;
     float yOffset;

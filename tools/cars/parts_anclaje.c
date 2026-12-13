@@ -32,6 +32,7 @@ int main(void)
             fallos++;
             continue;
         }
+        snprintf(sl->path, sizeof(sl->path), "%s", ModelPathOf(i));
         sl->loaded = true;
         coches++;
         BoundingBox cb = GetModelBoundingBox(sl->model);
