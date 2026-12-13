@@ -405,7 +405,34 @@ bool VinylEnsureBase(VinylState *v, Model *m)
         }
     }
     if (best < 0) best = fallback;
-    if (best < 0) return false;
+    /* Coches sin NINGUNA textura (todos los materiales de color plano,
+       p.ej. s15lp): base solido 256x256 con el color albedo del material
+       del mesh de mas vertices; el vinilo se hornea sobre el y la subida
+       sustituye la textura 1x1. */
+    if (best < 0) {
+        int mi = -1, verts = -1;
+        for (int i = 0; i < m->meshCount; i++) {
+            int k = m->meshMaterial[i];
+            if (k < 0 || k >= m->materialCount) continue;
+            if (m->materials[k].maps == NULL) continue;
+            if (m->meshes[i].vertexCount > verts) {
+                verts = m->meshes[i].vertexCount;
+                mi = k;
+            }
+        }
+        if (mi < 0) return false;
+        v->base = GenImageColor(256, 256,
+                                m->materials[mi].maps[MATERIAL_MAP_ALBEDO].color);
+        if (v->base.data == NULL) return false;
+        v->bodyMat = mi;
+        v->hasBase = true;
+        v->hasCanvas = false;
+        if (v->paintedValid) { UnloadImage(v->painted); v->paintedValid = false; v->painted.data = NULL; }
+        if (v->decalScaled.data != NULL) { UnloadImage(v->decalScaled); v->decalScaled.data = NULL; v->dsIdx = -1; }
+        v->uploadVerified = 0;
+        v->dirtyValid = false;
+        return true;
+    }
     Texture2D tex = m->materials[best].maps[MATERIAL_MAP_ALBEDO].texture;
     v->base = LoadImageFromTexture(tex);
     if (v->base.data == NULL) return false;
@@ -435,10 +462,65 @@ static void ImageCopyInPlace(Image *dst, const Image *src)
     *dst = ImageCopy(*src);
 }
 
+/* Blit de decal con alfa, muestreo vecino mas cercano. Sustituye a
+   ImageDrawImagePro: en raylib master el bucle de pixel a pixel solo
+   avanza pSrc/pDst cuando escribe, y el "continue" de los pixeles
+   transparentes lo salta; tras el primer pixel transparente los
+   punteros se quedan clavados y el resto del decal se lee desde el
+   mismo punto (todo alpha=0): el decal no se dibuja. */
+static void VinylBlitImage(Image *dst, const Image *src,
+                           Rectangle srec, Rectangle drec)
+{
+    if (dst == NULL || dst->data == NULL || src == NULL || src->data == NULL)
+        return;
+    int dwi = (int)drec.width, dhi = (int)drec.height;
+    if (dwi <= 0 || dhi <= 0 || srec.width <= 0.0f || srec.height <= 0.0f)
+        return;
+    int dx0 = (int)drec.x, dy0 = (int)drec.y;
+    if (dx0 < 0 || dy0 < 0 || dx0 + dwi > dst->width
+        || dy0 + dhi > dst->height) return;
+    int dStride = GetPixelDataSize(dst->width, 1, dst->format);
+    int sStride = GetPixelDataSize(src->width, 1, src->format);
+    int dBpp = GetPixelDataSize(1, 1, dst->format);
+    int sBpp = GetPixelDataSize(1, 1, src->format);
+    float sxStep = srec.width / (float)dwi;
+    float syStep = srec.height / (float)dhi;
+    for (int y = 0; y < dhi; y++) {
+        int sy = (int)(srec.y + ((float)y + 0.5f) * syStep);
+        if (sy < 0) sy = 0;
+        if (sy >= src->height) sy = src->height - 1;
+        const unsigned char *ps = (const unsigned char *)src->data
+                                  + (size_t)sy * (size_t)sStride;
+        unsigned char *pd = (unsigned char *)dst->data
+                            + (size_t)(dy0 + y) * (size_t)dStride
+                            + (size_t)dx0 * (size_t)dBpp;
+        float sxf = srec.x + 0.5f * sxStep;
+        for (int x = 0; x < dwi; x++) {
+            int sx = (int)sxf;
+            if (sx < 0) sx = 0;
+            if (sx >= src->width) sx = src->width - 1;
+            Color sc = GetPixelColor(ps + (size_t)sx * (size_t)sBpp,
+                                     src->format);
+            if (sc.a > 0) {
+                Color dc = GetPixelColor(pd, dst->format);
+                SetPixelColor(pd, ColorAlphaBlend(dc, sc, WHITE),
+                              dst->format);
+            }
+            pd += dBpp;
+            sxf += sxStep;
+        }
+    }
+}
+
 static void VinylUpload(VinylState *v, Model *m, const Rectangle *rect)
 {
     Texture2D *tex = &m->materials[v->bodyMat].maps[MATERIAL_MAP_ALBEDO].texture;
-    if (tex->id == 0) return;
+    if (tex->id == 0) {
+        /* materiales sin textura (color plano, p.ej. s15lp): crearla
+           desde el canvas para que el vinilo sea visible */
+        *tex = LoadTextureFromImage(v->canvas);
+        return;
+    }
     if (rect != NULL && tex->format == v->canvas.format
         && tex->width == v->canvas.width && tex->height == v->canvas.height) {
         /* subida parcial (solo el rect sucio): el caso del arrastre */
@@ -487,6 +569,7 @@ void VinylBake(VinylState *v, Model *m)
     if (v->layCount <= 0 && v->paintIdx[0] <= 0 && v->paintIdx[1] <= 0) {
         if (v->hasCanvas) {
             UnloadImage(v->canvas);
+            v->canvas.data = NULL;
             v->hasCanvas = false;
         }
         Texture2D *tex = &m->materials[v->bodyMat].maps[MATERIAL_MAP_ALBEDO].texture;
@@ -573,13 +656,12 @@ void VinylBake(VinylState *v, Model *m)
             }
             float u0 = (cx0 - dx0) / dw, v0 = (cy0 - dy0) / dh;
             float u1 = (cx1 - dx0) / dw, v1 = (cy1 - dy0) / dh;
-            ImageDrawImagePro(&v->canvas, v->decalScaled,
-                              (Rectangle){ u0 * (float)v->decalScaled.width,
-                                           v0 * (float)v->decalScaled.height,
-                                           (u1 - u0) * (float)v->decalScaled.width,
-                                           (v1 - v0) * (float)v->decalScaled.height },
-                              (Rectangle){ cx0, cy0, cx1 - cx0, cy1 - cy0 },
-                              (Vector2){ 0, 0 }, 0.0f, WHITE);
+            VinylBlitImage(&v->canvas, &v->decalScaled,
+                           (Rectangle){ u0 * (float)v->decalScaled.width,
+                                        v0 * (float)v->decalScaled.height,
+                                        (u1 - u0) * (float)v->decalScaled.width,
+                                        (v1 - v0) * (float)v->decalScaled.height },
+                           (Rectangle){ cx0, cy0, cx1 - cx0, cy1 - cy0 });
             /* rect sucio: union de los rects de capa de este horneado */
             Rectangle lr = { cx0, cy0, cx1 - cx0, cy1 - cy0 };
             if (dirtyNow.width <= 0.0f) dirtyNow = lr;
