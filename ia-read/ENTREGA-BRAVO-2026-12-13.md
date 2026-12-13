@@ -287,3 +287,63 @@ Slots 108-124 añadidos al FINAL de g_modelPaths/g_modelNames; ningún índice
 previo cambió. MODEL_COUNT=125. Default sin respuesta de ALFA (protocolo §9):
 asumir que los slots no chocan con el trabajo de ALFA y anotarlo en
 docs/DECISIONES.md en el merge.
+
+---
+
+# ADENDA 3 (post-handoff 2, ~05:30-06:00 UTC): CI cerrado + guardarrailes GLB
+
+## C1. Los 3 pasos de CI rojos de arrastre: CERRADOS (commit 0c66f33)
+- `glb_alfa_scan`: 35 GLB con alfa parcial re-binarizados in-place (+alto2,
+  s2k auditados) → **0 GLBs fuera de umbral**, exit 0.
+- `wheeltest`: allowlist `kSinRuedasOk={"soarerz30"}` (sus ruedas van
+  fusionadas en la carrocería; ver DECISIONES) → **125/125, exit 0**.
+- `vinyl_snap`: default y doc apuntaban a `evo9.glb` inexistente →
+  `evo9h_toon.glb`. exit 0.
+- `vinyl_perf_test` fallaba SOLO con el binario local viejo (refería
+  sr_y7.glb, coche ya eliminado); la fuente actual usa s15_toon y pasa
+  (recompilado y verificado rc=0). CI no afectado.
+
+## C2. Root cause del SEGFAULT y de la detección de ruedas a 0 (con evidencia)
+1. PNG paletizado (modo P + tRNS): stb decodifica pero **rlsw hace SEGFAULT**
+   al subir la textura (reproducible: ae86/evorally/celica wheel_dump 139).
+   PROHIBIDO paletizar. Nota dejada en glb_alpha_binarize.py.
+2. Compactación del BIN sin alinear: rmodels.c `LOAD_ATTRIBUTE` divide
+   `buffer_view->offset/sizeof(componente)` (división entera). Offsets no
+   múltiplos de 4 → raylib lee vértices desplazados (bounding boxes basura,
+   wheel_dump count=0) AUNQUE cgltf_accessor_read_float lee bien. La
+   compactación final alinea CADA bufferView a 4 (verificado con sonda cgltf
+   + probe raylib: mesh0 OK / mesh1+ basura antes del fix).
+3. `buffers[0].byteLength` debe == longitud del chunk BIN (si queda MAYOR,
+   overread → SEGFAULT en carga; verificado: v2 crash vs v3 OK).
+
+## C3. Estado final de los 37 GLB tocados (verificación numérica)
+- Geometría: **0/37 coches con atributos o índices distintos a HEAD**
+  (comparación md5 por atributo y por índices de cada primitivo).
+- `glb_alfa_scan` 0 fuera de umbral; `check_glb_bounds` 37/37 OK.
+- wheel_dump sin SEGFAULT, ruedas detectadas (ae86 15, evorally 12,
+  celica 24, alto2 8, s2k 24, soarer81 2 — igual que antes del cambio).
+- Batería completa de CI local recompilada y en ejecución al cierre
+  (ver sección C5).
+- Dedupe: las imágenes idénticas comparten bufferView (las vistas
+  duplicadas se vacían y la compactación recupera los bytes).
+- Peso: alto2 3266→**2666 KB** (interior 1024→512 NEAREST; LANCZOS
+  AGRANDA los PNG de contenido plano — no usar). Ya no queda ningún
+  coche nuevo >3 MB; **excepción preexistente: s2k_toon 3039 KB**
+  (geometría domina: 341 mallas; texturas ya mínimas; sin raw local
+  para re-exportar; outlier 1.3% sobre norma, pendiente del raw).
+- batch_pipeline.py ahora binariza el alfa post-export (subprocess),
+  verificado regenerando stagea00 desde raw: 19869→8992 tris,
+  757 KB, 7 anclajes, binarizado aplicado.
+
+## C4. Herramientas
+- tools/check_glb_bounds.py (nuevo): validador de bounds/estructura GLB.
+- audit_lights.py: corregido el eje — mide el largo Y (convención morro
+  +Y), antes medía z (alto) y el veredicto no distinguía nada. La señal
+  de materiales light_front/light_tail sigue siendo DÉBIL (los centroides
+  caen cerca del centro: los materiales no están en mallas extremas).
+- Sonda del invernadero (posición y del techo) DESCARTADA como oráculo de
+  orientación: falla calibración (soarer81 correcto +0.36, prelude00
+  yaw180 correcto -0.21). 3/3 sondas geométricas descartadas; la
+  orientación sin verificación visual sigue bloqueada (analyze_image
+  HTTP 403 toda la sesión; renders A-B en build/renders/ab_peso/ y
+  /tmp/renders/b78/).
