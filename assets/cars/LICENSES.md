@@ -144,6 +144,24 @@ los coches; audio_sys.c usa la sintesis por defecto.
 | sunny16_toon.glb | 2000 Nissan Sunny (N16) | outpiston | CC-BY-NC-SA 4.0 | sketchfab.com/3d-models/8615496c9a3c40d6ac190e2454ae1ca8 |
 | z33_toon.glb | 2006 Nissan 350Z (Z33) | outpiston | CC-BY-NC-SA 4.0 | sketchfab.com/3d-models/45ff9a5391f241218842c229a11615a8 |
 
+| capuc91.glb | 2009 Suzuki Capuccino GT Concept   Manhattanese | _rememberWHO_you_is | CC-BY 4.0 | sketchfab.com/3d-models/039e011e4545497ca288f9e131dcfe5b |
+| sera90.glb | TOYOTA SERA scale1-65 lowpoly for 3D-printing | fishermans | CC-BY 4.0 | sketchfab.com/3d-models/778638b049a04ce5905b3781605d694b |
+| n18089.glb | Nissan 180SX 1989 [Updated] | Lexyc16 | CC-BY-NC 4.0 | sketchfab.com/3d-models/562b13e0e8ff40ecb39202b57811b5ef |
+| onevia92.glb | Nissan Onevia [Updated] | Lexyc16 | CC-BY-NC 4.0 | sketchfab.com/3d-models/2fdfe3d9551d4ed088fc1173498456ed |
+| r33gtr95.glb | Nissan Skyline R33 GT-R | greddy295 | CC-BY 4.0 | sketchfab.com/3d-models/9107448c53f3452888f2ccf96acc3d3f |
+| stagea00.glb | 2000 Nissan Stagea AutechVersion 260RS | supercarmodels | CC-BY 4.0 | sketchfab.com/3d-models/a347d59886de434bb7eaaf85ac1e6a2b |
+| soarer81.glb | Toyota Soarer MZ11 Inital D Wangan | niev | CC-BY 4.0 | sketchfab.com/3d-models/9b0992948ec04bd58aa9d6dc9e182ba7 |
+| prelude00.glb | 2000 Honda Prelude Type-S | supercarmodels | CC-BY 4.0 | sketchfab.com/3d-models/656cac2d7e1f4969bf5c750054ee3b2f |
+| prelude85.glb | Honda Prelude II gen low poly | tredeon | CC-BY 4.0 | sketchfab.com/3d-models/f7f99bf2968740f0ba9f33f436770dce |
+| starion87.glb | Mitsubishi Starion GSR-VR | dsm350 | CC-BY 4.0 | sketchfab.com/3d-models/56c780a9e82b4c739517a13b98a8e77a |
+| mark290.glb | Toyota Mark 2 GX/JZX90 | Quoreder | CC-BY-NC 4.0 | sketchfab.com/3d-models/0bdde397bad34501a2a1070489928b95 |
+| mark200.glb | Toyota Mark 2 JZX100/GX100 | Quoreder | CC-BY-NC 4.0 | sketchfab.com/3d-models/8d18fd44cff64f63b266c8283437c2e8 |
+| sile80.glb | Nissan SilEighty [Updated] | Lexyc16 | CC-BY-NC 4.0 | sketchfab.com/3d-models/4d0987132bcc4aa9b5609dc3f979b8e7 |
+| r33lm95.glb | 1995 Nissan Skyline GT-R Skyline R33 LM | ddiaz-design | CC-BY-NC-SA 4.0 | sketchfab.com/3d-models/4d048ecf5ceb4ba29d3a05a77505ee52 |
+| soarerz30.glb | 2017 Toyota Soarer D1GP Zestino Tire Vertex | niev | CC-BY 4.0 | sketchfab.com/3d-models/bb16303b7f6a43558b157c07125b896b |
+| prelude97.glb | Honda Prelude 1997 Free | BlackSnow02 | CC-BY 4.0 | sketchfab.com/3d-models/d539a25580d347a6b3447fdc82031280 |
+| evox08.glb | 2008 Mitsubishi Lancer Evolution X MR CZ4A | Game_mode | CC-BY-NC 4.0 | sketchfab.com/3d-models/83c0a8068cee49e1ad3ca6331016ce89 |
+
 Toon pipeline del proyecto (tools/blender_toon/car_pipeline.py): orientacion,
 corte de ruedas fusionadas, recolor blanco selectivo, decimado. El AE86 trae
 su vinilo "tofu shop" limpiado por recolor blanco (decision de vinilos del
