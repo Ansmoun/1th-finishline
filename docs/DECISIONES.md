@@ -151,3 +151,39 @@ elegir una pista y correr, con visuales hermosos mientras escucho mi música."
   rx7toon/evo5toon/chaserwb/casini75: las etiquetas del fuente no son
   de fiar; casini75 ya verificada por ruedas contradice la etiqueta).
   Verificación visual pendiente (analyze_image 403 toda la sesión).
+- Sondas de orientación DESCARTADAS (3/3): (1) color por extremos
+  (2/16 aciertos), (2) auto_yaw por brillo sobre GLB final (mixto
+  6 vs 2 en calibración), (3) heurística del invernadero (posición y
+  del techo al 12% de altura): falla calibración — soarer81 correcto
+  da techo_frac +0.36 y stagea00 +0.05, mientras prelude00 (yaw180
+  correcto) da -0.21; el habitáculo depende del tipo de coche (van,
+  motor central) y no del morro. La orientación de los 16 coches del
+  batch 7/8 sin verificación visual sigue BLOQUEADA hasta que
+  analyze_image vuelva; renders en /tmp/renders/b78/.
+
+### glb_alpha_binarize (guardarraíles del GLB, lecciones con evidencia)
+- PROHIBIDO paletizar PNG (modo P + tRNS): stb decodifica, pero rlsw
+  (render por software) hace SEGFAULT al subir la textura
+  (wheel_dump 139 en ae86/evorally/celica; reproducible).
+- PROHIBIDO desalinear byteOffset de bufferView: rmodels.c
+  LOAD_ATTRIBUTE divide offset/sizeof(componente) con división
+  entera; un offset no múltiplo de 4 se trunca y raylib lee vértices
+  desplazados (bounding boxes basura, wheel_dump count=0) AUNQUE
+  cgltf_accessor_read_float lee bien. compactar() alinea cada vista
+  a 4 por esto.
+- El dedupe de imágenes idénticas comparte bufferView y pone a 0 la
+  longitud de la vista duplicada; compactar() recupera esos bytes.
+  Cualquier reescritura del BIN debe terminar con
+  buffers[0].byteLength == longitud del chunk BIN (si queda mayor,
+  overread y SEGFAULT en carga).
+- Peso: alto2 3266→2666 KB (texturas interior 1024→512 NEAREST, los
+  reescalados con contenido plano encogen el PNG; LANCZOS los
+  AGRANDA por gradientes). s2k_toon queda en 3039 KB (geometría
+  domina: 341 mallas, texturas ya mínimas; sin raw local para
+  re-exportar con menos tris — outlier preexistente <1.5% sobre la
+  norma, pendiente).
+- CI: los 3 pasos rojos de arrastre cerrados — glb_alfa_scan 0 GLBs
+  fuera de umbral (37 GLB re-binarizados), wheeltest 125/125
+  (allowlist soarerz30), vinyl_snap default evo9h_toon.
+  vinyl_perf_test fallaba solo por binario local viejo (refería
+  sr_y7.glb eliminado); con fuente actual (s15_toon) pasa.
