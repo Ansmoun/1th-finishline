@@ -70,10 +70,17 @@ def process_glb(data):
         has_alpha = img.mode in ('RGBA', 'LA', 'PA') and (
             img.getchannel('A').getextrema()[0] < 255)
         out = io.BytesIO()
-        # PNG siempre: el raylib de referencia no decodifica JPEG
-        # (STBI_NO_JPEG; ver jpeg2png_glb.py y PATCH-raylib-jpeg.md).
-        img.save(out, 'PNG', optimize=True)
-        new_mime = 'image/png'
+        # JPEG para opacas (orden admin 2026-12-13): build.sh habilita
+        # SUPPORT_FILEFORMAT_JPG=1 en rtextures.o (ver PATCH-raylib-jpeg.md,
+        # seccion 'fix definitivo'). Datos y alpha quedan en PNG sin perdida.
+        if data_tex or (img.mode in ('RGBA', 'LA', 'PA')):
+            if img.mode not in ('RGBA', 'RGB'):
+                img = img.convert('RGBA' if data_tex else 'RGB')
+            img.save(out, 'PNG', optimize=True)
+            new_mime = 'image/png'
+        else:
+            img.convert('RGB').save(out, 'JPEG', quality=85, optimize=True)
+            new_mime = 'image/jpeg'
         if len(out.getvalue()) < v['byteLength']:
             new_blob[bvi] = (out.getvalue(), new_mime)
             im['mimeType'] = new_mime

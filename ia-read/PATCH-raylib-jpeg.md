@@ -31,6 +31,19 @@ visor con color correcto (char R−B = +35 coincide con muestreo UV directo +34)
 - Blender post-fix: R−B medio render completo = +110…+122 (coincide con el per-mesh
   Body +121). El gris de láminas anteriores era pre-fix (texturas sin cargar).
 
+## Fix definitivo (orden admin 2026-12-13): decodificacion habilitada
+
+- `build.sh`: tras compilar raylib, recompila SOLO `rtextures.c` con
+  `-DSUPPORT_FILEFORMAT_JPG=1` y sustituye el objeto dentro de
+  `libraylib.a` (idempotente; tambien arregla libs ya compiladas sin JPEG).
+- POR QUE no `RAYLIB_CONFIG_FLAGS` de make: activa `-DEXTERNAL_CONFIG_FLAGS`,
+  que desactiva TODOS los defaults de `config.h` (incluidos los
+  `SUPPORT_MODULE_*`) y deja rtextures.o/rtext.o VACIOS (link roto).
+- Sonda: `LoadImageFromMemory(".jpg")` de un JPEG de prueba devuelve píxel
+  (221,80,60) exacto; build 0 warnings; smoke 25 s exit 124.
+- Consecuencia: `vrm_optimize.py` y `vrm_shrink2.py` vuelven a emitir JPEG
+  q85 para texturas opacas (alpha y normal/metalRough siguen en PNG).
+
 ## Nota: 'Icosphere' fantasma en Blender
 Al importar cualquier VRM (glTF con skin), el importador stock de Blender crea un
 objeto `Icosphere` (42 verts, subdiv 2) como **forma de hueso** para la armadura

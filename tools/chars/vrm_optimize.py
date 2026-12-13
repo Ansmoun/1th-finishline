@@ -278,15 +278,19 @@ def optimize_textures(js0, js, binc, maxdim):
             r = maxdim / max(im.size)
             im = im.resize((max(1, int(im.size[0] * r)), max(1, int(im.size[1] * r))),
                            Image.LANCZOS)
-        # SIEMPRE PNG: raylib se compila con SUPPORT_FILEFORMAT_JPG=0 por
-        # defecto, un JPEG dentro del GLB no carga en el juego.
+        # JPEG para opacas (orden admin 2026-12-13): build.sh habilita
+        # SUPPORT_FILEFORMAT_JPG=1 en rtextures.o, el juego decodifica 1:1
+        # (sonda tools/chars jpg probe + PATCH-raylib-jpeg.md). Con alpha y
+        # texturas de datos (normal/metalRough) seguimos en PNG sin perdida.
         buf = io.BytesIO()
         if alpha:
             im = im.convert('RGBA')
+            im.save(buf, 'PNG', optimize=True)
+            mime = 'image/png'
         else:
             im = im.convert('RGB')
-        im.save(buf, 'PNG', optimize=True)
-        mime = 'image/png'
+            im.save(buf, 'JPEG', quality=85, optimize=True)
+            mime = 'image/jpeg'
         data = buf.getvalue()
         off = 0 if not binc else 0
         img_map[ii] = len(new_images)
@@ -369,7 +373,11 @@ def optimize_vrm(src, dst, tri_budget, maxtex, flip_uv=False):
             for name in ('JOINTS_0', 'WEIGHTS_0'):
                 if name in attrs:
                     new[name] = write_accessor(js, bins, attrs[name], 34962)
-            prim['indices'] = write_accessor(js, bins, nidx, 34963)
+            # SCALAR plano (fix 2026-12-13): nidx es (tris,3); escrito asi
+            # directo producía accessor type=VEC3 en indices, INVALIDO glTF
+            # (raylib lo tolera, Blender 5 no importa). Igual que la ruta de
+            # copia, los indices van planos: count = tris*3, type SCALAR.
+            prim['indices'] = write_accessor(js, bins, nidx.reshape(-1, 1), 34963)
         prim['attributes'] = new
 
     # --- texturas ---

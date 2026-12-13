@@ -16,9 +16,28 @@ fi
 
 RAYLIB_LIB="$RAYLIB_DIR/src/libraylib.a"
 RAYLIB_PLATFORM="${RAYLIB_PLATFORM:-PLATFORM_DESKTOP}"
+case "$RAYLIB_PLATFORM" in
+    PLATFORM_MEMORY) RAYLIB_RTEXTURES_DEFS="-DPLATFORM_MEMORY -DGRAPHICS_API_OPENGL_SOFTWARE" ;;
+    *)               RAYLIB_RTEXTURES_DEFS="-DPLATFORM_DESKTOP -DGRAPHICS_API_OPENGL_33" ;;
+esac
 if [ ! -f "$RAYLIB_LIB" ]; then
     echo "Compilando raylib en $RAYLIB_DIR/src ..."
     ( cd "$RAYLIB_DIR/src" && make PLATFORM=$RAYLIB_PLATFORM -j"$(nproc)" )
+fi
+
+# Orden admin 2026-12-13: decodificacion JPEG habilitada. Se recompila SOLO
+# rtextures.c con SUPPORT_FILEFORMAT_JPG=1 y se sustituye el objeto dentro
+# de libraylib.a (idempotente: tambien arregla libs ya compiladas sin JPEG).
+# NOTA: NO usar RAYLIB_CONFIG_FLAGS aqui: -DEXTERNAL_CONFIG_FLAGS desactiva
+# TODOS los defaults de config.h (SUPPORT_MODULE_*) y deja rtextures vacio.
+if [ -f "$RAYLIB_LIB" ]; then
+    ( cd "$RAYLIB_DIR/src" \
+      && gcc -c rtextures.c -O1 -std=c99 -Wall \
+           -DSUPPORT_FILEFORMAT_JPG=1 \
+           -I"$RAYLIB_DIR/src" \
+           $RAYLIB_RTEXTURES_DEFS \
+      && ar r "$RAYLIB_LIB" rtextures.o ) \
+      || { echo "Error: no se pudo habilitar JPEG en rtextures.o" >&2; exit 1; }
 fi
 
 mkdir -p build
