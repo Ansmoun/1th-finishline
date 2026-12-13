@@ -888,6 +888,21 @@ def main():
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     cp.export(meshes, out)
     cp.strip_blend(out, [m.name for m in bpy.data.materials])
+    # alfa parcial (1..254) en texturas RGBA: binarizar con cutoff 0.5
+    # post-export (leccion Hito 6 / sonda CI glb_alfa_scan)
+    try:
+        import subprocess
+        binz = os.path.join(os.path.dirname(os.path.dirname(
+            os.path.dirname(os.path.abspath(__file__)))),
+            "tools", "glb_alpha_binarize.py")
+        r = subprocess.run(["python3", binz, out, out],
+                           capture_output=True, text=True, timeout=120)
+        if r.returncode == 0 and "0 imagenes" not in r.stdout:
+            log("alfa binarizado: %s" % r.stdout.strip().splitlines()[-1][:80])
+        elif r.returncode != 0:
+            log("AVISO: binarizado alfa fallo: %s" % r.stderr.strip()[:80])
+    except Exception as e:
+        log("AVISO: binarizado alfa no disponible: %s" % e)
     peso = os.path.getsize(out)
 
     # --- anclajes

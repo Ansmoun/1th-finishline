@@ -52,6 +52,40 @@ def write_glb(path, js, bin_data):
     open(path, "wb").write(out)
 
 
+def compactar(js, bin_data):
+    """Reempaqueta el BIN en orden de bufferViews quitando huecos y vistas
+    vacias (dedupe). CRITICO: cada byteOffset nuevo debe ser multiplo de 4:
+    raylib (rmodels.c LOAD_ATTRIBUTE) divide offset/sizeof(componente) con
+    division entera; un offset no alineado se trunca y los vertices se leen
+    desplazados (verificado 2026-12-13: wheel_dump count=0 con basura en
+    bounding boxes)."""
+    plan = []
+    cursor = 0
+    for bv in js.get("bufferViews", []):
+        ln = bv.get("byteLength", 0)
+        if ln <= 0:
+            plan.append((bv, cursor, 0))
+            continue
+        cursor += (-cursor) % 4
+        off = bv.get("byteOffset", 0)
+        plan.append((bv, cursor, ln))
+        nuevo_datos = bin_data[off:off + ln]
+        cursor += ln
+    while cursor % 4:
+        cursor += 1
+    if cursor >= len(bin_data):
+        return bin_data, 0
+    nuevo = bytearray(cursor)
+    for bv, off, ln in plan:
+        if ln <= 0:
+            bv["byteOffset"] = off
+            continue
+        old = bv.get("byteOffset", 0)
+        nuevo[off:off + ln] = bin_data[old:old + ln]
+        bv["byteOffset"] = off
+    return nuevo, len(bin_data) - len(nuevo)
+
+
 def main():
     src, dst = sys.argv[1], sys.argv[2]
     chunks = read_glb(src)
@@ -71,13 +105,20 @@ def main():
             continue
         a = np.array(img.convert("RGBA"))[..., 3]
         partial = int(((a > 0) & (a < 255)).sum())
-        if partial == 0:
+        if (a >= 255).all():
+            continue
+        if img.mode == "P" or img.mode == "L":
             continue
         rgba = np.array(img.convert("RGBA"))
-        rgba[..., 3] = np.where(rgba[..., 3] >= 128, 255, 0)
+        if partial > 0:
+            rgba[..., 3] = np.where(rgba[..., 3] >= 128, 255, 0)
+        binaria = not ((rgba[..., 3] > 0) & (rgba[..., 3] < 255)).any()
         buf = io.BytesIO()
-        Image.fromarray(rgba, "RGBA").save(buf, "PNG")
+        Image.fromarray(rgba, "RGBA").save(buf, "PNG", optimize=True)
         new = buf.getvalue()
+        # NOTA: NO paletizar (PNG modo P con tRNS): stb lo decodifica pero
+        # el render por software (rlsw) hace SEGFAULT al subir esa textura
+        # (verificado 2026-12-13: ae86/evorally/celica wheel_dump 139).
         name = im.get("name", im.get("uri", "?"))
         if len(new) <= ln:
             bin_data[off:off + ln] = new + b"\x00" * (ln - len(new))
@@ -91,6 +132,28 @@ def main():
             bv["byteLength"] = len(new)
         fixed += 1
         print(f"  {name}: alfa parcial {partial} -> 0 ({len(new)} bytes)")
+    dedup = 0
+    vistos = {}
+    for im in js.get("images", []):
+        if "bufferView" not in im:
+            continue
+        bv = js["bufferViews"][im["bufferView"]]
+        off, ln = bv.get("byteOffset", 0), bv["byteLength"]
+        datos = bytes(bin_data[off:off + ln])
+        if datos in vistos:
+            if im["bufferView"] != vistos[datos]:
+                im["bufferView"] = vistos[datos]
+                bv["byteLength"] = 0
+                dedup += 1
+        else:
+            vistos[datos] = im["bufferView"]
+    if dedup:
+        print(f"  {dedup} imagenes duplicadas -> bufferView compartido")
+    bin_data, ahorrados = compactar(js, bin_data)
+    if ahorrados:
+        print(f"  BIN compactado: {ahorrados} bytes liberados")
+    if js.get("buffers"):
+        js["buffers"][0]["byteLength"] = len(bin_data)
     write_glb(dst, js, bytes(bin_data))
 
     chk = json.loads(read_glb(dst)[0][1])

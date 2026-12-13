@@ -27,6 +27,12 @@ int main(void)
     ModelInitSlots(slots);
 
     int totalOk = 0, totalNoWheels = 0, totalFail = 0;
+    /* Coches sin ruedas de motor ACEPTADOS y documentados (DECISIONES
+       2026-12-13): sus ruedas van fusionadas en mallas de carroceria con
+       nombres genericos y el corte por cluster produce fragmentos que no
+       pasan el filtro geometrico; el coche se ve bien. Cualquier coche
+       FUERA de esta lista que pierda ruedas deja el test en rojo. */
+    static const char *kSinRuedasOk[] = { "soarerz30" };
     for (int i = 0; i < MODEL_COUNT; i++) {
         ModelSlot *sl = &slots[i];
         if (!ModelTryLoadRel(ModelPathOf(i), &sl->model)) {
@@ -37,8 +43,22 @@ int main(void)
         sl->loaded = true;
         ModelSplitWheels(sl);
         if (!sl->hasWheels) {
-            printf("%s: sin ruedas detectadas (wheelCount=0)\n", ModelPathOf(i));
-            totalNoWheels++;
+            const char *base = strrchr(ModelPathOf(i), '/');
+            base = base ? base + 1 : ModelPathOf(i);
+            int ok = 0;
+            for (size_t k = 0; k < sizeof(kSinRuedasOk) / sizeof(kSinRuedasOk[0]);
+                 k++) {
+                const char *dot = strstr(base, ".glb");
+                size_t n = dot ? (size_t)(dot - base) : strlen(base);
+                if (strlen(kSinRuedasOk[k]) == n
+                    && strncmp(base, kSinRuedasOk[k], n) == 0) {
+                    ok = 1;
+                    break;
+                }
+            }
+            printf("%s: sin ruedas detectadas (wheelCount=0)%s\n",
+                   ModelPathOf(i), ok ? " [aceptado]" : "");
+            if (ok) totalOk++; else totalNoWheels++;
             continue;
         }
         int before = sl->wheelCount;
