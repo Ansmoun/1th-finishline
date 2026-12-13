@@ -506,7 +506,7 @@ def main():
     src = argv[0]
     out = argv[1]
     cid = argv[2]
-    args = {"len": 4.4, "tris": 35000, "yaw": "auto", "informe": ""}
+    args = {"len": 4.4, "tris": 9000, "yaw": "auto", "informe": ""}
     i = 3
     while i < len(argv):
         if argv[i] == "--len":
@@ -583,8 +583,23 @@ def main():
     classify_provisional_by_color(meshes)
     cp.strip_pbr(meshes)
 
-    # --- presupuesto
-    cp.decimate(meshes, {}, budget=args["tris"])
+    # --- presupuesto (decimado real): reparto proporcional solo en las
+    # mallas de carroceria; las ruedas quedan intactas (radio y llanta
+    # exactos para tuning). Si aun asi se pasa, tambien se deciman.
+    budget = args["tris"]
+    wheel_obs = set(sep) if sep else set()
+    total = sum(len(ob.data.polygons) for ob in meshes)
+    total_body = sum(len(ob.data.polygons) for ob in meshes
+                     if ob not in wheel_obs)
+    if total_body > budget:
+        plan = {ob.name: budget / float(total_body) for ob in meshes
+                if ob not in wheel_obs and len(ob.data.polygons) > 0}
+        cp.decimate(meshes, plan, budget=budget)
+    total2 = sum(len(ob.data.polygons) for ob in meshes)
+    if total2 > budget:
+        plan2 = {ob.name: budget / float(total2) for ob in meshes
+                 if len(ob.data.polygons) > 0}
+        cp.decimate(meshes, plan2, budget=budget)
     resize_textures(meshes, 1024)
 
     tris_despues = 0
