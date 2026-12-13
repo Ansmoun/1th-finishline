@@ -86,6 +86,18 @@ los coches; audio_sys.c usa la sintesis por defecto.
 | rx7st_toon.glb | Mazda RX-7 Stylised | sheldonj99 | CC-BY 4.0 | sketchfab.com/3d-models/898e9be8 |
 | s14st_toon.glb | Nissan Silvia S14 | Streetsraker | CC-BY 4.0 | sketchfab.com/3d-models/f1a862c0 |
 | sx180_toon.glb | Nissan 180SX Minicar | Car2022 | CC-BY 4.0 | sketchfab.com/3d-models/56e8a03f |
+| mr2sw20_toon.glb | 1994 Toyota MR2 SW20 | supercarmodels | CC-BY 4.0 | sketchfab.com/3d-models/9f063dc7 |
+| s15or_toon.glb | 2000 Nissan Silvia Spec-R | outpiston | CC-BY-NC-SA 4.0 | sketchfab.com/3d-models/dd63ddbf |
+| s15var_toon.glb | Nissan Silvia Varietta (S15) '00 | Asadawut.Kaewma | CC-BY 4.0 | sketchfab.com/3d-models/901f267d |
+| az1_toon.glb | Low Poly Autozam AZ-1 | melonlemonmolen | CC-BY 4.0 | sketchfab.com/3d-models/bf34e101 |
+| keitruck_toon.glb | Simple Kei Truck | spookyghostboo | CC-BY 4.0 | sketchfab.com/3d-models/fb477a60 |
+| impreza06_toon.glb | 2006 Subaru Impreza WRX STI | iammoney45 | CC-BY 4.0 | sketchfab.com/3d-models/d2a7a11f |
+| is200t_toon.glb | Lexus IS200 tuned lowpoly | fishermans | CC-BY 4.0 | sketchfab.com/3d-models/eda781ec |
+| nsxr02_toon.glb | Honda NSX-R (2002) | VuckyZ123 | CC-BY 4.0 | sketchfab.com/3d-models/3dbd0207 |
+| s13lx_toon.glb | Nissan Silvia S13 [Updated] | Lexyc16 | CC-BY-NC 4.0 | sketchfab.com/3d-models/e398ad20 |
+| supraa80_toon.glb | Toyota Supra (A80) 1993 | Lexyc16 | CC-BY-NC 4.0 | sketchfab.com/3d-models/dd897d78 |
+| mr2b_toon.glb | MR2 | IamBiscoito | CC-BY 4.0 | sketchfab.com/3d-models/dd170d6c |
+| civictc1_toon.glb | Honda Civic Type-R TC1 | heynic (www.vecarz.com) | CC-BY 4.0 | sketchfab.com/3d-models/62d7f8d3 |
 
 Toon pipeline del proyecto (tools/blender_toon/car_pipeline.py): orientacion,
 corte de ruedas fusionadas, recolor blanco selectivo, decimado. El AE86 trae

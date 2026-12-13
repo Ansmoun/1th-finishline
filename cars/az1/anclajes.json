@@ -1,0 +1,147 @@
+{
+ "id": "az1",
+ "dimensiones": {
+  "len": 3.3,
+  "wid": 1.657,
+  "hgt": 1.141
+ },
+ "convencion": "morro +Y, arriba +Z, derecha +X; origen centro X/Y, suelo z=0; frac = [x/wid, y/len, z_suelo/len]",
+ "zonas": {
+  "capo": {
+   "centroide": [
+    0.0001,
+    1.0803,
+    0.3757
+   ],
+   "normal": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "caras": 184,
+   "frac": [
+    0.0001,
+    0.3274,
+    0.2691
+   ]
+  },
+  "bumper_front": {
+   "centroide": [
+    0.0317,
+    1.6045,
+    -0.0226
+   ],
+   "normal": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "caras": 87,
+   "frac": [
+    0.0191,
+    0.4862,
+    0.1484
+   ],
+   "anclajes_extra": [
+    {
+     "rol": "esquina_izq",
+     "centroide": [
+      -0.565,
+      1.6045,
+      -0.0226
+     ],
+     "frac": [
+      -0.3409,
+      0.4862,
+      0.1484
+     ]
+    },
+    {
+     "rol": "esquina_der",
+     "centroide": [
+      0.6284,
+      1.6045,
+      -0.0226
+     ],
+     "frac": [
+      0.3791,
+      0.4862,
+      0.1484
+     ]
+    },
+    {
+     "rol": "centro",
+     "centroide": [
+      0.0317,
+      1.6045,
+      -0.0226
+     ],
+     "frac": [
+      0.0191,
+      0.4862,
+      0.1484
+     ]
+    }
+   ]
+  },
+  "bumper_rear": {
+   "centroide": [
+    0.0028,
+    -1.533,
+    -0.1284
+   ],
+   "normal": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "caras": 238,
+   "frac": [
+    0.0017,
+    -0.4645,
+    0.1163
+   ],
+   "anclajes_extra": [
+    {
+     "rol": "esquina_izq",
+     "centroide": [
+      -0.5939,
+      -1.533,
+      -0.1284
+     ],
+     "frac": [
+      -0.3583,
+      -0.4645,
+      0.1163
+     ]
+    },
+    {
+     "rol": "esquina_der",
+     "centroide": [
+      0.5995,
+      -1.533,
+      -0.1284
+     ],
+     "frac": [
+      0.3617,
+      -0.4645,
+      0.1163
+     ]
+    },
+    {
+     "rol": "centro",
+     "centroide": [
+      0.0028,
+      -1.533,
+      -0.1284
+     ],
+     "frac": [
+      0.0017,
+      -0.4645,
+      0.1163
+     ]
+    }
+   ]
+  }
+ }
+}

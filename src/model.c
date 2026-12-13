@@ -412,6 +412,18 @@ static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/cars/rx7st_toon.glb",
     "assets/cars/s14st_toon.glb",
     "assets/cars/sx180_toon.glb",
+    "assets/cars/mr2sw20_toon.glb",
+    "assets/cars/s15or_toon.glb",
+    "assets/cars/s15var_toon.glb",
+    "assets/cars/az1_toon.glb",
+    "assets/cars/keitruck_toon.glb",
+    "assets/cars/impreza06_toon.glb",
+    "assets/cars/is200t_toon.glb",
+    "assets/cars/nsxr02_toon.glb",
+    "assets/cars/s13lx_toon.glb",
+    "assets/cars/supraa80_toon.glb",
+    "assets/cars/mr2b_toon.glb",
+    "assets/cars/civictc1_toon.glb",
 };
 
 static const char *g_modelNames[MODEL_COUNT] = {
@@ -466,6 +478,18 @@ static const char *g_modelNames[MODEL_COUNT] = {
     "Tsubasa SA Street (toon)",
     "Tsurugi 14 Street (toon)",
     "Hoshino SX-180 (toon)",
+    "Hoshino M-2 Midship (toon)",
+    "Tsurugi 15 Origin (toon)",
+    "Tsurugi 15 Vario (toon)",
+    "Hana A-Z Kei (toon)",
+    "Keito K-T Bed (toon)",
+    "Kaze G4 Rally (toon)",
+    "Kurogane AS-200 (toon)",
+    "Kurogane NR-X 02 (toon)",
+    "Tsurugi 13 Luxe (toon)",
+    "Raijin A-80 Turbo (toon)",
+    "Hoshino M-2 Classic (toon)",
+    "Kaze CT-R Racing (toon)",
 };
 
 #define PREF_COUNT 2
@@ -623,7 +647,9 @@ bool ModelSplitWheels(ModelSlot *slot)
         float cy = 0.5f * (wb.min.y + wb.max.y);
         float cz = 0.5f * (wb.min.z + wb.max.z);
         if (ex > 0.65f * half.x || ez > 0.75f * half.z) continue;
-        if (ey > 1.20f * half.y) continue;
+        /* 1.30: el is200t trae ruedas de 0.90 m (62% de la altura);
+           el filtro de centro bajo (cy) evita falsos positivos */
+        if (ey > 1.30f * half.y) continue;
         if (fabsf(cx) < 0.35f * half.x) continue;
         if (cy > 0.10f * half.y) continue;
 
