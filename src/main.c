@@ -1449,15 +1449,15 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
         }
         if (car->drifting && fabsf(latV) > 3.0f && spd > 5.0f) {
             s_fxAcc += dt;
-            while (s_fxAcc >= 0.035f) {
-                s_fxAcc -= 0.035f;
+            while (s_fxAcc >= 0.030f) {
+                s_fxAcc -= 0.030f;
                 s_fxWheel ^= 1;
                 float side = s_fxWheel ? 0.80f : -0.80f;
                 Vector3 wp = { car->position.x - fwd.x * 1.30f + rgt.x * side,
                                car->position.y - 0.30f,
                                car->position.z - fwd.z * 1.30f + rgt.z * side };
-                Vector3 vv = { rgt.x * latV * 0.35f, 1.1f, rgt.z * latV * 0.35f };
-                DriftFxSpawn(wp, vv, 0.45f, 0.7f);
+                Vector3 vv = { rgt.x * latV * 0.35f, 1.4f, rgt.z * latV * 0.35f };
+                DriftFxSpawn(wp, vv, 0.55f, 1.1f);
                 if (s_markAcc >= 0.07f) {
                     s_markAcc = 0.0f;
                     float sk = strength / 20.0f;
@@ -1466,7 +1466,23 @@ static void UpdateGameplayState(Car *car, ChaseCam *cc, ModelSlot *slots, int *c
                     if (wp.y > -900.0f)
                         DriftMarkAdd(wp, car->yaw, sk);
                 }
-                s_markAcc += 0.035f;
+                s_markAcc += 0.030f;
+            }
+        } else if (car->throttleInput > 0.7f && spd > 0.5f && spd < 6.0f
+                   && !car->sus_airborne) {
+            /* quemada en salida (rueda trasera patinando a poco velocidad):
+               humo directo detras del eje trasero */
+            static float s_burnAcc = 0.0f;
+            s_burnAcc += dt;
+            while (s_burnAcc >= 0.050f) {
+                s_burnAcc -= 0.050f;
+                s_fxWheel ^= 1;
+                float side = s_fxWheel ? 0.80f : -0.80f;
+                Vector3 wp = { car->position.x - fwd.x * 1.30f + rgt.x * side,
+                               car->position.y - 0.25f,
+                               car->position.z - fwd.z * 1.30f + rgt.z * side };
+                Vector3 vv = { rgt.x * 0.5f, 1.6f, rgt.z * 0.5f };
+                DriftFxSpawn(wp, vv, 0.50f, 0.9f);
             }
         } else {
             s_fxAcc = 0.0f;

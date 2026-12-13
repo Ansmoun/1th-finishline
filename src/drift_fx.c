@@ -120,9 +120,13 @@ void DriftFxDraw(Camera3D cam)
         const DriftPuff *p = &s_p[i];
         if (!p->alive) continue;
         float t = p->age / p->life;
-        float size = p->size0 * (1.0f + 2.2f * t);
-        unsigned char a = (unsigned char)(150.0f * (1.0f - t) * (1.0f - t));
-        DrawBillboard(cam, tex, p->pos, size, (Color){ 205, 205, 210, a });
+        /* queja admin 2026-12-12 (humo imperceptible): nube mas grande y
+           mas densa, con fade mas gordo (antes alpha 150*(1-t)^2 moria a
+           la mitad de vida) */
+        float size = p->size0 * (1.0f + 3.2f * t);
+        unsigned char a = (unsigned char)(190.0f * (1.0f - t)
+                                          * (1.0f - 0.70f * t));
+        DrawBillboard(cam, tex, p->pos, size, (Color){ 225, 225, 230, a });
     }
 }
 

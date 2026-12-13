@@ -94,6 +94,70 @@ int main(void)
              ms, DRIFT_MARK_MAX);
     Check("coste de marcas", ms < 0.2, buf);
 
+    /* 5: queja admin 2026-12-12 (humo imperceptible): A/B por pixeles.
+       Una nube fresca (t~0.1) frente a la camara debe encender muchos
+       pixeles claros; la misma nube casi extinguida (t~0.85) deja
+       bastante menos (el fade sigue existiendo). */
+    {
+        int W = GetScreenWidth(), H = GetScreenHeight();
+        Camera3D c2 = { 0 };
+        c2.position = (Vector3){ 0, 0.5f, 1.8f };
+        c2.target = (Vector3){ 0, 0.5f, 0.0f };
+        c2.up = (Vector3){ 0, 1, 0 };
+        c2.fovy = 60.0f;
+        c2.projection = CAMERA_PERSPECTIVE;
+        DriftFxReset();
+        DriftFxSpawn((Vector3){ 0, 0.5f, 0.0f }, (Vector3){ 0, 0.2f, 0 },
+                     0.55f, 1.1f);
+        BeginDrawing();
+        ClearBackground(BLACK);
+        BeginMode3D(c2);
+        DriftFxDraw(c2);
+        EndMode3D();
+        EndDrawing();
+        TakeScreenshot("/tmp/drift_fresh.png");
+        Image shot = LoadImage("/tmp/drift_fresh.png");
+        ImageFlipVertical(&shot);
+        ExportImage(shot, "/tmp/drift_fresh.png");
+        UnloadImage(shot);
+
+        DriftFxReset();
+        DriftFxSpawn((Vector3){ 0, 0.5f, 0.0f }, (Vector3){ 0, 0.2f, 0 },
+                     0.55f, 1.1f);
+        for (int i = 0; i < 56; i++) DriftFxUpdate(1.0f / 60.0f);
+        BeginDrawing();
+        ClearBackground(BLACK);
+        BeginMode3D(c2);
+        DriftFxDraw(c2);
+        EndMode3D();
+        EndDrawing();
+        TakeScreenshot("/tmp/drift_old.png");
+        shot = LoadImage("/tmp/drift_old.png");
+        ImageFlipVertical(&shot);
+        ExportImage(shot, "/tmp/drift_old.png");
+        UnloadImage(shot);
+
+        Image a = LoadImage("/tmp/drift_fresh.png");
+        Image b = LoadImage("/tmp/drift_old.png");
+        Color *pa = LoadImageColors(a);
+        Color *pb = LoadImageColors(b);
+        int litA = 0, litB = 0;
+        for (int i = 0; i < W * H; i++) {
+            if (pa[i].r > 60 && pa[i].g > 60) litA++;
+            if (pb[i].r > 60 && pb[i].g > 60) litB++;
+        }
+        UnloadImageColors(pa);
+        UnloadImageColors(pb);
+        UnloadImage(a);
+        UnloadImage(b);
+        snprintf(buf, sizeof(buf), "pixeles claros fresca=%d vs vieja=%d",
+                 litA, litB);
+        Check("P-humo: la nube fresca es visible (>= 40 px claros)",
+              litA >= 40, buf);
+        Check("P-humo: el fade existe (fresca ~3x la extinguida)",
+              litA > litB * 3 && litB < litA, buf);
+    }
+
     printf("%s\n", g_fails == 0 ? "DRIFT_FX TODO OK" : "DRIFT_FX FALLOS");
     CloseWindow();
     return g_fails == 0 ? 0 : 1;
