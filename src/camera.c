@@ -20,6 +20,22 @@
 #define CAM_ROLL_MAX     0.06f     /* ~3.4 deg, sutil */
 #define CAM_ROLL_K       3.5f
 #define CAM_SHAKE_DECAY  6.0f
+
+/* G-D (game-feel): FOV punch al aterrizar. Transicion aire->contacto con
+ * impacto vertical (|heaveV|) suficiente: abre el FOV un golpe breve que
+ * decae exp; sutil (max +0.14 deg), nunca molesto. */
+#define CAM_LAND_MIN_HEAVE 1.0f   /* m/s de heave para considerar impacto */
+#define CAM_LAND_PUNCH_MIN 0.04f  /* deg con impacto justo al umbral */
+#define CAM_LAND_PUNCH_MAX 0.14f  /* deg con impacto fuerte (acotado) */
+#define CAM_LAND_DECAY     6.0f
+/* estado del punch (uno por proceso: solo hay una ChaseCam activa) */
+static bool  s_landPrevAir = false;
+static float s_landFovPunch = 0.0f;
+static void LandFovPunchReset(void)
+{
+    s_landPrevAir = false;
+    s_landFovPunch = 0.0f;
+}
 #define CAM_VIB_OFFROAD  0.014f    /* vibracion fuera de pista a v fundo */
 
 /* Hito 2: presets. Cada preset fija base de dist/altura/lookAhead/FOV y
@@ -261,8 +277,21 @@ void ChaseCamUpdate(ChaseCam *cc, const Car *car, float dt) {
     float fovDes = fovBase + fminf(vAbs * CAM_FOV_VEL, CAM_FOV_MAX);
     if (car->nitroActive) fovDes += CAM_FOV_NITRO;
     float af = 1.0f - expf(-CAM_FOV_K * dt);
+    /* G-D: punch de aterrizaje (aire->contacto con heaveV fuerte) */
+    if (s_landPrevAir && !car->sus_airborne) {
+        float impact = fabsf(car->sus_heaveV);
+        if (impact > CAM_LAND_MIN_HEAVE) {
+            float p = CAM_LAND_PUNCH_MIN
+                    + (CAM_LAND_PUNCH_MAX - CAM_LAND_PUNCH_MIN)
+                    * fminf((impact - CAM_LAND_MIN_HEAVE) / 6.0f, 1.0f);
+            if (p > s_landFovPunch) s_landFovPunch = p;
+        }
+    }
+    s_landPrevAir = car->sus_airborne;
+    s_landFovPunch *= expf(-CAM_LAND_DECAY * dt);
+    if (s_landFovPunch < 0.001f) s_landFovPunch = 0.0f;
     cc->fov += (fovDes - cc->fov) * af;
-    cc->cam.fovy = cc->fov;
+    cc->cam.fovy = cc->fov + s_landFovPunch;
 
     /* roll sutil con la G lateral (inclinacion del vector up); en las
      * camaras rigid el roll es el del COCHE (el capo inclina con el) */
@@ -286,5 +315,7 @@ void ChaseCamSnap(ChaseCam *cc, const Car *car) {
     cc->cam.fovy = cc->fov;
     cc->roll = 0.0f;
     cc->shake = 0.0f;
+    /* G-D: sin punch heredado tras un snap (reposicion de camara) */
+    LandFovPunchReset();
     cc->cam.up = (Vector3){ 0.0f, 1.0f, 0.0f };
 }

@@ -122,6 +122,56 @@ int main(void)
           dxCap < 0.2f
           && fabsf(cc4.cam.position.y - (car.position.y + 1.10f)) < 0.1f, buf);
 
+    /* G-D: FOV punch al aterrizar (aire->contacto con impacto vertical).
+     * A/B: aterrizaje duro (heaveV -6 m/s) abre el FOV por encima del
+     * crucero; aterrizaje suave (heaveV -0.2) no lo mueve. */
+    {
+        ChaseCam cl; ChaseCamInit(&cl);
+        cl.fovUser = 60.0f;
+        for (int i = 0; i < 60; i++) {
+            car.sus_airborne = true;
+            car.sus_heaveV = -6.0f;
+            ChaseCamUpdate(&cl, &car, 1.0f / 60.0f);
+        }
+        float fovCrucero = cl.cam.fovy;
+        car.sus_airborne = false;
+        car.sus_heaveV = -6.0f;
+        ChaseCamUpdate(&cl, &car, 1.0f / 60.0f);
+        float fovAterrizaje = cl.cam.fovy;
+        float punchDuro = fovAterrizaje - fovCrucero;
+
+        ChaseCam cs; ChaseCamInit(&cs);
+        cs.fovUser = 60.0f;
+        for (int i = 0; i < 60; i++) {
+            car.sus_airborne = true;
+            car.sus_heaveV = -0.2f;
+            ChaseCamUpdate(&cs, &car, 1.0f / 60.0f);
+        }
+        float baseSuave = cs.cam.fovy;
+        car.sus_airborne = false;
+        car.sus_heaveV = -0.2f;
+        ChaseCamUpdate(&cs, &car, 1.0f / 60.0f);
+        float punchSuave = cs.cam.fovy - baseSuave;
+
+        snprintf(buf, sizeof(buf), "punch duro=%.3f deg suave=%.3f deg (max 0.15)",
+                 punchDuro, punchSuave);
+        Check("G-D: el aterrizaje duro abre el FOV (punch 0.04-0.15 deg)",
+              punchDuro > 0.03f && punchDuro <= 0.15f, buf);
+        Check("G-D: el aterrizaje suave no abre el FOV (sutil)",
+              punchSuave < 0.005f, buf);
+
+        float fovDecay = cl.cam.fovy;
+        for (int i = 0; i < 90; i++)
+            ChaseCamUpdate(&cl, &car, 1.0f / 60.0f);
+        snprintf(buf, sizeof(buf), "fov 1.5 s tras aterrizar: %.3f -> %.3f",
+                 fovAterrizaje, cl.cam.fovy);
+        Check("G-D: el punch decae en ~1.5 s (vuelve al crucero)",
+              fabsf(cl.cam.fovy - fovCrucero) < 0.5f
+              && cl.cam.fovy < fovAterrizaje - 0.01f, buf);
+        (void)fovDecay;
+        car.sus_heaveV = 0.0f;
+    }
+
     printf("%s\n", g_fails == 0 ? "CAMERA_TEST OK" : "CAMERA_TEST FAIL");
     return g_fails;
 }
