@@ -23,6 +23,8 @@ float   TrackModelHeightAtRef(float x, float z, float yRef);
 void    TrackModelSlopeAt(float x, float z, float *sX, float *sZ);
 void    TrackModelSlopeAtRef(float x, float z, float yRef, float *sX, float *sZ);
 bool    TrackModelOnRoad(float x, float z);
+/* QA: resetea la cache de la cinta anti-grietas (tools/ribbon_qa.c) */
+void    TrackModelRibbonTestReset(void);
 bool    TrackModelWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen);
 Vector3 TrackModelStartPos(void);
 float   TrackModelStartYaw(void);

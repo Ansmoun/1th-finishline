@@ -19,6 +19,7 @@
 #endif
 
 static void TmAmbienceDraw(void);
+static void TmCrackRibbonDraw(void);
 static bool TmTrafficHit(float x, float z, float radius, Vector2 *normal,
                          float *pen);
 
@@ -438,6 +439,7 @@ void TrackModelDraw(void)
             DrawMesh(s_model.meshes[i],
                      s_model.materials[s_model.meshMaterial[i]], ident);
     rlEnableDepthMask();
+    TmCrackRibbonDraw();
     TmAmbienceDraw();
 }
 
@@ -684,6 +686,114 @@ static Vector3 TmRoutePos(float idxF, float *yawOut)
                       a.y + (b.y - a.y) * f,
                       a.z + (b.z - a.z) * f };
 }
+
+/* --- Cinta anti-grietas (fallas graficas Torcs, queja 2026-12-12) ---
+ * Tira de asfalto a lo largo de la .route, 15 cm por debajo de la via:
+ * rellena los huecos geometricos de los GLB de Torcs (medidos: hasta 10%
+ * del corredor en aalborg, 2.8% en ole-road-1). Modo inmediato rlgl: los
+ * meshes construidos en runtime no pintan en el raster software (RLSW);
+ * el camino inmediato (el de rshapes) si. Doble winding: rlglInit activa
+ * backface culling y se desactiva solo durante la cinta. */
+#define TM_RIBBON_W_MIN  2.5f
+#define TM_RIBBON_DROP   0.15f
+
+/* Anchura adaptativa: la cinta nunca debe asomar fuera de la via (en las
+ * pistas Torcs la calzada es estrecha); se mide con TrackModelOnRoad una
+ * vez por pista y queda cacheada en s_ribbonW. */
+static float *s_ribbonW = NULL;
+static float *s_ribbonD = NULL;
+static int s_ribbonWIdx = -1;
+
+static float TmRibbonWidth(int i)
+{
+    const float steps[] = { 7.5f, 6.5f, 5.5f, 4.5f, 3.5f, 2.5f };
+    Vector3 p = RoutePointAt(i);
+    Vector3 a = RoutePointAt((i - 1 + RouteCount()) % RouteCount());
+    Vector3 b = RoutePointAt((i + 1) % RouteCount());
+    float dx = b.x - a.x, dz = b.z - a.z;
+    float len = sqrtf(dx * dx + dz * dz);
+    if (len < 1e-4f) len = 1.0f;
+    float nx = -dz / len, nz = dx / len;
+    for (int k = 0; k < 6; k++) {
+        float w = steps[k];
+        if (TrackModelOnRoad(p.x + nx * w, p.z + nz * w) &&
+            TrackModelOnRoad(p.x - nx * w, p.z - nz * w))
+            return w;
+    }
+    return TM_RIBBON_W_MIN;
+}
+
+static void TmCrackRibbonDraw(void)
+{
+    int n = RouteCount();
+    if (!s_loaded || n < 8) return;
+    if (s_ribbonWIdx != s_idx || s_ribbonW == NULL) {
+        RL_FREE(s_ribbonW);
+        RL_FREE(s_ribbonD);
+        s_ribbonW = (float *)RL_MALLOC(sizeof(float) * (size_t)n);
+        s_ribbonD = (float *)RL_MALLOC(sizeof(float) * (size_t)n);
+        for (int i = 0; i < n; i++) {
+            s_ribbonW[i] = TmRibbonWidth(i);
+            /* Profundidad adaptativa: donde la via queda por debajo de la
+             * ruta (ole-road-1: hasta -0.57 m) la cinta a -0.15 fijo se
+             * pintaria ENCIMA de la calzada; se hunde bajo el minimo local. */
+            float dy[3];
+            for (int k = 0; k < 3; k++) {
+                Vector3 r = RoutePointAt((i - 1 + k + n) % n);
+                dy[k] = TrackModelHeightAt(r.x, r.z) - r.y;
+            }
+            float dmin = dy[0];
+            if (dy[1] < dmin) dmin = dy[1];
+            if (dy[2] < dmin) dmin = dy[2];
+            s_ribbonD[i] = TM_RIBBON_DROP + (dmin < 0.0f ? -dmin : 0.0f) + 0.02f;
+        }
+        s_ribbonWIdx = s_idx;
+    }
+    rlDisableBackfaceCulling();
+    rlSetTexture(rlGetTextureIdDefault());
+    rlBegin(RL_TRIANGLES);
+    rlColor4ub(52, 52, 56, 255);
+    for (int i = 0; i < n; i++) {
+        Vector3 p = RoutePointAt(i);
+        Vector3 a = RoutePointAt((i - 1 + n) % n);
+        Vector3 b = RoutePointAt((i + 1) % n);
+        float dx = b.x - a.x, dz = b.z - a.z;
+        float len = sqrtf(dx * dx + dz * dz);
+        if (len < 1e-4f) len = 1.0f;
+        float nx = -dz / len, nz = dx / len;
+        float y = p.y - s_ribbonD[i];
+        Vector3 q = RoutePointAt((i + 1) % n);
+        float y2 = q.y - s_ribbonD[(i + 1) % n];
+        float w0 = s_ribbonW[i];
+        float l0x = p.x + nx * w0, l0z = p.z + nz * w0;
+        float r0x = p.x - nx * w0, r0z = p.z - nz * w0;
+        Vector3 b2 = RoutePointAt((i + 2) % n);
+        float dx2 = b2.x - p.x, dz2 = b2.z - p.z;
+        float len2 = sqrtf(dx2 * dx2 + dz2 * dz2);
+        if (len2 < 1e-4f) len2 = 1.0f;
+        float nx2 = -dz2 / len2, nz2 = dx2 / len2;
+        float w1 = s_ribbonW[(i + 1) % n];
+        float l1x = q.x + nx2 * w1, l1z = q.z + nz2 * w1;
+        float r1x = q.x - nx2 * w1, r1z = q.z - nz2 * w1;
+        rlVertex3f(l0x, y, l0z); rlVertex3f(r0x, y, r0z); rlVertex3f(l1x, y2, l1z);
+        rlVertex3f(r0x, y, r0z); rlVertex3f(r1x, y2, r1z); rlVertex3f(l1x, y2, l1z);
+        rlVertex3f(l1x, y2, l1z); rlVertex3f(r0x, y, r0z); rlVertex3f(l0x, y, l0z);
+        rlVertex3f(r1x, y2, r1z); rlVertex3f(l1x, y2, l1z); rlVertex3f(r0x, y, r0z);
+    }
+    rlEnd();
+    rlSetTexture(0);
+    rlEnableBackfaceCulling();
+}
+
+void TrackModelRibbonTestReset(void)
+{
+    RL_FREE(s_ribbonW);
+    RL_FREE(s_ribbonD);
+    s_ribbonW = NULL;
+    s_ribbonD = NULL;
+    s_ribbonWIdx = -1;
+}
+
 
 static void TmAmbienceDraw(void)
 {
