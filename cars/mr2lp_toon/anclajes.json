@@ -1,0 +1,166 @@
+{
+ "id": "mr2lp_toon",
+ "dimensiones": {
+  "len": 4.17,
+  "wid": 1.973,
+  "hgt": 1.313
+ },
+ "convencion": "morro +Y, arriba +Z, derecha +X; origen centro X/Y, suelo z=0; frac = [x/wid, y/len, z_suelo/len]",
+ "zonas": {
+  "rueda_FL": {
+   "centroide": [
+    -0.5726,
+    1.9669,
+    0.4331
+   ],
+   "normal": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "radio": 0.294,
+   "frac": [
+    -0.2902,
+    0.4717,
+    0.1039
+   ],
+   "sin_corte": true
+  },
+  "rueda_FR": {
+   "centroide": [
+    0.5876,
+    1.9124,
+    0.4796
+   ],
+   "normal": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "radio": 0.4233,
+   "frac": [
+    0.2978,
+    0.4586,
+    0.115
+   ],
+   "sin_corte": true
+  },
+  "rueda_RL": {
+   "centroide": [
+    -0.5562,
+    -1.8444,
+    0.3684
+   ],
+   "normal": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "radio": 0.4849,
+   "frac": [
+    -0.282,
+    -0.4423,
+    0.0883
+   ],
+   "sin_corte": true
+  },
+  "rueda_RR": {
+   "centroide": [
+    0.5319,
+    -1.8567,
+    0.3449
+   ],
+   "normal": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "radio": 0.4789,
+   "frac": [
+    0.2696,
+    -0.4452,
+    0.0827
+   ],
+   "sin_corte": true
+  },
+  "bumper_rear": {
+   "centroide": [
+    -0.1011,
+    -2.0552,
+    -0.1301
+   ],
+   "normal": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "caras": 16,
+   "frac": [
+    -0.0512,
+    -0.4929,
+    0.1105
+   ],
+   "anclajes_extra": [
+    {
+     "rol": "esquina_izq",
+     "centroide": [
+      -0.8113,
+      -2.0552,
+      -0.1301
+     ],
+     "frac": [
+      -0.4112,
+      -0.4929,
+      0.1105
+     ]
+    },
+    {
+     "rol": "esquina_der",
+     "centroide": [
+      0.6091,
+      -2.0552,
+      -0.1301
+     ],
+     "frac": [
+      0.3088,
+      -0.4929,
+      0.1105
+     ]
+    },
+    {
+     "rol": "centro",
+     "centroide": [
+      -0.1011,
+      -2.0552,
+      -0.1301
+     ],
+     "frac": [
+      -0.0512,
+      -0.4929,
+      0.1105
+     ]
+    }
+   ]
+  }
+ }
+}

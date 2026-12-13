@@ -17,7 +17,7 @@
 /* B8/#30: coche proxy del jugador para el modo faros (frenando) */
 static Car s_proxyCar;
 static bool s_proxyOn = false;
-static ModelSlot s_slots[MODEL_ARRAY_CAP];
+static ModelSlot s_slots[MODEL_COUNT];
 static int s_curSlot = -1;
 static bool s_modelsLoaded = false;
 

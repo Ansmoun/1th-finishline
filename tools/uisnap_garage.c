@@ -36,7 +36,7 @@ int main(int argc, char **argv)
     AudioSysInit();
     GarageApplyDebugEnv();
 
-    ModelSlot slots[MODEL_ARRAY_CAP] = { 0 };
+    ModelSlot slots[MODEL_COUNT] = { 0 };
     ModelInitSlots(slots);
     int curSlot = -1;
     ModelLoadPreferred(slots, &curSlot);

@@ -30,7 +30,7 @@ int main(int argc, char **argv)
     SaveInit();
     TrackSelect(0);
 
-    ModelSlot slots[MODEL_ARRAY_CAP];
+    ModelSlot slots[MODEL_COUNT];
     ModelInitSlots(slots);
     int curSlot = -1;
     ModelLoadPreferred(slots, &curSlot);

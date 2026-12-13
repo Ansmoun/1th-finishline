@@ -181,7 +181,7 @@ static const SteeringPart kSteering[] = {
  * todos los coches usan el build base (todo a 0); las tablas
  * kEngines/kGearboxes/kChassis quedan para el taller.
  */
-static const CarBuild kBuilds[MODEL_ARRAY_CAP] = { };
+static const CarBuild kBuilds[MODEL_COUNT] = { { 0 } };
 
 #define NELEMS(a) ((int)(sizeof(a) / sizeof((a)[0])))
 

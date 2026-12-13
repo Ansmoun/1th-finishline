@@ -4,8 +4,7 @@
 #include "raylib.h"
 #include "vinyl.h"
 
-#define MODEL_COUNT 0
-#define MODEL_ARRAY_CAP (MODEL_COUNT > 0 ? MODEL_COUNT : 1)
+#define MODEL_COUNT 46
 
 #define MODEL_TINT_MAX_NAME 24
 
