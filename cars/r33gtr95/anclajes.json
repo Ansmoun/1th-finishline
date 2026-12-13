@@ -8,37 +8,9 @@
  "convencion": "morro +Y, arriba +Z, derecha +X; origen centro X/Y, suelo z=0; frac = [x/wid, y/len, z_suelo/len]",
  "zonas": {
   "rueda_FL": {
-   "centroide": null,
-   "normal": [
-    -1.0,
-    0.0,
-    0.0
-   ],
-   "eje_giro": [
-    0.0,
-    1.0,
-    0.0
-   ],
-   "sin_corte": true
-  },
-  "rueda_FR": {
-   "centroide": null,
-   "normal": [
-    1.0,
-    0.0,
-    0.0
-   ],
-   "eje_giro": [
-    0.0,
-    1.0,
-    0.0
-   ],
-   "sin_corte": true
-  },
-  "rueda_RL": {
    "centroide": [
-    -0.8286,
-    -0.0147,
+    -0.8285,
+    1.3618,
     0.4797
    ],
    "normal": [
@@ -51,19 +23,19 @@
     1.0,
     0.0
    ],
-   "radio": 1.6997,
+   "radio": 0.3271,
    "frac": [
     -0.4246,
-    -0.0031,
+    0.2896,
     0.102
    ],
    "sin_corte": true
   },
-  "rueda_RR": {
+  "rueda_FR": {
    "centroide": [
-    0.8286,
-    -0.0131,
-    0.48
+    0.8287,
+    1.3614,
+    0.4801
    ],
    "normal": [
     1.0,
@@ -75,10 +47,58 @@
     1.0,
     0.0
    ],
-   "radio": 1.6981,
+   "radio": 0.3266,
    "frac": [
     0.4247,
-    -0.0028,
+    0.2896,
+    0.1021
+   ],
+   "sin_corte": true
+  },
+  "rueda_RL": {
+   "centroide": [
+    -0.8286,
+    -1.3885,
+    0.4797
+   ],
+   "normal": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "radio": 0.327,
+   "frac": [
+    -0.4247,
+    -0.2953,
+    0.102
+   ],
+   "sin_corte": true
+  },
+  "rueda_RR": {
+   "centroide": [
+    0.8286,
+    -1.3888,
+    0.4799
+   ],
+   "normal": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "radio": 0.3268,
+   "frac": [
+    0.4247,
+    -0.2954,
     0.1021
    ],
    "sin_corte": true
