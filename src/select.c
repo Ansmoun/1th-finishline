@@ -26,7 +26,7 @@
 #define PATH_MAX 4096
 #endif
 
-#define SELECT_TRACK_N 13
+#define SELECT_TRACK_N 14
 #define SELECT_THUMB_W 400.0f
 #define SELECT_THUMB_H 220.0f
 
@@ -121,6 +121,12 @@ static const TrackCard kCards[SELECT_TRACK_N] = {
         "23 mallas fundidas  -  63.768 triangulos",
         "Sin vallas: borders de gravilla",
         "Colinas boscosas  -  asfalto seco" } },
+    { "E-TRACK 4 (TORCS)", "assets/tracks/etrack4_thumb.png", "Dificultad: FACIL",
+      { "Origen: pista e-track-4 de TORCS",
+        "Vuelta jugable: 7.04 km",
+        "16 mallas fundidas  -  19.928 triangulos",
+        "Sin vallas: bordes de gravilla",
+        "Circuito rapido  -  asfalto seco" } },
 };
 
 static Color DiffColor(const char *diff)

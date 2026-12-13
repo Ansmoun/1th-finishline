@@ -30,14 +30,15 @@ static int SameList(const int *a, const int *b, int n)
 int main(void)
 {
     SetTraceLogLevel(LOG_NONE);
-    int vis[24];
-    /* secciones japon ocultas (4..9) + Torcs al final (12 = ruudskogen) */
-    const int esperadoOculto[7] = { 0, 1, 2, 3, 10, 11, 12 };
-    const int esperadoTodo[13] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };
+    int vis[32];
+    /* secciones japon ocultas (4..9) + Torcs al final (12..13) */
+    const int esperadoOculto[8] = { 0, 1, 2, 3, 10, 11, 12, 13 };
+    const int esperadoTodo[14] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+                                   13 };
     const int TOTAL = SelectTrackCardCount();
 
     unsetenv("SHAKOTAN_SECCIONES");
-    int n = SelectVisibleCards(vis, 16);
+    int n = SelectVisibleCards(vis, 32);
     printf("visibles por defecto=%d:", n);
     for (int i = 0; i < n; i++) printf(" %d", vis[i]);
     printf("\n");
@@ -45,13 +46,13 @@ int main(void)
     Check("por defecto se ocultan solo las secciones 4..9",
           n == TOTAL - 6 && SameList(vis, esperadoOculto, TOTAL - 6));
     Check("el recuento total de tarjetas no cambia (mapeo por posicion)",
-          TOTAL == 13);
+          TOTAL == 14);
     Check("los nombres de las secciones ocultas siguen accesibles por indice",
           SelectTrackCardName(4) != NULL && SelectTrackCardName(9) != NULL
           && SelectTrackCardName(4)[0] != '\0');
 
     setenv("SHAKOTAN_SECCIONES", "1", 1);
-    n = SelectVisibleCards(vis, 16);
+    n = SelectVisibleCards(vis, 32);
     printf("con SHAKOTAN_SECCIONES=1: visibles=%d\n", n);
     Check("con la variable hay TOTAL tarjetas visibles",
           n == TOTAL && SameList(vis, esperadoTodo, TOTAL));

@@ -16,12 +16,15 @@ pruebas: el producto final tendrá pistas propias.
 | aalborg.glb    | tracks/road/aalborg  |
 | ole-road-1.glb | tracks/road/ole-road-1 |
 | ruudskogen.glb | tracks/road/ruudskogen |
+| etrack4.glb    | tracks/road/e-track-4 |
 
 Aalborg y Ole Road-1 añadidas en el hito 6 (orden 2026-12-12) desde el
 paquete Debian torcs-data 1.3.7+dfsg-5 (GPL, DFSG): autores de las pistas
 TORCS (torcs-data, Eric Espie y colaboradores). Ruudskogen añadida el 2026-12-13
 (orden 2026-12-13, punto 2) desde el mismo paquete: misma fuente y licencia. Rutas generadas con
-tools/route_extract.py (strips TKMN del .acc).
+tools/route_extract.py (strips TKMN del .acc). E-Track 4 añadida el 2026-12-13
+desde el mismo paquete: misma fuente y licencia (texturas compartidas de
+data/textures de torcs-data).
 
 ## Conversion
 
