@@ -455,6 +455,20 @@ static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/cars/kiri94r_toon.glb",
     "assets/cars/sialiasw_toon.glb",
     "assets/cars/tozzo98t_toon.glb",
+    "assets/cars/chaserwb_toon.glb",
+    "assets/cars/civicdx_toon.glb",
+    "assets/cars/crowns170_toon.glb",
+    "assets/cars/evo6tme_toon.glb",
+    "assets/cars/impreza22b_toon.glb",
+    "assets/cars/isf_toon.glb",
+    "assets/cars/mazda626_toon.glb",
+    "assets/cars/mr2spy_toon.glb",
+    "assets/cars/nsxrna2_toon.glb",
+    "assets/cars/rx7fc85_toon.glb",
+    "assets/cars/s15aero_toon.glb",
+    "assets/cars/s30_toon.glb",
+    "assets/cars/sunny16_toon.glb",
+    "assets/cars/z33_toon.glb",
 };
 
 static const char *g_modelNames[MODEL_COUNT] = {
@@ -552,6 +566,20 @@ static const char *g_modelNames[MODEL_COUNT] = {
     "Kaze Kiri 94 Race (toon)",
     "Horizon Sialia SW 68 (toon)",
     "Horizon Tozzo 98 GT (toon)",
+    "Tsurugi Chaser Wide (toon)",
+    "Kaze DX Hatch 89 (toon)",
+    "Kurogane 170 Majesty (toon)",
+    "Raijin VI GSR (toon)",
+    "Kaze 22B STi (toon)",
+    "Kurogane IS-500 (toon)",
+    "Hoshino 626 GF (toon)",
+    "Hoshino M-2 Spyder (toon)",
+    "Kurogane NR-X NA2 (toon)",
+    "Tsubasa FC-85 (toon)",
+    "Tsurugi 15 Aero (toon)",
+    "Hoshino S30 Z (toon)",
+    "Tsurugi Sunny N16 (toon)",
+    "Hoshino Z-33 (toon)",
 };
 
 #define PREF_COUNT 2

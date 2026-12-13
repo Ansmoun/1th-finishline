@@ -129,6 +129,20 @@ los coches; audio_sys.c usa la sintesis por defecto.
 | kiri94r_toon.glb | Kiri '94 Racemod - Low Poly model | DanielZhabotinsky | CC-BY 4.0 | sketchfab.com/3d-models/64d5d6f074a84717ac6d764f35c95285 |
 | sialiasw_toon.glb | Sialia SW '68 - Low poly model | DanielZhabotinsky | CC-BY 4.0 | sketchfab.com/3d-models/eea2291a90f04a4b860c9e74be14f2d6 |
 | tozzo98t_toon.glb | Tozzo '98 Tuned - Low Poly model | DanielZhabotinsky | CC-BY 4.0 | sketchfab.com/3d-models/766fd3dd48a949a4817a918bed05604d |
+| chaserwb_toon.glb | Toyota Chaser – Custom JDM Widebody | CREATURELOGY | CC-BY 4.0 | sketchfab.com/3d-models/4db76f3e60664e2b8e7d207b90c53055 |
+| civicdx_toon.glb | 1989 Honda Civic DX Hatchback | outpiston | CC-BY-NC-SA 4.0 | sketchfab.com/3d-models/7655ee9ebb5e4db791001b5a69e6e491 |
+| crowns170_toon.glb | 1993-2003 Toyota Crown S170(RHD) | Danzell.Cayabyab | CC-BY 4.0 | sketchfab.com/3d-models/6ea9cc4a76a74d78a99a78c8954e3560 |
+| evo6tme_toon.glb | 1999 Mitsubishi Lancer Evolution VI GSR T.M.E | Game_mode | CC-BY-NC 4.0 | sketchfab.com/3d-models/d565cdb23b864308acc9678baa05d5d3 |
+| impreza22b_toon.glb | 1998 Subaru IMPREZA 22B STi Version | outpiston | CC-BY-NC-SA 4.0 | sketchfab.com/3d-models/66bd94bdd92a4b79a39cd0307870b4eb |
+| isf_toon.glb | 2013 Lexus IS-F | tangwang920 | CC-BY 4.0 | sketchfab.com/3d-models/8860d03c005e4b089b2dafe35ae71862 |
+| mazda626_toon.glb | 1997 Mazda 626 GF Sedan | Res1n | CC-BY 4.0 | sketchfab.com/3d-models/5d1c556bbd5e47209cb8b1d667cee868 |
+| mr2spy_toon.glb | 259: 2005 Toyota MR2 Spyder | alexdelker | CC-BY 4.0 | sketchfab.com/3d-models/9cc8dbbd68514a0fa8c2d14595cade99 |
+| nsxrna2_toon.glb | 2002 Honda NSX-R NA2 | Game_mode | CC-BY-NC 4.0 | sketchfab.com/3d-models/d739f06174d04493a0a04a4db3be5645 |
+| rx7fc85_toon.glb | 1985 Mazda RX-7 MK2 (FC) Coupe | Res1n | CC-BY 4.0 | sketchfab.com/3d-models/a8fda6c208b147b6a6344b64a3292d8c |
+| s15aero_toon.glb | 2002 Nissan Silvia S15 Spec R Aero | ddiaz-design | CC-BY-NC-SA 4.0 | sketchfab.com/3d-models/8afd07698ca6414dad100af12dfd0d62 |
+| s30_toon.glb | Nissan Fairlady Z S30(240Z) 1978 | Lexyc16 | CC-BY-NC 4.0 | sketchfab.com/3d-models/0d9286ebb8cc426e993e1d398b874a34 |
+| sunny16_toon.glb | 2000 Nissan Sunny (N16) | outpiston | CC-BY-NC-SA 4.0 | sketchfab.com/3d-models/8615496c9a3c40d6ac190e2454ae1ca8 |
+| z33_toon.glb | 2006 Nissan 350Z (Z33) | outpiston | CC-BY-NC-SA 4.0 | sketchfab.com/3d-models/45ff9a5391f241218842c229a11615a8 |
 
 Toon pipeline del proyecto (tools/blender_toon/car_pipeline.py): orientacion,
 corte de ruedas fusionadas, recolor blanco selectivo, decimado. El AE86 trae
