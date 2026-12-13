@@ -10,7 +10,7 @@ def acc(j, binc, a):
     n = a['count']
     return np.frombuffer(binc, dtype='f4', count=n * 3, offset=o).reshape(n, 3)
 
-print('coche;lightfront_z;lighttail_z;veredicto')
+print('coche;lightfront_y;lighttail_y;veredicto')
 for p in sorted(glob.glob('assets/cars/*.glb')):
     b = open(p, 'rb').read()
     ln, = struct.unpack_from('<I', b, 12)
@@ -19,7 +19,7 @@ for p in sorted(glob.glob('assets/cars/*.glb')):
     blen, = struct.unpack_from('<I', b, bofs + 4)
     binc = b[bofs + 8:bofs + 8 + blen]
     mats = [(m.get('name') or '').lower() for m in j.get('materials', [])]
-    zf, zt = [], []
+    yf, yt = [], []
     par = {}
     for i, n in enumerate(j['nodes']):
         for c in n.get('children', []):
@@ -52,18 +52,20 @@ for p in sorted(glob.glob('assets/cars/*.glb')):
                 continue
             nm = mats[mi]
             if 'light_front' in nm:
-                zt_target = zf
+                tgt = yf
             elif 'light_tail' in nm or 'brakelight' in nm or 'taillight' in nm:
-                zt_target = zt
+                tgt = yt
             else:
                 continue
             v = acc(j, binc, j['accessors'][pr['attributes']['POSITION']])
             w = (wmat(i) @ np.hstack([v, np.ones((len(v), 1))]).T).T[:, :3]
-            zt_target.append(0.5 * (w[:, 2].min() + w[:, 2].max()))
-    fz = float(np.mean(zf)) if zf else float('nan')
-    tz = float(np.mean(zt)) if zt else float('nan')
-    if zf and zt:
-        v = 'OK' if fz < tz else 'INVERTIDO'
+            # eje de largo = Y (convencion morro +Y, arriba +Z); antes se
+            # medía en z (alto) y el veredicto no significaba nada
+            tgt.append(0.5 * (w[:, 1].min() + w[:, 1].max()))
+    fy = float(np.mean(yf)) if yf else float('nan')
+    ty = float(np.mean(yt)) if yt else float('nan')
+    if yf and yt:
+        v = 'morro+Y' if fy > ty else 'morro-Y'
     else:
-        v = 'SIN-DATOS(f=%d,t=%d)' % (len(zf), len(zt))
-    print('%s;%.2f;%.2f;%s' % (os.path.basename(p)[:-4], fz, tz, v))
+        v = 'SIN-DATOS(f=%d,t=%d)' % (len(yf), len(yt))
+    print('%s;%.2f;%.2f;%s' % (os.path.basename(p)[:-4], fy, ty, v))
