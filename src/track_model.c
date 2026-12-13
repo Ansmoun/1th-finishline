@@ -238,7 +238,8 @@ static inline bool GridCellOf(float x, float z, int *cx, int *cz)
     return true;
 }
 
-static float HeightFromGrid(float x, float z, bool roadOnly)
+static float HeightFromGridRef(float x, float z, bool roadOnly,
+                               float yRef, bool useRef)
 {
     int cx, cz;
     if (!GridCellOf(x, z, &cx, &cz)) return -1000.0f;
@@ -258,24 +259,37 @@ static float HeightFromGrid(float x, float z, bool roadOnly)
         const float EPS = -1e-4f;
         if (w0 < EPS || w1 < EPS || w2 < EPS) continue;
         float y = w0 * a.y + w1 * b.y + w2 * cc.y;
-        if (y > best) best = y;
+        if (useRef) {
+            /* H1-3: capa mas cercana a la altura de referencia (coche) */
+            if (best < -999.0f || fabsf(y - yRef) < fabsf(best - yRef))
+                best = y;
+        } else if (y > best) {
+            best = y;
+        }
     }
     return best;
 }
 
-static float HeightFromGridProbe(float x, float z, bool roadOnly)
+static float HeightFromGridProbeRef(float x, float z, bool roadOnly,
+                                    float yRef, bool useRef)
 {
-    float h = HeightFromGrid(x, z, roadOnly);
+    float h = HeightFromGridRef(x, z, roadOnly, yRef, useRef);
     if (h > -999.0f) return h;
     static const float off[8][2] = {
         { 0.30f, 0.0f }, { -0.30f, 0.0f }, { 0.0f, 0.30f }, { 0.0f, -0.30f },
         { 0.21f, 0.21f }, { -0.21f, 0.21f }, { 0.21f, -0.21f }, { -0.21f, -0.21f },
     };
     for (int i = 0; i < 8; i++) {
-        h = HeightFromGrid(x + off[i][0], z + off[i][1], roadOnly);
+        h = HeightFromGridRef(x + off[i][0], z + off[i][1], roadOnly,
+                              yRef, useRef);
         if (h > -999.0f) return h;
     }
     return h;
+}
+
+static float HeightFromGridProbe(float x, float z, bool roadOnly)
+{
+    return HeightFromGridProbeRef(x, z, roadOnly, 0.0f, false);
 }
 
 static float HeightFromGridNearest(float x, float z, bool roadOnly)
@@ -333,6 +347,18 @@ float TrackModelHeightAt(float x, float z)
     float road = HeightFromGridProbe(x, z, true);
     if (road > -999.0f) return road;
     road = HeightFromGridProbe(x, z, false);
+    if (road > -999.0f) return road;
+    road = HeightFromGridNearest(x, z, true);
+    if (road > -999.0f) return road;
+    return HeightFromGridNearest(x, z, false);
+}
+
+float TrackModelHeightAtRef(float x, float z, float yRef)
+{
+    if (!s_loaded) return 0.0f;
+    float road = HeightFromGridProbeRef(x, z, true, yRef, true);
+    if (road > -999.0f) return road;
+    road = HeightFromGridProbeRef(x, z, false, yRef, true);
     if (road > -999.0f) return road;
     road = HeightFromGridNearest(x, z, true);
     if (road > -999.0f) return road;
@@ -454,6 +480,21 @@ void TrackModelSlopeAt(float x, float z, float *sX, float *sZ)
     float hx0 = TrackModelHeightAt(x - e, z);
     float hz1 = TrackModelHeightAt(x, z + e);
     float hz0 = TrackModelHeightAt(x, z - e);
+    if (hx0 < -999.0f || hx1 < -999.0f || hz0 < -999.0f || hz1 < -999.0f) return;
+    *sX = (hx1 - hx0) / (2.0f * e);
+    *sZ = (hz1 - hz0) / (2.0f * e);
+}
+
+void TrackModelSlopeAtRef(float x, float z, float yRef, float *sX, float *sZ)
+{
+    *sX = 0.0f;
+    *sZ = 0.0f;
+    if (!s_loaded) return;
+    float e = 0.6f;
+    float hx1 = TrackModelHeightAtRef(x + e, z, yRef);
+    float hx0 = TrackModelHeightAtRef(x - e, z, yRef);
+    float hz1 = TrackModelHeightAtRef(x, z + e, yRef);
+    float hz0 = TrackModelHeightAtRef(x, z - e, yRef);
     if (hx0 < -999.0f || hx1 < -999.0f || hz0 < -999.0f || hz1 < -999.0f) return;
     *sX = (hx1 - hx0) / (2.0f * e);
     *sZ = (hz1 - hz0) / (2.0f * e);

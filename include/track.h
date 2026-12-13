@@ -7,7 +7,12 @@ void    TrackBuild(void);
 void    TrackDraw(void);
 void    TrackUnload(void);
 float   TrackHeightAt(float x, float z);
+/* H1-3 (queja 2026-12-13): variante con seleccion de capa por cercania a
+ * yRef (p.ej. la altura del coche); evita saltar a pórticos/puentes y
+ * dobles capas solapadas de la malla. Ver track_model.h */
+float   TrackHeightNear(float x, float z, float yRef);
 void    TrackSlopeAt(float x, float z, float *sX, float *sZ);
+void    TrackSlopeNear(float x, float z, float yRef, float *sX, float *sZ);
 bool    TrackOnRoad(float x, float z);
 void    TrackSetListener(Vector3 pos);
 bool    TrackWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen);

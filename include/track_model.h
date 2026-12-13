@@ -13,7 +13,15 @@ void    TrackModelSetListener(Vector3 p);
 void    TrackModelUnload(void);
 bool    TrackModelActive(void);
 float   TrackModelHeightAt(float x, float z);
+/* H1-3 (queja 2026-12-13): seleccion de capa por cercania. La malla tiene
+ * geometrias solapadas a distinta altura (pórticos, puentes, dobles capas
+ * de via); TrackModelHeightAt toma el maximo y el coche salta de capa
+ * (pitch medido de hasta 49 deg y SusSnap de 3 m bajo el pórtico de
+ * aalborg). La variante _Ref elige, entre los triangulos que contienen el
+ * punto, el cuya altura este mas cerca de yRef (p.ej. la del coche). */
+float   TrackModelHeightAtRef(float x, float z, float yRef);
 void    TrackModelSlopeAt(float x, float z, float *sX, float *sZ);
+void    TrackModelSlopeAtRef(float x, float z, float yRef, float *sX, float *sZ);
 bool    TrackModelOnRoad(float x, float z);
 bool    TrackModelWallHit(Vector3 pos, float radius, Vector2 *normal, float *pen);
 Vector3 TrackModelStartPos(void);

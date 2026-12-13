@@ -603,8 +603,12 @@ int main(int argc, char **argv)
         g_susMode = 0;
     }
 
-    /* ===== H1 segunda pasada (pulido de sesion 2026-12-12).
-       NOTA: no se sonda "understeer al frenar": el juego disena el
+    /* H1-3 (temblor en subidas/bajadas) se verifica en
+     * tools/track_layer_qa.c: la causa era la seleccion de capa del
+     * muestreo del terreno (max entre geometrias solapadas) y las grietas
+     * de la malla, no la suspension. */
+
+    /* NOTA: no se sonda "understeer al frenar": el juego disena el
        trail-braking como ROTACION extra (sonda A2), girar de mas al
        frenar es el feel buscado. ===== */
 

@@ -116,6 +116,37 @@ float TrackHeightAt(float x, float z)
     return TrackModelHeightAt(x, z);
 }
 
+/* H1-3 (queja 2026-12-13): altura/slope con seleccion de capa por cercania
+ * a yRef. En pistas modelo con geometrias solapadas (pórticos, puentes,
+ * dobles capas) el maximo de HeightFromGrid hacia saltar al coche de capa:
+ * pitch de hasta 49 deg y SusSnap de 3 m bajo el pórtico de aalborg. */
+static Vector3 s_listenerPos = { 0.0f, 0.5f, 0.0f };
+
+static float ProviderHeightRef(float x, float z)
+{
+    return TrackHeightNear(x, z, s_listenerPos.y);
+}
+
+float TrackHeightNear(float x, float z, float yRef)
+{
+    if (IsWorldTrack()) return WorldHeightAt(x, z);
+    if (IsJaponTrack()) return JaponHeightAt(x, z);
+    return TrackModelHeightAtRef(x, z, yRef);
+}
+
+void TrackSlopeNear(float x, float z, float yRef, float *sX, float *sZ)
+{
+    if (IsWorldTrack()) {
+        WorldSlopeAt(x, z, sX, sZ);
+        return;
+    }
+    if (IsJaponTrack()) {
+        JaponSlopeAt(x, z, sX, sZ);
+        return;
+    }
+    TrackModelSlopeAtRef(x, z, yRef, sX, sZ);
+}
+
 void TrackSlopeAt(float x, float z, float *sX, float *sZ)
 {
     if (IsWorldTrack()) {
@@ -614,9 +645,11 @@ static void GhostDraw(void)
 
 void TrackSetListener(Vector3 pos)
 {
+    s_listenerPos = pos;
     /* A3: la suspension consulta la altura por eje a traves del track
-     * activo (idempotente; main.c llama TrackSetListener cada frame) */
-    CarSetTerrainProvider(TrackHeightAt);
+     * activo (idempotente; main.c llama TrackSetListener cada frame).
+     * H1-3: el provider usa la altura del coche como referencia de capa */
+    CarSetTerrainProvider(ProviderHeightRef);
     if (IsWorldTrack()) WorldSetListener(pos);
     if (IsJaponTrack()) JaponSetListener(pos);
     TrackModelSetListener(pos);
