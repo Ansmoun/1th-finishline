@@ -56,6 +56,14 @@ los coches; audio_sys.c usa la sintesis por defecto.
 | evo6h_toon.glb | Mitsubishi Lancer Evolution 6 | heynic (www.vecarz.com) | CC-BY 4.0 | sketchfab.com/3d-models/c3d5dcd8ff724bc88c46760d92fc5188 |
 | s2k_toon.glb   | Honda S2000 | JUSTGAME | CC-BY 4.0 | sketchfab.com/3d-models/35b2e59eddd24c74a9544db7d789a13c |
 | r32dh_toon.glb | Nissan Skyline R32 GT-R 1989 | David_Holiday | CC-BY 4.0 | sketchfab.com/3d-models/d739b0650f6b49e7a3b80d46106ed749 |
+| s15lp_toon.glb | Low Poly Nissan Silvia S15 | dxmhl | CC-BY 4.0 | sketchfab.com/3d-models/080d98fe47d54996a0a7d95526707d55 |
+| mr2lp_toon.glb | VEHICLE - TOYOYA MR2 | thcyrax | CC-BY 4.0 | sketchfab.com/3d-models/13d4a38b6ccd48ebb0b165b2c8a9d9b1 |
+| evo8lp_toon.glb | Mitsubishi Lancer Evolution VIII Low Poly | 1313feodal | CC-BY 4.0 | sketchfab.com/3d-models/274bd757e3554736a39e2ff4862d0ad2 |
+| evo5toon_toon.glb | Mitsubishi Lancer Evolution 5 Stylized Toon | ponter | CC-BY 4.0 | sketchfab.com/3d-models/c6f74d4645cb47aea7813f24bc59386f |
+| altezzalp_toon.glb | Low Poly Toyota Altezza (Lexus IS200) | themodel_finder | CC-BY 4.0 | sketchfab.com/3d-models/6fe77fc7e24e4e2ebbacf95ba2821783 |
+| rx7toon_toon.glb | Mazda RX7 Stylized Toon | ponter | CC-BY 4.0 | sketchfab.com/3d-models/08878847fc2e4299a5612acbbebf184c |
+| r34cw_toon.glb | Nissan Skyline R34 GT-R C-West (1999) | thcyrax | CC-BY 4.0 | sketchfab.com/3d-models/90fb84688b954ceba27d36c7d3785ed5 |
+| rx7ft_toon.glb | VEHICLE - Mazda RX7 Dominic Toretto | thcyrax | CC-BY 4.0 | sketchfab.com/3d-models/4b90c161c8e14276a3ed2520443b7789 |
 | focusrs_toon.glb | Ford Focus RS Mk II | amogusstrikesback2 | CC-BY | sketchfab.com/3d-models/2f018e569a8443589b5595b996af80cb |
 | p964_toon.glb | Porsche 911 (993) Carrera 4S 1996 | s0h1o9b | CC-BY | sketchfab.com/3d-models/5d90416b06854a369e566d3fa286c692 |
 | veneno_toon.glb | Lamborghini Veneno | adamharmstrong | CC-BY | sketchfab.com/3d-models/b7f7df0f7fe44d9aa8a2c7d982856c0c |

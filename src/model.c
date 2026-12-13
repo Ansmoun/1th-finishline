@@ -393,6 +393,14 @@ static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/cars/celica_toon.glb",
     "assets/cars/f360_toon.glb",
     "assets/cars/f11_toon.glb",
+    "assets/cars/s15lp_toon.glb",
+    "assets/cars/mr2lp_toon.glb",
+    "assets/cars/evo8lp_toon.glb",
+    "assets/cars/evo5toon_toon.glb",
+    "assets/cars/altezzalp_toon.glb",
+    "assets/cars/rx7toon_toon.glb",
+    "assets/cars/r34cw_toon.glb",
+    "assets/cars/rx7ft_toon.glb",
 };
 
 static const char *g_modelNames[MODEL_COUNT] = {
@@ -428,6 +436,14 @@ static const char *g_modelNames[MODEL_COUNT] = {
     "Toyota Celica GT-Four ST205 (toon)",
     "Ferrari 360 Modena (toon)",
     "BMW Serie 5 F11 Touring (toon)",
+    "Tsurugi GT-S Turbo (toon)",
+    "Hoshino MR-Mid (toon)",
+    "Raijin VIII Rally (toon)",
+    "Fujin V Rally (toon)",
+    "Kurogane KS-200 (toon)",
+    "Tsubasa FD-R (toon)",
+    "Tsurugi 34R C-West (toon)",
+    "Tsubasa FT Speed (toon)",
 };
 
 #define PREF_COUNT 2
