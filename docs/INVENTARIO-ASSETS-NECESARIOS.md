@@ -156,13 +156,6 @@ DESCARTADO 2026-12-12 (sesion BRAVO):
   posible: es una sola malla). Requeriria segmentacion de textura; no
   vale frente a S13/S15 ya integrados.
 
-NOTA VINILOS: el recolor selectivo blanco (pipeline TOON-PIPELINE.md §5)
-elimina cualquier vinilo que sea PINTURA en la textura base (naranja→blanco
-generaliza a "hue→blanco" por zona). Si el vinilo vive en textura aparte o
-canal decal, se limpia igual pero hay que detectar la textura extra en la
-sonda de materiales. El 180SX de BlackSnow02 y el S13 con vinilo Miku se
-pueden limpiar por esa vía ANTES de descartarlos.
-
 ## 2. TUNING — estado y pendientes
 
 APROBADO:

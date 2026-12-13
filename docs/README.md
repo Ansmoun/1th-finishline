@@ -14,7 +14,6 @@ hallazgos técnicos) está archivado en
 | `CONTRATO-UI.md` | Invariantes de UI (fuentes, layout, anclas) |
 | `SISTEMAS.md` | Sistemas no-gráficos: save INI versionado, economía, records |
 | `MUNDO_ABIERTO.md` | Diseño del mundo abierto |
-| `TOON-PIPELINE.md` | Pipeline de assets: decimado → texturas → corte de mallas (ruedas/alerones) |
 | `REPO_PESO.md` | Presupuesto de peso del repo y qué se puede subir |
 | `REFERENCIA-EVENTOS-PATRON.md` | Patrón de eventos de carrera |
 | `MATRIZ-MODOS-H4.md` | Matriz de modos de juego |

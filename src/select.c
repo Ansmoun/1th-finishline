@@ -26,7 +26,7 @@
 #define PATH_MAX 4096
 #endif
 
-#define SELECT_TRACK_N 14
+#define SELECT_TRACK_N 8
 #define SELECT_THUMB_W 400.0f
 #define SELECT_THUMB_H 220.0f
 
@@ -40,18 +40,6 @@ typedef struct {
 static const TrackCard kCards[SELECT_TRACK_N] = {
     /* U8: longitud de vuelta medida con tools/track_len_probe.c
        (TrackLapLength requiere la pista construida, se fijan los valores) */
-    { "ALPINA 1 (TORCS)", "assets/tracks/alpine-1_thumb.png", "Dificultad: MEDIA",
-      { "Origen: pista alpine-1 de TORCS",
-        "Vuelta jugable: 6.35 km",
-        "27 mallas fundidas  -  33.257 triangulos",
-        "Vallas con colision: 8 mallas",
-        "Montana  -  asfalto seco" } },
-    { "ALPINA 2 (TORCS)", "assets/tracks/alpine-2_thumb.png", "Dificultad: MEDIA-ALTA",
-      { "Origen: pista alpine-2 de TORCS",
-        "Vuelta jugable: 3.77 km",
-        "60 mallas fundidas  -  48.820 triangulos",
-        "Vallas con colision: 11 mallas",
-        "Montana  -  variante nevada" } },
     { "MUNDO (PROTOTIPO)", "assets/tracks/mundo_thumb.png", "Dificultad: FACIL",
       { "Origen: generado por codigo (src/world.c)",
         "Vuelta jugable: touge de ~400 m",
@@ -102,31 +90,6 @@ static const TrackCard kCards[SELECT_TRACK_N] = {
         "Ghost y records propios por seccion",
         "Mismo mundo que Japon (Akagi)",
         "Asfalto seco" } },
-    /* Hito 6 (BRAVO): mismas posiciones que kTracks[10]/[11] de track.c */
-    { "AALBORG (TORCS)", "assets/tracks/aalborg_thumb.png", "Dificultad: MEDIA",
-      { "Origen: pista aalborg de TORCS",
-        "Vuelta jugable: 2.58 km",
-        "27 mallas fundidas  -  12.305 triangulos",
-        "Vallas con colision: 12 mallas",
-        "Circuito entre arboles  -  asfalto seco" } },
-    { "OLE ROAD (TORCS)", "assets/tracks/ole-road-1_thumb.png", "Dificultad: MEDIA-ALTA",
-      { "Origen: pista ole-road-1 de TORCS",
-        "Vuelta jugable: 6.28 km",
-        "14 mallas fundidas  -  15.849 triangulos",
-        "Vallas con colision: 8 mallas",
-        "Costera de montana  -  asfalto seco" } },
-    { "RUUDSKOGEN (TORCS)", "assets/tracks/ruudskogen_thumb.png", "Dificultad: MEDIA",
-      { "Origen: pista ruudskogen de TORCS",
-        "Vuelta jugable: 3.27 km",
-        "23 mallas fundidas  -  63.768 triangulos",
-        "Sin vallas: borders de gravilla",
-        "Colinas boscosas  -  asfalto seco" } },
-    { "E-TRACK 4 (TORCS)", "assets/tracks/etrack4_thumb.png", "Dificultad: FACIL",
-      { "Origen: pista e-track-4 de TORCS",
-        "Vuelta jugable: 7.04 km",
-        "16 mallas fundidas  -  19.928 triangulos",
-        "Sin vallas: bordes de gravilla",
-        "Circuito rapido  -  asfalto seco" } },
 };
 
 static Color DiffColor(const char *diff)
