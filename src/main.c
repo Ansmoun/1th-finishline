@@ -71,70 +71,69 @@ static void SpFlashMsg(bool won)
     s_spMsgT = 3.5f;
     s_spMsgWon = won;
 }
-/* A1(c) 2026-12-09: catalogo nuevo desde OpenGameArt (veredicto admin: la
-   musica generada fue rechazada). Pieza 0 = original (menu/carrera,
-   race_loop.ogg), 1..9 = piezas OGA adaptadas a loop 90-120 s / 22050 Hz
-   mono (fever/climax eurobeat, europop 2000s, tecnodrive, nightdrive,
-   chillwave, arcade, hyperflight, funky-house). Menu y carrera pueden
-   llevar piezas distintas (OptionsGetMusicMenu/OptionsGetMusicRace);
-   ROTACION (MUSIC_PIECES) avanza una pieza por contexto. Fuentes y
-   licencias: assets/audio/LICENSES.md y tools/gen_creditos.py */
-#define MUSIC_PIECES 16
+/* T2 2026-12-13: catalogo renovado — OpenGameArt y procedimentales BORRADOS
+   (queja del admin); reemplazos de foros japoneses (OpenTracks/DOVA-SYNDROME,
+   mismo origen que las aprobadas) adaptados a loop 90-120 s con
+   tools/adaptar_musica.py. Se conservan las aprobadas: J-Rock Battle,
+   Fun-Trick, Cosmic-ACC, Funki-House (menus/historia), Neon (novel visual),
+   Late-Night. 0..15 = ficheros, 16 = ROTACION (avanza una pieza por
+   contexto). Fuentes y licencias: assets/audio/LICENSES.md y
+   tools/gen_creditos.py */
+#define MUSIC_PIECES 17
 static const char *kMusicPieceFiles[MUSIC_PIECES - 1] = {
-    "assets/audio/race_eurobeat_fever.ogg",
-    "assets/audio/race_eurobeat_climax.ogg",
-    "assets/audio/race_europop_tecnomania.ogg",
-    "assets/audio/race_techno_drive.ogg",
-    "assets/audio/race_nightdrive.ogg",
-    "assets/audio/race_chillwave_night.ogg",
-    "assets/audio/race_arcade_tune.ogg",
-    "assets/audio/race_hyperflight.ogg",
-    "assets/audio/race_funky_house.ogg",
-    /* Catalogo A2 (BRAVO, ia-read/PATCH-MUSICA-A2.md): 4 de carrera +
-       2 de menu; la rotacion de carrera cicla solo 1..13 (ver abajo). */
+    "assets/audio/race_tsuisekisha.ogg",
+    "assets/audio/race_jodou_katharsis.ogg",
+    "assets/audio/race_ride_out.ogg",
+    "assets/audio/race_noesis.ogg",
+    "assets/audio/race_summer_triangle.ogg",
+    "assets/audio/race_tezcaster.ogg",
+    "assets/audio/race_oikoshire.ogg",
     "assets/audio/race_jrock_battle.ogg",
     "assets/audio/race_pop_funnyfield.ogg",
     "assets/audio/race_funk_trickstyle.ogg",
     "assets/audio/race_cosmic_accel.ogg",
+    "assets/audio/race_kabuki_dancing.ogg",
+    "assets/audio/race_otokomatsuri.ogg",
+    "assets/audio/race_funky_house.ogg",
     "assets/audio/menu_nightneon.ogg",
     "assets/audio/menu_latenight.ogg",
 };
-static Music s_musicOrigMenu = { 0 };
-static Music s_musicOrigRace = { 0 };
+#define MUSIC_RACE_ROT_N 14   /* 0..13 ciclan en carrera (14-15 son de menu) */
 static Music s_musicBach[MUSIC_PIECES - 1];
 static int s_musicWhich = 0;   /* 0 = nada, 1 = menu, 2 = carrera */
 static int s_musicPiece = -1;  /* pieza activa en el contexto actual */
 static int s_musicRotMenu = 0;
 static int s_musicRotRace = 0;
 static float s_musicVol = 0.0f;
+static float s_npMsgT = 0.0f;  /* T2: aviso "suena X" al cambiar de pieza */
 
 static Music *MusicActive(void)
 {
-    if (s_musicPiece == 0)
-        return (s_musicWhich == 1) ? &s_musicOrigMenu : &s_musicOrigRace;
-    if (s_musicPiece > 0 && s_musicPiece < MUSIC_PIECES)
-        return &s_musicBach[s_musicPiece - 1];
+    if (s_musicPiece >= 0 && s_musicPiece < MUSIC_PIECES - 1)
+        return &s_musicBach[s_musicPiece];
     return NULL;
 }
 
 static void MusicPickPiece(int which, bool forceRotate)
 {
     int sel = (which == 1) ? OptionsGetMusicMenu() : OptionsGetMusicRace();
-    if (forceRotate) sel = 0;
-    if (sel == MUSIC_PIECES) {
-        if (which == 1) { s_musicPiece = s_musicRotMenu; s_musicRotMenu = (s_musicRotMenu + 1) % MUSIC_PIECES; }
-        else {
+    if (forceRotate) sel = MUSIC_PIECES - 1;   /* T2: rotar, no saltar a ORIGINAL */
+    if (sel == MUSIC_PIECES - 1) {
+        if (which == 1) {
+            s_musicPiece = s_musicRotMenu;
+            s_musicRotMenu = (s_musicRotMenu + 1) % (MUSIC_PIECES - 1);
+        } else {
             /* En carrera la rotacion cicla solo las piezas de CARRERA
-               1..13: la 0 es la original rechazada por el admin y las
-               14-15 (NEON/LATE-NIGHT) son de menu (decision ALFA (b) del
-               PATCH-MUSICA-A2). */
-            if (s_musicRotRace <= 0) s_musicRotRace = 1;
+               0..13: la 14 (NEON) y la 15 (LATE-NIGHT) son de menu. */
+            if (s_musicRotRace < 0 || s_musicRotRace >= MUSIC_RACE_ROT_N)
+                s_musicRotRace = 0;
             s_musicPiece = s_musicRotRace;
-            s_musicRotRace = 1 + (s_musicRotRace % (MUSIC_PIECES - 3));
+            s_musicRotRace = (s_musicRotRace + 1) % MUSIC_RACE_ROT_N;
         }
     } else {
-        s_musicPiece = sel % MUSIC_PIECES;
+        s_musicPiece = sel % (MUSIC_PIECES - 1);
     }
+    s_npMsgT = 3.0f;   /* T2 (queja): mostrar que pieza suena */
     TRACELOG(LOG_INFO, "AUDIO: pieza musical %d (contexto %d, seleccion %d)",
              s_musicPiece, which, sel);
 }
@@ -187,14 +186,10 @@ static void MusicUpdate(GameState state, float dt)
 
 static void MusicUnload(void)
 {
-    Music *all[] = { &s_musicOrigMenu, &s_musicOrigRace,
-                     &s_musicBach[0], &s_musicBach[1], &s_musicBach[2],
-                     &s_musicBach[3], &s_musicBach[4], &s_musicBach[5],
-                     &s_musicBach[6], &s_musicBach[7], &s_musicBach[8] };
-    for (int i = 0; i < (int)(sizeof(all) / sizeof(all[0])); i++) {
-        if (IsMusicStreamPlaying(*all[i])) StopMusicStream(*all[i]);
-        if (all[i]->frameCount > 0) UnloadMusicStream(*all[i]);
-        all[i]->frameCount = 0;
+    for (int i = 0; i < MUSIC_PIECES - 1; i++) {
+        if (IsMusicStreamPlaying(s_musicBach[i])) StopMusicStream(s_musicBach[i]);
+        if (s_musicBach[i].frameCount > 0) UnloadMusicStream(s_musicBach[i]);
+        s_musicBach[i].frameCount = 0;
     }
     s_musicWhich = 0;
     s_musicPiece = -1;
@@ -1662,18 +1657,10 @@ int main(void) {
     SfxGameInit();
     OptionsApplyPersisted();
     if (IsAudioDeviceReady()) {
-        if (FileExists("assets/audio/menu_loop.ogg"))
-            s_musicOrigMenu = LoadMusicStream("assets/audio/menu_loop.ogg");
-        if (FileExists("assets/audio/race_loop.ogg"))
-            s_musicOrigRace = LoadMusicStream("assets/audio/race_loop.ogg");
         for (int i = 0; i < MUSIC_PIECES - 1; i++) {
             if (FileExists(kMusicPieceFiles[i]))
                 s_musicBach[i] = LoadMusicStream(kMusicPieceFiles[i]);
         }
-        if (s_musicOrigMenu.frameCount > 0)
-            TRACELOG(LOG_INFO, "AUDIO: musica de menu cargada (%.1f s)", (float)s_musicOrigMenu.frameCount / s_musicOrigMenu.sampleRate);
-        if (s_musicOrigRace.frameCount > 0)
-            TRACELOG(LOG_INFO, "AUDIO: musica de carrera cargada (%.1f s)", (float)s_musicOrigRace.frameCount / s_musicOrigRace.sampleRate);
         for (int i = 0; i < MUSIC_PIECES - 1; i++) {
             if (s_musicBach[i].frameCount > 0)
                 TRACELOG(LOG_INFO, "AUDIO: pieza Bach %d cargada (%.1f s)", i + 1, (float)s_musicBach[i].frameCount / s_musicBach[i].sampleRate);
@@ -2079,6 +2066,18 @@ int main(void) {
             VbDraw((state == GAME_STATE_GAMEPLAY) ? VB_MODE_GAME
                                                   : VB_MODE_MENU);
         UITransitionDraw();
+
+        /* T2 (queja): aviso de pieza sonando, visible en cualquier estado. */
+        if (s_npMsgT > 0.0f && s_musicWhich != 0) {
+            s_npMsgT -= dt;
+            UIText(TextFormat("\xe2\x99\xaa %s",
+                              OptionsMusicPieceName((s_musicPiece >= 0 &&
+                                  s_musicPiece < MUSIC_PIECES - 1)
+                                  ? s_musicPiece : MUSIC_PIECES - 1)),
+                   (int)(18 * UIGetScale()),
+                   GetScreenHeight() - (int)(26 * UIGetScale()),
+                   (int)(15 * UIGetScale()), Fade(UI_ACCENT, 0.9f));
+        }
 
         if (devMode) {
             DrawFPS(GetScreenWidth() - 70, 10);

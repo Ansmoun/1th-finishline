@@ -78,48 +78,53 @@ int main(void) {
     AudioSysSetVolumes(0.5f, 0.5f, 0.5f);
     Check("AudioSysSetVolumes tolera audio no iniciado", true);
 
-    /* A1(b): pieza musical de menu/carrera persistida y validada */
+    /* A1(b): pieza musical de menu/carrera persistida y validada.
+       T2 (2026-12-13): catalogo renovado, 17 entradas (0..15 ficheros,
+       16 ROTACION). Defaults: menu 13 FUNKI-HOUSE, carrera 16 ROTACION. */
     AplicaMusica(999, 999);
-    Check("pieza musical por defecto ORIGINAL (menu)", OptionsGetMusicMenu() == 0);
-    /* A1(c): carrera default ROTACION (la original fue rechazada).
-       Catalogo A2 ampliado: ROTACION = MUSIC_PIECE_N-1 (16). */
+    Check("pieza musical por defecto FUNKI-HOUSE (menu)",
+          OptionsGetMusicMenu() == 13);
     Check("pieza musical por defecto ROTACION (carrera)",
           OptionsGetMusicRace() == MUSIC_PIECE_N - 1);
     AplicaMusica(1, 2);
-    Check("mus_menu 1 -> MINUET", OptionsGetMusicMenu() == 1);
-    Check("mus_race 2 -> TOCATA", OptionsGetMusicRace() == 2);
+    Check("mus_menu 1 -> JODOU-KATHARSIS", OptionsGetMusicMenu() == 1);
+    Check("mus_race 2 -> RIDE-OUT", OptionsGetMusicRace() == 2);
     Check("menu y carrera admiten piezas distintas",
           OptionsGetMusicMenu() != OptionsGetMusicRace());
-    /* A2: save viejo (sin mus_v2) con valor 4 = ROTACION se migra al
-       ultimo indice del catalogo vigente */
-    SaveSetOptionInt("mus_v2", 0);
-    AplicaMusica(3, 4);
-    Check("mus_menu 3 -> BADINERIE", OptionsGetMusicMenu() == 3);
-    Check("mus_race 4 de save viejo se migra a ROTACION",
-          OptionsGetMusicRace() == MUSIC_PIECE_N - 1);
-    Check("migracion marca mus_v2", SaveGetOptionInt("mus_v2", -1) == 1);
-    /* A2 (v3, catalogo A2 ampliado): con mus_v2 y mus_v3 marcados los
-       indices son literales; ROTACION = MUSIC_PIECE_N-1 y el viejo 10
-       (ROTACION del catalogo de 11) es ahora JROCK-BATTLE. */
+    /* T2 (v4, catalogo renovado sin OpenGameArt): con mus_v2/v3 marcados y
+       mus_v4=0, los indices del catalogo A2 son literales y se mapean:
+       viejo 9 FUNKY-HOUSE -> 13, viejo 10 JROCK-BATTLE -> 7,
+       viejo 11 POP-FIELD -> 8, viejo 12 FUNK-TRICK -> 9,
+       viejo 13 COSMIC-ACC -> 10, viejo 14 NEON -> 14, viejo 15 LATE-NIGHT
+       -> 15, viejo 16 ROTACION -> 16; las piezas borradas (0-8) van a
+       FUNKI-HOUSE en menu y a ROTACION en carrera. */
     SaveSetOptionInt("mus_v2", 1);
     SaveSetOptionInt("mus_v3", 1);
-    AplicaMusica(4, 10);
-    Check("mus_menu 4 -> EUROBEAT (catalogo A2)", OptionsGetMusicMenu() == 4);
-    Check("mus_race 10 -> JROCK-BATTLE (literal, catalogo A2)",
-          OptionsGetMusicRace() == 10
-          && OptionsGetMusicRace() != MUSIC_PIECE_N - 1);
-    AplicaMusica(0, MUSIC_PIECE_N - 1);
-    Check("mus_race 16 -> ROTACION (catalogo A2)",
+    SaveSetOptionInt("mus_v4", 0);
+    AplicaMusica(9, 10);
+    Check("mus_menu 9 (FUNKY-HOUSE viejo) se migra a FUNKI-HOUSE (13)",
+          OptionsGetMusicMenu() == 13);
+    Check("mus_race 10 (JROCK-BATTLE viejo) se migra a JROCK-BATTLE (7)",
+          OptionsGetMusicRace() == 7);
+    Check("migracion marca mus_v4", SaveGetOptionInt("mus_v4", -1) == 1);
+    SaveSetOptionInt("mus_v4", 1);
+    SaveSetOptionInt("mus_menu", 15);
+    SaveSetOptionInt("mus_race", 16);
+    OptionsApplyPersisted();
+    Check("mus_menu 15 -> LATE-NIGHT (literal, v4)",
+          OptionsGetMusicMenu() == 15);
+    Check("mus_race 16 -> ROTACION (literal, v4)",
           OptionsGetMusicRace() == MUSIC_PIECE_N - 1);
-    AplicaMusica(9, 7);
-    Check("mus_menu 9 -> RALLY-HOUSE", OptionsGetMusicMenu() == 9);
-    Check("mus_race 7 -> FUNK", OptionsGetMusicRace() == 7);
     AplicaMusica(-5, 7);
-    Check("mus_menu fuera de rango no corrompe", OptionsGetMusicMenu() == 9);
+    Check("mus_menu fuera de rango no corrompe", OptionsGetMusicMenu() == 15);
     Check("mus_race fuera de rango no corrompe", OptionsGetMusicRace() == 7);
-    AplicaMusica(0, 0);
-    Check("vuelta a ORIGINAL persiste", OptionsGetMusicMenu() == 0
-          && OptionsGetMusicRace() == 0);
+    /* T2: nombres de pieza para el aviso "suena X" (queja del admin). */
+    Check("nombre de pieza 16 = ROTACION",
+          strcmp(OptionsMusicPieceName(16), "ROTACION") == 0);
+    Check("nombre de pieza 7 = JROCK-BATTLE",
+          strcmp(OptionsMusicPieceName(7), "JROCK-BATTLE") == 0);
+    Check("nombre de pieza fuera de rango = -",
+          strcmp(OptionsMusicPieceName(99), "-") == 0);
 
     /* A6: personajes 3D simultaneos en carrera (presupuesto VRM) */
     SaveSetOptionInt("vrm_sim", 999);

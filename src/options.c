@@ -117,15 +117,17 @@ static int selectedMusicaIdx = 4;
 /* A1(c) 2026-12-09: pieza musical de menu y de carrera. 0 original,
    1..9 piezas OpenGameArt (ver assets/audio/LICENSES.md), 10 rotacion por
    carrera. Piezas distintas posibles para menu/carrera. */
+/* T2 2026-12-13: catalogo renovado (ver src/main.c). 0..15 ficheros,
+   16 ROTACION. Defaults: menu FUNKI-HOUSE, carrera ROTACION. */
 static const char *kMusicPieceNames[] = {
-    "ORIGINAL", "FEVER", "CLIMAX", "EUROPOP",
-    "TECNODRIVE", "NIGHTDRIVE", "CHILLWAVE", "ARCADE", "HYPERFLIGHT",
-    "FUNKY-HOUSE", "JROCK-BATTLE", "POP-FIELD", "FUNK-TRICK",
-    "COSMIC-ACC", "NEON", "LATE-NIGHT", "ROTACION"
+    "TSUISEKISHA", "JODOU-KATHARSIS", "RIDE-OUT", "NOESIS",
+    "SUMMER-TRIANGLE", "TELECASTER", "OVERTAKE", "JROCK-BATTLE",
+    "POP-FIELD", "FUN-TRICK", "COSMIC-ACC", "KABUKI", "OTOKOMATSURI",
+    "FUNKI-HOUSE", "NEON", "LATE-NIGHT", "ROTACION"
 };
 #define MUSIC_PIECE_N ((int)(sizeof(kMusicPieceNames) / sizeof(kMusicPieceNames[0])))
-static int selectedMusicMenuIdx = 0;
-static int selectedMusicRaceIdx = 0;
+static int selectedMusicMenuIdx = 13;
+static int selectedMusicRaceIdx = 16;
 
 static const int kFovLevels[] = { 50, 60, 70, 80, 90 };
 static const char *kFovNames[] = { "50 (cerrado)", "60", "70", "80", "90 (abierto)" };
@@ -191,7 +193,29 @@ void OptionsApplyPersisted(void) {
     if (vmus >= 0 && vmus < VOLUME_N) selectedMusicaIdx = vmus;
     /* A2: migracion de saves previos al catalogo ampliado - el valor 4
        significaba ROTACION, ahora es EUROBEAT (solo si el save es viejo). */
-    int mMenu = SaveGetOptionInt("mus_menu", 0);
+    /* T2 (v4): catalogo renovado sin ORIGINAL ni piezas de OpenGameArt.
+       Mapa del indice viejo (0 ORIGINAL, 1-8 OGA, 9 FUNKY-HOUSE,
+       10 JROCK-BATTLE, 11 POP-FIELD, 12 FUNK-TRICK, 13 COSMIC-ACC,
+       14 NEON, 15 LATE-NIGHT, 16 ROTACION) al nuevo (13 FUNKI-HOUSE,
+       7 JROCK-BATTLE, 8 POP-FIELD, 9 FUN-TRICK, 10 COSMIC-ACC, 14 NEON,
+       15 LATE-NIGHT, 16 ROTACION); las piezas borradas van a FUNKI-HOUSE
+       en menu y a ROTACION en carrera. Solo migra saves que ya traian
+       claves musicales (los saves nuevos nacen con el catalogo nuevo).
+       Va ANTES de las lecturas de mus_menu/mus_race. */
+    if (SaveGetOptionInt("mus_v4", 0) == 0) {
+        static const int kV4Menu[17] = { 13, 13, 13, 13, 13, 13, 13, 13, 13,
+                                         13, 7, 8, 9, 10, 14, 15, 16 };
+        static const int kV4Race[17] = { 16, 16, 16, 16, 16, 16, 16, 16, 16,
+                                         13, 7, 8, 9, 10, 14, 15, 16 };
+        int mm = SaveGetOptionInt("mus_menu", -999999);
+        int mr = SaveGetOptionInt("mus_race", -999999);
+        if (mm != -999999 && mm >= 0 && mm < 17)
+            SaveSetOptionInt("mus_menu", kV4Menu[mm]);
+        if (mr != -999999 && mr >= 0 && mr < 17)
+            SaveSetOptionInt("mus_race", kV4Race[mr]);
+        SaveSetOptionInt("mus_v4", 1);
+    }
+    int mMenu = SaveGetOptionInt("mus_menu", 13);
     if (mMenu >= 0 && mMenu < MUSIC_PIECE_N) selectedMusicMenuIdx = mMenu;
     int mRace = SaveGetOptionInt("mus_race", MUSIC_PIECE_N - 1);
     if (mRace >= 0 && mRace < MUSIC_PIECE_N) selectedMusicRaceIdx = mRace;
@@ -699,21 +723,28 @@ int OptionsGetClusterStyle(void)
 int OptionsGetMusicMenu(void)
 {
     if (selectedMusicMenuIdx < 0 || selectedMusicMenuIdx >= MUSIC_PIECE_N)
-        selectedMusicMenuIdx = SaveGetOptionInt("mus_menu", 0);
+        selectedMusicMenuIdx = SaveGetOptionInt("mus_menu", 13);
     if (selectedMusicMenuIdx < 0 || selectedMusicMenuIdx >= MUSIC_PIECE_N)
-        selectedMusicMenuIdx = 0;
+        selectedMusicMenuIdx = 13;
     return selectedMusicMenuIdx;
 }
 
 int OptionsGetMusicRace(void)
 {
     /* A1(c): default ROTACION - el veredicto del admin rechazo la pieza
-     * original para carrera; sin clave en el save se rota el catalogo OGA. */
+     * original para carrera; sin clave en el save se rota el catalogo. */
     if (selectedMusicRaceIdx < 0 || selectedMusicRaceIdx >= MUSIC_PIECE_N)
         selectedMusicRaceIdx = SaveGetOptionInt("mus_race", MUSIC_PIECE_N - 1);
     if (selectedMusicRaceIdx < 0 || selectedMusicRaceIdx >= MUSIC_PIECE_N)
-        selectedMusicRaceIdx = 0;
+        selectedMusicRaceIdx = MUSIC_PIECE_N - 1;
     return selectedMusicRaceIdx;
+}
+
+/* T2: nombre de pieza por indice (aviso "suena X" del HUD/menu). */
+const char *OptionsMusicPieceName(int idx)
+{
+    if (idx < 0 || idx >= MUSIC_PIECE_N) return "-";
+    return kMusicPieceNames[idx];
 }
 
 /* Hito 13: matriz opcion->seccion para tests (cobertura completa). */

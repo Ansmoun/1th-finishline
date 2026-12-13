@@ -20,6 +20,7 @@ float OptionsGetMusicVolume(void);
 #define OPTIONS_MUSIC_N 5
 int  OptionsGetMusicMenu(void);
 int  OptionsGetMusicRace(void);
+const char *OptionsMusicPieceName(int idx);   /* T2: pieza sonando (aviso HUD) */
 /* A6: personajes 3D simultaneos en carrera (0..3, default 2). */
 int  OptionsGetVrmSim(void);
 /* D3: estilo de cluster de carrera (0 LFA digital, 1 analogico clasico). */
