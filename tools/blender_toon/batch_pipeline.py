@@ -401,8 +401,8 @@ def build_anclajes(meshes, ext, ymin, wheels_info, wing_ob):
 
     if wheels_info:
         cuts = wheels_info[0]
-        nombres = {(-1, -1): "rueda_FL", (1, -1): "rueda_FR",
-                   (-1, 1): "rueda_RL", (1, 1): "rueda_RR"}
+        nombres = {(-1, 1): "rueda_FL", (1, 1): "rueda_FR",
+                   (-1, -1): "rueda_RL", (1, -1): "rueda_RR"}
         for (sx, sy, cx, cy, cz, r) in cuts:
             z = zonas[nombres[(sx, sy)]] = {
                 "centroide": [round(cx, 4), round(cy, 4), round(cz - zmin, 4)],

@@ -75,6 +75,17 @@ los coches; audio_sys.c usa la sintesis por defecto.
 | celica_toon.glb | Toyota Celica GT-Four (ST205) | Car2022 | CC-BY | sketchfab.com/3d-models/61dd3dc3c803421f9006102571ce3ffa |
 | f360_toon.glb | Ferrari 360 Modena 1999 | tangwang920 | CC-BY | sketchfab.com/3d-models/47ddc201c2664c518e1058542431663d |
 | f11_toon.glb | BMW Serie 5 F11 Touring 2010 | szymonpasterczyk | CC-BY | sketchfab.com/3d-models/0d67f00d9ab448e9ab1f5d6c4d9d2971 |
+| ae86mm_toon.glb | Toyota AE86 (kouki)  | metalmorag | CC-BY 4.0 | sketchfab.com/3d-models/da84f6e22f20486a91b7a012556d80f6 |
+| civiceg_toon.glb | Honda Civic EG | uzbek_supra | CC-BY 4.0 | sketchfab.com/3d-models/de6ed136 |
+| evo9mf_toon.glb | Mitsubishi Lancer Evolution IX | marksform | CC-BY 4.0 | sketchfab.com/3d-models/ff50f6f7 |
+| hover_toon.glb | Hover Drift Car | GilleanJofre | CC-BY 4.0 | sketchfab.com/3d-models/24780ddd |
+| keidel_toon.glb | Kei Delivery Car | tadeomosconi | CC-BY 4.0 | sketchfab.com/3d-models/1527833a |
+| mira_toon.glb | 1997 Daihatsu Mira TR-XX Avanzato R4 | Game_mode | CC-BY-NC 4.0 | sketchfab.com/3d-models/9ebaece4 |
+| nsx90_toon.glb | 1990 Honda NSX | jasmin.daniel | CC-BY 4.0 | sketchfab.com/3d-models/872845e3 |
+| rx7h_toon.glb | Mazda RX-7 (hans) | uzbek_supra | CC-BY 4.0 | sketchfab.com/3d-models/a8ff7482 |
+| rx7st_toon.glb | Mazda RX-7 Stylised | sheldonj99 | CC-BY 4.0 | sketchfab.com/3d-models/898e9be8 |
+| s14st_toon.glb | Nissan Silvia S14 | Streetsraker | CC-BY 4.0 | sketchfab.com/3d-models/f1a862c0 |
+| sx180_toon.glb | Nissan 180SX Minicar | Car2022 | CC-BY 4.0 | sketchfab.com/3d-models/56e8a03f |
 
 Toon pipeline del proyecto (tools/blender_toon/car_pipeline.py): orientacion,
 corte de ruedas fusionadas, recolor blanco selectivo, decimado. El AE86 trae

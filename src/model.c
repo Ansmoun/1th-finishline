@@ -401,6 +401,17 @@ static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/cars/rx7toon_toon.glb",
     "assets/cars/r34cw_toon.glb",
     "assets/cars/rx7ft_toon.glb",
+    "assets/cars/ae86mm_toon.glb",
+    "assets/cars/civiceg_toon.glb",
+    "assets/cars/evo9mf_toon.glb",
+    "assets/cars/hover_toon.glb",
+    "assets/cars/keidel_toon.glb",
+    "assets/cars/mira_toon.glb",
+    "assets/cars/nsx90_toon.glb",
+    "assets/cars/rx7h_toon.glb",
+    "assets/cars/rx7st_toon.glb",
+    "assets/cars/s14st_toon.glb",
+    "assets/cars/sx180_toon.glb",
 };
 
 static const char *g_modelNames[MODEL_COUNT] = {
@@ -444,6 +455,17 @@ static const char *g_modelNames[MODEL_COUNT] = {
     "Tsubasa FD-R (toon)",
     "Tsurugi 34R C-West (toon)",
     "Tsubasa FT Speed (toon)",
+    "Hoshino 86 Touge (toon)",
+    "Kaze EG Rally (toon)",
+    "Raijin IX MF (toon)",
+    "Horizon Hover-X (toon)",
+    "Keito K-V Delivery (toon)",
+    "Hana L70 Kei (toon)",
+    "Kurogane NA-X (toon)",
+    "Tsubasa FC Wide (toon)",
+    "Tsubasa SA Street (toon)",
+    "Tsurugi 14 Street (toon)",
+    "Hoshino SX-180 (toon)",
 };
 
 #define PREF_COUNT 2
