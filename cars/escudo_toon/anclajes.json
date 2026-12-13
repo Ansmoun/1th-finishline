@@ -1,0 +1,107 @@
+{
+ "id": "escudo_toon",
+ "dimensiones": {
+  "len": 4.0,
+  "wid": 1.905,
+  "hgt": 1.408
+ },
+ "convencion": "morro +Y, arriba +Z, derecha +X; origen centro X/Y, suelo z=0; frac = [x/wid, y/len, z_suelo/len]",
+ "zonas": {
+  "rueda_FL": {
+   "centroide": [
+    -0.7846,
+    1.0946,
+    0.2786
+   ],
+   "normal": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "radio": 0.2671,
+   "frac": [
+    -0.4118,
+    0.2737,
+    0.0697
+   ],
+   "sin_corte": true
+  },
+  "rueda_FR": {
+   "centroide": [
+    0.768,
+    1.0946,
+    0.2786
+   ],
+   "normal": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "radio": 0.2671,
+   "frac": [
+    0.4031,
+    0.2737,
+    0.0697
+   ],
+   "sin_corte": true
+  },
+  "rueda_RL": {
+   "centroide": [
+    -0.8165,
+    -1.0777,
+    0.3048
+   ],
+   "normal": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "radio": 0.3048,
+   "frac": [
+    -0.4286,
+    -0.2694,
+    0.0762
+   ],
+   "sin_corte": true
+  },
+  "rueda_RR": {
+   "centroide": [
+    0.8164,
+    -1.0801,
+    0.3047
+   ],
+   "normal": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "radio": 0.3071,
+   "frac": [
+    0.4286,
+    -0.27,
+    0.0762
+   ],
+   "sin_corte": true
+  }
+ }
+}
