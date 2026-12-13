@@ -5,6 +5,9 @@
 
 void UpdateOptionsMenu(GameState *state);
 void DrawOptionsMenu(void);
+/* Gancho de test/QA: fuerza nivel (0 raiz, 1 subpantalla) y categoria
+ * activa (0..4). Inerte en juego normal: solo deja capturar el estado. */
+void OptionsMenuForce(int level, int section);
 /* A donde vuelve ESC/ATRAS de opciones (menu principal por defecto;
    el menu de pausa la abre con retorno a pausa). */
 void OptionsSetReturnState(GameState st);

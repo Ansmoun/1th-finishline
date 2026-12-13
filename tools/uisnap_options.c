@@ -7,6 +7,7 @@
 #include "save.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 int main(int argc, char **argv)
 {
@@ -22,6 +23,9 @@ int main(int argc, char **argv)
         SaveSetOptionInt("mus_race", atoi(argv[5]));
     }
     OptionsApplyPersisted();
+    /* modo "sub:SEC" (argv[6]): captura el sub-menu de la categoria SEC */
+    if (argc > 6 && !strncmp(argv[6], "sub:", 4))
+        OptionsMenuForce(1, atoi(argv[6] + 4));
     BeginDrawing();
     ClearBackground((Color){ 12, 8, 30, 255 });
     DrawOptionsMenu();

@@ -8,6 +8,7 @@
 #include "audio_sys.h"
 #include "sfx_game.h"
 #include "portrait.h"
+#include <stddef.h>
 
 typedef struct {
     int width;
@@ -60,6 +61,13 @@ static bool isFullscreen = false;
 static bool isVsync = true;
 static bool isWaitingForKey = false;
 
+/* Queja admin 2026-12-12: "el menu de Opciones debe tener SUS SUB-MENUS;
+ * no puede estar todo junto en una sola pantalla". Nivel 0 = raiz con una
+ * fila por categoria (con resumen de valores); nivel 1 = subpantalla de
+ * UNA categoria. ESC en nivel 1 vuelve a la raiz; en nivel 0 sale. */
+static int menuLevel = 0;
+static int currentSection = 0;
+
 /* Hito 13 (opciones por secciones): matriz opcion->seccion. Los rangos
    son consecutivos en el enum y la tabla la consume el salto con
    AVPAG/REPGAG/TAB y el resaltado de cabeceras; el test verifica
@@ -83,6 +91,13 @@ static int SectionOf(int line)
     for (int i = 0; i < OPT_SECTION_N; i++)
         if (line >= kSections[i].first) sec = i;
     return sec;
+}
+
+static int SectionLast(int sec)
+{
+    if (sec < 0 || sec >= OPT_SECTION_N) return OPT_TOTAL_COUNT - 1;
+    if (sec + 1 < OPT_SECTION_N) return kSections[sec + 1].first - 1;
+    return OPT_TOTAL_COUNT - 1;
 }
 
 static const int kDrawDistLevels[] = { 800, 1200, 1600, 2000 };
@@ -264,6 +279,8 @@ void OptionsSetReturnState(GameState st) { s_returnState = st; }
 void UpdateOptionsMenu(GameState *state) {
     if (!isWaitingForKey && IsGameplayExitPressed()) {
         AudioSysUiBack();
+        if (menuLevel == 1) { menuLevel = 0; return; }
+        menuLevel = 0;
         *state = s_returnState;
         return;
     }
@@ -282,17 +299,49 @@ void UpdateOptionsMenu(GameState *state) {
         return;
     }
 
-    if (IsMenuDownPressed()) { currentLine = (currentLine + 1) % OPT_TOTAL_COUNT; AudioSysUiNavigate(); }
-    if (IsMenuUpPressed())   { currentLine = (currentLine - 1 + OPT_TOTAL_COUNT) % OPT_TOTAL_COUNT; AudioSysUiNavigate(); }
-    /* Hito 13: salto por secciones con AVPAG/REPGAG (y TAB = siguiente) */
-    if (IsKeyPressed(KEY_PAGE_DOWN) || IsKeyPressed(KEY_TAB)) {
-        currentLine = kSections[(SectionOf(currentLine) + 1) % OPT_SECTION_N].first;
-        AudioSysUiNavigate();
+    /* Nivel 0 (raiz): una fila por categoria + SALIR. ENTER entra. */
+    if (menuLevel == 0) {
+        if (IsMenuDownPressed())
+            { currentSection = (currentSection + 1) % OPT_SECTION_N; AudioSysUiNavigate(); }
+        if (IsMenuUpPressed())
+            { currentSection = (currentSection - 1 + OPT_SECTION_N) % OPT_SECTION_N; AudioSysUiNavigate(); }
+        if (IsKeyPressed(KEY_PAGE_DOWN) || IsKeyPressed(KEY_TAB) ||
+            IsKeyPressed(KEY_PAGE_UP))
+            { currentSection = (currentSection + 1) % OPT_SECTION_N; AudioSysUiNavigate(); }
+        if (IsMenuConfirmPressed()) {
+            if (currentSection == OPT_SECTION_N - 1) {
+                AudioSysUiBack();
+                menuLevel = 0;
+                *state = s_returnState;
+                return;
+            }
+            menuLevel = 1;
+            currentLine = kSections[currentSection].first;
+            AudioSysUiConfirm();
+        }
+        return;
     }
-    if (IsKeyPressed(KEY_PAGE_UP)) {
-        int sec = SectionOf(currentLine);
-        currentLine = kSections[(sec - 1 + OPT_SECTION_N) % OPT_SECTION_N].first;
-        AudioSysUiNavigate();
+
+    /* Nivel 1 (subpantalla): navegacion acotada a la seccion activa. */
+    int sec = SectionOf(currentLine);
+    currentSection = sec;
+    {
+        int first = kSections[sec].first, last = SectionLast(sec);
+        if (IsMenuDownPressed())
+            { currentLine = (currentLine >= last) ? first : currentLine + 1; AudioSysUiNavigate(); }
+        if (IsMenuUpPressed())
+            { currentLine = (currentLine <= first) ? last : currentLine - 1; AudioSysUiNavigate(); }
+        /* Hito 13: salto por secciones con AVPAG/REPGAG (y TAB = siguiente) */
+        if (IsKeyPressed(KEY_PAGE_DOWN) || IsKeyPressed(KEY_TAB)) {
+            currentSection = (sec + 1) % OPT_SECTION_N;
+            currentLine = kSections[currentSection].first;
+            AudioSysUiNavigate();
+        }
+        if (IsKeyPressed(KEY_PAGE_UP)) {
+            currentSection = (sec - 1 + OPT_SECTION_N) % OPT_SECTION_N;
+            currentLine = kSections[currentSection].first;
+            AudioSysUiNavigate();
+        }
     }
 
     switch (currentLine) {
@@ -535,6 +584,8 @@ void UpdateOptionsMenu(GameState *state) {
         case OPT_BACK:
             if (IsMenuConfirmPressed()) {
                 AudioSysUiBack();
+                if (menuLevel == 1) { menuLevel = 0; break; }
+                menuLevel = 0;
                 *state = s_returnState;
             }
             break;
@@ -544,177 +595,206 @@ void UpdateOptionsMenu(GameState *state) {
     }
 }
 
+static const char *kOptionLabels[OPT_TOTAL_COUNT] = {
+    "Resolucion:",
+    "Pantalla Completa:",
+    "V-Sync:",
+    "FOV de camara:",
+    "Brillo:",
+    "Distancia de dibujo:",
+    "Calidad de decorado:",
+    "Cluster:",
+    "Volumen:",
+    "Volumen musica:",
+    "Volumen motor:",
+    "Volumen efectos:",
+    "Volumen ambiente:",
+    "Musica del menu:",
+    "Musica de carrera:",
+    "Personajes en carrera:",
+    "Partida (slot):",
+    "Balanceo del HUD:",
+    "Acelerar:",
+    "Frenar / Reversa:",
+    "Girar Izquierda:",
+    "Girar Derecha:",
+    "Freno de Mano:",
+    "Nitro:",
+    "VOLVER"
+};
+
+/* Valor actual de la opcion i, formateado (compartido por el sub-menu). */
+static void FormatOptionLine(int i, char *buf, size_t cap)
+{
+    (void)cap;
+    switch (i) {
+        case OPT_RESOLUTION:
+            TextCopy(buf, TextFormat("%s  < %s >", kOptionLabels[i], resList[selectedResIdx].name));
+            break;
+        case OPT_FULLSCREEN:
+            TextCopy(buf, TextFormat("%s  < %s >", kOptionLabels[i], isFullscreen ? "SI" : "NO"));
+            break;
+        case OPT_VSYNC:
+            TextCopy(buf, TextFormat("%s  < %s >", kOptionLabels[i], isVsync ? "ACTIVO" : "DESACTIVO"));
+            break;
+        case OPT_VOLUME:
+            TextCopy(buf, TextFormat("%s  < %s >", kOptionLabels[i],
+                                     kVolumeNames[selectedVolumeIdx]));
+            break;
+        case OPT_VOL_MUSICA:
+            TextCopy(buf, TextFormat("%s  < %s >", kOptionLabels[i],
+                                     kVolumeNames[selectedMusicaIdx]));
+            break;
+        case OPT_VOL_MOTOR:
+            TextCopy(buf, TextFormat("%s  < %s >", kOptionLabels[i],
+                                     kVolumeNames[selectedMotorIdx]));
+            break;
+        case OPT_VOL_SFX:
+            TextCopy(buf, TextFormat("%s  < %s >", kOptionLabels[i],
+                                     kVolumeNames[selectedSfxIdx]));
+            break;
+        case OPT_VOL_AMBIENTE:
+            TextCopy(buf, TextFormat("%s  < %s >", kOptionLabels[i],
+                                     kVolumeNames[selectedAmbIdx]));
+            break;
+        case OPT_MUSICA_MENU:
+            TextCopy(buf, TextFormat("%s  < %s >", kOptionLabels[i],
+                                     kMusicPieceNames[selectedMusicMenuIdx]));
+            break;
+        case OPT_MUSICA_CARRERA:
+            TextCopy(buf, TextFormat("%s  < %s >", kOptionLabels[i],
+                                     kMusicPieceNames[selectedMusicRaceIdx]));
+            break;
+        case OPT_FOV:
+            TextCopy(buf, TextFormat("%s  < %s >", kOptionLabels[i],
+                                     kFovNames[selectedFovIdx]));
+            break;
+        case OPT_BRILLO:
+            TextCopy(buf, TextFormat("%s  < %s >", kOptionLabels[i],
+                                     kBrilloNames[selectedBrilloIdx]));
+            break;
+        case OPT_DRAW_DIST:
+            TextCopy(buf, TextFormat("%s  < %s >", kOptionLabels[i],
+                                     kDrawDistNames[selectedDrawDistIdx]));
+            break;
+        case OPT_DECORQ:
+            TextCopy(buf, TextFormat("%s  < %s >", kOptionLabels[i],
+                                     kDecorQNames[selectedDecorQIdx]));
+            break;
+        case OPT_VRM_SIM:
+            TextCopy(buf, TextFormat("%s  < %s >", kOptionLabels[i],
+                                     kVrmSimNames[selectedVrmSimIdx]));
+            break;
+        case OPT_CLUSTER:
+            TextCopy(buf, TextFormat("%s  < %s >", kOptionLabels[i],
+                                     kClusterNames[selectedClusterIdx]));
+            break;
+        case OPT_SAVE_SLOT:
+            TextCopy(buf, TextFormat("%s  < %d / %d >", kOptionLabels[i],
+                                     SaveGetSlot() + 1, SaveSlotCount()));
+            break;
+        case OPT_HUD_BOB:
+            TextCopy(buf, TextFormat("%s  < %s >", kOptionLabels[i],
+                                     kHudBobNames[selectedHudBobIdx]));
+            break;
+        case OPT_MAP_ACCEL:
+        case OPT_MAP_BRAKE:
+        case OPT_MAP_LEFT:
+        case OPT_MAP_RIGHT:
+        case OPT_MAP_HANDBRAKE:
+        case OPT_MAP_NITRO: {
+            GameAction act = (GameAction)(i - OPT_MAP_ACCEL);
+            const char *keyName = GetKeyNameStr(GetActionKey(act));
+            if (i == currentLine && isWaitingForKey) {
+                TextCopy(buf, TextFormat("%s  [ PULSA UNA TECLA... ]", kOptionLabels[i]));
+            } else {
+                TextCopy(buf, TextFormat("%s  [ %s ]", kOptionLabels[i], keyName));
+            }
+            break;
+        }
+        default:
+            TextCopy(buf, kOptionLabels[i]);
+            break;
+    }
+}
+
 void DrawOptionsMenu(void) {
     UIDrawOptionsBackground();
-    UIDrawTitle("OPCIONES", "Configuracion general del juego", 28, 14);
-
-    const char *labels[] = {
-        "Resolucion:",
-        "Pantalla Completa:",
-        "V-Sync:",
-        "FOV de camara:",
-        "Brillo:",
-        "Distancia de dibujo:",
-        "Calidad de decorado:",
-        "Cluster:",
-        "Volumen:",
-        "Volumen musica:",
-        "Volumen motor:",
-        "Volumen efectos:",
-        "Volumen ambiente:",
-        "Musica del menu:",
-        "Musica de carrera:",
-        "Personajes en carrera:",
-        "Partida (slot):",
-        "Balanceo del HUD:",
-        "Acelerar:",
-        "Frenar / Reversa:",
-        "Girar Izquierda:",
-        "Girar Derecha:",
-        "Freno de Mano:",
-        "Nitro:",
-        "VOLVER"
-    };
-
-    /* U13: layout escalado; redistribucion (peticion admin): 3 columnas
-       por seccion en vez de una lista lineal de 24 filas. */
     float s = UIGetScale();
-    UIPanel panel = { (Rectangle){ 50.0f * s, 88.0f * s, 860.0f * s, 376.0f * s },
+
+    /* Nivel 0: raiz con una fila por categoria, estilo GT, con resumen
+     * de los valores clave de cada una (referencia: sub-menus de opciones
+     * de juegos de carreras; queja admin 2026-12-12). */
+    if (menuLevel == 0) {
+        UIDrawTitle("OPCIONES", "Elige una categoria", 28, 14);
+        UIPanel panel = { (Rectangle){ 190.0f * s, 110.0f * s, 580.0f * s,
+                                       (float)(OPT_SECTION_N * 58 + 16) * s },
+                          Fade(BLACK, 0.45f), UI_ACCENT_DIM, 1.0f };
+        UIDrawPanel(panel);
+
+        const char *sums[OPT_SECTION_N];
+        sums[0] = TextFormat("%s  ·  VSync %s  ·  FOV %d",
+                             resList[selectedResIdx].name,
+                             isVsync ? "SI" : "NO", kFovLevels[selectedFovIdx]);
+        sums[1] = TextFormat("Musica %s  ·  Motor %s  ·  Efectos %s",
+                             kVolumeNames[selectedMusicaIdx],
+                             kVolumeNames[selectedMotorIdx],
+                             kVolumeNames[selectedSfxIdx]);
+        sums[2] = TextFormat("Cluster %s  ·  HUD %s  ·  Slot %d/%d",
+                             kClusterNames[selectedClusterIdx],
+                             kHudBobNames[selectedHudBobIdx],
+                             SaveGetSlot() + 1, SaveSlotCount());
+        sums[3] = TextFormat("6 acciones  ·  acelerar = [ %s ]",
+                             GetKeyNameStr(GetActionKey(INPUT_ACCELERATE)));
+        sums[4] = "Salir de opciones";
+
+        for (int i = 0; i < OPT_SECTION_N; i++) {
+            int ly = (int)(130 * s) + i * (int)(58 * s);
+            bool sel = (i == currentSection);
+            if (sel)
+                DrawRectangle((int)(206 * s), ly - (int)(6 * s),
+                              (int)(548 * s), (int)(50 * s),
+                              Fade(UI_ACCENT, 0.15f));
+            if (sel)
+                UIText(">", (int)(212 * s), ly + (int)(8 * s), (int)(20 * s), UI_ACCENT);
+            Color nameCol = sel ? UI_ACCENT : RAYWHITE;
+            UITextTech(kSections[i].name, (int)(238 * s), ly, (int)(19 * s), nameCol);
+            UIText(sums[i], (int)(238 * s), ly + (int)(24 * s), (int)(13 * s),
+                   sel ? LIGHTGRAY : Fade(LIGHTGRAY, 0.6f));
+        }
+        UIDrawFooter("[Flechas/WASD] Navegar  |  [ENTER] Entrar  |  [ESC] Volver");
+        return;
+    }
+
+    /* Nivel 1: subpantalla de UNA categoria con breadcrumb. */
+    int sec = SectionOf(currentLine);
+    currentSection = sec;
+    int first = kSections[sec].first, last = SectionLast(sec);
+    UIDrawTitle("OPCIONES", TextFormat("> %s", kSections[sec].name), 28, 14);
+    UITextTech(TextFormat("OPCIONES  >  %s", kSections[sec].name),
+               (int)(36 * s), (int)(64 * s), (int)(13 * s), UI_ACCENT_SOFT);
+
+    UIPanel panel = { (Rectangle){ 190.0f * s, 110.0f * s, 580.0f * s,
+                                   (float)(last - first + 1) * 30.0f * s + 26.0f * s },
                       Fade(BLACK, 0.45f), UI_ACCENT_DIM, 1.0f };
     UIDrawPanel(panel);
 
-    int colX[3] = { (int)(74 * s), (int)(372 * s), (int)(646 * s) };
-    int startY = (int)(132 * s);
-    int rowStep = (int)(26 * s);
-    int headY = startY - (int)(30 * s);
-    /* Hito 13: la cabecera de la seccion activa se resalta */
-    int secAct = SectionOf(currentLine);
-    Color colOn = UI_ACCENT, colOff = Fade(UI_ACCENT, 0.45f);
-    UITextTech("VIDEO", colX[0], headY, (int)(15 * s),
-               secAct == 0 ? colOn : colOff);
-    UITextTech("AUDIO", colX[1], headY, (int)(15 * s),
-               secAct == 1 ? colOn : colOff);
-    UITextTech("JUEGO", colX[2], headY, (int)(15 * s),
-               secAct == 2 ? colOn : colOff);
-    UITextTech("CONTROLES", colX[2], startY + 3 * rowStep, (int)(15 * s),
-               secAct == 3 ? colOn : colOff);
-
-    for (int i = 0; i < OPT_TOTAL_COUNT; i++) {
+    for (int i = first; i <= last; i++) {
+        int row = i - first;
+        int lx = (int)(226 * s), ly = (int)(130 * s) + row * (int)(30 * s);
         Color textColor = (i == currentLine) ? UI_ACCENT : LIGHTGRAY;
+        if (i == currentLine && isWaitingForKey) textColor = RED;
         char buffer[128];
-
-        if (i == currentLine && isWaitingForKey) {
-            textColor = RED;
-        }
-
-        switch (i) {
-            case OPT_RESOLUTION:
-                TextCopy(buffer, TextFormat("%s  < %s >", labels[i], resList[selectedResIdx].name));
-                break;
-            case OPT_FULLSCREEN:
-                TextCopy(buffer, TextFormat("%s  < %s >", labels[i], isFullscreen ? "SI" : "NO"));
-                break;
-            case OPT_VSYNC:
-                TextCopy(buffer, TextFormat("%s  < %s >", labels[i], isVsync ? "ACTIVO" : "DESACTIVO"));
-                break;
-            case OPT_VOLUME:
-                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
-                                            kVolumeNames[selectedVolumeIdx]));
-                break;
-            case OPT_VOL_MUSICA:
-                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
-                                            kVolumeNames[selectedMusicaIdx]));
-                break;
-            case OPT_VOL_MOTOR:
-                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
-                                            kVolumeNames[selectedMotorIdx]));
-                break;
-            case OPT_VOL_SFX:
-                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
-                                            kVolumeNames[selectedSfxIdx]));
-                break;
-            case OPT_VOL_AMBIENTE:
-                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
-                                            kVolumeNames[selectedAmbIdx]));
-                break;
-            case OPT_MUSICA_MENU:
-                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
-                                            kMusicPieceNames[selectedMusicMenuIdx]));
-                break;
-            case OPT_MUSICA_CARRERA:
-                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
-                                            kMusicPieceNames[selectedMusicRaceIdx]));
-                break;
-            case OPT_FOV:
-                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
-                                            kFovNames[selectedFovIdx]));
-                break;
-            case OPT_BRILLO:
-                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
-                                            kBrilloNames[selectedBrilloIdx]));
-                break;
-            case OPT_DRAW_DIST:
-                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
-                                            kDrawDistNames[selectedDrawDistIdx]));
-                break;
-            case OPT_DECORQ:
-                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
-                                            kDecorQNames[selectedDecorQIdx]));
-                break;
-            case OPT_VRM_SIM:
-                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
-                                            kVrmSimNames[selectedVrmSimIdx]));
-                break;
-            case OPT_CLUSTER:
-                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
-                                            kClusterNames[selectedClusterIdx]));
-                break;
-            case OPT_SAVE_SLOT:
-                TextCopy(buffer, TextFormat("%s  < %d / %d >", labels[i],
-                                            SaveGetSlot() + 1, SaveSlotCount()));
-                break;
-            case OPT_HUD_BOB:
-                TextCopy(buffer, TextFormat("%s  < %s >", labels[i],
-                                            kHudBobNames[selectedHudBobIdx]));
-                break;
-            case OPT_MAP_ACCEL:
-            case OPT_MAP_BRAKE:
-            case OPT_MAP_LEFT:
-            case OPT_MAP_RIGHT:
-            case OPT_MAP_HANDBRAKE:
-            case OPT_MAP_NITRO: {
-                GameAction act = (GameAction)(i - OPT_MAP_ACCEL);
-                const char *keyName = GetKeyNameStr(GetActionKey(act));
-                if (i == currentLine && isWaitingForKey) {
-                    TextCopy(buffer, TextFormat("%s  [ PULSA UNA TECLA... ]", labels[i]));
-                } else {
-                    TextCopy(buffer, TextFormat("%s  [ %s ]", labels[i], keyName));
-                }
-                break;
-            }
-            default:
-                TextCopy(buffer, labels[i]);
-                break;
-        }
-
-        int col, row;
-        if (i <= OPT_CLUSTER)              { col = 0; row = i; }
-        else if (i <= OPT_MUSICA_CARRERA)  { col = 1; row = i - OPT_VOLUME; }
-        else if (i <= OPT_HUD_BOB)         { col = 2; row = i - OPT_VRM_SIM; }
-        else if (i < OPT_BACK)             { col = 2; row = 4 + (i - OPT_MAP_ACCEL); }
-        else                               { col = 2; row = 11; }
-        int lx = colX[col];
-        int ly = startY + row * rowStep;
+        FormatOptionLine(i, buffer, sizeof(buffer));
         if (i == currentLine) {
-            DrawRectangle(lx - (int)(8 * s), ly - (int)(3 * s),
-                          (col == 2 ? (int)(240 * s) : (int)(270 * s)),
-                          (int)(21 * s), Fade(UI_ACCENT, 0.13f));
-            UIText(">", lx - (int)(20 * s), ly, (int)(15 * s), UI_ACCENT);
+            DrawRectangle(lx - (int)(10 * s), ly - (int)(4 * s),
+                          (int)(520 * s), (int)(24 * s), Fade(UI_ACCENT, 0.13f));
+            UIText(">", lx - (int)(22 * s), ly, (int)(15 * s), UI_ACCENT);
         }
         UIText(buffer, lx, ly, (int)(15 * s), textColor);
     }
 
-    UIDrawFooter("[Flechas/WASD] Navegar  [AVPAG/REPGAG] Seccion  |  [ENTER] Modificar  |  [ESC] Volver");
+    UIDrawFooter("[Flechas/WASD] Navegar  [AVPAG/REPGAG] Categoria  |  [ENTER] Modificar  |  [ESC] Categorias");
 }
 
 int OptionsGetFov(void)
@@ -785,6 +865,15 @@ const char *OptionsMusicPieceName(int idx)
 }
 
 /* Hito 13: matriz opcion->seccion para tests (cobertura completa). */
+void OptionsMenuForce(int level, int section)
+{
+    menuLevel = (level == 1) ? 1 : 0;
+    if (section >= 0 && section < OPT_SECTION_N) {
+        currentSection = section;
+        if (menuLevel == 1) currentLine = kSections[section].first;
+    }
+}
+
 int OptionsSectionCount(void) { return OPT_SECTION_N; }
 int OptionsSectionFirst(int sec)
 {
