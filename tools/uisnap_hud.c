@@ -76,7 +76,7 @@ int main(int argc, char **argv)
     car.rpm = 5200.0f;
     car.gear = 4;
 
-    ModelSlot slots[MODEL_COUNT] = { 0 };
+    ModelSlot slots[MODEL_ARRAY_CAP] = { 0 };
     ModelInitSlots(slots);
     int curSlot = -1;
     ModelLoadPreferred(slots, &curSlot);

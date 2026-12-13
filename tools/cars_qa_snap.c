@@ -31,7 +31,7 @@ int main(int argc, char **argv)
 {
     int only = (argc > 1) ? atoi(argv[1]) : -1;
     InitWindow(960, 600, "cars_qa_snap");
-    ModelSlot slots[MODEL_COUNT];
+    ModelSlot slots[MODEL_ARRAY_CAP];
     int cur = -1;
     ModelInitSlots(slots);
     for (int i = 0; i < MODEL_COUNT; i++) {

@@ -7,7 +7,7 @@
 
 int main(void) {
     InitWindow(640, 360, "cycle_stress");
-    ModelSlot slots[MODEL_COUNT];
+    ModelSlot slots[MODEL_ARRAY_CAP];
     int cur = -1;
     ModelInitSlots(slots);
     if (!ModelLoadPreferred(slots, &cur)) { printf("FALLO: carga preferente\n"); return 1; }

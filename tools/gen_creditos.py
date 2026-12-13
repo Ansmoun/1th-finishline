@@ -58,6 +58,9 @@ def vrm_credits():
 
 
 def car_credits():
+    path = os.path.join(ROOT, "assets", "cars", "LICENSES.md")
+    if not os.path.exists(path):
+        return []
     text = read("assets/cars/LICENSES.md")
     lines = []
     m_sr = re.search(r"## Stunt Rally.*?\n(.*?)\nImport", text, re.S)
@@ -119,7 +122,8 @@ def main():
     if not vrm:
         print("ERROR: no se extrajeron creditos VRM", file=sys.stderr)
         return 1
-    if len(cars) < 14:
+    cars_lic = os.path.join(ROOT, "assets", "cars", "LICENSES.md")
+    if os.path.exists(cars_lic) and len(cars) < 14:
         print("ERROR: creditos de coches incompletos (%d)" % len(cars), file=sys.stderr)
         return 1
     out = []

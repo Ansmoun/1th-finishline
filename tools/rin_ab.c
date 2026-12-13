@@ -35,7 +35,7 @@ carrera"). */
     SaveInit();
     AudioSysInit();
 
-    ModelSlot slots[MODEL_COUNT] = { 0 };
+    ModelSlot slots[MODEL_ARRAY_CAP] = { 0 };
     ModelInitSlots(slots);
     int cur = -1;
     ModelLoadPreferred(slots, &cur);

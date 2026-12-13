@@ -57,7 +57,7 @@ static int Captura(int w, int h, const char *path)
     setenv("SHAKOTAN_GARAGE_TAB", "3", 1);
     GarageApplyDebugEnv();
 
-    ModelSlot slots[MODEL_COUNT] = { 0 };
+    ModelSlot slots[MODEL_ARRAY_CAP] = { 0 };
     ModelInitSlots(slots);
     int curSlot = -1;
     ModelLoadPreferred(slots, &curSlot);

@@ -17,7 +17,7 @@ int main(int argc, char **argv)
     SetTraceLogLevel(LOG_WARNING);
     SetConfigFlags(FLAG_WINDOW_HIDDEN);
     InitWindow(288, 168, "carsthumbs");
-    ModelSlot slots[MODEL_COUNT];
+    ModelSlot slots[MODEL_ARRAY_CAP];
     ModelInitSlots(slots);
     for (int i = 0; i < MODEL_COUNT; i++) {
         if (only >= 0 && i != only) continue;

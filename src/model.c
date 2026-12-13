@@ -360,106 +360,12 @@ static void ApplyUvFlipForSlot(const ModelSlot *slot)
     }
 }
 
-static const char *g_modelPaths[MODEL_COUNT] = {
-    "assets/cars/r34_toon.glb",
-    "assets/cars/gt86.glb",
-    "assets/cars/dc2_toon.glb",
-    "assets/cars/rsx_toon.glb",
-    "assets/cars/beat_toon.glb",
-    "assets/cars/fc_toon.glb",
-    "assets/cars/nsx_toon.glb",
-    "assets/cars/p930_toon.glb",
-    "assets/cars/evo9h_toon.glb",
-    "assets/cars/f360_toon.glb",
-    "assets/cars/s15lp_toon.glb",
-    "assets/cars/mr2lp_toon.glb",
-    "assets/cars/evo5toon_toon.glb",
-    "assets/cars/rx7toon_toon.glb",
-    "assets/cars/keidel_toon.glb",
-    "assets/cars/rx7h_toon.glb",
-    "assets/cars/s14st_toon.glb",
-    "assets/cars/sx180_toon.glb",
-    "assets/cars/mr2sw20_toon.glb",
-    "assets/cars/az1_toon.glb",
-    "assets/cars/impreza06_toon.glb",
-    "assets/cars/supraa80_toon.glb",
-    "assets/cars/mr2b_toon.glb",
-    "assets/cars/casini75_toon.glb",
-    "assets/cars/hb2k_toon.glb",
-    "assets/cars/hbpsx_toon.glb",
-    "assets/cars/imprdh_toon.glb",
-    "assets/cars/rsc01_toon.glb",
-    "assets/cars/evorally_toon.glb",
-    "assets/cars/kiri94_toon.glb",
-    "assets/cars/tiara83_toon.glb",
-    "assets/cars/tozzo98_toon.glb",
-    "assets/cars/hatch80s_toon.glb",
-    "assets/cars/hatchcon_toon.glb",
-    "assets/cars/hatchmg_toon.glb",
-    "assets/cars/nsx86g_toon.glb",
-    "assets/cars/rx7fd3s_toon.glb",
-    "assets/cars/kiri86_toon.glb",
-    "assets/cars/kiri94r_toon.glb",
-    "assets/cars/sialiasw_toon.glb",
-    "assets/cars/tozzo98t_toon.glb",
-    "assets/cars/mr2spy_toon.glb",
-    "assets/cars/rx7fc85_toon.glb",
-    "assets/cars/z33_toon.glb",
-    "assets/cars/stagea00.glb",
-    "assets/cars/prelude85.glb",
-};
+static const char *g_modelPaths[MODEL_ARRAY_CAP] = { };
 
-static const char *g_modelNames[MODEL_COUNT] = {
-    "Tsurugi 34 GT Legend (toon)",
-    "Hoshino 86 GT (toon)",
-    "Kurogane DC-2R (toon)",
-    "Kurogane RS-X (toon)",
-    "Hana PP-1 Kei (toon)",
-    "Tsubasa FC Classic (toon)",
-    "Kurogane NS-X NA1 (toon)",
-    "Horizon 930 Turbo (toon)",
-    "Raijin IX Street (toon)",
-    "Horizon 360 GT (toon)",
-    "Tsurugi GT-S Turbo (toon)",
-    "Hoshino MR-Mid (toon)",
-    "Fujin V Rally (toon)",
-    "Tsubasa FD-R (toon)",
-    "Keito K-V Delivery (toon)",
-    "Tsubasa FC Wide (toon)",
-    "Tsurugi 14 Street (toon)",
-    "Hoshino SX-180 (toon)",
-    "Hoshino M-2 Midship (toon)",
-    "Hana A-Z Kei (toon)",
-    "Kaze G4 Rally (toon)",
-    "Raijin A-80 Turbo (toon)",
-    "Hoshino M-2 Classic (toon)",
-    "Horizon C-75 Coupe (toon)",
-    "Kaze HB-2000 (toon)",
-    "Kaze HB-SX (toon)",
-    "Raijin DH Hatch (toon)",
-    "Kurogane RS-01 (toon)",
-    "Raijin VI Rally (toon)",
-    "Kaze Kiri 94 (toon)",
-    "Tsubasa Tiara 83 (toon)",
-    "Kurogane Tozzo 98 (toon)",
-    "Hoshino 80 Hatch (toon)",
-    "Horizon Concept HB (toon)",
-    "Kaze MG Hatch (toon)",
-    "Kurogane NS-X 90 (toon)",
-    "Tsubasa FD3-S (toon)",
-    "Kaze Kiri 86 (toon)",
-    "Kaze Kiri 94 Race (toon)",
-    "Horizon Sialia SW 68 (toon)",
-    "Horizon Tozzo 98 GT (toon)",
-    "Hoshino M-2 Spyder (toon)",
-    "Tsubasa FC-85 (toon)",
-    "Hoshino Z-33 (toon)",
-    "Tsurugi WG-34 RS (toon)",
-    "Kurogane BA Classic (toon)",
-};
+static const char *g_modelNames[MODEL_ARRAY_CAP] = { };
 
-#define PREF_COUNT 2
-static const int g_prefs[PREF_COUNT] = { 0, 1 };
+#define PREF_COUNT 0
+static const int g_prefs[PREF_COUNT] = { };
 
 static const Color kTints[] = {
     { 255, 255, 255, 255 }, { 200, 30, 30, 255 },  { 230, 120, 20, 255 },
@@ -783,10 +689,12 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
        slot->model; si no, el modelo viejo se fuga y wheelOrig queda
        apuntando a datos de la carga anterior. */
     if (slot->loaded) ModelFreeSlot(slot);
+    const char *path = (i >= 0 && i < MODEL_COUNT) ? g_modelPaths[i] : NULL;
+    if (path == NULL) return false;
     slot->attempted = true;
     slot->loaded = false;
-    if (TryLoadModel(g_modelPaths[i], &slot->model)) {
-        snprintf(slot->path, sizeof(slot->path), "%s", g_modelPaths[i]);
+    if (TryLoadModel(path, &slot->model)) {
+        snprintf(slot->path, sizeof(slot->path), "%s", path);
         ModelApplyCarShader(&slot->model);
         slot->uvFlip = UvFlipLookup(g_modelPaths[i]);
         float dim = ModelMaxDim(&slot->model);
@@ -847,11 +755,11 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
                 slot->dimsBodyValid = true;
             }
         }
-        TuningRestore(slot, g_modelPaths[i]);
-        VinylRestore(&slot->vinyl, &slot->model, g_modelPaths[i]);
-        PaintRestoreSlot(slot, g_modelPaths[i]);
+        TuningRestore(slot, path);
+        VinylRestore(&slot->vinyl, &slot->model, path);
+        PaintRestoreSlot(slot, path);
         {
-            int wsrc = SaveGetCarWheelFrom(g_modelPaths[i]);
+            int wsrc = SaveGetCarWheelFrom(path);
             if (wsrc > 0 && wsrc < MODEL_COUNT && wsrc != i) {
                 /* Las mallas de rueda se comparten por puntero con el
                    slot fuente: si no esta cargado (el juego solo carga el
@@ -866,8 +774,8 @@ static bool LoadSlotModel(int i, ModelSlot *slot) {
         }
         return true;
     }
-    snprintf(g_status, sizeof(g_status), "no encontrado: %s", g_modelPaths[i]);
-    TraceLog(LOG_WARNING, "NINGUNA ruta funciono para: %s", g_modelPaths[i]);
+    snprintf(g_status, sizeof(g_status), "no encontrado: %s", path);
+    TraceLog(LOG_WARNING, "NINGUNA ruta funciono para: %s", path);
     return false;
 }
 

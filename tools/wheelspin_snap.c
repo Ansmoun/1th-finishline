@@ -21,7 +21,7 @@ static void Snap(const char *path, Camera3D cam, ModelSlot *sl, float spin)
 int main(void)
 {
     InitWindow(800, 500, "wheelspin_snap");
-    ModelSlot slots[MODEL_COUNT];
+    ModelSlot slots[MODEL_ARRAY_CAP];
     int cur = -1;
     ModelInitSlots(slots);
     if (!ModelLoadPreferred(slots, &cur)) { printf("FALLO carga\n"); return 1; }

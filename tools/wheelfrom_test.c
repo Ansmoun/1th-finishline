@@ -44,7 +44,7 @@ int main(void)
     remove("build/save.ini");
     SaveInit();
 
-    ModelSlot slots[MODEL_COUNT] = { 0 };
+    ModelSlot slots[MODEL_ARRAY_CAP] = { 0 };
     ModelInitSlots(slots);
     int dst = -1, src = -1;
     for (int i = 0; i < MODEL_COUNT; i++) {

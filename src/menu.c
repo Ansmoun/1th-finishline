@@ -56,7 +56,7 @@ static const MenuShot kShots[MENU_SHOT_N] = {
     /* 5. Cenital suave (plano de contexto) */
     {  3.60f,  4.05f, 0.62f, 0.80f, 7.2f, 6.4f, 0.75f, 38.0f, 10.0f },
 };
-static ModelSlot s_menuShow[MODEL_COUNT];
+static ModelSlot s_menuShow[MODEL_ARRAY_CAP];
 static bool s_menuShowInit = false;
 static int  s_menuShowIdx = -1;
 static int  s_menuShot = 0;
@@ -100,7 +100,7 @@ static void MenuShowcaseEnsure(void)
     ModelInitSlots(s_menuShow);
     int start = GetRandomValue(0, MODEL_COUNT - 1);
     for (int k = 0; k < MODEL_COUNT && s_menuShowIdx < 0; k++)
-        MenuShowcaseLoadAt((start + k) % MODEL_COUNT);
+        MenuShowcaseLoadAt((start + k) % MODEL_ARRAY_CAP);
     s_menuShot = GetRandomValue(0, MENU_SHOT_N - 1);
     s_menuShotT = 0.0f;
     s_menuCut = 0.0f;   /* fundido de entrada al entrar al menu */
@@ -126,7 +126,7 @@ static void MenuShowcaseUpdate(float dt)
         /* Ciclo completo de planos -> coche siguiente del catalogo. */
         if (s_menuShot == MENU_SHOT_N - 1) {
             for (int k = 1; k <= MODEL_COUNT; k++) {
-                int next = (s_menuShowIdx < 0) ? 0 : (s_menuShowIdx + k) % MODEL_COUNT;
+                int next = (s_menuShowIdx < 0) ? 0 : (s_menuShowIdx + k) % MODEL_ARRAY_CAP;
                 if (next == s_menuShowIdx) break;
                 if (MenuShowcaseLoadAt(next)) break;
             }
