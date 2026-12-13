@@ -481,6 +481,11 @@ static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/cars/starion87.glb",
     "assets/cars/mark290.glb",
     "assets/cars/mark200.glb",
+    "assets/cars/sile80.glb",
+    "assets/cars/r33lm95.glb",
+    "assets/cars/soarerz30.glb",
+    "assets/cars/prelude97.glb",
+    "assets/cars/evox08.glb",
 };
 
 static const char *g_modelNames[MODEL_COUNT] = {
@@ -604,6 +609,11 @@ static const char *g_modelNames[MODEL_COUNT] = {
     "Raijin ST-87 Turbo (toon)",
     "Hoshino JZX-90 Sedan (toon)",
     "Hoshino JZX-100 Sedan (toon)",
+    "Tsurugi 13-S Mix (toon)",
+    "Tsurugi 33 LM GT (toon)",
+    "Hoshino Z-30 D1 (toon)",
+    "Kurogane BB-6 VTEC (toon)",
+    "Raijin CZ-4A GSR (toon)",
 };
 
 #define PREF_COUNT 2
