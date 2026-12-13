@@ -103,6 +103,10 @@ jobs:
           pip3 install --quiet numpy pillow
           python3 tools/glb_alfa_scan.py
 
+      - name: Guardarrailes GLB (alineacion 4, byteLength, vistas validas)
+        run: |
+          python3 tools/check_glb_bounds.py $(find assets -name '*.glb' | sort)
+
       - name: Smoke 25 s (Xvfb, software GL)
         run: |
           set +e
