@@ -1778,6 +1778,13 @@ int main(void) {
 
     SetConfigFlags(FLAG_MSAA_4X_HINT);
     InitWindow(W, H, "ShakoTan");
+    if (FileExists("assets/ui/icono.png")) {
+        Image icon = LoadImage("assets/ui/icono.png");
+        if (IsImageValid(icon)) {
+            SetWindowIcon(icon);
+        }
+        UnloadImage(icon);
+    }
     SetExitKey(KEY_NULL);
     SetTargetFPS(60);
     InitInputSystem();

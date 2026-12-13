@@ -55,11 +55,17 @@ mkdir -p build/apk_assets
 cp -r assets build/apk_assets/assets
 
 echo "== 3/5 APK base con aapt2 =="
+if [ -d android/res ]; then
+    "$ANDROID_BT/aapt2" compile --dir android/res -o build/apk_res.zip
+fi
+RES_ARGS=""
+[ -f build/apk_res.zip ] && RES_ARGS="build/apk_res.zip"
 "$ANDROID_BT/aapt2" link -o build/shakotan-unsigned.apk \
     -I "$ANDROID_JAR" \
     --manifest android/AndroidManifest.xml \
     --min-sdk-version $API --target-sdk-version 34 \
     --version-code 1 --version-name 1.0 \
+    $RES_ARGS \
     -A build/apk_assets
 
 echo "== 4/5 libreria nativa dentro del APK =="

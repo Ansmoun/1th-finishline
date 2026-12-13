@@ -224,13 +224,38 @@ void UpdateLogoState(GameState *state, float dt) {
     }
 }
 
+static Texture2D s_logoTex = { 0 };
+static bool s_logoTexTried = false;
+
+static Texture2D MenuLogoGet(void) {
+    if (!s_logoTexTried) {
+        s_logoTexTried = true;
+        if (FileExists("assets/ui/logo_menu.png"))
+            s_logoTex = LoadTexture("assets/ui/logo_menu.png");
+    }
+    return s_logoTex;
+}
+
+/* Logo de imagen (propuesta A). Dibuja centrado en cx con ancho w y
+   devuelve true; false si no hay textura (fallback al logo de texto). */
+static bool MenuLogoDraw(int cx, int y, float w) {
+    Texture2D t = MenuLogoGet();
+    if (t.id == 0) return false;
+    float h = w * (float)t.height / (float)t.width;
+    Rectangle src = { 0.0f, 0.0f, (float)t.width, (float)t.height };
+    Rectangle dst = { (float)cx - w / 2.0f, (float)y, w, h };
+    DrawTexturePro(t, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, WHITE);
+    return true;
+}
+
 void DrawLogoState(void) {
     UIDrawMenuBackground();
     float s = UIGetScale();
     int sw = GetScreenWidth();
     float pulse = UIGetPulse();
     (void)pulse;
-    UIDrawLogo("SHAKOTAN", "JUEGO DE CARRERAS ARCADE", sw/2, (int)(210*s), 64*s, 20*s);
+    if (!MenuLogoDraw(sw/2, (int)(160*s), 620.0f*s))
+        UIDrawLogo("SHAKOTAN", "JUEGO DE CARRERAS ARCADE", sw/2, (int)(210*s), 64*s, 20*s);
     UIDrawFooter("[ENTER] Continuar");
 }
 
@@ -287,7 +312,8 @@ void DrawMenuState(void) {
     DrawRectangle(0, 0, (int)(3*s), sh, Fade(UI_ACCENT, 0.55f));
 
     /* Logo compacto arriba-izquierda (la caratula viva es el coche). */
-    UIDrawLogo("SHAKOTAN", "ARCADE RACING", (int)(178*s), (int)(26*s), 30*s, 10*s);
+    if (!MenuLogoDraw((int)(178*s), (int)(26*s), 300.0f*s))
+        UIDrawLogo("SHAKOTAN", "ARCADE RACING", (int)(178*s), (int)(26*s), 30*s, 10*s);
 
     /* Frase rotatoria (frases.txt) bajo el logo, discreta. */
     char frase[FRASE_LEN + 4];

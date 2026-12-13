@@ -14,3 +14,5 @@ Fuentes de verificación (página del asset, licencia y archivo original):
 `docs/verificacion/musica/` solo cubre audio; la verificación de UI está
 en `ia-read/lamina_hito8_ui.png` (lámina con las 31 piezas y sus nombres)
 y el ZIP original quedó fuera de git por peso (URL en la tabla).
+
+logo_menu.png, icono.png — diseno propio del proyecto ShakoTan (2026-13-12), generado por programa con fuentes OFL del repo (ChakraPetch/Orbitron). Sin restriccion.
