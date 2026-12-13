@@ -1024,11 +1024,13 @@ void CarFlaresDraw(const Car *c, float nightF, Camera3D cam)
 void CarLightsDraw(const Car *c, float nightF) {
     if (nightF <= 0.35f) return;
 
+    /* Queja admin 2026-12-12 (luces que giran sin seguir la malla): el
+     * charco de luz es LUZ SOBRE EL ASFALTO: solo sigue el yaw del
+     * coche; con pitch/roll de la suspension se inclinaba y se hundia
+     * en cuestas. Los emisivos del coche viven horneados en el GLB. */
     rlPushMatrix();
     rlTranslatef(c->position.x, c->position.y, c->position.z);
     rlRotatef(c->yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
-    rlRotatef(c->pitch * RAD2DEG, 1.0f, 0.0f, 0.0f);
-    rlRotatef(c->roll * RAD2DEG, 0.0f, 0.0f, 1.0f);
 
     Color pool = { 255, 232, 176,
                    (unsigned char)(74.0f * nightF + 18.0f) };

@@ -259,6 +259,11 @@ bool RivalCarStart(const RivalDef *rv)
         TRACELOG(LOG_WARNING, "RIVAL: modelo no encontrado (%s)", rv->coche);
         return false;
     }
+    /* Queja admin 2026-12-12 (rival invisible salvo el cuadro luminoso):
+     * el memset dejaba slot->tint a {0,0,0,0} y ModelDrawBody usa ese
+     * tinte para la carroceria (el llamador pasa WHITE = "manda el
+     * slot"): alpha 0 = invisible. WHITE = neutro (color del material). */
+    s_slot.tint = (Color){ 255, 255, 255, 255 };
     ModelApplyCarShader(&s_slot.model);
     BoundingBox bb = GetModelBoundingBox(s_slot.model);
     float dim = MaxDim3(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z);

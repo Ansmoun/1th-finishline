@@ -3,6 +3,7 @@
 #include "world.h"
 #include "japon.h"
 #include "car.h"
+#include "ghost_fx.h"
 #include "raylib.h"
 #include <math.h>
 #include <stdio.h>
@@ -635,12 +636,14 @@ static void GhostDraw(void)
 
     Color body = { 120, 200, 255, 90 };
     Color glass = { 200, 240, 255, 60 };
-    rlPushMatrix();
-    rlTranslatef(p.x, p.y, p.z);
-    rlRotatef(yaw * RAD2DEG, 0.0f, 1.0f, 0.0f);
-    DrawCube((Vector3) { 0.0f, 0.40f, 0.0f }, 1.76f, 0.48f, 4.10f, body);
-    DrawCube((Vector3) { 0.0f, 0.90f, -0.20f }, 1.52f, 0.42f, 1.80f, glass);
-    rlPopMatrix();
+    /* Queja admin 2026-12-12 (ghost = 2 bloques transparentes): aqui se
+     * dibujaban los cubos de fallback SIEMPRE; GhostFxDraw (silueta real
+     * con el slot del coche y alpha por proximidad) nunca llegaba a
+     * llamarse. Los cubos solo deben salir si el slot no esta listo
+     * (eso ya lo decide GhostFxDraw). */
+    (void)body;
+    (void)glass;
+    GhostFxDraw(p, yaw);
 }
 
 void TrackSetListener(Vector3 pos)
