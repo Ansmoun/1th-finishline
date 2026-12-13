@@ -6,7 +6,7 @@
 [r_akagi]
 ritmo = 0.92
 nombre = Rin Akatsuki
-coche = assets/cars/s15_toon.glb
+coche = assets/cars/r34_toon.glb
 retrato = 8861982719771861728
 pista = Japon (Akagi)
 reto = Esta bajada es mia. Intenta seguirme, novato.
@@ -36,7 +36,7 @@ derrota = Bien girado... mi mecanico me cobrara por esto.
 [r_mundo]
 ritmo = 0.90
 nombre = Ren Ozaki
-coche = assets/cars/r32dh_toon.glb
+coche = assets/cars/dc2_toon.glb
 retrato = 1671762933147905481
 pista = Mundo (prototipo)
 reto = Sin limites, sin reglas. Solo la ruta y tu valor.
@@ -46,7 +46,7 @@ derrota = Asi que el mito tenia razon sobre ti...
 [r_extras]
 ritmo = 0.93
 nombre = Yuna Hazuki
-coche = assets/cars/fto_toon.glb
+coche = assets/cars/rsx_toon.glb
 retrato = 1747537329115334711
 pista =
 reto = Rotativo puro: escucha las rpm y reza.
@@ -56,7 +56,7 @@ derrota = ¡Otra vez! Ni un dudoso, ni una excusa.
 [r_ciudad]
 ritmo = 0.93
 nombre = Jun Maekawa
-coche = assets/cars/mazda3_toon.glb
+coche = assets/cars/gt86.glb
 retrato = 2531419525577818593
 pista =
 reto = En la ciudad no hay marshals: hay sentido comun... y yo no tengo.

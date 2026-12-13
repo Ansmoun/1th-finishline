@@ -50,7 +50,7 @@ int main(void)
     slot.loaded = false;
     /* cargar un coche del catalogo en el slot 0 */
     {
-        Model m = LoadModel("assets/cars/s15_toon.glb");
+        Model m = LoadModel("assets/cars/r34_toon.glb");
         if (m.meshCount == 0) { printf("FAIL: modelo no cargo\n"); return 1; }
         slot.model = m;
         slot.loaded = true;

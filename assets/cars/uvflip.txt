@@ -7,23 +7,11 @@
 # maquina. Al cambiar de coche vuelve el valor de esta tabla.
 # Coche ausente de la tabla o archivo ausente = 0.
 r34_toon=0
-ae86_toon=0
 gt86=0
-rx8_toon=0
-elise_toon=0
 dc2_toon=0
 rsx_toon=0
-fto_toon=0
-s13_toon=0
-s15_toon=0
-alto2_toon=0
 beat_toon=0
-s14lx_toon=0
 fc_toon=0
-mx5_toon=0
 nsx_toon=0
 p930_toon=0
 evo9h_toon=0
-evo6h_toon=0
-s2k_toon=0
-r32dh_toon=0

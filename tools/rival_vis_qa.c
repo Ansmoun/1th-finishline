@@ -47,7 +47,7 @@ int main(void){
     TrackSelect(0);
     RivalDef rv; memset(&rv,0,sizeof(rv));
     snprintf(rv.nombre,sizeof(rv.nombre),"Rin Akatsuki");
-    snprintf(rv.coche,sizeof(rv.coche),"assets/cars/s15_toon.glb");
+    snprintf(rv.coche,sizeof(rv.coche),"assets/cars/r34_toon.glb");
     rv.ritmo=1.0f;
     if(!RivalCarStart(&rv)){printf("FAIL: RivalCarStart\n");return 1;}
     RivalCarReset();
