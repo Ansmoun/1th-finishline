@@ -1,0 +1,223 @@
+{
+ "id": "r33gtr95",
+ "dimensiones": {
+  "len": 4.702,
+  "wid": 1.951,
+  "hgt": 1.539
+ },
+ "convencion": "morro +Y, arriba +Z, derecha +X; origen centro X/Y, suelo z=0; frac = [x/wid, y/len, z_suelo/len]",
+ "zonas": {
+  "rueda_FL": {
+   "centroide": null,
+   "normal": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "sin_corte": true
+  },
+  "rueda_FR": {
+   "centroide": null,
+   "normal": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "sin_corte": true
+  },
+  "rueda_RL": {
+   "centroide": [
+    -0.8286,
+    -0.0147,
+    0.4797
+   ],
+   "normal": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "radio": 1.6997,
+   "frac": [
+    -0.4246,
+    -0.0031,
+    0.102
+   ],
+   "sin_corte": true
+  },
+  "rueda_RR": {
+   "centroide": [
+    0.8286,
+    -0.0131,
+    0.48
+   ],
+   "normal": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "radio": 1.6981,
+   "frac": [
+    0.4247,
+    -0.0028,
+    0.1021
+   ],
+   "sin_corte": true
+  },
+  "capo": {
+   "centroide": [
+    -0.016,
+    1.7678,
+    0.3673
+   ],
+   "normal": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "caras": 290,
+   "frac": [
+    -0.0082,
+    0.376,
+    0.2429
+   ]
+  },
+  "bumper_front": {
+   "centroide": [
+    0.0166,
+    2.2263,
+    -0.1539
+   ],
+   "normal": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "caras": 55,
+   "frac": [
+    0.0085,
+    0.4735,
+    0.132
+   ],
+   "anclajes_extra": [
+    {
+     "rol": "esquina_izq",
+     "centroide": [
+      -0.6858,
+      2.2263,
+      -0.1539
+     ],
+     "frac": [
+      -0.3515,
+      0.4735,
+      0.132
+     ]
+    },
+    {
+     "rol": "esquina_der",
+     "centroide": [
+      0.719,
+      2.2263,
+      -0.1539
+     ],
+     "frac": [
+      0.3685,
+      0.4735,
+      0.132
+     ]
+    },
+    {
+     "rol": "centro",
+     "centroide": [
+      0.0166,
+      2.2263,
+      -0.1539
+     ],
+     "frac": [
+      0.0085,
+      0.4735,
+      0.132
+     ]
+    }
+   ]
+  },
+  "bumper_rear": {
+   "centroide": [
+    -0.0037,
+    -2.1769,
+    -0.1864
+   ],
+   "normal": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "caras": 361,
+   "frac": [
+    -0.0019,
+    -0.463,
+    0.1251
+   ],
+   "anclajes_extra": [
+    {
+     "rol": "esquina_izq",
+     "centroide": [
+      -0.7061,
+      -2.1769,
+      -0.1864
+     ],
+     "frac": [
+      -0.3619,
+      -0.463,
+      0.1251
+     ]
+    },
+    {
+     "rol": "esquina_der",
+     "centroide": [
+      0.6987,
+      -2.1769,
+      -0.1864
+     ],
+     "frac": [
+      0.3581,
+      -0.463,
+      0.1251
+     ]
+    },
+    {
+     "rol": "centro",
+     "centroide": [
+      -0.0037,
+      -2.1769,
+      -0.1864
+     ],
+     "frac": [
+      -0.0019,
+      -0.463,
+      0.1251
+     ]
+    }
+   ]
+  }
+ }
+}

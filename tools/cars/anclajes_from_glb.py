@@ -233,6 +233,9 @@ def main():
         n = n / np.where(nl > 1e-9, nl, 1.0)
         pts.append(p0[ok])
         nrm.append(n[ok])
+    if not pts:
+        pts = [np.zeros((0, 3))]
+        nrm = [np.zeros((0, 3))]
     pts = np.vstack(pts)
     nrm = np.vstack(nrm)
 

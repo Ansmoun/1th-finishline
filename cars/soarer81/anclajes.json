@@ -1,0 +1,189 @@
+{
+ "id": "soarer81",
+ "dimensiones": {
+  "len": 4.61,
+  "wid": 2.823,
+  "hgt": 2.035
+ },
+ "convencion": "morro +Y, arriba +Z, derecha +X; origen centro X/Y, suelo z=0; frac = [x/wid, y/len, z_suelo/len]",
+ "zonas": {
+  "rueda_FL": {
+   "centroide": null,
+   "normal": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "sin_corte": true
+  },
+  "rueda_FR": {
+   "centroide": [
+    1.2624,
+    1.5653,
+    0.9631
+   ],
+   "normal": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "radio": 0.2316,
+   "frac": [
+    0.4472,
+    0.3396,
+    0.2089
+   ],
+   "sin_corte": true
+  },
+  "rueda_RL": {
+   "centroide": null,
+   "normal": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "sin_corte": true
+  },
+  "rueda_RR": {
+   "centroide": [
+    1.2624,
+    -0.5286,
+    0.9633
+   ],
+   "normal": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "eje_giro": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "radio": 0.2298,
+   "frac": [
+    0.4472,
+    -0.1147,
+    0.209
+   ],
+   "sin_corte": true
+  },
+  "capo": {
+   "centroide": [
+    0.6757,
+    1.1477,
+    0.4116
+   ],
+   "normal": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "caras": 899,
+   "frac": [
+    0.2394,
+    0.249,
+    0.288
+   ]
+  },
+  "bumper_front": {
+   "centroide": [
+    0.6656,
+    2.1687,
+    0.0619
+   ],
+   "normal": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "caras": 146,
+   "frac": [
+    0.2358,
+    0.4705,
+    0.2121
+   ],
+   "anclajes_extra": [
+    {
+     "rol": "esquina_izq",
+     "centroide": [
+      -0.3507,
+      2.1687,
+      0.0619
+     ],
+     "frac": [
+      -0.1242,
+      0.4705,
+      0.2121
+     ]
+    },
+    {
+     "rol": "esquina_der",
+     "centroide": [
+      1.6819,
+      2.1687,
+      0.0619
+     ],
+     "frac": [
+      0.5958,
+      0.4705,
+      0.2121
+     ]
+    },
+    {
+     "rol": "centro",
+     "centroide": [
+      0.6656,
+      2.1687,
+      0.0619
+     ],
+     "frac": [
+      0.2358,
+      0.4705,
+      0.2121
+     ]
+    }
+   ]
+  },
+  "aleron": {
+   "centroide": [
+    -0.6714,
+    0.4958,
+    0.7401
+   ],
+   "normal": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "frac": [
+    -0.2378,
+    0.1076,
+    0.1605
+   ],
+   "bbox": [
+    -1.4114,
+    0.4958,
+    -0.9159,
+    0.0687,
+    0.4958,
+    0.5642
+   ]
+  }
+ }
+}

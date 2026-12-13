@@ -469,6 +469,18 @@ static const char *g_modelPaths[MODEL_COUNT] = {
     "assets/cars/s30_toon.glb",
     "assets/cars/sunny16_toon.glb",
     "assets/cars/z33_toon.glb",
+    "assets/cars/capuc91.glb",
+    "assets/cars/sera90.glb",
+    "assets/cars/n18089.glb",
+    "assets/cars/onevia92.glb",
+    "assets/cars/r33gtr95.glb",
+    "assets/cars/stagea00.glb",
+    "assets/cars/soarer81.glb",
+    "assets/cars/prelude00.glb",
+    "assets/cars/prelude85.glb",
+    "assets/cars/starion87.glb",
+    "assets/cars/mark290.glb",
+    "assets/cars/mark200.glb",
 };
 
 static const char *g_modelNames[MODEL_COUNT] = {
@@ -580,6 +592,18 @@ static const char *g_modelNames[MODEL_COUNT] = {
     "Hoshino S30 Z (toon)",
     "Tsurugi Sunny N16 (toon)",
     "Hoshino Z-33 (toon)",
+    "Hana C-91 Kei Roadster (toon)",
+    "Hoshino EX Butterfly (toon)",
+    "Tsurugi RPS-13 Drift (toon)",
+    "Tsurugi SV-80 Mix (toon)",
+    "Tsurugi 33 GT Legend (toon)",
+    "Tsurugi WG-34 RS (toon)",
+    "Hoshino Z-10 Wangan (toon)",
+    "Kurogane BB-6 Type S (toon)",
+    "Kurogane BA Classic (toon)",
+    "Raijin ST-87 Turbo (toon)",
+    "Hoshino JZX-90 Sedan (toon)",
+    "Hoshino JZX-100 Sedan (toon)",
 };
 
 #define PREF_COUNT 2
