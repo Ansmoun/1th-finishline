@@ -61,3 +61,27 @@ sesión activa, 17 personajes ya en repo (ningún asset NUEVO añadido).
 - `vrm_optimize.py` con presupuesto 6000 (niveau lo6000) disponible si el
   admin quiere recortar más (riesgo visual mayor en pelo/falda de cerca).
 - HEAD final: eb521ec
+
+## 5. Adenda: verificación ANIMADA de los VRM decimados (orden admin 2026-12-13)
+
+- Capturas del modelo EJECUTANDO una animación, para descartar que el
+  skinning del vértice-centroide (riesgo principal del decimado) rompa
+  la pose en movimiento.
+- Método: `vrm_viewer <vrm> --anim <clip> --snap <dir> --frametime f`
+  (muestreo determinista a t = f·frameCount; ANTES y DESPUÉS usan
+  exactamente los mismos frames). 3 personajes × 2 clips (idle, jump,
+  deformación máxima en el apex) × 4 frames (t=0.0/0.25/0.5/0.75) ×
+  2 versiones (ANTES = eb521ec, DESPUÉS = c8321b3) = 48 capturas.
+- Personajes: 6346838305366110180 (el más decimado, 49k→37k tris),
+  1483167862239011394 (59k→47k) y 1747537329115334711.
+- Resultado numérico: dif media ANTES/DESPUÉS 0,24–0,99/255 y
+  **p95 = 0** (95% de píxeles idénticos) en los 24 pares; máximos
+  238–255 solo en bordes/antialiasing de contorno.
+- Verificación visual (análisis de imagen de los 3 collages): la pose
+  cambia entre frames (animación en reproducción), DESPUÉS coincide
+  pose a pose con ANTES, sin derretimiento, joints rotos ni partes
+  perdidas. 3/3 VERDE.
+- Evidencia: cuartel
+  `ordenes/1th-finishline/evidencia/vrm-anim-2026-12-13/`
+  (AB-<id>-idle.png / AB-<id>-jump.png).
+- HEAD final: c8321b3 (sin cambios de código; verificación pura).
