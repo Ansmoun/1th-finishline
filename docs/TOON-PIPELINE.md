@@ -297,3 +297,57 @@ Bugs y recetas nuevos, todos verificados por sonda:
 19. **Ruedas ya separadas por esquina (Beat, Object_110..116)**: sin
     wheel_split; el C-side las detecta (wheeltest ruedas=12). El decimado
     va por material ("tire" 47k era un material SIN regla -> 0.10).
+
+## 11. Pipeline de PRODUCCION de flota (batch_pipeline.py, 2026-12-13)
+
+El pipeline de los 125 coches de flota NO es modular_render: es
+`tools/blender_toon/batch_pipeline.py` (953 lineas), que encapsula en un
+solo comando lo que las secciones 2-9 hacian a mano:
+
+    LD_LIBRARY_PATH=/tmp/xlibs/root/usr/lib/x86_64-linux-gnu \
+    /tmp/blender-4.2.14-linux-x64/blender -b --factory-startup \
+    -P tools/blender_toon/batch_pipeline.py -- \
+      <raw.glb> <out.glb> <id> --len <L> --tris 9000 --yaw 0|180 \
+      --informe <inf.json>
+
+Orden interno (importante para no romperlo):
+1. `split_lr_wheels` (pares izq+der fusionados, deteccion geometrica) y
+   `split_dual_axles` (del+tras de un lado fusionados, plano y=mitad,
+   nombres wheel_dual_*).
+2. `cluster_wheels` + `best_wheel_params`: corte de ruedas fusionadas en
+   la carroceria ANTES del decimado; las piezas cortadas van a
+   `cut_wheel_obs` y quedan PROTEGIDAS del decimado (umbral de cluster
+   24 caras: stagea00 tenia ruedas reales de ~33 caras que el umbral 40
+   rechazaba). Si no hay cluster util, las ruedas quedan en el body
+   (caso soarerz30: el corte produce piezas que luego el filtro `cy` de
+   ModelSplitWheels rechaza; allowlist en wheeltest).
+3. `classify_materials` + `classify_provisional_by_color` + strip PBR:
+   color original SIEMPRE (vetado pintar de blanco).
+4. Decimado por presupuesto de tris solo en carroceria; texturas
+   reescaladas a 1024 max.
+5. Anclajes (cars/<id>/anclajes.json) con el esquema canonico aprobado.
+6. POST-EXPORT obligatorio: `tools/glb_alpha_binarize.py out out`
+   (integrado por subprocess desde batch_pipeline).
+
+### 11.1 Guardarrailes GLB post-proceso (lecciones con evidencia 2026-12-13)
+
+- **NUNCA paletizar PNG** (modo P + tRNS): stb lo decodifica pero rlsw
+  (render por software) hace SEGFAULT al subir la textura.
+- **byteOffset de bufferView siempre multiplo de 4**: rmodels.c
+  `LOAD_ATTRIBUTE` hace `offset/sizeof(componente)` con division entera;
+  un offset no alineado se trunca y raylib lee vertices desplazados
+  (bounding boxes basura, wheel_dump count=0) AUNQUE cgltf lee bien.
+- **buffers[0].byteLength == longitud del chunk BIN**: si queda mayor,
+  overread y SEGFAULT en carga.
+- Dedupe de imagenes identicas: compartir bufferView y vaciar la vista
+  duplicada; la compactacion (alineada a 4) recupera los bytes.
+- Reescalar texturas planas: NEAREST encoge el PNG; LANCZOS lo AGRANDA
+  (gradientes). Interior 1024→512 NEAREST: alto2 3266→2666 KB.
+- Validadores: `tools/glb_alfa_scan.py` (alfa parcial), `tools/
+  check_glb_bounds.py` (estructura/bounds, 281/281 GLB del repo),
+  `tools/cars/wheel_dump` (ruedas del motor por coche).
+- Sondas de orientacion DESCARTADAS (fallan calibracion): color por
+  extremos (2/16), auto_yaw por brillo (6 vs 2), invernadero/techo
+  (signo contradice ground truth por tipo de coche). Sin verificacion
+  visual fiable, NO rotar coches a ciegas: usar nombres de malla
+  (Hood/Trunk/Headlights/Brakelights) o dejar el --yaw del batch.
