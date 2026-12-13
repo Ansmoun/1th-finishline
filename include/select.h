@@ -18,6 +18,10 @@ const char *SelectTrackCardName(int idx);
 const char *SelectTrackCardThumb(int idx);
 /* Fija la tarjeta enfocada y centra el carrete en ella (para QA/capturas). */
 void SelectTrackCardFocus(int idx);
+/* Gancho de test (solo lectura): escribe en out[] los indices de tarjeta
+ * visibles en el carrusel, en orden; devuelve cuantos caben. Las secciones
+ * de depuracion japonesas (4..9) estan ocultas salvo SHAKOTAN_SECCIONES. */
+int SelectVisibleCards(int *out, int max);
 
 void UpdateCarSelectState(GameState *state, ModelSlot *slots, int *curSlot, float dt);
 void DrawCarSelectScene(const ModelSlot *slots, int curSlot);

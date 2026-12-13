@@ -18,6 +18,7 @@
 #include "raymath.h"
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -216,8 +217,55 @@ static const Texture2D *ThumbOf(int i)
     return &s_thumbs[i];
 }
 
-/* Carrusel horizontal (peticion admin): posicion animada del carrete. */
+/* Carrusel horizontal (peticion admin): posicion animada del carrete.
+ * La posicion es el PUESTO dentro de la lista de tarjetas visibles, no el
+ * indice global: las secciones de depuracion japonesas (S1-S6) estan
+ * ocultas del carrusel por defecto (pendiente de acuerdo sobre la queja
+ * del admin); SHAKOTAN_SECCIONES=1 las vuelve a mostrar. Los indices
+ * kTracks/kCards no cambian: historia, eventos y records siguen
+ * alcanzando esas pistas por su indice. */
 static float s_carousel = 0.0f;
+
+static bool CardVisible(int i)
+{
+    if (i >= 4 && i <= 9 && getenv("SHAKOTAN_SECCIONES") == NULL)
+        return false;
+    return true;
+}
+
+static int VisibleCount(void)
+{
+    int n = 0;
+    for (int i = 0; i < SELECT_TRACK_N; i++)
+        if (CardVisible(i)) n++;
+    return n;
+}
+
+static int CardAtRank(int rank)
+{
+    if (rank < 0) return -1;
+    for (int i = 0; i < SELECT_TRACK_N; i++)
+        if (CardVisible(i) && rank-- == 0) return i;
+    return -1;
+}
+
+static int RankOfCard(int idx)
+{
+    if (idx < 0 || idx >= SELECT_TRACK_N || !CardVisible(idx)) return -1;
+    int rank = 0;
+    for (int i = 0; i < idx; i++)
+        if (CardVisible(i)) rank++;
+    return rank;
+}
+
+int SelectVisibleCards(int *out, int max)
+{
+    if (out == NULL || max <= 0) return 0;
+    int n = 0;
+    for (int i = 0; i < SELECT_TRACK_N && n < max; i++)
+        if (CardVisible(i)) out[n++] = i;
+    return n;
+}
 
 int SelectTrackCardCount(void) { return SELECT_TRACK_N; }
 
@@ -237,15 +285,19 @@ void SelectTrackCardFocus(int idx)
 {
     if (idx < 0 || idx >= SELECT_TRACK_N) return;
     s_sel = idx;
-    s_carousel = (float)idx;
+    int rank = RankOfCard(idx);
+    s_carousel = (float)(rank >= 0 ? rank : 0);
 }
 
 void UpdateTrackSelectState(GameState *state)
 {
+    int nVis = VisibleCount();
+    int rank = RankOfCard(s_sel);
+    if (rank < 0) rank = 0;
     if (IsMenuLeftPressed() || IsMenuUpPressed())
-        { s_sel = (s_sel - 1 + SELECT_TRACK_N) % SELECT_TRACK_N; AudioSysUiNavigate(); }
+        { rank = (rank - 1 + nVis) % nVis; s_sel = CardAtRank(rank); AudioSysUiNavigate(); }
     if (IsMenuRightPressed() || IsMenuDownPressed())
-        { s_sel = (s_sel + 1) % SELECT_TRACK_N; AudioSysUiNavigate(); }
+        { rank = (rank + 1) % nVis; s_sel = CardAtRank(rank); AudioSysUiNavigate(); }
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) {
         AudioSysUiBack();
         *state = GAME_STATE_MODE_SELECT;
@@ -294,10 +346,13 @@ void DrawTrackSelectState(void)
 
     /* Animacion del carrete: easing exponencial hacia la seleccion. */
     float dt = GetFrameTime();
-    if (s_carousel < 0.0f || s_carousel > (float)(SELECT_TRACK_N - 1))
-        s_carousel = (float)s_sel;
-    s_carousel += ((float)s_sel - s_carousel) * (1.0f - expf(-9.0f * dt));
-    if (fabsf((float)s_sel - s_carousel) < 0.002f) s_carousel = (float)s_sel;
+    int nVis = VisibleCount();
+    int selRank = RankOfCard(s_sel);
+    if (selRank < 0) selRank = 0;
+    if (s_carousel < 0.0f || s_carousel > (float)(nVis - 1))
+        s_carousel = (float)selRank;
+    s_carousel += ((float)selRank - s_carousel) * (1.0f - expf(-9.0f * dt));
+    if (fabsf((float)selRank - s_carousel) < 0.002f) s_carousel = (float)selRank;
 
     /* Captura de la pista seleccionada A PANTALLA COMPLETA de fondo. */
     const Texture2D *bg = ThumbOf(s_sel);
@@ -361,8 +416,10 @@ void DrawTrackSelectState(void)
     int cardW = (int)(150*s), cardH = (int)(84*s), gap = (int)(14*s);
     int stripY = sh - (int)(120*s);
     float t = GetTime();
-    for (int i = 0; i < SELECT_TRACK_N; i++) {
-        float d = (float)i - s_carousel;
+    for (int r = 0; r < nVis; r++) {
+        int i = CardAtRank(r);
+        if (i < 0) continue;
+        float d = (float)r - s_carousel;
         if (fabsf(d) > 7.5f) continue;
         /* escala y alfa por distancia (foco en la tarjeta elegida) */
         float focus = 1.0f - fminf(fabsf(d), 3.0f) / 3.0f;
