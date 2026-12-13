@@ -612,6 +612,10 @@ void TuningDraw(const ModelSlot *slot)
         mat.maps[MATERIAL_MAP_ALBEDO].color = kSpoilerCols[t->colorIdx];
         lastColor = t->colorIdx;
     }
+    /* mismas caras internas que ModelDrawBody (QUEJAS 2026-12-12): los
+       bumpers son carcasas huecas y el aleron mesh tiene pared simple;
+       con backface culling activo se ve el piso a traves de la pieza */
+    rlDisableBackfaceCulling();
     if (t->spoiler > 0 && t->meshBuilt) {
         rlTranslatef(slot->ox, slot->oy, slot->oz);
         DrawMesh(t->mesh, mat, MatrixIdentity());
@@ -647,6 +651,7 @@ void TuningDraw(const ModelSlot *slot)
         rlScalef(1.0f / s, 1.0f / s, 1.0f / s);
         rlTranslatef(-(slot->ox + a.x), -(slot->oy + a.y), -(slot->oz + a.z));
     }
+    rlEnableBackfaceCulling();
 }
 
 void TuningUnload(TuningState *t)
