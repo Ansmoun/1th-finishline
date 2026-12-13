@@ -364,3 +364,12 @@ docs/DECISIONES.md en el merge.
   CC-BY, acreditado); el rip de Asphalt Xtreme (focus00) NO está integrado
   (verificado en ENTREGA 12-12 tarde §2) — queja "ripados que se colaron"
   sin ejemplos vivos en la flota actual.
+
+## C6. Intento adicional soarerz30 (ruedas estáticas) — sin cambio
+Regenerado desde raw (bb16303b) con el pipeline vigente: el corte AHORA
+produce 4 piezas (antes ni cortaba) pero `wheel_dump` sigue dando count=0:
+las piezas del corte no pasan los filtros geométricos de
+ModelSplitWheels (patrón idéntico al aceptado y anotado en allowlist).
+Ajustar `cy > 0.10*half.y` ya se probó a 0.25 en la sesión y tocaba 23
+coches sin poder validar visualmente (revertido). soarerz30 PERMANECE en
+kSinRuedasOk; el asset qued como estaba (revertido, verificado md5).
