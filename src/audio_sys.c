@@ -34,6 +34,7 @@ static float s_phase = 0.0f;
 static float s_lpSkid = 0.0f;
 static float s_lpWhoosh = 0.0f;
 static float s_lpRumble = 0.0f;
+static float s_lpGravel = 0.0f;
 
 static float s_busMaster = 1.0f;
 static float s_busEngine = 1.0f;
@@ -97,48 +98,36 @@ static float RpmEstimate(const Car *car)
 static short *s_bufEngine = NULL;
 static short *s_bufNoise = NULL;
 
+/* Orden 2026-12-13 (punto 4): motor por RPM/carga/superficie. La carga
+ * (acelerador o G longitudinal sostenida) enriquece los armonicos y el
+ * rugido; en freno motor el volumen cae y hay irregularidad de
+ * combustion (sputter). Ambos se suavizan con el mismo k del bus. */
+static float s_engineLoad = 0.0f;
+static bool  s_engineBrake = false;
+
 static void FillEngine(float rpm, float vol)
 {
-    float f0 = rpm * 2.0f / 60.0f;
-    float inc = f0 / (float)SR;
-    float twopi = 6.2831853f;
-    for (int i = 0; i < BUF_FRAMES; i++) {
-        s_phase += inc;
-        if (s_phase >= 1.0f) s_phase -= 1.0f;
-        float p = s_phase * twopi;
-        float n = ((float)rand() / (float)RAND_MAX) * 2.0f - 1.0f;
-        float s = 0.50f * sinf(p)
-                + 0.22f * sinf(2.0f * p + 0.6f)
-                + 0.12f * sinf(3.0f * p + 1.8f)
-                + 0.07f * sinf(4.0f * p + 2.6f)
-                + 0.05f * n;
-        s *= vol;
-        s = tanhf(s);
-        s_bufEngine[i] = (short)(s * 32000.0f);
-    }
+    AudioSysTestEngine(rpm, vol, s_engineLoad, s_engineBrake,
+                       s_bufEngine, BUF_FRAMES);
 }
 
 static void FillNoise(float skid, float rumble, float whoosh)
 {
-    float twopi = 6.2831853f;
-    for (int i = 0; i < BUF_FRAMES; i++) {
-        float n = ((float)rand() / (float)RAND_MAX) * 2.0f - 1.0f;
-        s_lpSkid += 0.18f * (n - s_lpSkid);
-        s_lpRumble += 0.06f * (n - s_lpRumble);
-        s_lpWhoosh += 0.75f * (n - s_lpWhoosh);
-        float whooshBand = (n - s_lpWhoosh) * 0.5f;
-        float s = s_lpSkid * 0.7f * skid + s_lpRumble * 1.4f * rumble + whooshBand * 0.5f * whoosh;
-        if (s_rivalVol > 0.003f) {
+    AudioSysTestNoise(skid, rumble, whoosh, s_bufNoise, BUF_FRAMES);
+    if (s_rivalVol > 0.003f) {
+        float twopi = 6.2831853f;
+        for (int i = 0; i < BUF_FRAMES; i++) {
+            float n = ((float)rand() / (float)RAND_MAX) * 2.0f - 1.0f;
             float f0 = (38.0f + 2.1f * s_rivalSpeed) / (float)SR;
             s_rivalPhase += f0;
             if (s_rivalPhase >= 1.0f) s_rivalPhase -= 1.0f;
             float p = s_rivalPhase * twopi;
             float rv = (0.55f * sinf(p) + 0.25f * sinf(2.0f * p + 0.7f)
                      + 0.12f * n) * s_rivalVol;
-            s += rv;
+            float s = (float)s_bufNoise[i] / 32000.0f + rv;
+            s = tanhf(s);
+            s_bufNoise[i] = (short)(s * 32000.0f);
         }
-        s = tanhf(s);
-        s_bufNoise[i] = (short)(s * 32000.0f);
     }
 }
 
@@ -410,10 +399,22 @@ void AudioSysUpdate(const Car *car, int curSlot, float dt)
     float k = 1.0f - expf(-9.0f * dt);
     float tEngine = 0.0f, tSkid = 0.0f, tRumble = 0.0f, tWhoosh = 0.0f;
     float rpm = 900.0f;
+    float tLoad = 0.0f;
+    bool  tBrake = false;
     if (car != NULL) {
         rpm = RpmEstimate(car);
         float speed = car->absVel;
         tEngine = 0.24f + 0.34f * Clamp01(car->throttleInput) + 0.07f * Clamp01(speed / 50.0f);
+        /* carga: acelerador, o G longitudinal sostenida (remolque en
+           subida) enriquecen el timbre aunque el gas sea parcial */
+        tLoad = Clamp01(car->throttleInput);
+        float loadG = Clamp01(car->accelLocal.y / 5.0f);
+        if (loadG > tLoad) tLoad = loadG;
+        /* freno motor: sin gas y con marcha, el motor frena al coche */
+        if (car->throttleInput < 0.05f && speed > 5.0f) {
+            tBrake = true;
+            tEngine *= 0.75f;
+        }
         if (car->nitroActive) {
             tEngine += 0.08f;
             tWhoosh = Clamp01(speed / 20.0f) * 0.45f;
@@ -436,6 +437,8 @@ void AudioSysUpdate(const Car *car, int curSlot, float dt)
     s_volSkid += (tSkid - s_volSkid) * k;
     s_volRumble += (tRumble - s_volRumble) * k;
     s_volWhoosh += (tWhoosh - s_volWhoosh) * k;
+    s_engineLoad += (tLoad - s_engineLoad) * k;
+    s_engineBrake = tBrake;
     float ve = s_volEngine * s_busEngine;
     float vs = s_volSkid * s_busSfx;
     float vr = s_volRumble * s_busSfx;
@@ -443,7 +446,11 @@ void AudioSysUpdate(const Car *car, int curSlot, float dt)
 
     if (s_wavData != NULL) {
         if (IsAudioStreamProcessed(s_wav)) {
-            FillEngineWav(rpm, ve);
+            /* el WAV del coche sigue el mismo veredicto de carga: mas
+               volumen con carga, mas sordo en freno motor */
+            float veWav = ve * (0.92f + 0.12f * s_engineLoad)
+                        * (s_engineBrake ? 0.80f : 1.0f);
+            FillEngineWav(rpm, veWav);
             UpdateAudioStream(s_wav, s_bufEngine, BUF_FRAMES);
         }
     } else if (IsAudioStreamProcessed(s_engine)) {
@@ -574,4 +581,56 @@ void AudioSysShutdown(void)
     s_bufAmb = NULL;
     s_ready = false;
     CloseAudioDevice();
+}
+
+/* Ganchos de test (audio_sys.h): sintetizadores puros sin dispositivo. */
+void AudioSysTestEngine(float rpm, float vol, float load, bool engBrake,
+                        short *dst, int frames)
+{
+    if (dst == NULL || frames <= 0) return;
+    float f0 = rpm * 2.0f / 60.0f;
+    float inc = f0 / (float)SR;
+    float twopi = 6.2831853f;
+    float b2 = 0.22f + 0.10f * load;
+    float b3 = 0.12f + 0.08f * load;
+    float b4 = 0.07f + 0.06f * load;
+    float bn = 0.05f + 0.10f * load;
+    for (int i = 0; i < frames; i++) {
+        s_phase += inc;
+        if (s_phase >= 1.0f) s_phase -= 1.0f;
+        float p = s_phase * twopi;
+        float n = ((float)rand() / (float)RAND_MAX) * 2.0f - 1.0f;
+        float s = 0.50f * sinf(p)
+                + b2 * sinf(2.0f * p + 0.6f)
+                + b3 * sinf(3.0f * p + 1.8f)
+                + b4 * sinf(4.0f * p + 2.6f)
+                + bn * n;
+        if (engBrake) {
+            float sput = sinf(s_phase * twopi * 4.0f) * n;
+            s *= 0.65f * (1.0f + 0.30f * sput);
+        }
+        s *= vol;
+        s = tanhf(s);
+        dst[i] = (short)(s * 32000.0f);
+    }
+}
+
+void AudioSysTestNoise(float skid, float rumble, float whoosh,
+                       short *dst, int frames)
+{
+    if (dst == NULL || frames <= 0) return;
+    for (int i = 0; i < frames; i++) {
+        float n = ((float)rand() / (float)RAND_MAX) * 2.0f - 1.0f;
+        s_lpSkid += 0.18f * (n - s_lpSkid);
+        s_lpRumble += 0.06f * (n - s_lpRumble);
+        s_lpWhoosh += 0.75f * (n - s_lpWhoosh);
+        s_lpGravel += 0.30f * (n - s_lpGravel);
+        float whooshBand = (n - s_lpWhoosh) * 0.5f;
+        float gravelBand = (n - s_lpGravel);
+        float s = s_lpSkid * 0.7f * skid + s_lpRumble * 1.4f * rumble
+                + gravelBand * 0.8f * rumble
+                + whooshBand * 0.5f * whoosh;
+        s = tanhf(s);
+        dst[i] = (short)(s * 32000.0f);
+    }
 }

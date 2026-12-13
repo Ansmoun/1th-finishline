@@ -27,4 +27,14 @@ void AudioSysResultsJingle(void);
 /* Duelo: motor del rival audible por distancia (posicion y velocidad). */
 void AudioSysSetRival(const Vector3 *rivalPos, float speed, bool active);
 
+/* Orden 2026-12-13 (punto 4): ganchos de test de los sintetizadores
+ * (headless, sin dispositivo de audio). Rellenan frames mono 16-bit.
+ * Engine: carga 0..1 (mas armonicos y rugido) y freno motor (sordo con
+ * sputter). Noise: skid/rumble/whoosh 0..1 (rumble lleva crepitacion de
+ * grava). Nota interface ALFA: solo lectura para BRAVO. */
+void AudioSysTestEngine(float rpm, float vol, float load, bool engBrake,
+                        short *dst, int frames);
+void AudioSysTestNoise(float skid, float rumble, float whoosh,
+                       short *dst, int frames);
+
 #endif
