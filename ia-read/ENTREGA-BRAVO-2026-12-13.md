@@ -347,3 +347,20 @@ docs/DECISIONES.md en el merge.
   orientación sin verificación visual sigue bloqueada (analyze_image
   HTTP 403 toda la sesión; renders A-B en build/renders/ab_peso/ y
   /tmp/renders/b78/).
+
+## C5. Batería de CI local COMPLETA en verde (cierre ~06:00 UTC)
+- Los 60 pasos de test del workflow (`.github/workflows/ci.yml` línea 37)
+  recompilados desde fuente y ejecutados con DISPLAY=:99: **60/60 rc=0**
+  (53 por el runner en lote + 7 re-ejecutados individualmente tras ruido de
+  un proceso zombi del sandbox: tutorial_test, danio_h8_test, uisnap_pause,
+  farola_flare_qa, steer_qa, ribbon_qa, smoke_vis_qa).
+- Resto de pasos CI: build.sh 0 warnings; smoke 25 s rc=124;
+  glb_alfa_scan 0 fuera de umbral; check_glb_bounds 281/281 GLB de todo
+  el repo OK; gen_creditos sin diff (y ahora con las 17 filas nuevas,
+  creditos.txt 108→125 filas de coches/audio/música).
+- Créditos: LICENSES.md NO tenía las filas de los 17 coches de batch 7/8;
+  añadidas desde los metadatos Sketchfab locales (autor, licencia, uid) y
+  regenerado creditos.txt. Fila del Focus: la flota trae focusrs (Sketchfab
+  CC-BY, acreditado); el rip de Asphalt Xtreme (focus00) NO está integrado
+  (verificado en ENTREGA 12-12 tarde §2) — queja "ripados que se colaron"
+  sin ejemplos vivos en la flota actual.
