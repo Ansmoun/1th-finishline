@@ -48,3 +48,10 @@ deformaciones. Regenerar cualquier clip exige `--frame=rxm90` (default).
 - Los clips conservan 22 canales de huesos humanoides estándar VRM; el mapeo a
   los nombres `J_Bip_*` de VRoid está en `VrmBoneStdToNodeName()` y puede
   sobreescribirse por modelo con un archivo `.bonemap`.
+
+NOTA 2026-12-13 (BRAVO): `shake.anim` deja el modelo tumbado (pies ~1.26 m,
+cabeza bajo la cadera) en la sonda numerica vrm_anim_test: la pose base del
+clip no aterriza sobre el rig VRoid con ninguna conjugacion global probada
+(none/rxm90 inversa/rx180/ry90/rz90). No se usa en ningun dialogo (grep
+assets/dialogos = solo stretch/thinking/idle/talking). Pendiente: regenerar
+desde el .vrma fuente de desktop-waifu (public/animations/, MIT).
