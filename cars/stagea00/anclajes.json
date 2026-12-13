@@ -3,14 +3,14 @@
  "dimensiones": {
   "len": 4.76,
   "wid": 1.92,
-  "hgt": 1.407
+  "hgt": 1.406
  },
  "convencion": "morro +Y, arriba +Z, derecha +X; origen centro X/Y, suelo z=0; frac = [x/wid, y/len, z_suelo/len]",
  "zonas": {
   "rueda_FL": {
    "centroide": null,
    "normal": [
-    -1,
+    -1.0,
     0.0,
     0.0
    ],
@@ -24,7 +24,7 @@
   "rueda_FR": {
    "centroide": null,
    "normal": [
-    1,
+    1.0,
     0.0,
     0.0
    ],
@@ -38,7 +38,7 @@
   "rueda_RL": {
    "centroide": null,
    "normal": [
-    -1,
+    -1.0,
     0.0,
     0.0
    ],
@@ -52,7 +52,7 @@
   "rueda_RR": {
    "centroide": null,
    "normal": [
-    1,
+    1.0,
     0.0,
     0.0
    ],
@@ -65,20 +65,20 @@
   },
   "capo": {
    "centroide": [
-    0.03,
-    0.8832,
-    0.3225
+    0.0321,
+    0.9119,
+    0.3241
    ],
    "normal": [
     0.0,
     0.0,
     1.0
    ],
-   "caras": 438,
+   "caras": 394,
    "frac": [
-    0.0156,
-    0.1855,
-    0.2008
+    0.0167,
+    0.1916,
+    0.2011
    ]
   },
   "bumper_front": {

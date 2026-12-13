@@ -1,9 +1,9 @@
 {
- "id": "hatchmg",
+ "id": "hatchmg_toon",
  "dimensiones": {
   "len": 4.2,
   "wid": 2.02,
-  "hgt": 1.361
+  "hgt": 1.363
  },
  "convencion": "morro +Y, arriba +Z, derecha +X; origen centro X/Y, suelo z=0; frac = [x/wid, y/len, z_suelo/len]",
  "zonas": {
@@ -105,20 +105,20 @@
   },
   "capo": {
    "centroide": [
-    0.0094,
-    0.8333,
-    0.3343
+    0.0054,
+    0.8913,
+    0.3317
    ],
    "normal": [
     0.0,
     0.0,
     1.0
    ],
-   "caras": 209,
+   "caras": 186,
    "frac": [
-    0.0047,
-    0.1984,
-    0.2255
+    0.0027,
+    0.2122,
+    0.2249
    ]
   },
   "bumper_front": {

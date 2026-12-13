@@ -252,7 +252,8 @@ def main():
                 "caras": int(sel.sum())}
 
     capo = zone(lambda: (pts[:, 1] > ymin + 0.55 * L)
-                & (pts[:, 2] > zmin + 0.55 * H) & (nrm[:, 2] > 0.55), 2)
+                & (pts[:, 2] > zmin + 0.55 * H) & (nrm[:, 2] > 0.55)
+                & (np.abs(pts[:, 0]) < 0.40 * W), 2)
     if capo:
         capo["frac"] = norm(capo["centroide"])
         capo["normal"] = [0.0, 0.0, 1.0]
@@ -290,13 +291,30 @@ def main():
     for nn, mn2, v, tr in g:
         low = (nn + " " + mn2).lower()
         if any(k in low for k in WING_KEYS):
-            c = (v.min(0) + v.max(0)) * 0.5
+            bmin, bmax = v.min(0), v.max(0)
+            c = (bmin + bmax) * 0.5
+            # validacion: un aleron esta en el tercio trasero y en la mitad
+            # alta (el soarer81 traia una malla "spoiler" que era el faldon)
+            if not (c[1] < ymin + 0.30 * L and bmin[2] > zmin + 0.45 * H):
+                continue
+            p0, p1, p2 = v[tr[:, 0]], v[tr[:, 1]], v[tr[:, 2]]
+            fn = np.cross(p1 - p0, p2 - p0)
+            nl = np.linalg.norm(fn, axis=1, keepdims=True)
+            ok = nl[:, 0] > 1e-9
+            nmean = np.array([0.0, 0.0, 1.0])
+            if ok.any():
+                fnu = fn[ok] / np.where(nl[ok] > 1e-9, nl[ok], 1.0)
+                up = fnu[fnu[:, 2] > 0.7]
+                if len(up):
+                    m = up.mean(0)
+                    nmean = m / np.linalg.norm(m)
             zonas["aleron"] = {
                 "centroide": [round(float(c[0]), 4), round(float(c[1]), 4),
                               round(float(c[2] - zmin), 4)],
-                "normal": [0.0, -1.0, 0.0],
+                "normal": [round(float(nmean[0]), 4), round(float(nmean[1]), 4),
+                           round(float(nmean[2]), 4)],
                 "frac": norm((c[0], c[1], c[2])),
-                "bbox": [round(float(x), 4) for x in list(v.min(0)) + list(v.max(0))],
+                "bbox": [round(float(x), 4) for x in list(bmin) + list(bmax)],
             }
             break
 

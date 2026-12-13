@@ -299,6 +299,11 @@ static bool PartAnchor(const ModelSlot *slot, int kind, int idx,
             a.y = t->bmax.y * 0.68f - 0.02f * t->hgt;
             a.z = t->bmin.z + 0.20f * t->len;
         }
+        /* la pieza no debe sobresalir del morro (soarer81: kit de vinilos
+           con capas apiladas y pieza de capo larga, sin zona capo medida) */
+        float frontEdge = a.z + pb.min.z * s;
+        float zMinOk = t->bmin.z - 0.02f * t->len;
+        if (frontEdge < zMinOk) a.z += zMinOk - frontEdge;
     }
     *base = a;
     *outS = s;

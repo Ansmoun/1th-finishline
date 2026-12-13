@@ -1,9 +1,9 @@
 {
- "id": "hb2k",
+ "id": "hb2k_toon",
  "dimensiones": {
   "len": 4.2,
   "wid": 2.175,
-  "hgt": 1.784
+  "hgt": 1.783
  },
  "convencion": "morro +Y, arriba +Z, derecha +X; origen centro X/Y, suelo z=0; frac = [x/wid, y/len, z_suelo/len]",
  "zonas": {
@@ -105,20 +105,20 @@
   },
   "capo": {
    "centroide": [
-    0.0013,
-    1.3013,
-    0.5917
+    0.0014,
+    1.3109,
+    0.6002
    ],
    "normal": [
     0.0,
     0.0,
     1.0
    ],
-   "caras": 266,
+   "caras": 260,
    "frac": [
     0.0006,
-    0.3098,
-    0.3318
+    0.3121,
+    0.3338
    ]
   },
   "bumper_front": {
