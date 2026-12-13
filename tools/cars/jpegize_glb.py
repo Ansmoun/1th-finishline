@@ -4,7 +4,8 @@
 QUEJAS 2026-12-12 (peso de assets): los PNG fotograficos del autor pesan
 ~1 MB por 1024px y el exportador de Blender los conserva (o los vuelve a
 meter como PNG cuando la imagen tiene canal alfa). Operar sobre el GLB
-final es determinista: PNG con alfa opaco (o sin canal alfa) -> JPEG q85.
+final es determinista: PNG con alfa opaco (o sin canal alfa) -> JPEG q85
+(por defecto; --q N baja la calidad para meter coches pesados en los 3 MB).
 
 Uso: python3 tools/cars/jpegize_glb.py <archivo.glb> [salida.glb]
 Imprime 'JPEGIZED <n> <antes>KB <despues>KB'. Exit 0 siempre que el GLB
@@ -14,6 +15,8 @@ import io
 import json
 import struct
 import sys
+import sys as _sys
+QUAL = int(_sys.argv[_sys.argv.index("--q") + 1]) if "--q" in _sys.argv else 85
 
 try:
     from PIL import Image
@@ -67,7 +70,7 @@ def main():
             if lo < 250:
                 continue
         out = io.BytesIO()
-        im.convert("RGB").save(out, "JPEG", quality=85)
+        im.convert("RGB").save(out, "JPEG", quality=QUAL)
         nb = out.getvalue()
         if len(nb) >= len(data):
             continue
